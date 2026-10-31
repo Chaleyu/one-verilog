@@ -30,8 +30,12 @@ const vhdl = process.env.VHDL_LS_EXECUTABLE
     root,
     ".research/tools/vhdl-ls/vhdl_ls-x86_64-pc-windows-msvc/bin/vhdl_ls.exe",
   );
+const executableSuffix = process.platform === "win32" ? ".exe" : "";
 const codeExecutable = findVsCodeExecutable();
-for (const file of [join(verible, "verible-verilog-ls.exe"), vhdl]) {
+for (const file of [
+  join(verible, `verible-verilog-ls${executableSuffix}`),
+  vhdl,
+]) {
   assert.ok(existsSync(file), `Real tool required: ${file}`);
 }
 

@@ -431,8 +431,8 @@ The available adapters are:
 | `xvlog` | Vivado xvlog | Verilog, SystemVerilog | Compile only | Windows x64 Vivado 2026.1 and 2021.2 evidence |
 | `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
-| `verilator` | Verilator | Verilog, SystemVerilog | Lint | Adapter and parser tests only; runtime unverified |
-| `slang` | Slang | Verilog, SystemVerilog | Compile only | Adapter and parser tests only; runtime unverified |
+| `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | Fedora Linux 44 WSL, Slang 12.0.0+545f88b2e real core and Remote-WSL 98/98 Icarus/Slang backend-host checks; other hosts/platforms unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
@@ -708,7 +708,12 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 - Questa/ModelSim `vlog` and `vcom` runtime acceptance is deferred by the user
   because Questa is not installed. The adapters exist, but installing Questa
   later does not create test evidence by itself.
-- Verilator and Slang adapters remain runtime-unverified. Windows x64 GHDL 6.0.0 has real named-library core and development/isolated-installed VS Code host evidence for the fixed `8ed/a3e491…69589` candidate. Chinese source paths remain the upstream expected-failure boundary described above; other platforms and future packages are unverified.
+- Verilator 5.052 has three real core checks in Fedora Linux WSL. No VS Code
+  host or other-platform runtime verification is claimed.
+- Slang 12.0.0+545f88b2e has real core checks in Fedora Linux 44 WSL and a
+  Remote-WSL 98/98 Icarus/Slang backend-host run. Other hosts and platforms
+  remain unverified.
+- Windows x64 GHDL 6.0.0 has real named-library core and development/isolated-installed VS Code host evidence for the fixed `8ed/a3e491…69589` candidate. Chinese source paths remain the upstream expected-failure boundary described above; other platforms and future packages are unverified.
 - UCF conversion is limited to the deterministic subset described above.
   Partial and manual items require review, and a selected static top with
   typed directions is required for port-level mappings.

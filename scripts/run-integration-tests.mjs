@@ -118,9 +118,14 @@ const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR
     "verible",
     "verible-v0.0-4298-g085eef05-win64",
   );
+const executableSuffix = process.platform === "win32" ? ".exe" : "";
+const veribleFormatter = join(
+  veribleDirectory,
+  `verible-verilog-format${executableSuffix}`,
+);
 assert.ok(
-  existsSync(join(veribleDirectory, "verible-verilog-format.exe")),
-  "Real Verible formatter not found. Set HDL_INTEGRATION_VERIBLE_DIR.",
+  existsSync(veribleFormatter),
+  `Real Verible formatter not found: ${veribleFormatter}. Set HDL_INTEGRATION_VERIBLE_DIR.`,
 );
 
 const codeExecutable = findVsCodeExecutable();
@@ -151,6 +156,9 @@ writeFileSync(
         name: "workspace",
       },
     ],
+    settings: {
+      "files.enableTrash": false,
+    },
   }, null, 2)}\n`,
 );
 if (!vsixPath) {

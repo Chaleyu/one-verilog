@@ -230,8 +230,8 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `xvlog` | Vivado xvlog | Verilog、SystemVerilog | 仅编译 | Windows x64 Vivado 2026.1 与 2021.2 证据 |
 | `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
-| `verilator` | Verilator | Verilog、SystemVerilog | Lint | 只有适配器和解析测试，运行时未验证 |
-| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | 只有适配器和解析测试，运行时未验证 |
+| `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | Fedora Linux 44 WSL，Slang 12.0.0+545f88b2e 真实核心及 Remote-WSL 98/98 Icarus/Slang 双后端宿主；其它宿主/平台未验 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
@@ -417,7 +417,9 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
-- Verilator、Slang 适配器没有运行时验收。Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
+- Verilator 5.052 已在 Fedora Linux WSL 完成三项真实核心检查；不宣称 VS Code 宿主或其它平台的运行时验收。
+- Slang 12.0.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
+- Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
 - 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。固定 `f0c5bbcc` VSIX 已有上文 Fedora Linux 44 Remote-WSL 的 normal 与清理失败场景证据。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
 

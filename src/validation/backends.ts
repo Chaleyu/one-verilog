@@ -85,8 +85,11 @@ export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
     purpose: "lint",
     commercial: false,
     runtimeVerification: {
-      status: "unverified",
-      evidence: "Command contract and parser tests only.",
+      status: "verified",
+      evidence:
+        "Fedora Linux 44 WSL, Verilator 5.052: 3/3 real core checks for "
+        + "version, ordered include/define planning, and source diagnostics. "
+        + "No VS Code host or other-platform runtime evidence.",
     },
   },
   {
@@ -97,8 +100,11 @@ export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
     purpose: "compile-only",
     commercial: false,
     runtimeVerification: {
-      status: "unverified",
-      evidence: "Command contract and parser tests only.",
+      status: "verified",
+      evidence:
+        "Fedora Linux 44 WSL, Slang 12.0.0+545f88b2e: real core checks and "
+        + "a Remote-WSL 98/98 Icarus/Slang backend-host run. Other hosts and "
+        + "platforms remain unverified.",
     },
   },
   {
