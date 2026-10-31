@@ -17,6 +17,11 @@ import {
   resolveConstraintNetTarget,
   type ConstraintNetTarget,
 } from "./portShape";
+import {
+  createPeriodClockTiming,
+  periodRelativeDelayNs,
+  type PeriodClockTiming,
+} from "./timing";
 
 /**
  * Deterministic subset of AMD UG911 "UCF to XDC Mapping" plus the primary
@@ -30,11 +35,9 @@ interface TnmAlias {
   readonly target?: ConstraintNetTarget;
 }
 
-interface ParsedPeriod {
+interface ParsedPeriod extends PeriodClockTiming {
   readonly name: string;
   readonly alias: string;
-  readonly periodNs: number;
-  readonly highNs: number;
 }
 
 interface ParsedTimingMeasurement {
@@ -242,11 +245,18 @@ function parsePeriodTimespec(
   ) {
     return undefined;
   }
+  if (high !== undefined && low !== undefined) {
+    return undefined;
+  }
+  const timing = createPeriodClockTiming(
+    period.nanoseconds,
+    highNs,
+    high === undefined ? "low" : "high",
+  );
   return {
     name,
     alias,
-    periodNs: period.nanoseconds,
-    highNs,
+    ...timing,
   };
 }
 
@@ -470,6 +480,7 @@ export function convertUcfToXdc(
     readonly clockName: string;
     readonly net: string;
     readonly statementIndex: number;
+    readonly timing: PeriodClockTiming;
   }>();
   const convertedPeriods = new Map<number, ParsedPeriod>();
   for (const candidate of periodCandidates) {
@@ -491,6 +502,7 @@ export function convertUcfToXdc(
       clockName: candidate.parsed.name,
       net: records[0].net,
       statementIndex: candidate.statement.index,
+      timing: candidate.parsed,
     });
   }
 
@@ -559,8 +571,15 @@ export function convertUcfToXdc(
           const clockPort = offset.direction === "input"
             ? "set_input_delay"
             : "set_output_delay";
+          const delayNs = periodRelativeDelayNs(
+            clock.timing,
+            offset.delayNs,
+          );
+          const clockFall = clock.timing.defaultReferenceEdge === "falling"
+            ? " -clock_fall"
+            : "";
           xdc.push(
-            `${clockPort} -clock [get_clocks ${tclQuote(clock.clockName)}] ${tclQuote(formatNumber(offset.delayNs))} [get_ports ${tclQuote(target.canonicalName)}]`,
+            `${clockPort} -clock [get_clocks ${tclQuote(clock.clockName)}] -max${clockFall} ${tclQuote(formatNumber(delayNs))} [get_ports ${tclQuote(target.canonicalName)}]`,
           );
           supported += 1;
           continue;
@@ -682,7 +701,7 @@ export function convertUcfToXdc(
       const parsed = convertedPeriods.get(statement.index);
       if (parsed) {
         xdc.push(
-          `create_clock -name ${tclQuote(parsed.name)} -period ${tclQuote(formatNumber(parsed.periodNs))} -waveform [list 0 ${tclQuote(formatNumber(parsed.highNs))}] [get_nets ${tclQuote(clocksByAlias.get(parsed.alias)!.net)}]`,
+          `create_clock -name ${tclQuote(parsed.name)} -period ${tclQuote(formatNumber(parsed.periodNs))} -waveform [list ${formatWaveformInstant(parsed.risingEdgeNs)} ${tclQuote(formatNumber(parsed.fallingEdgeNs))}] [get_ports ${tclQuote(clocksByAlias.get(parsed.alias)!.net)}]`,
         );
         supported += 1;
       } else {
@@ -766,4 +785,8 @@ export function convertUcfToXdc(
     },
     reportMarkdown: buildMarkdown(document, status, items),
   };
+}
+
+function formatWaveformInstant(value: number): string {
+  return value === 0 ? "0" : tclQuote(formatNumber(value));
 }

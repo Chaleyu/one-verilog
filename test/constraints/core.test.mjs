@@ -98,10 +98,10 @@ test("converts deterministic port properties, period clock, and simple IO timing
     'set_property PACKAGE_PIN "A1" [get_ports "clk"]',
     'set_property IOSTANDARD "LVCMOS33" [get_ports "clk"]',
     'set_property PULLUP "true" [get_ports "clk"]',
-    'create_clock -name "TS_clk" -period "13.33" -waveform [list 0 "6.665"] [get_nets "clk"]',
-    'set_input_delay -clock [get_clocks "TS_clk"] "5" [get_ports "data"]',
+    'create_clock -name "TS_clk" -period "13.33" -waveform [list 0 "6.665"] [get_ports "clk"]',
+    'set_input_delay -clock [get_clocks "TS_clk"] -max "8.33" [get_ports "data"]',
     'set_property IOSTANDARD "LVCMOS33" [get_ports "data"]',
-    'set_output_delay -clock [get_clocks "TS_clk"] "6" [get_ports "led"]',
+    'set_output_delay -clock [get_clocks "TS_clk"] -max "7.33" [get_ports "led"]',
     'set_property PACKAGE_PIN "B2" [get_ports "led"]',
     'set_property DRIVE "8" [get_ports "led"]',
     'set_property SLEW "FAST" [get_ports "led"]',
@@ -496,6 +496,80 @@ test("does not emit IO delay before its referenced clock in source order", () =>
   assert.equal(result.xdc.includes("set_input_delay"), false);
   assert.match(result.report.items[0].reason, /previously declared/);
   assert.match(result.xdc, /create_clock/);
+});
+
+test("uses official period-relative OFFSET values with max-only constraints", () => {
+  const result = convert([
+    "NET \"clk_in\" TNM_NET = \"input_group\";",
+    "TIMESPEC \"TS_input\" = PERIOD \"input_group\" 10 ns HIGH 50 %;",
+    "NET \"data_i\" OFFSET = IN 8 ns BEFORE \"input_group\";",
+    "NET \"clk_out\" TNM_NET = \"output_group\";",
+    "TIMESPEC \"TS_output\" = PERIOD \"output_group\" 20 ns HIGH 50 %;",
+    "NET \"data_o\" OFFSET = OUT 12 ns AFTER \"output_group\";",
+  ].join("\n"), [
+    port("clk_in", "input"),
+    port("data_i", "input"),
+    port("clk_out", "input"),
+    port("data_o", "output"),
+  ]);
+
+  assert.equal(result.report.status, "complete");
+  assert.match(
+    result.xdc,
+    /set_input_delay -clock \[get_clocks "TS_input"\] -max "2" \[get_ports "data_i"\]/u,
+  );
+  assert.match(
+    result.xdc,
+    /set_output_delay -clock \[get_clocks "TS_output"\] -max "8" \[get_ports "data_o"\]/u,
+  );
+  assert.doesNotMatch(result.xdc, /\s-min\s/u);
+  assert.doesNotMatch(result.xdc, /get_nets "clk_(?:in|out)"/u);
+});
+
+test("preserves legal negative period-relative delays and LOW clock fall edge", () => {
+  const result = convert([
+    "NET \"clk_low\" TNM_NET = \"low_group\";",
+    "TIMESPEC \"TS_low\" = PERIOD \"low_group\" 10 ns LOW 40 %;",
+    "NET \"data_i\" OFFSET = IN 12 ns BEFORE \"low_group\";",
+  ].join("\n"), [
+    port("clk_low", "input"),
+    port("data_i", "input"),
+  ]);
+
+  assert.equal(result.report.status, "complete");
+  assert.match(
+    result.xdc,
+    /create_clock -name "TS_low" -period "10" -waveform \[list "4" "10"\] \[get_ports "clk_low"\]/u,
+  );
+  assert.match(
+    result.xdc,
+    /set_input_delay -clock \[get_clocks "TS_low"\] -max -clock_fall "-2" \[get_ports "data_i"\]/u,
+  );
+  assert.doesNotMatch(result.xdc, /"2"/u);
+});
+
+test("keeps VALID and explicit timing edges manual until fully modeled", () => {
+  const source = [
+    "NET \"clk\" TNM_NET = \"clk_group\";",
+    "TIMESPEC \"TS_clk\" = PERIOD \"clk_group\" 10 ns HIGH 50 %;",
+    "NET \"valid_i\" OFFSET = IN 1 ns VALID 2 ns BEFORE \"clk_group\";",
+    "NET \"falling_i\" OFFSET = IN 8 ns BEFORE \"clk_group\" FALLING;",
+    "NET \"rising_i\" OFFSET = IN 8 ns BEFORE \"clk_group\" RISING;",
+    "NET \"ddr_i\" OFFSET = IN 8 ns BEFORE \"clk_group\" DDR;",
+  ].join("\n");
+  const result = convert(source, [
+    port("clk", "input"),
+    port("valid_i", "input"),
+    port("falling_i", "input"),
+    port("rising_i", "input"),
+    port("ddr_i", "input"),
+  ]);
+  assert.equal(result.report.status, "partial");
+  assert.equal(result.report.items[2].disposition, "manual");
+  assert.equal(result.report.items[3].disposition, "manual");
+  assert.equal(result.report.items[4].disposition, "manual");
+  assert.equal(result.report.items[5].disposition, "manual");
+  assert.doesNotMatch(result.xdc, /set_input_delay/u);
 });
 
 test("requires explicit matching port directions for clocks and IO timing", () => {

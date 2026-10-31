@@ -158,6 +158,15 @@ exports.run = async function run() {
     assert.match(xdcDocument.getText(), /create_clock/);
     assert.match(xdcDocument.getText(), /set_input_delay/);
     assert.match(xdcDocument.getText(), /set_output_delay/);
+    assert.match(
+      xdcDocument.getText(),
+      /set_input_delay -clock \[get_clocks "TS_clk"\] -max "11\.33" \[get_ports "data_i"\]/u,
+    );
+    assert.match(
+      xdcDocument.getText(),
+      /set_output_delay -clock \[get_clocks "TS_clk"\] -max "10\.33" \[get_ports "data_o"\]/u,
+    );
+    assert.doesNotMatch(xdcDocument.getText(), /\s-min\s/u);
     assert.equal(xdcDocument.getText().includes('"]; puts HACKED'), false);
     assert.match(xdcDocument.getText(), /\\"\\]\\; puts HACKED/);
     const report = reportDocument.getText();
@@ -318,6 +327,14 @@ exports.run = async function run() {
     }
     assert.match(vhdlXdc, /set_input_delay/);
     assert.match(vhdlXdc, /set_output_delay/);
+    assert.match(
+      vhdlXdc,
+      /set_input_delay -clock \[get_clocks "TS_vclk"\] -max "8" \[get_ports "data_i"\]/u,
+    );
+    assert.match(
+      vhdlXdc,
+      /set_output_delay -clock \[get_clocks "TS_vclk"\] -max "7" \[get_ports "data_o"\]/u,
+    );
     assert.match(vhdlXdc, /get_ports "buffered"/u);
 
     const vhdlVectorPreview = await previewUcf(

@@ -462,6 +462,22 @@ is missing or unavailable are treated as unknown: direction-neutral properties
 such as `LOC` can still convert, while primary `PERIOD` requires an input port,
 `OFFSET IN` requires an input port, and `OFFSET OUT` requires an output port.
 
+For a unique primary `PERIOD`, the clock source is the selected scalar input
+port and the generated `create_clock` uses `get_ports`. The supported simple
+timing forms are `OFFSET IN ... BEFORE` and `OFFSET OUT ... AFTER`; their
+period-relative XDC delay is `period - offset`. For example, `IN 8 ns BEFORE`
+under a 10 ns period becomes `set_input_delay -max 2`, while
+`OUT 12 ns AFTER` under a 20 ns period becomes `set_output_delay -max 8`.
+Negative results are preserved rather than converted to absolute values.
+
+The converter emits only `-max` for this subset. It does not add `-min` or
+invent a hold constraint; simple input timing without `VALID` therefore stays
+max-only. A `HIGH`-first waveform uses the default rising reference edge. A
+`LOW`-first waveform keeps its real waveform and uses the default falling
+reference edge with `-clock_fall`. `VALID`, explicit `FALLING` or `RISING`,
+DDR forms, and ambiguous clock or edge relationships remain manual in the
+report because this version does not fully model them.
+
 Duplicate property assignments, pin reuse, and conflicting `PULLUP` and
 `PULLDOWN` modes are reported with their earlier source location and raw
 statement. Conflicting later values are not emitted silently.

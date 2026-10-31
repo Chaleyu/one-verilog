@@ -254,6 +254,10 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 确定性转换包括精确顶层端口上的 `LOC`、`IOSTANDARD`、`DRIVE`、`SLEW`、`PULLUP`、`PULLDOWN`，以及唯一可解析的 primary `PERIOD` 和部分 `OFFSET` 形式。VHDL `input`、`output` 和 `inout` 方向会保留。`buffer`、`linkage`、`ref` 和方向缺失或无法取得的端口按 unknown 处理：`LOC` 等方向无关属性仍可转换，但 primary `PERIOD` 要求 input 端口，`OFFSET IN` 要求 input 端口，`OFFSET OUT` 要求 output 端口。
 
+对于唯一且完整的 primary `PERIOD`，时钟源使用所选顶层标量 input 端口，生成的 `create_clock` 使用 `get_ports`。当前支持的简单时序形式是 `OFFSET IN ... BEFORE` 和 `OFFSET OUT ... AFTER`，对应的周期相对 XDC 延迟为 `周期 - offset`。例如 10 ns 周期下的 `IN 8 ns BEFORE` 会生成 `set_input_delay -max 2`，20 ns 周期下的 `OUT 12 ns AFTER` 会生成 `set_output_delay -max 8`。负数结果会保留，不会自行取绝对值。
+
+该子集只生成 `-max`，不会追加 `-min` 或凭空生成 hold 约束；因此没有 `VALID` 的简单输入时序仍保持 max-only。以 `HIGH` 起始的波形使用默认 rising 参考边沿；以 `LOW` 起始的波形保留真实波形，使用默认 falling 参考边沿并添加 `-clock_fall`。`VALID`、显式 `FALLING` 或 `RISING`、DDR 形式，以及时钟或边沿关系不明确的情况都留在报告中作为 manual，因为当前版本没有完整建模这些语义。
+
 重复 property、复用 pin、以及同时有效的 `PULLUP` 和 `PULLDOWN` 会连同较早来源位置和原始语句写入报告。冲突的后续值不会被静默输出。
 
 每条 UCF 语句都会在报告中标为 converted、partial 或 manual。不支持或部分转换的语句保留来源范围和原因，不会被静默删除。转换过程不会执行 Vivado、运行任务、修改 UCF 源文件，也不会在显式执行保存命令前写入 XDC。
