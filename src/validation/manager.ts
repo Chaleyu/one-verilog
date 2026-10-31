@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { writeFile } from "node:fs/promises";
 
 import {
   ToolRunError,
@@ -25,6 +26,7 @@ import {
   type ValidationBackendConfiguration,
   type ValidationBackendId,
   type ValidationBatchResult,
+  type ValidationCommand,
   type ValidationCommandOutput,
   type ValidationConfiguration,
   type ValidationDiagnostic,
@@ -68,6 +70,29 @@ interface CommandExecution {
 interface ExpectedSnapshotHash {
   readonly path: string;
   readonly contentHash: string;
+}
+
+async function materializeResponseFile(
+  workDirectory: string,
+  responseFile: NonNullable<ValidationCommand["responseFile"]>,
+): Promise<void> {
+  const root = path.resolve(workDirectory);
+  const target = path.resolve(responseFile.path);
+  const relative = path.relative(root, target);
+  if (
+    relative === ""
+    || relative === ".."
+    || relative.startsWith(`..${path.sep}`)
+    || path.isAbsolute(relative)
+  ) {
+    throw new ValidationArgumentError(
+      `Validation response file escaped its work directory: ${target}`,
+    );
+  }
+  await writeFile(target, responseFile.content, {
+    encoding: "utf8",
+    flag: "wx",
+  });
 }
 
 function rootKey(root: string, platform: NodeJS.Platform): string {
@@ -472,6 +497,7 @@ export class ValidationManager {
         request.plan,
         config,
         workDirectory,
+        this.platform,
       );
       for (const validationCommand of commands) {
         if (lease.controller.signal.aborted) {
@@ -497,6 +523,12 @@ export class ValidationManager {
         }
 
         try {
+          if (validationCommand.responseFile) {
+            await materializeResponseFile(
+              workDirectory,
+              validationCommand.responseFile,
+            );
+          }
           const invocation = buildValidationInvocation(
             resolution,
             validationCommand.args,

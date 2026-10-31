@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const {
+  activateExtensionFromRoot,
+} = require("../host/assert-extension-root.cjs");
 
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -16,6 +19,67 @@ async function waitFor(probe, label, timeout = 25_000) {
     await delay(100);
   }
   throw new Error(`Timed out: ${label}; last=${JSON.stringify(value)}`);
+}
+
+async function settleWithQuickPickCommand(factory, command, label) {
+  let settled = false;
+  let result;
+  let error;
+  const pending = factory().then(
+    (value) => {
+      settled = true;
+      result = value;
+    },
+    (failure) => {
+      settled = true;
+      error = failure;
+    },
+  );
+  const deadline = Date.now() + 20_000;
+  while (!settled && Date.now() < deadline) {
+    await vscode.commands.executeCommand(command);
+    await delay(75);
+  }
+  if (!settled) {
+    throw new Error(`Timed out controlling QuickPick: ${label}`);
+  }
+  await pending;
+  if (error) throw error;
+  return result;
+}
+
+function trackCommand(command) {
+  const state = { settled: false, result: undefined, error: undefined };
+  state.promise = Promise.resolve(command()).then(
+    (value) => {
+      state.settled = true;
+      state.result = value;
+    },
+    (error) => {
+      state.settled = true;
+      state.error = error;
+    },
+  );
+  return state;
+}
+
+async function awaitTrackedCommand(state, label) {
+  const deadline = Date.now() + 20_000;
+  while (!state.settled && Date.now() < deadline) {
+    await delay(50);
+  }
+  if (!state.settled) throw new Error(`Timed out waiting for ${label}`);
+  await state.promise;
+  if (state.error) throw state.error;
+  return state.result;
+}
+
+async function primeQuickPick(label) {
+  for (let index = 0; index < 12; index += 1) {
+    await vscode.commands.executeCommand("workbench.action.focusQuickOpen");
+    await delay(50);
+  }
+  return label;
 }
 
 function samePath(left, right) {
@@ -101,12 +165,35 @@ exports.run = async function run() {
   const output = process.env.HDL_GENERATION_OUTPUT;
   const rootAPath = process.env.HDL_GENERATION_ROOT_A;
   const rootBPath = process.env.HDL_GENERATION_ROOT_B;
+  const ownedUserDataDir = process.env.HDL_GENERATION_USER_DATA_DIR;
+  const ownedExtensionsDir = process.env.HDL_GENERATION_EXTENSIONS_DIR;
   const checks = [];
+  const platformLimitations = [];
   let api;
+  let progressTimer;
+  let stage = "starting";
 
   try {
     assert.ok(extensionRoot, "HDL_GENERATION_ROOT is required");
     assert.ok(output, "HDL_GENERATION_OUTPUT is required");
+    assert.ok(ownedUserDataDir, "HDL_GENERATION_USER_DATA_DIR is required");
+    assert.ok(ownedExtensionsDir, "HDL_GENERATION_EXTENSIONS_DIR is required");
+    const writeProgress = () => {
+      fs.writeFileSync(output, JSON.stringify({
+        passed: false,
+        progress: true,
+        stage,
+        vscodeVersion: vscode.version,
+        checks,
+        projects: api?.projects?.reports?.(),
+        workspaceFolders: vscode.workspace.workspaceFolders?.map(
+          (folder) => folder.uri.toString(),
+        ),
+      }, null, 2));
+    };
+    writeProgress();
+    progressTimer = setInterval(writeProgress, 1_000);
+    progressTimer.unref();
     assert.ok(rootAPath && rootBPath, "Generation roots are required");
     await waitFor(
       () => vscode.workspace.workspaceFolders?.length === 2,
@@ -118,15 +205,24 @@ exports.run = async function run() {
     );
     const extensionId = `${manifest.publisher}.${manifest.name}`;
     const extension = vscode.extensions.getExtension(extensionId);
-    assert.ok(extension, `Development extension not found: ${extensionId}`);
+    assert.ok(extension, `Extension not found: ${extensionId}`);
     assert.equal(extension.id, "local.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
     assert.equal(extension.packageJSON.displayName, "one-verilog");
-    const activated = await extension.activate();
+    const expectedExtensionRoot =
+      process.env.HDL_GENERATION_EXPECTED_EXTENSION_ROOT;
+    const activated = expectedExtensionRoot
+      ? (await activateExtensionFromRoot({
+        extensionId,
+        extensionRoot: expectedExtensionRoot,
+      })).api
+      : await extension.activate();
     api = activated ?? extension.exports;
     assert.ok(api?.generation, "Generation API is not exported");
+    stage = "activation/API";
     checks.push("activation/API");
 
+    stage = "manifest commands";
     const commands = await vscode.commands.getCommands(true);
     for (const command of [
       "hdlToolkit.generateInstantiation",
@@ -138,8 +234,17 @@ exports.run = async function run() {
     ]) {
       assert.ok(commands.includes(command), `Command not registered: ${command}`);
     }
+    for (const command of [
+      "workbench.action.closeQuickOpen",
+      "workbench.action.acceptSelectedQuickOpenItem",
+      "workbench.action.focusQuickOpen",
+      "workbench.action.quickOpenSelectNext",
+    ]) {
+      assert.ok(commands.includes(command), `Native QuickPick command missing: ${command}`);
+    }
     checks.push("manifest commands");
 
+    stage = "per-root declarations";
     const rootA = requireFolder("root-a");
     const rootB = requireFolder("root-b");
     await waitFor(() => {
@@ -165,25 +270,58 @@ exports.run = async function run() {
     );
     checks.push("per-root declarations");
 
+    stage = "multi-root: close editors";
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-    const originalWorkspaceFolderPick = vscode.window.showWorkspaceFolderPick;
     const documentsBeforeCancel = vscode.workspace.textDocuments.length;
-    try {
-      vscode.window.showWorkspaceFolderPick = async () => undefined;
-      assert.equal(
-        await api.generation.previewInstantiation(),
-        undefined,
-        "Multi-root generation must not select the first root",
-      );
-    } finally {
-      vscode.window.showWorkspaceFolderPick = originalWorkspaceFolderPick;
-    }
+    stage = "multi-root: cancel real QuickPick";
+    assert.equal(
+      await settleWithQuickPickCommand(
+        () => api.generation.previewInstantiation(),
+        "workbench.action.closeQuickOpen",
+        "multi-root cancellation",
+      ),
+      undefined,
+      "Multi-root generation must not select the first root",
+    );
+    stage = "multi-root: assert document count";
     assert.equal(
       vscode.workspace.textDocuments.length,
       documentsBeforeCancel,
       "Cancelling root selection must not open or edit a document",
     );
+    stage = "multi-root cancellation";
     checks.push("multi-root cancellation");
+
+    stage = "multi-root: select real QuickPick";
+    const documentsBeforeSelection = vscode.workspace.textDocuments.length;
+    const selectedPreview = await settleWithQuickPickCommand(
+      () => api.generation.previewInstantiation(),
+      "workbench.action.acceptSelectedQuickOpenItem",
+      "multi-root selection",
+    );
+    assert.ok(selectedPreview, "QuickPick selection did not produce a preview");
+    assert.ok(selectedPreview.rootUri);
+    assert.ok(
+      selectedPreview.rootUri.toString() === rootA.uri.toString()
+      || selectedPreview.rootUri.toString() === rootB.uri.toString(),
+      `Unexpected QuickPick root: ${selectedPreview.rootUri.toString()}`,
+    );
+    assert.ok(selectedPreview.declaration);
+    assert.ok(api.generation.declarations(selectedPreview.rootUri)
+      .some((declaration) => declaration.id === selectedPreview.declaration.id));
+    assert.equal(selectedPreview.document.isUntitled, true);
+    assert.equal(selectedPreview.writesSettings, false);
+    assert.equal(selectedPreview.startsTask, false);
+    assert.ok(selectedPreview.content.includes(selectedPreview.declaration.name));
+    assert.ok(vscode.workspace.textDocuments.length > documentsBeforeSelection);
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    await waitFor(
+      () => !vscode.workspace.textDocuments.some((document) =>
+        document.uri.toString() === selectedPreview.document.uri.toString()),
+      "selected preview cleanup",
+    );
+    stage = "multi-root QuickPick cancellation/selection";
+    checks.push("multi-root QuickPick cancellation/selection");
 
     const rootASourcePath = path.join(rootAPath, "alpha.sv");
     const rootBSourcePath = path.join(rootBPath, "beta.sv");
@@ -711,25 +849,48 @@ exports.run = async function run() {
       includeCompanionSignals = true,
     ) => {
       await vscode.window.showTextDocument(rootBSourceDocument);
-      const originalQuickPick = vscode.window.showQuickPick;
-      try {
-        vscode.window.showQuickPick = async (items) => {
-          const declaration = items.find(
-            (item) => item?.declaration?.id === rootBDeclaration.id,
-          );
-          if (declaration) return declaration;
-          const companionChoice = items.find((item) =>
-            item?.includeCompanionSignals === includeCompanionSignals);
-          assert.ok(
-            companionChoice,
-            `Companion signal choice missing for ${command}`,
-          );
-          return companionChoice;
-        };
-        return await vscode.commands.executeCommand(command);
-      } finally {
-        vscode.window.showQuickPick = originalQuickPick;
+      const commandDeclarations = api.generation.declarations(rootB.uri);
+      const declarationIndex = commandDeclarations.findIndex((declaration) =>
+        declaration.id === rootBDeclaration.id);
+      assert.ok(declarationIndex >= 0, "Command declaration was not indexed");
+      stage = `${command}: start real QuickPick`;
+      const tracked = trackCommand(() => vscode.commands.executeCommand(command));
+      await primeQuickPick(`${command}: declaration QuickPick`);
+      assert.equal(
+        tracked.settled,
+        false,
+        `${command} returned before the declaration QuickPick`,
+      );
+      stage = `${command}: select declaration ${rootBDeclaration.name}`;
+      for (let index = 0; index < declarationIndex; index += 1) {
+        await vscode.commands.executeCommand(
+          "workbench.action.quickOpenSelectNext",
+        );
       }
+      await vscode.commands.executeCommand(
+        "workbench.action.acceptSelectedQuickOpenItem",
+      );
+      if (
+        command === "hdlToolkit.generateInstantiation"
+        || command === "hdlToolkit.copyInstantiation"
+      ) {
+        stage = `${command}: companion-signal QuickPick`;
+        await delay(150);
+        await primeQuickPick(`${command}: companion choices`);
+        if (!includeCompanionSignals) {
+          stage = `${command}: select instantiation-only`;
+          await vscode.commands.executeCommand(
+            "workbench.action.quickOpenSelectNext",
+          );
+        } else {
+          stage = `${command}: select companion signals`;
+        }
+        await vscode.commands.executeCommand(
+          "workbench.action.acceptSelectedQuickOpenItem",
+        );
+      }
+      stage = `${command}: await command result`;
+      return await awaitTrackedCommand(tracked, command);
     };
     const commandInstantiation = await executeGenerationCommand(
       "hdlToolkit.generateInstantiation",
@@ -914,15 +1075,176 @@ exports.run = async function run() {
     assert.equal(fs.readFileSync(existingPath, "utf8"), existingContent);
     checks.push("existing file unchanged");
 
-    const originalSaveDialog = vscode.window.showSaveDialog;
+    const cancelScript = String.raw`
+Add-Type @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class OneVerilogDialog {
+  public sealed class WindowMatch {
+    public IntPtr Handle;
+    public uint ProcessId;
+    public string Title;
+    public string ClassName;
+  }
+  private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder text, int count);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+  [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
+  [DllImport("shell32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+  private static extern IntPtr CommandLineToArgvW(string commandLine, out int argumentCount);
+  [DllImport("kernel32.dll")]
+  private static extern IntPtr LocalFree(IntPtr memory);
+  public static string[] ArgumentValues(string commandLine, string option) {
+    if (String.IsNullOrWhiteSpace(commandLine)) return Array.Empty<string>();
+    var values = new List<string>();
+    int count;
+    IntPtr argv = CommandLineToArgvW(commandLine, out count);
+    if (argv == IntPtr.Zero) return Array.Empty<string>();
     try {
-      vscode.window.showSaveDialog = async () => undefined;
-      assert.equal(await api.generation.savePreview(previewAfterExplicitSave), false);
+      string prefix = option + "=";
+      for (int index = 0; index < count; index++) {
+        IntPtr argument = Marshal.ReadIntPtr(argv, index * IntPtr.Size);
+        string value = Marshal.PtrToStringUni(argument);
+        if (value != null && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+          values.Add(value.Substring(prefix.Length));
+        }
+      }
+      return values.ToArray();
     } finally {
-      vscode.window.showSaveDialog = originalSaveDialog;
+      LocalFree(argv);
     }
-    checks.push("save cancellation");
+  }
+  public static WindowMatch[] FindOwned(string title, uint[] processIds) {
+    var allowed = new HashSet<uint>(processIds);
+    var matches = new List<WindowMatch>();
+    EnumWindows((hWnd, _) => {
+      if (!IsWindowVisible(hWnd)) return true;
+      var titleBuffer = new StringBuilder(512);
+      var classBuffer = new StringBuilder(256);
+      GetWindowText(hWnd, titleBuffer, titleBuffer.Capacity);
+      GetClassName(hWnd, classBuffer, classBuffer.Capacity);
+      uint processId;
+      GetWindowThreadProcessId(hWnd, out processId);
+      if (allowed.Contains(processId)
+          && classBuffer.ToString() == "#32770"
+          && titleBuffer.ToString().Contains(title)) {
+        matches.Add(new WindowMatch {
+          Handle = hWnd,
+          ProcessId = processId,
+          Title = titleBuffer.ToString(),
+          ClassName = classBuffer.ToString()
+        });
+      }
+      return true;
+    }, IntPtr.Zero);
+    return matches.ToArray();
+  }
+  public static bool Close(IntPtr hWnd) {
+    return PostMessage(hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
+  }
+}
+"@
+$ErrorActionPreference = 'Stop'
+$userData = $env:HDL_GENERATION_USER_DATA_DIR.Replace('\', '/').TrimEnd('/')
+$extensions = $env:HDL_GENERATION_EXTENSIONS_DIR.Replace('\', '/').TrimEnd('/')
+function Get-OwnedCodeProcesses {
+  @(Get-CimInstance Win32_Process -Filter "Name = 'Code.exe'" | Where-Object {
+    if ([string]::IsNullOrWhiteSpace($_.CommandLine)) { return $false }
+    $userDataValues = @([OneVerilogDialog]::ArgumentValues($_.CommandLine, '--user-data-dir'))
+    $extensionsValues = @([OneVerilogDialog]::ArgumentValues($_.CommandLine, '--extensions-dir'))
+    $userDataValues.Count -eq 1 -and
+    $extensionsValues.Count -eq 1 -and
+    -not [string]::IsNullOrWhiteSpace($userDataValues[0]) -and
+    -not [string]::IsNullOrWhiteSpace($extensionsValues[0]) -and
+    [string]::Equals(
+      $userDataValues[0].Replace('\', '/').TrimEnd('/'),
+      $userData,
+      [StringComparison]::OrdinalIgnoreCase
+    ) -and
+    [string]::Equals(
+      $extensionsValues[0].Replace('\', '/').TrimEnd('/'),
+      $extensions,
+      [StringComparison]::OrdinalIgnoreCase
+    )
+  })
+}
+for ($i = 0; $i -lt 40; $i++) {
+  $ownedProcesses = @(Get-OwnedCodeProcesses)
+  if ($ownedProcesses.Count -eq 0) {
+    Start-Sleep -Milliseconds 100
+    continue
+  }
+  $processIds = [UInt32[]]@($ownedProcesses | ForEach-Object { [uint32]$_.ProcessId })
+  $matches = @([OneVerilogDialog]::FindOwned('Save generated file', $processIds))
+  if ($matches.Count -gt 1) {
+    Write-Output ('Multiple owned save dialogs found: ' + (($matches | ForEach-Object { "$($_.Handle):$($_.ProcessId):$($_.Title)" }) -join '; '))
+    exit 4
+  }
+  if ($matches.Count -eq 1) {
+    $match = $matches[0]
+    $expectedCreation = ($ownedProcesses | Where-Object {
+      [uint32]$_.ProcessId -eq $match.ProcessId
+    } | Select-Object -First 1).CreationDate
+    $owned = @(Get-OwnedCodeProcesses | Where-Object { [uint32]$_.ProcessId -eq $match.ProcessId })
+    if ($owned.Count -ne 1 -or $owned[0].CreationDate -ne $expectedCreation) {
+      Write-Output "Save dialog process ownership changed before close."
+      exit 5
+    }
+    $rechecked = @([OneVerilogDialog]::FindOwned('Save generated file', [UInt32[]]@($match.ProcessId)))
+    if ($rechecked.Count -ne 1 -or $rechecked[0].Handle -ne $match.Handle) {
+      Write-Output "Owned save dialog identity changed before close."
+      exit 6
+    }
+    if ([OneVerilogDialog]::Close($match.Handle)) { exit 0 }
+    Write-Output 'Found save dialog but WM_CLOSE failed.'
+    exit 3
+  }
+  Start-Sleep -Milliseconds 100
+}
+Write-Output 'Owned save dialog was not found before timeout.'
+exit 2
+`;
+    if (process.platform === "win32") {
+      stage = "save cancellation: open owned native dialog";
+      const cancelledSave = trackCommand(() =>
+        api.generation.savePreview(previewAfterExplicitSave));
+      const cancelResult = spawnSync("powershell.exe", [
+        "-NoProfile",
+        "-STA",
+        "-Command",
+        cancelScript,
+      ], {
+        encoding: "utf8",
+        timeout: 10_000,
+        windowsHide: true,
+      });
+      assert.equal(
+        cancelResult.status,
+        0,
+        `Unable to cancel native save dialog:\n${cancelResult.stdout}\n${cancelResult.stderr}`,
+      );
+      stage = "save cancellation: await dialog result";
+      assert.equal(
+        await awaitTrackedCommand(cancelledSave, "native save dialog cancellation"),
+        false,
+      );
+      assert.equal(
+        fs.readFileSync(newGeneratedPath, "utf8"),
+        reviewedPreviewContent,
+      );
+      checks.push("save cancellation");
+    } else {
+      platformLimitations.push(
+        "Native Save Dialog cancellation was not executed on this platform.",
+      );
+    }
 
+    stage = "migration preview";
     const oldArguments = ["--old-verible-option"];
     const oldVhdlPath = path.join(rootBPath, "tools", "vhdl_ls.exe");
     const sourceBefore = JSON.stringify([
@@ -989,6 +1311,7 @@ exports.run = async function run() {
       vscodeVersion: vscode.version,
       extensionPath: extension.extensionPath,
       checks,
+      platformLimitations,
     }, null, 2));
   } catch (error) {
     fs.writeFileSync(output, JSON.stringify({
@@ -997,6 +1320,7 @@ exports.run = async function run() {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
       checks,
+      platformLimitations,
       workspaceFolders: vscode.workspace.workspaceFolders?.map(
         (folder) => folder.uri.toString(),
       ),
@@ -1006,5 +1330,7 @@ exports.run = async function run() {
       ),
     }, null, 2));
     throw error;
+  } finally {
+    if (progressTimer !== undefined) clearInterval(progressTimer);
   }
 };

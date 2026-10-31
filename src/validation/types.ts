@@ -174,6 +174,11 @@ export interface ValidationInvocation {
 export interface ValidationCommand {
   readonly args: readonly string[];
   readonly requiredDirectories?: readonly string[];
+  /** Response file materialized by the manager inside the owned work directory. */
+  readonly responseFile?: {
+    readonly path: string;
+    readonly content: string;
+  };
 }
 
 export interface ValidationProcessRunner {

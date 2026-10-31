@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { access, readFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,6 +31,12 @@ const xvhdlBat = process.env.VIVADO_XVHDL
   || path.join(vivadoBin, "xvhdl.bat");
 const xvlog2021Bat =
   "D:\\Xilinx\\Vivado\\2021.2\\bin\\xvlog.bat";
+const xvlogNative = path.join(
+  path.dirname(xvlogBat),
+  "unwrapped",
+  "win64.o",
+  "xvlog.exe",
+);
 
 async function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -256,6 +272,210 @@ test("real Vivado xvlog consumes the unified include and define plan", async (t)
     ],
   );
   assert.equal(result.invocations[0].forwardedArgs.at(-1), target);
+});
+
+test("real Vivado xvlog compiles 500 ordered sources through an owned response file", async (t) => {
+  if (!await exists(xvlogBat)) {
+    t.skip(`Vivado xvlog.bat is unavailable at ${xvlogBat}`);
+    return;
+  }
+  const root = await mkdtemp(path.join(tmpdir(), "validation-xvlog-500-"));
+  const rtl = path.join(root, "ordered sources");
+  const includeDirectory = path.join(root, "include files");
+  await mkdir(rtl, { recursive: true });
+  await mkdir(includeDirectory, { recursive: true });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(
+    path.join(includeDirectory, "defs.svh"),
+    "`define XVLOG_RESPONSE_VALUE 7\n",
+    "utf8",
+  );
+  const files = [];
+  for (let index = 0; index < 500; index += 1) {
+    const file = path.join(rtl, `piece_${String(index).padStart(4, "0")}.sv`);
+    await writeFile(file, index === 0
+      ? "`include \"defs.svh\"\nmodule piece_0000; localparam int VALUE = `XVLOG_RESPONSE_VALUE + `FEATURE; endmodule\n"
+      : `module piece_${String(index).padStart(4, "0")}; endmodule\n`,
+    "utf8");
+    files.push(file);
+  }
+  const target = files[0];
+  const manager = new ValidationManager({
+    backends: {
+      xvlog: {
+        enabled: true,
+        executable: xvlogBat,
+        timeoutMs: 60_000,
+      },
+    },
+    maxConcurrency: 1,
+  });
+  t.after(() => manager.dispose());
+  const batch = await manager.validate({
+    plan: createValidationPlan({
+      root,
+      orderedFiles: files.map((file) => ({
+        path: file,
+        language: "systemverilog",
+      })),
+      targetPath: target,
+      includeDirectories: [includeDirectory],
+      defines: ["FEATURE=2"],
+    }),
+    requestVersion: 1,
+    savedSnapshot: {
+      documentVersion: 1,
+      contentHash: await sha256(await readFile(target)),
+      dirty: false,
+    },
+  }, ["xvlog"]);
+  const result = batch.results[0];
+  assert.equal(result.status, "completed", JSON.stringify(result));
+  assert.equal(result.invocations.length, 1);
+  assert.deepEqual(result.invocations[0].forwardedArgs.slice(0, 8), [
+    "--nolog",
+    "-sv",
+    "-i",
+    includeDirectory,
+    "-d",
+    "FEATURE=2",
+    "-f",
+    "xvlog-files.f",
+  ]);
+  assert.ok(
+    result.invocations[0].args.join(" ").length < 8_191,
+    "xvlog launcher command must stay below the Windows cmd limit",
+  );
+  assert.ok(result.stdout.indexOf("piece_0000") < result.stdout.indexOf("piece_0499"));
+  assert.equal(result.workDirectoryRemoved, true);
+  assert.equal(await exists(result.workDirectory), false);
+});
+
+test("real Vivado xvlog response-file diagnostics retain original source locations", async (t) => {
+  if (!await exists(xvlogBat)) {
+    t.skip(`Vivado xvlog.bat is unavailable at ${xvlogBat}`);
+    return;
+  }
+  const root = await mkdtemp(path.join(tmpdir(), "validation-xvlog-response-diagnostic-"));
+  const rtl = path.join(root, "rtl");
+  await mkdir(rtl, { recursive: true });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = [];
+  for (let index = 0; index < 300; index += 1) {
+    const file = path.join(rtl, `piece_${String(index).padStart(4, "0")}.sv`);
+    await writeFile(file, index === 299
+      ? "module broken;\n  assign value = ;\nendmodule\n"
+      : `module piece_${String(index).padStart(4, "0")}; endmodule\n`,
+    "utf8");
+    files.push(file);
+  }
+  const target = files.at(-1);
+  const manager = new ValidationManager({
+    backends: {
+      xvlog: {
+        enabled: true,
+        executable: xvlogBat,
+        timeoutMs: 60_000,
+      },
+    },
+    maxConcurrency: 1,
+  });
+  t.after(() => manager.dispose());
+  const batch = await manager.validate({
+    plan: createValidationPlan({
+      root,
+      orderedFiles: files.map((file) => ({
+        path: file,
+        language: "systemverilog",
+      })),
+      targetPath: target,
+    }),
+    requestVersion: 1,
+    savedSnapshot: {
+      documentVersion: 1,
+      contentHash: await sha256(await readFile(target)),
+      dirty: false,
+    },
+  }, ["xvlog"]);
+  const result = batch.results[0];
+  assert.equal(result.status, "failed");
+  assert.equal(result.invocations[0].forwardedArgs.includes("-f"), true);
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.source === "xvlog"
+    && path.resolve(diagnostic.path) === path.resolve(target)
+    && diagnostic.line === 2
+    && diagnostic.severity === "error"));
+  assert.equal(result.workDirectoryRemoved, true);
+});
+
+test("native xvlog proves split invocations change compilation-unit macro semantics", async (t) => {
+  if (!await exists(xvlogNative)) {
+    t.skip(`Native xvlog is unavailable at ${xvlogNative}`);
+    return;
+  }
+  const vivadoRoot = path.resolve(path.dirname(xvlogBat), "..");
+  const mingwBins = readdirSync(path.join(vivadoRoot, "tps", "mingw"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) =>
+      path.join(vivadoRoot, "tps", "mingw", entry.name, "win64.o", "nt", "bin"))
+    .filter(existsSync);
+  const environment = {
+    ...process.env,
+    Path: [
+      path.join(vivadoRoot, "lib", "win64.o"),
+      path.join(vivadoRoot, "bin"),
+      path.join(vivadoRoot, "tps", "win64"),
+      ...mingwBins,
+      process.env.Path,
+    ].filter(Boolean).join(";"),
+    XILINX: vivadoRoot,
+    XILINX_VIVADO: vivadoRoot,
+    RDI_APPROOT: vivadoRoot,
+    RDI_BINROOT: path.join(vivadoRoot, "bin"),
+    RDI_DATADIR: path.join(vivadoRoot, "data"),
+  };
+  const root = await mkdtemp(path.join(tmpdir(), "validation-xvlog-semantics-"));
+  const rtl = path.join(root, "rtl");
+  await mkdir(rtl, { recursive: true });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = [];
+  for (let index = 0; index < 500; index += 1) {
+    const relative = `rtl/piece_${String(index).padStart(4, "0")}.sv`;
+    const source = index === 0
+      ? "`define SHARED_VALUE 7\npackage macro_pkg; localparam int P = `SHARED_VALUE; endpackage\n"
+      : index === 499
+        ? "module macro_consumer; import macro_pkg::*; localparam int V = `SHARED_VALUE + `FEATURE; localparam int PACKAGE_VALUE = macro_pkg::P; endmodule\n"
+        : `module piece_${String(index).padStart(4, "0")}; endmodule\n`;
+    await writeFile(path.join(root, relative), source, "utf8");
+    files.push(relative);
+  }
+  const run = (chunk) => spawnSync(xvlogNative, [
+    "--nolog",
+    "-sv",
+    "-d",
+    "FEATURE=2",
+    ...chunk,
+  ], {
+    cwd: root,
+    encoding: "utf8",
+    env: environment,
+    timeout: 60_000,
+    windowsHide: true,
+  });
+
+  const single = run(files);
+  assert.equal(single.status, 0, single.stdout);
+  assert.match(single.stdout, /macro_consumer/);
+  await rm(path.join(root, "xsim.dir"), { recursive: true, force: true });
+  await rm(path.join(root, "xvlog.pb"), { force: true });
+  const first = run(files.slice(0, 250));
+  const second = run(files.slice(250));
+  assert.equal(first.status, 0, first.stdout);
+  assert.notEqual(second.status, 0);
+  assert.match(second.stdout, /use of undefined macro 'SHARED_VALUE'/u);
+  assert.doesNotMatch(second.stdout, /macro_pkg.*(?:not found|unknown)/iu);
 });
 
 test("real Vivado 2026.1 xvhdl compiles a VHDL source in an isolated cwd", async (t) => {

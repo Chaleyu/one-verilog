@@ -41,11 +41,25 @@ function nativeVersion(executable, cwd) {
 
 exports.run = async function run() {
   const extensionRoot = requiredEnvironment("HDL_TOOLS_EXTENSION_ROOT");
+  const repoRoot = requiredEnvironment("HDL_TOOLS_REPO_ROOT");
+  const expectedExtensionRoot =
+    process.env.HDL_TOOLS_EXPECTED_EXTENSION_ROOT;
+  const testMode = expectedExtensionRoot
+    ? "installed-vsix"
+    : "repository-development";
   const storageRoot = requiredEnvironment("HDL_TOOLS_STORAGE");
   const currentArchive = requiredEnvironment("HDL_TOOLS_CURRENT_ARCHIVE");
   const previousArchive = requiredEnvironment("HDL_TOOLS_PREVIOUS_ARCHIVE");
   const veribleArchive = requiredEnvironment("HDL_TOOLS_VERIBLE_ARCHIVE");
   const outputPath = requiredEnvironment("HDL_TOOLS_OUTPUT");
+  const {
+    activateExtensionFromRoot,
+  } = require(path.join(
+    repoRoot,
+    "test",
+    "host",
+    "assert-extension-root.cjs",
+  ));
   const { ToolInstallationController, TOOL_INSTALLATION_COMMAND_IDS } = require(
     path.join(extensionRoot, "dist/features/ToolInstallationController.js"),
   );
@@ -256,8 +270,15 @@ exports.run = async function run() {
     const extension = vscode.extensions.getExtension(
       `${manifest.publisher}.${manifest.name}`,
     );
-    assert.ok(extension, "Development extension was not loaded");
-    const api = await extension.activate();
+    assert.ok(extension, "Extension was not loaded");
+    const activated = expectedExtensionRoot
+      ? await activateExtensionFromRoot({
+        extensionId: `${manifest.publisher}.${manifest.name}`,
+        extensionRoot: expectedExtensionRoot,
+      })
+      : { extension, api: await extension.activate() };
+    const api = activated.api;
+    assert.equal(extension.packageJSON.version, manifest.version);
     assert.ok(api?.tools, "Tool installation API is missing");
     const globalInstall = await api.tools.installTools({
       selections: [
@@ -364,18 +385,51 @@ exports.run = async function run() {
     assert.ok(
       controller.cacheRoot.toLowerCase().startsWith(storageRoot.toLowerCase()),
     );
+    const globalApiStart = checks.indexOf(
+      "global extension API installs and resolves verified caches",
+    );
+    assert.notEqual(globalApiStart, -1);
     fs.writeFileSync(outputPath, JSON.stringify({
       passed: true,
+      testMode,
       vscodeVersion: vscode.version,
+      extensionPath: extension.extensionPath,
+      extensionVersion: extension.packageJSON.version,
       checks,
       cacheRoot: controller.cacheRoot,
       activeVersion: status.active.version,
       resolvedExecutable: resolved.executable,
-      globalCacheChecks: checks.slice(-5),
+      fixtureSources: {
+        repoRoot,
+        currentArchive,
+        previousArchive,
+        veribleArchive,
+      },
+      coverage: {
+        mode: testMode,
+        executedChecks: checks,
+        installedRootClassChecks:
+          testMode === "installed-vsix"
+            ? checks.slice(0, globalApiStart)
+            : [],
+        repositoryClassChecks:
+          testMode === "repository-development"
+            ? checks.slice(0, globalApiStart)
+            : [],
+        actualExtensionApiChecks: checks.slice(globalApiStart),
+        interactiveUiStubs: [],
+        skippedChecks: [],
+        classProbeRoot: extensionRoot,
+        note:
+          "All tools-host checks execute in development and installed modes without cross-extension UI stubs.",
+      },
     }, null, 2));
   } catch (error) {
     fs.writeFileSync(outputPath, JSON.stringify({
       passed: false,
+      testMode,
+      extensionRoot,
+      repoRoot,
       error: error.stack ?? String(error),
       checks,
     }, null, 2));

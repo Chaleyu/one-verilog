@@ -12,6 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createInstalledVsixHost,
+  findVsCodeExecutable,
+  parseVsixOption,
+} from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hostMode = process.argv.includes("--host");
@@ -50,7 +55,14 @@ function runGenerationCoreTests() {
 }
 
 function runGenerationHostTests() {
-  const codeExecutable = findVsCode();
+  const codeExecutable = findVsCodeExecutable();
+  const vsixPath = parseVsixOption(
+    process.argv.slice(2),
+    "HDL_GENERATION_VSIX",
+  );
+  const packageManifest = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
   const veribleDirectory = process.env.HDL_GENERATION_VERIBLE_DIR
     ?? join(
       root,
@@ -74,12 +86,16 @@ function runGenerationHostTests() {
   const extensions = join(temporary, "extensions");
   const output = join(temporary, "result.json");
   const workspaceFile = join(temporary, "generation.code-workspace");
+  let extensionRoot = root;
+  let vsixHost;
   mkdirSync(rootA, { recursive: true });
   mkdirSync(rootB, { recursive: true });
   mkdirSync(join(rootB, "include"), { recursive: true });
   mkdirSync(join(rootB, "rtl"), { recursive: true });
-  mkdirSync(userData, { recursive: true });
-  mkdirSync(extensions, { recursive: true });
+  if (!vsixPath) {
+    mkdirSync(userData, { recursive: true });
+    mkdirSync(extensions, { recursive: true });
+  }
 
   writeFileSync(
     join(rootA, "alpha.sv"),
@@ -212,33 +228,61 @@ function runGenerationHostTests() {
   );
 
   try {
-    const result = spawnSync(codeExecutable, [
-      `--extensionDevelopmentPath=${root}`,
-      `--extensionTestsPath=${join(
-        root,
-        "test",
-        "generation-host",
-        "index.cjs",
-      )}`,
-      `--user-data-dir=${userData}`,
-      `--extensions-dir=${extensions}`,
-      "--disable-extensions",
-      "--disable-gpu",
-      "--disable-workspace-trust",
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--new-window",
-      "--wait",
-      workspaceFile,
-    ], {
+    if (vsixPath) {
+      vsixHost = createInstalledVsixHost({
+        vsixPath,
+        manifest: packageManifest,
+        codeExecutable,
+        temporaryPrefix: "one-verilog-generation-vsix-",
+      });
+      extensionRoot = vsixHost.extensionRoot;
+    }
+    const launchArguments = vsixHost
+      ? vsixHost.launchArguments({
+        extensionTestsPath: join(
+          root,
+          "test",
+          "generation-host",
+          "index.cjs",
+        ),
+        workspace: workspaceFile,
+        extraArguments: ["--disable-workspace-trust"],
+      })
+      : [
+        `--extensionDevelopmentPath=${root}`,
+        `--extensionTestsPath=${join(
+          root,
+          "test",
+          "generation-host",
+          "index.cjs",
+        )}`,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensions}`,
+        "--disable-extensions",
+        "--disable-gpu",
+        "--disable-workspace-trust",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--new-window",
+        "--wait",
+        workspaceFile,
+      ];
+    const ownedUserDataDir = vsixHost?.userDataDir ?? userData;
+    const ownedExtensionsDir = vsixHost?.extensionsDir ?? extensions;
+    const result = spawnSync(codeExecutable, launchArguments, {
       cwd: temporary,
       encoding: "utf8",
       env: {
         ...process.env,
-        HDL_GENERATION_ROOT: root,
+        HDL_GENERATION_ROOT: extensionRoot,
+        ...(vsixHost
+          ? { HDL_GENERATION_EXPECTED_EXTENSION_ROOT: extensionRoot }
+          : {}),
         HDL_GENERATION_WORKSPACE: temporary,
         HDL_GENERATION_ROOT_A: rootA,
         HDL_GENERATION_ROOT_B: rootB,
+        HDL_GENERATION_USER_DATA_DIR: ownedUserDataDir,
+        HDL_GENERATION_EXTENSIONS_DIR: ownedExtensionsDir,
         HDL_GENERATION_VERIBLE_DIR: veribleDirectory,
         HDL_GENERATION_OUTPUT: output,
         ...(ghdlExecutable
@@ -247,7 +291,14 @@ function runGenerationHostTests() {
       },
       timeout: 180_000,
     });
-    if (result.error) throw result.error;
+    if (result.error) {
+      const partialReport = existsSync(output)
+        ? `\nPartial host report:\n${readFileSync(output, "utf8")}`
+        : "\nPartial host report: unavailable";
+      throw new Error(
+        `${result.error.message}${partialReport}`,
+      );
+    }
     const report = existsSync(output)
       ? JSON.parse(readFileSync(output, "utf8"))
       : { passed: false, error: "Generation host did not write a result." };
@@ -257,31 +308,30 @@ function runGenerationHostTests() {
       `${JSON.stringify(report, null, 2)}\n${result.stdout ?? ""}\n${result.stderr ?? ""}`,
     );
     assert.equal(report.passed, true, report.error ?? "Generation host failed.");
+    const extensionSource = vsixHost
+      ? {
+        kind: "installed-vsix",
+        extensionRoot,
+        version: vsixHost.version,
+        sourceVsixPath: vsixHost.sourceVsixPath,
+        pinnedVsixPath: vsixHost.pinnedVsixPath,
+        sha256: vsixHost.sha256,
+      }
+      : {
+        kind: "repository-development",
+        extensionRoot,
+      };
     mkdirSync(join(root, ".research"), { recursive: true });
     writeFileSync(
       join(root, ".research", "m5-generation-host-result.json"),
-      `${JSON.stringify(report, null, 2)}\n`,
+      `${JSON.stringify({ ...report, extensionSource }, null, 2)}\n`,
     );
     console.log(
       `Generation host passed in VS Code ${report.vscodeVersion}: ${report.checks.join(", ")}.`,
     );
+    console.log(`Generation extension source: ${JSON.stringify(extensionSource)}`);
   } finally {
+    vsixHost?.cleanup();
     rmSync(temporary, { recursive: true, force: true });
   }
-}
-
-function findVsCode() {
-  const candidates = [
-    process.env.VSCODE_EXECUTABLE,
-    "D:\\Programs\\VS Code\\Code.exe",
-    "C:\\Program Files\\Microsoft VS Code\\Code.exe",
-    "/usr/bin/code",
-    "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
-  ].filter(Boolean);
-  const executable = candidates.find((candidate) => existsSync(candidate));
-  assert.ok(
-    executable,
-    "VS Code executable not found. Set VSCODE_EXECUTABLE.",
-  );
-  return executable;
 }

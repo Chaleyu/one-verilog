@@ -100,6 +100,28 @@ class ImmediateRunner {
   }
 }
 
+class ResponseFileRunner {
+  calls = [];
+  responseText;
+  responsePath;
+
+  async run(options) {
+    const responseIndex = options.args.indexOf("-f");
+    this.responsePath = responseIndex >= 0
+      ? path.resolve(options.cwd, options.args[responseIndex + 1])
+      : undefined;
+    this.responseText = this.responsePath
+      ? await readFile(this.responsePath, "utf8")
+      : undefined;
+    this.calls.push({
+      executable: options.executable,
+      args: [...options.args],
+      cwd: options.cwd,
+    });
+    return { stdout: "compiled\n", stderr: "", exitCode: 0 };
+  }
+}
+
 class ControlledRunner {
   calls = [];
   vlogCalls = 0;
@@ -226,6 +248,95 @@ test("global concurrency is bounded while independent backend results stay separ
     ));
     assert.equal(await exists(result.workDirectory), false);
   }
+});
+
+test("xvlog response files are written and removed only in the owned work directory", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "validation-response-"));
+  await mkdir(path.join(root, "rtl"), { recursive: true });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = Array.from(
+    { length: 500 },
+    (_, index) => path.join(root, "rtl", `piece_${String(index).padStart(4, "0")}.sv`),
+  );
+  const target = files[0];
+  const source = "module top; endmodule\n";
+  await writeFile(target, source);
+  const runner = new ResponseFileRunner();
+  const manager = new ValidationManager({
+    backends: configurations(["xvlog"], process.execPath),
+    maxConcurrency: 1,
+  }, { platform: "win32", runner });
+  t.after(() => manager.dispose());
+  const batch = await manager.validate({
+    plan: createValidationPlan({
+      root,
+      orderedFiles: files.map((file) => ({
+        path: file,
+        language: "systemverilog",
+      })),
+      targetPath: target,
+      includeDirectories: [path.join(root, "include")],
+      defines: ["FEATURE=1"],
+    }),
+    requestVersion: 1,
+    savedSnapshot: {
+      documentVersion: 1,
+      contentHash: digest(source),
+      dirty: false,
+    },
+  }, ["xvlog"]);
+
+  assert.equal(batch.results[0].status, "completed");
+  assert.equal(runner.calls.length, 1);
+  assert.equal(runner.calls[0].args.includes("-f"), true);
+  assert.ok(runner.responsePath);
+  assert.equal(path.dirname(runner.responsePath), batch.results[0].workDirectory);
+  assert.equal(runner.responseText.trimEnd().split(/\r?\n/u).length, 500);
+  assert.equal(batch.results[0].workDirectoryRemoved, true);
+  assert.equal(await exists(batch.results[0].workDirectory), false);
+  assert.equal(await exists(runner.responsePath), false);
+});
+
+test("xvlog oversized Unicode plans fail before spawning instead of changing semantics", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "validation-unicode-response-"));
+  const unicodeDirectory = path.join(root, "rtl 中文");
+  await mkdir(unicodeDirectory, { recursive: true });
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = Array.from(
+    { length: 500 },
+    (_, index) => path.join(unicodeDirectory, `piece_${String(index).padStart(4, "0")}.sv`),
+  );
+  const target = files[0];
+  const source = "module top; endmodule\n";
+  await writeFile(target, source);
+  const runner = new ImmediateRunner();
+  const manager = new ValidationManager({
+    backends: configurations(["xvlog"], process.execPath),
+    maxConcurrency: 1,
+  }, { platform: "win32", runner });
+  t.after(() => manager.dispose());
+  const batch = await manager.validate({
+    plan: createValidationPlan({
+      root,
+      orderedFiles: files.map((file) => ({
+        path: file,
+        language: "systemverilog",
+      })),
+      targetPath: target,
+    }),
+    requestVersion: 1,
+    savedSnapshot: {
+      documentVersion: 1,
+      contentHash: digest(source),
+      dirty: false,
+    },
+  }, ["xvlog"]);
+
+  assert.equal(batch.results[0].status, "failed");
+  assert.equal(batch.results[0].failure?.code, "invalid-arguments");
+  assert.match(batch.results[0].failure?.message, /compilation units/u);
+  assert.equal(runner.calls.length, 0);
+  assert.equal(batch.results[0].workDirectoryRemoved, true);
 });
 
 test("cancelling one root/backend/version leaves another backend result intact", async (t) => {

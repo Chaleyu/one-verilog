@@ -358,8 +358,32 @@ function definesAsAttached(
 function command(
   args: readonly string[],
   requiredDirectories?: readonly string[],
+  responseFile?: ValidationCommand["responseFile"],
 ): ValidationCommand {
-  return { args, requiredDirectories };
+  return { args, requiredDirectories, responseFile };
+}
+
+const XVLOG_COMMAND_BUDGET = 6_000;
+const XVLOG_RESPONSE_FILE = "xvlog-files.f";
+
+function estimatedWindowsLauncherLength(args: readonly string[]): number {
+  return 128 + args.reduce(
+    (total, argument) => total + Math.max(32, argument.length + 3),
+    0,
+  );
+}
+
+function asciiPath(value: string): boolean {
+  return /^[\x00-\x7f]*$/u.test(value);
+}
+
+function xvlogResponseLine(file: string): string {
+  if (/["\r\n\0]/u.test(file)) {
+    throw new ValidationArgumentError(
+      `xvlog response paths cannot contain quotes or line breaks: ${file}`,
+    );
+  }
+  return `"${file.replaceAll("\\", "/")}"`;
 }
 
 export function buildValidationCommands(
@@ -367,6 +391,7 @@ export function buildValidationCommands(
   plan: ValidationProjectPlan,
   config: ValidationBackendConfiguration,
   workDirectory: string,
+  platform: NodeJS.Platform = process.platform,
 ): readonly ValidationCommand[] {
   const descriptor = backendDescriptor(id);
   if (!descriptor.languages.includes(targetLanguage(plan))) {
@@ -385,12 +410,46 @@ export function buildValidationCommands(
     case "verible-lint":
       return [command([...custom, ...verilogFiles])];
     case "xvlog": {
-      const args = ["--nolog"];
-      if (hasSystemVerilog) args.push("-sv");
-      args.push(...includesAsPairs(plan, "-i"));
-      args.push(...definesAsPairs(plan, "-d"));
-      args.push(...custom, ...verilogFiles);
-      return [command(args)];
+      const fixedArgs = ["--nolog"];
+      if (hasSystemVerilog) fixedArgs.push("-sv");
+      fixedArgs.push(...includesAsPairs(plan, "-i"));
+      fixedArgs.push(...definesAsPairs(plan, "-d"));
+      fixedArgs.push(...custom);
+      if (platform !== "win32") {
+        return [command([...fixedArgs, ...verilogFiles])];
+      }
+      if (
+        estimatedWindowsLauncherLength([...fixedArgs, ...verilogFiles])
+          <= XVLOG_COMMAND_BUDGET
+      ) {
+        return [command([...fixedArgs, ...verilogFiles])];
+      }
+      if (verilogFiles.every(asciiPath)) {
+        if (
+          estimatedWindowsLauncherLength(
+            [...fixedArgs, "-f", XVLOG_RESPONSE_FILE],
+          ) > XVLOG_COMMAND_BUDGET
+        ) {
+          throw new ValidationArgumentError(
+            "xvlog fixed options exceed the safe Windows launcher budget.",
+          );
+        }
+        const responsePath = path.join(workDirectory, XVLOG_RESPONSE_FILE);
+        return [command(
+          [...fixedArgs, "-f", XVLOG_RESPONSE_FILE],
+          [workDirectory],
+          {
+            path: responsePath,
+            content: `${verilogFiles.map(xvlogResponseLine).join("\r\n")}\r\n`,
+          },
+        )];
+      }
+      throw new ValidationArgumentError(
+        "Windows xvlog cannot safely preserve the unified compilation-unit semantics "
+        + "for this non-ASCII source list: Windows response files do not "
+        + "decode these paths, and splitting would create multiple "
+        + "compilation units. No validation process was started.",
+      );
     }
     case "vlog": {
       const args = [

@@ -31,12 +31,17 @@ const verilogPlan = createValidationPlan({
 });
 const workDirectory = path.join(root, "..", "temporary work");
 
-function commandArgs(backendId, configuration = { enabled: true }) {
+function commandArgs(
+  backendId,
+  configuration = { enabled: true },
+  platform = process.platform,
+) {
   const commands = buildValidationCommands(
     backendId,
     verilogPlan,
     configuration,
     workDirectory,
+    platform,
   );
   assert.equal(commands.length, 1);
   return commands[0].args;
@@ -79,7 +84,7 @@ test("every requested compiler family is independently represented", () => {
 });
 
 test("Vivado xvlog contract preserves plan order and uses argv pairs", () => {
-  assert.deepEqual(commandArgs("xvlog"), [
+  assert.deepEqual(commandArgs("xvlog", { enabled: true }, "win32"), [
     "--nolog",
     "-sv",
     "-i",
@@ -91,6 +96,183 @@ test("Vivado xvlog contract preserves plan order and uses argv pairs", () => {
     files.dep,
     files.top,
   ]);
+});
+
+test("xvlog long ASCII plans use an ordered work-directory response file", () => {
+  const largeRoot = path.join(root, "large ascii");
+  const largeFiles = Array.from(
+    { length: 500 },
+    (_, index) => path.join(largeRoot, `piece_${String(index).padStart(4, "0")}.sv`),
+  );
+  const plan = createValidationPlan({
+    root,
+    orderedFiles: largeFiles.map((file) => ({
+      path: file,
+      language: "systemverilog",
+    })),
+    targetPath: largeFiles[0],
+    includeDirectories: [include],
+    defines: ["FEATURE=1"],
+  });
+  const commands = buildValidationCommands(
+    "xvlog",
+    plan,
+    { enabled: true },
+    workDirectory,
+    "win32",
+  );
+  assert.equal(commands.length, 1);
+  assert.deepEqual(commands[0].args, [
+    "--nolog",
+    "-sv",
+    "-i",
+    include,
+    "-d",
+    "FEATURE=1",
+    "-f",
+    "xvlog-files.f",
+  ]);
+  assert.equal(
+    commands[0].responseFile?.path,
+    path.join(workDirectory, "xvlog-files.f"),
+  );
+  const responseLines = commands[0].responseFile?.content
+    .trimEnd()
+    .split(/\r?\n/u);
+  assert.equal(responseLines?.length, 500);
+  assert.equal(
+    responseLines?.[0],
+    `"${largeFiles[0].replaceAll("\\", "/")}"`,
+  );
+  assert.equal(
+    responseLines?.at(-1),
+    `"${largeFiles.at(-1).replaceAll("\\", "/")}"`,
+  );
+  const unsafePlan = createValidationPlan({
+    root,
+    orderedFiles: [
+      ...largeFiles.slice(0, -1).map((file) => ({
+        path: file,
+        language: "systemverilog",
+      })),
+      {
+        path: path.join(largeRoot, "unsafe\npath.sv"),
+        language: "systemverilog",
+      },
+    ],
+    targetPath: largeFiles[0],
+  });
+  assert.throws(
+    () => buildValidationCommands(
+      "xvlog",
+      unsafePlan,
+      { enabled: true },
+      workDirectory,
+      "win32",
+    ),
+    /cannot contain quotes or line breaks/u,
+  );
+});
+
+test("xvlog refuses to split oversized Unicode plans into different compilation units", () => {
+  const unicodeRoot = path.join(root, "large 中文");
+  const unicodeFiles = Array.from(
+    { length: 500 },
+    (_, index) => path.join(unicodeRoot, `piece_${String(index).padStart(4, "0")}.sv`),
+  );
+  const plan = createValidationPlan({
+    root,
+    orderedFiles: unicodeFiles.map((file) => ({
+      path: file,
+      language: "systemverilog",
+    })),
+    targetPath: unicodeFiles[0],
+    includeDirectories: [path.join(root, "include 中文")],
+    defines: ["FEATURE=1"],
+  });
+  assert.throws(
+    () => buildValidationCommands(
+      "xvlog",
+      plan,
+      { enabled: true },
+      workDirectory,
+      "win32",
+    ),
+    /No validation process was started/u,
+  );
+  const linuxCommands = buildValidationCommands(
+    "xvlog",
+    plan,
+    { enabled: true },
+    workDirectory,
+    "linux",
+  );
+  assert.equal(linuxCommands.length, 1);
+  assert.equal(linuxCommands[0].responseFile, undefined);
+  assert.deepEqual(
+    linuxCommands[0].args.filter((argument) => argument.endsWith(".sv")),
+    unicodeFiles,
+  );
+});
+
+test("xvlog rejects oversized fixed options instead of emitting an unsafe launcher", () => {
+  const plan = createValidationPlan({
+    root,
+    orderedFiles: [{ path: files.top, language: "systemverilog" }],
+    targetPath: files.top,
+  });
+  assert.throws(
+    () => buildValidationCommands(
+      "xvlog",
+      plan,
+      {
+        enabled: true,
+        args: ["--uvm_version", "x".repeat(7_000)],
+      },
+      workDirectory,
+      "win32",
+    ),
+    /fixed options exceed the safe Windows launcher budget/u,
+  );
+});
+
+test("xvlog routes an oversized single ASCII path through -f and rejects an unsafe Unicode path", () => {
+  const asciiPath = path.join(root, `${"a".repeat(6_500)}.sv`);
+  const asciiPlan = createValidationPlan({
+    root,
+    orderedFiles: [{ path: asciiPath, language: "systemverilog" }],
+    targetPath: asciiPath,
+  });
+  const commands = buildValidationCommands(
+    "xvlog",
+    asciiPlan,
+    { enabled: true },
+    workDirectory,
+    "win32",
+  );
+  assert.equal(commands.length, 1);
+  assert.deepEqual(commands[0].args, ["--nolog", "-sv", "-f", "xvlog-files.f"]);
+  assert.equal(
+    commands[0].responseFile?.content,
+    `"${asciiPath.replaceAll("\\", "/")}"\r\n`,
+  );
+
+  const unicodePath = path.join(root, `${"文".repeat(7_000)}.sv`);
+  const unicodePlan = createValidationPlan({
+    root,
+    orderedFiles: [{ path: unicodePath, language: "systemverilog" }],
+    targetPath: unicodePath,
+  });
+  assert.throws(
+    () => buildValidationCommands(
+      "xvlog",
+      unicodePlan,
+      { enabled: true },
+      workDirectory,
+      "win32",
+    ),
+    /No validation process was started/u,
+  );
 });
 
 test("Questa vlog contract uses an isolated physical work directory", () => {

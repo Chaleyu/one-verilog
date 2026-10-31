@@ -1,7 +1,11 @@
 const vscode = require("vscode");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const {
+  activateExtensionFromRoot,
+} = require("../host/assert-extension-root.cjs");
 
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -109,8 +113,15 @@ exports.run = async function run() {
   const extension = vscode.extensions.getExtension(
     `${manifest.publisher}.${manifest.name}`,
   );
-  assert.ok(extension, "Development extension was not loaded");
-  const api = await extension.activate();
+  assert.ok(extension, "Extension was not loaded");
+  const expectedExtensionRoot =
+    process.env.HDL_VALIDATION_EXPECTED_EXTENSION_ROOT;
+  const api = expectedExtensionRoot
+    ? (await activateExtensionFromRoot({
+      extensionId: `${manifest.publisher}.${manifest.name}`,
+      extensionRoot: expectedExtensionRoot,
+    })).api
+    : await extension.activate();
   assert.ok(api?.validation, "Validation extension API is missing");
   const globalCommands = await vscode.commands.getCommands(true);
   for (const command of [
@@ -430,8 +441,25 @@ exports.run = async function run() {
     );
     const largeDocument = await vscode.workspace.openTextDocument(largeUri);
     await vscode.window.showTextDocument(largeDocument);
+    const validationDirectoriesBefore = new Set(
+      fs.readdirSync(os.tmpdir())
+        .filter((name) => name.startsWith("one-verilog-validation-")),
+    );
     const largeRun = controller.validateDocument(largeUri);
-    await delay(75);
+    const startedWorkDirectory = await waitFor(() => {
+      const current = fs.readdirSync(os.tmpdir())
+        .filter((name) => name.startsWith("one-verilog-validation-"))
+        .find((name) =>
+          !validationDirectoriesBefore.has(name)
+          && fs.existsSync(path.join(os.tmpdir(), name, "xvlog.pb")));
+      return current ? path.join(os.tmpdir(), current) : undefined;
+    }, "xvlog large compile start", 10_000);
+    const responsePath = path.join(startedWorkDirectory, "xvlog-files.f");
+    assert.equal(fs.existsSync(responsePath), true);
+    assert.equal(
+      fs.readFileSync(responsePath, "utf8").trimEnd().split(/\r?\n/u).length,
+      500,
+    );
     controller.stop(largeUri, "xvlog");
     const largeOutcomes = await largeRun;
     const stoppedXvlog = largeOutcomes.find((item) =>
@@ -454,7 +482,7 @@ exports.run = async function run() {
     fs.writeFileSync(paths.output, JSON.stringify({
       passed: true,
       vscodeVersion: vscode.version,
-      extensionPath: paths.extensionRoot,
+      extensionPath: extension.extensionPath,
       simultaneousBackends: ["verible-syntax", "xvlog"],
       globalBackends: initialAvailability.map((item) => ({
         backendId: item.backendId,

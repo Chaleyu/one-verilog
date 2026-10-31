@@ -4,7 +4,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -12,6 +11,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  createInstalledVsixHost,
+  findVsCodeExecutable,
+  parseVsixOption,
+} from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR
@@ -31,13 +35,11 @@ for (const file of [veribleSyntax, xvlog, xvhdl]) {
   assert.ok(existsSync(file), `Real validation tool not found: ${file}`);
 }
 
-const codeCandidates = [
-  process.env.VSCODE_EXECUTABLE,
-  "D:\\Programs\\VS Code\\Code.exe",
-  "C:\\Program Files\\Microsoft VS Code\\Code.exe",
-].filter(Boolean);
-const codeExecutable = codeCandidates.find((candidate) => existsSync(candidate));
-assert.ok(codeExecutable, "VS Code executable not found.");
+const codeExecutable = findVsCodeExecutable();
+const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_VALIDATION_VSIX");
+const packageManifest = JSON.parse(
+  readFileSync(join(root, "package.json"), "utf8"),
+);
 
 const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-validation-host-"));
 const workspace = join(tempRoot, "workspace");
@@ -56,6 +58,8 @@ const output = join(tempRoot, "result.json");
 const userData = join(tempRoot, "user-data");
 const extensions = join(tempRoot, "extensions");
 const workspaceFile = join(workspace, "validation.code-workspace");
+let extensionRoot = root;
+let vsixHost;
 
 mkdirSync(join(svRoot, "rtl"), { recursive: true });
 mkdirSync(join(svRoot, "include"), { recursive: true });
@@ -120,37 +124,50 @@ writeFileSync(workspaceFile, JSON.stringify({
   },
 }, null, 2));
 
-const codeRoot = dirname(codeExecutable);
-const cli = [
-  codeRoot,
-  ...readdirSync(codeRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(codeRoot, entry.name)),
-]
-  .map((candidate) => join(candidate, "resources/app/out/cli.js"))
-  .find(existsSync);
-assert.ok(cli, "VS Code CLI entry point not found.");
-
 try {
-  const result = spawnSync(codeExecutable, [
-    `--extensionDevelopmentPath=${root}`,
-    `--extensionTestsPath=${join(root, "test", "validation-host", "index.cjs")}`,
-    `--user-data-dir=${userData}`,
-    `--extensions-dir=${extensions}`,
-    "--disable-extensions",
-    "--disable-gpu",
-    "--disable-workspace-trust",
-    "--skip-welcome",
-    "--skip-release-notes",
-    "--new-window",
-    "--wait",
-    workspaceFile,
-  ], {
+  if (vsixPath) {
+    vsixHost = createInstalledVsixHost({
+      vsixPath,
+      manifest: packageManifest,
+      codeExecutable,
+      temporaryPrefix: "one-verilog-validation-vsix-",
+    });
+    extensionRoot = vsixHost.extensionRoot;
+  }
+  const launchArguments = vsixHost
+    ? vsixHost.launchArguments({
+      extensionTestsPath: join(
+        root,
+        "test",
+        "validation-host",
+        "index.cjs",
+      ),
+      workspace: workspaceFile,
+      extraArguments: ["--disable-workspace-trust"],
+    })
+    : [
+      `--extensionDevelopmentPath=${root}`,
+      `--extensionTestsPath=${join(root, "test", "validation-host", "index.cjs")}`,
+      `--user-data-dir=${userData}`,
+      `--extensions-dir=${extensions}`,
+      "--disable-extensions",
+      "--disable-gpu",
+      "--disable-workspace-trust",
+      "--skip-welcome",
+      "--skip-release-notes",
+      "--new-window",
+      "--wait",
+      workspaceFile,
+    ];
+  const result = spawnSync(codeExecutable, launchArguments, {
     cwd: workspace,
     encoding: "utf8",
     env: {
       ...process.env,
-      HDL_VALIDATION_EXTENSION_ROOT: root,
+      HDL_VALIDATION_EXTENSION_ROOT: extensionRoot,
+      ...(vsixHost
+        ? { HDL_VALIDATION_EXPECTED_EXTENSION_ROOT: extensionRoot }
+        : {}),
       HDL_VALIDATION_SV_ROOT: svRoot,
       HDL_VALIDATION_SV_FILE: svFile,
       HDL_VALIDATION_SV_BROKEN: svBroken,
@@ -172,8 +189,22 @@ try {
     `${JSON.stringify(report)}\n${result.stdout}\n${result.stderr}`,
   );
   assert.equal(report.passed, true, report.error);
-  console.log(JSON.stringify(report, null, 2));
+  const extensionSource = vsixHost
+    ? {
+      kind: "installed-vsix",
+      extensionRoot,
+      version: vsixHost.version,
+      sourceVsixPath: vsixHost.sourceVsixPath,
+      pinnedVsixPath: vsixHost.pinnedVsixPath,
+      sha256: vsixHost.sha256,
+    }
+    : {
+      kind: "repository-development",
+      extensionRoot,
+    };
+  console.log(JSON.stringify({ ...report, extensionSource }, null, 2));
 } finally {
+  vsixHost?.cleanup();
   if (process.env.HDL_VALIDATION_KEEP_OUTPUT) {
     console.log(`Validation host workspace: ${tempRoot}`);
   } else {
