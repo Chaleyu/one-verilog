@@ -355,7 +355,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     ),
     vscode.commands.registerCommand(
       VALIDATION_COMMAND_IDS.availability,
-      validationCommands.availability,
+      (rootKey?: string) => validation.showAvailabilityReport(rootKey),
     ),
     vscode.commands.registerCommand("hdlToolkit.restartLanguageServices", async () => {
       await services.restart(vscode.window.activeTextEditor?.document.uri);

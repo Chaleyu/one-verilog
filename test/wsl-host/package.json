@@ -1,0 +1,22 @@
+{
+  "name": "one-verilog-wsl-host",
+  "displayName": "one-verilog WSL Host Acceptance",
+  "description": "Temporary harness for real Remote-WSL acceptance of one-verilog.",
+  "version": "1.0.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "local.one-verilog"
+  ],
+  "main": "./index.cjs",
+  "private": true
+}

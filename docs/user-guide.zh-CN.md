@@ -235,7 +235,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 - **Run Validation for Active Document** 按所属根的完整编译顺序校验已保存的活动 HDL 文件。
 - **Run Validation for Workspace Roots** 为所有原生根运行已启用且语言匹配的后端。
 - **Stop Validation** 取消活动根的任务并清除校验结果。
-- **Show Validation Backend Availability** 把结构化可用性信息返回给命令或 API 调用方。本构建没有专门展示该报告的状态面板。
+- **Show Validation Backend Availability** 打开只读纯文本报告，按工程根列出各工具的开关、可用状态、路径或缺失原因、最近运行与实测范围；命令仍返回结构化数组，传入 `rootKey` 可只看一个根。API 查询本身不打开报告，也不会启用、安装或执行工具。
 
 校验前请保存 HDL。后端读取已保存快照，并跳过 dirty 文档。校验需要可信原生根和完整工程上下文。索引缺失、被截断、包含阻断性 filelist 或 library 诊断，或者目标不在编译顺序中时，会阻止运行，不使用猜测的源顺序。
 

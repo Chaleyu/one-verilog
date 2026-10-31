@@ -180,20 +180,155 @@ exports.run = async function run() {
         item.root === svFolder.uri.toString());
       return report?.status === "ready" ? report : undefined;
     }, "global project compilation context");
-    const globalOutcomes = await api.validation.runDocument(validUri);
-    const globalByBackend = new Map(
-      globalOutcomes.map((item) => [item.backendId, item]),
+    const svConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      svFolder.uri,
+    );
+    const vhdlConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      vhdlFolder.uri,
+    );
+    await svConfiguration.update(
+      "validation.verible-syntax.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await svConfiguration.update(
+      "validation.xvlog.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await svConfiguration.update(
+      "validation.xvhdl.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await vhdlConfiguration.update(
+      "validation.verible-syntax.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await vhdlConfiguration.update(
+      "validation.xvlog.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await vhdlConfiguration.update(
+      "validation.xvhdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    const visibleAvailability = await vscode.commands.executeCommand(
+      "hdlToolkit.validation.availability",
+    );
+    assert.ok(
+      Array.isArray(visibleAvailability) && visibleAvailability.length > 0,
+      "Availability command did not preserve its structured report result",
+    );
+    const availabilityEditor = vscode.window.activeTextEditor;
+    assert.ok(availabilityEditor, "Availability command opened no report");
+    assert.equal(availabilityEditor.document.languageId, "plaintext");
+    const availabilityText = availabilityEditor.document.getText();
+    const availabilityRootSv = visibleAvailability.filter((item) =>
+      item.rootKey === svFolder.uri.toString());
+    const availabilityRootVhdl = visibleAvailability.filter((item) =>
+      item.rootKey === vhdlFolder.uri.toString());
+    assert.ok(availabilityRootSv.length > 0);
+    assert.ok(availabilityRootVhdl.length > 0);
+    assert.equal(
+      availabilityRootSv.find((item) =>
+        item.backendId === "verible-syntax")?.enabled,
+      true,
     );
     assert.equal(
-      globalByBackend.get("verible-syntax")?.state,
-      "completed",
-      JSON.stringify(globalByBackend.get("verible-syntax")),
+      availabilityRootSv.find((item) =>
+        item.backendId === "xvlog")?.enabled,
+      true,
     );
     assert.equal(
-      globalByBackend.get("xvlog")?.state,
-      "completed",
-      JSON.stringify(globalByBackend.get("xvlog")),
+      availabilityRootVhdl.find((item) =>
+        item.backendId === "verible-syntax")?.enabled,
+      false,
     );
+    assert.equal(
+      availabilityRootVhdl.find((item) =>
+        item.backendId === "xvlog")?.enabled,
+      false,
+    );
+    assert.equal(
+      availabilityRootVhdl.find((item) =>
+        item.backendId === "xvhdl")?.enabled,
+      true,
+    );
+    assert.ok(
+      availabilityText.toLowerCase().includes(paths.svRoot.toLowerCase()),
+    );
+    assert.ok(
+      availabilityText.toLowerCase().includes(paths.vhdlRoot.toLowerCase()),
+    );
+    assert.match(availabilityText, /enabled: (?:yes|no)/);
+    assert.match(availabilityText, /state: [a-z-]+/);
+    assert.match(availabilityText, /tool: /);
+    assert.match(availabilityText, /lastRun: never/);
+    assert.match(availabilityText, /purpose: (?:syntax|lint|compile-only)/);
+    assert.match(availabilityText, /runtimeVerification: (?:verified|unverified)/);
+    assert.match(availabilityText, /does not prove synthesis equivalence/);
+    const availabilityReportUri =
+      availabilityEditor.document.uri.toString();
+    await vscode.commands.executeCommand(
+      "workbench.action.revertAndCloseActiveEditor",
+    );
+    await waitFor(
+      () => !vscode.workspace.textDocuments.some((document) =>
+        document.uri.toString() === availabilityReportUri),
+      "closed availability report",
+    );
+    const documentsBeforeApiAvailability =
+      vscode.workspace.textDocuments.length;
+    const apiAvailability = api.validation.availability();
+    assert.ok(Array.isArray(apiAvailability));
+    assert.equal(
+      apiAvailability.some((item) =>
+        item.rootKey === svFolder.uri.toString()),
+      true,
+    );
+    await delay(50);
+    assert.equal(
+      vscode.workspace.textDocuments.length,
+      documentsBeforeApiAvailability,
+      "API availability must not open a report document",
+    );
+
+    const filteredAvailability = await vscode.commands.executeCommand(
+      "hdlToolkit.validation.availability",
+      svFolder.uri.toString(),
+    );
+    assert.ok(Array.isArray(filteredAvailability) && filteredAvailability.length > 0);
+    assert.ok(filteredAvailability.every((item) =>
+      item.rootKey === svFolder.uri.toString()));
+    const filteredEditor = vscode.window.activeTextEditor;
+    assert.ok(filteredEditor, "Filtered availability command opened no report");
+    assert.equal(filteredEditor.document.languageId, "plaintext");
+    const filteredText = filteredEditor.document.getText();
+    assert.ok(filteredText.toLowerCase().includes(paths.svRoot.toLowerCase()));
+    assert.equal(
+      filteredText.toLowerCase().includes(paths.vhdlRoot.toLowerCase()),
+      false,
+      "Filtered availability report must not include another root",
+    );
+    const filteredApi = api.validation.availability(svFolder.uri.toString());
+    assert.ok(filteredApi.every((item) =>
+      item.rootKey === svFolder.uri.toString()));
+    const filteredReportUri = filteredEditor.document.uri.toString();
+    await vscode.commands.executeCommand(
+      "workbench.action.revertAndCloseActiveEditor",
+    );
+    await waitFor(
+      () => !vscode.workspace.textDocuments.some((document) =>
+        document.uri.toString() === filteredReportUri),
+      "closed filtered availability report",
+    );
+
     const firstVersion = validDocument.version;
     const manual = await controller.validateDocument(validUri);
     const manualByBackend = new Map(manual.map((item) => [item.backendId, item]));
@@ -321,7 +456,7 @@ exports.run = async function run() {
       vscodeVersion: vscode.version,
       extensionPath: paths.extensionRoot,
       simultaneousBackends: ["verible-syntax", "xvlog"],
-      globalBackends: globalOutcomes.map((item) => ({
+      globalBackends: initialAvailability.map((item) => ({
         backendId: item.backendId,
         state: item.state,
       })),
@@ -333,7 +468,13 @@ exports.run = async function run() {
       ],
       saveTrigger: true,
       independentDiagnosticClear: true,
-      backendToggle: "API ready; requires Peirce manifest registration for host update",
+      availabilityReport: {
+        visible: true,
+        perRootBackendState: true,
+        apiStructuredResultPreserved: true,
+        closedAndCleaned: true,
+      },
+      backendToggle: "Per-root backend toggles and independent diagnostic cleanup verified",
       cancellation: stoppedXvlog.state,
       mixedRoots: true,
       vhdl: "xvhdl",

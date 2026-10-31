@@ -412,9 +412,11 @@ Use these commands:
   backends for all native roots.
 - **Stop Validation** cancels the active root runs and clears their validation
   results.
-- **Show Validation Backend Availability** returns structured availability
-  information to command/API callers. This build does not provide a dedicated
-  status panel for that report.
+- **Show Validation Backend Availability** opens a read-only plain-text report
+  grouped by root, showing backend switches, state, tool path or missing-tool
+  reason, last run and recorded verification scope. The command still returns
+  structured results and accepts a `rootKey` filter. API queries do not open a
+  report or enable, install or execute tools.
 
 Save edited HDL before validation. The backend reads the saved snapshot and
 skips a dirty document. Validation requires a trusted native root and a

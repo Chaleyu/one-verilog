@@ -159,6 +159,23 @@ export class ValidationController implements vscode.Disposable {
     return this.host.availability(root?.key);
   }
 
+  public async showAvailabilityReport(
+    rootKey?: string,
+  ): Promise<readonly ValidationAvailabilityReport[]> {
+    this.assertActive();
+    const reports = this.host.availability(rootKey);
+    const document = await vscode.workspace.openTextDocument({
+      content: formatAvailabilityReport(reports),
+      language: "plaintext",
+    });
+    if (this.disposed) return reports;
+    await vscode.window.showTextDocument(document, {
+      preview: false,
+      preserveFocus: false,
+    });
+    return reports;
+  }
+
   public async setBackendEnabled(
     backendId: ValidationBackendId,
     enabled: boolean,
@@ -473,4 +490,62 @@ function isHdlDocument(
 
 function backendDescriptorIds(): readonly ValidationBackendId[] {
   return VALIDATION_BACKENDS.map((descriptor) => descriptor.id);
+}
+
+function formatAvailabilityReport(
+  reports: readonly ValidationAvailabilityReport[],
+): string {
+  const lines = [
+    "one-verilog validation backend availability",
+    "",
+    "Read-only report. No backend was enabled, installed, or executed.",
+    "Purpose: syntax, lint, and compile-only checks are not synthesis checks;",
+    "success does not prove synthesis equivalence.",
+    "Runtime verification below is the descriptor's recorded scope, not a",
+    "promise for the current host.",
+  ];
+  if (reports.length === 0) {
+    lines.push("", "No native workspace roots or validation backends are available.");
+    return `${lines.join("\n")}\n`;
+  }
+  const byRoot = new Map<string, ValidationAvailabilityReport[]>();
+  for (const report of reports) {
+    const list = byRoot.get(report.rootKey) ?? [];
+    list.push(report);
+    byRoot.set(report.rootKey, list);
+  }
+  for (const [rootKey, rootReports] of byRoot) {
+    lines.push("", `Root: ${rootReports[0]?.rootPath ?? rootKey}`);
+    for (const report of rootReports) {
+      const tool = report.executable ?? report.batchScript;
+      lines.push(
+        "",
+        `  ${report.displayName} [${report.backendId}]`,
+        `    enabled: ${report.enabled ? "yes" : "no"}`,
+        `    state: ${report.state}`,
+        `    tool: ${tool ?? "not resolved"}`,
+        `    detail: ${report.message ?? "none"}`,
+        `    lastRun: ${formatLastRun(report)}`,
+        `    purpose: ${report.descriptor.purpose}`,
+        `    runtimeVerification: ${report.descriptor.runtimeVerification.status} - ${report.descriptor.runtimeVerification.evidence}`,
+      );
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function formatLastRun(report: ValidationAvailabilityReport): string {
+  const lastRun = report.lastRun;
+  if (!lastRun) return "never";
+  return [
+    lastRun.status,
+    `request=${String(lastRun.requestVersion)}`,
+    lastRun.projectGeneration === undefined
+      ? undefined
+      : `projectGeneration=${String(lastRun.projectGeneration)}`,
+    lastRun.documentVersion === undefined
+      ? undefined
+      : `documentVersion=${String(lastRun.documentVersion)}`,
+    new Date(lastRun.completedAt).toISOString(),
+  ].filter((part): part is string => part !== undefined).join(", ");
 }
