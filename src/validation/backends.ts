@@ -133,8 +133,13 @@ export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
     purpose: "compile-only",
     commercial: false,
     runtimeVerification: {
-      status: "unverified",
-      evidence: "GHDL is not installed in the verification environment.",
+      status: "verified",
+      evidence:
+        "Windows x64, GHDL 6.0.0 mcode: real pkg/rtl named-library core "
+        + "adapter compile, original source 7:1 diagnostic, archive hash, "
+        + "and temporary-work cleanup. Unicode source paths remain an "
+        + "explicit non-pass boundary in GHDL's own cf parser; VS Code host "
+        + "and other platforms are unverified.",
     },
   },
 ];

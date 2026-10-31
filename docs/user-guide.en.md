@@ -393,7 +393,7 @@ The available adapters are:
 | `slang` | Slang | Verilog, SystemVerilog | Compile only | Adapter and parser tests only; runtime unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
-| `ghdl` | GHDL | VHDL | Compile only | Adapter tests only; runtime unverified |
+| `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0 core adapter: real named libraries and source diagnostics; VS Code host and other platforms unverified |
 
 Use these commands:
 
@@ -648,7 +648,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 - Questa/ModelSim `vlog` and `vcom` runtime acceptance is deferred by the user
   because Questa is not installed. The adapters exist, but installing Questa
   later does not create test evidence by itself.
-- Verilator, Slang, and GHDL adapters are also runtime-unverified.
+- Verilator and Slang adapters remain runtime-unverified. GHDL 6.0.0 has real Windows core adapter evidence; its VS Code host flow and other platforms remain unverified, and Chinese source paths hit the upstream library-index limitation described above.
 - UCF conversion is limited to the deterministic subset described above.
   Partial and manual items require review, and a selected static top with
   typed directions is required for port-level mappings.

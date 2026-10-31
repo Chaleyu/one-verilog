@@ -103,9 +103,11 @@ export class ConstraintConversionController implements vscode.Disposable {
       return { state: "cancelled", message: "UCF conversion was cancelled." };
     }
     const source = await vscode.workspace.openTextDocument(sourceUri);
+    if (this.disposed) return this.disposedPreviewOutcome();
     const sourceVersion = source.version;
     const sourceText = source.getText();
     const knownTopPorts = await this.options.topPorts?.(sourceUri, previewId);
+    if (this.disposed) return this.disposedPreviewOutcome();
     if (cancelled(token)) {
       return { state: "cancelled", message: "UCF conversion was cancelled." };
     }
@@ -131,10 +133,12 @@ export class ConstraintConversionController implements vscode.Disposable {
       conversion.xdc,
       "xdc",
     );
+    if (!xdcDocument) return this.disposedPreviewOutcome();
     const reportDocument = await this.openPreviewDocument(
       conversion.reportMarkdown,
       "markdown",
     );
+    if (!reportDocument) return this.disposedPreviewOutcome();
     if (cancelled(token)) {
       return { state: "cancelled", message: "UCF conversion was cancelled." };
     }
@@ -153,6 +157,7 @@ export class ConstraintConversionController implements vscode.Disposable {
       reportDocumentVersion: reportDocument.version,
     };
     await this.showDocument(xdcDocument);
+    if (this.disposed) return this.disposedPreviewOutcome();
     this.sessions.set(preview.xdcDocumentUri, {
       preview,
       sourceUri,
@@ -183,6 +188,7 @@ export class ConstraintConversionController implements vscode.Disposable {
       return { state: "cancelled", message: "Saving the XDC preview was cancelled." };
     }
     const source = await vscode.workspace.openTextDocument(session.sourceUri);
+    if (this.disposed) return this.disposedSaveOutcome();
     if (
       source.version !== session.preview.sourceVersion
       || source.getText() !== session.sourceText
@@ -203,6 +209,7 @@ export class ConstraintConversionController implements vscode.Disposable {
         message: "The XDC preview is no longer open; reconvert before saving.",
       };
     }
+    if (this.disposed) return this.disposedSaveOutcome();
     if (
       previewDocument.version !== session.preview.xdcDocumentVersion
       || previewDocument.getText() !== session.preview.conversion.xdc
@@ -223,6 +230,7 @@ export class ConstraintConversionController implements vscode.Disposable {
         message: "The conversion report is no longer open; reconvert before saving.",
       };
     }
+    if (this.disposed) return this.disposedSaveOutcome();
     if (
       reportDocument.version !== session.preview.reportDocumentVersion
       || reportDocument.getText() !== session.preview.conversion.reportMarkdown
@@ -238,6 +246,14 @@ export class ConstraintConversionController implements vscode.Disposable {
       return {
         state: "cancelled",
         message: "No save target was selected; no file was written.",
+      };
+    }
+    if (this.disposed) return this.disposedSaveOutcome();
+    if (this.sessions.get(session.xdcUri) !== session) {
+      return {
+        state: "stale",
+        message:
+          "The XDC preview was closed or released while choosing a save target; no file was written.",
       };
     }
     if (
@@ -267,6 +283,7 @@ export class ConstraintConversionController implements vscode.Disposable {
           "The conversion report is no longer open; no file was written.",
       };
     }
+    if (this.disposed) return this.disposedSaveOutcome();
     if (
       sourceAfterChoice.version !== session.preview.sourceVersion
       || sourceAfterChoice.getText() !== session.sourceText
@@ -289,6 +306,7 @@ export class ConstraintConversionController implements vscode.Disposable {
           "The conversion report changed while choosing a save target; no file was written.",
       };
     }
+    if (this.disposed) return this.disposedSaveOutcome();
     const saveContext = this.options.validateSaveContext?.(
       vscode.Uri.parse(session.xdcUri),
     );
@@ -301,6 +319,14 @@ export class ConstraintConversionController implements vscode.Disposable {
     if (cancelled(token)) {
       return { state: "cancelled", message: "Saving the XDC preview was cancelled." };
     }
+    if (this.disposed) return this.disposedSaveOutcome();
+    if (this.sessions.get(session.xdcUri) !== session) {
+      return {
+        state: "stale",
+        message:
+          "The XDC preview was closed or released before saving; no file was written.",
+      };
+    }
     try {
       await writeExclusiveFile(target, session.preview.conversion.xdc);
     } catch (error) {
@@ -310,15 +336,21 @@ export class ConstraintConversionController implements vscode.Disposable {
       }
       throw error;
     }
-    this.sessions.delete(session.xdcUri);
+    const stillCurrent = this.sessions.get(session.xdcUri) === session;
+    if (stillCurrent) this.sessions.delete(session.xdcUri);
+    const savedOutcome = this.savedSaveOutcome(session, target);
+    if (this.disposed || !stillCurrent) return savedOutcome;
     const saved = await vscode.workspace.openTextDocument(target);
+    if (this.disposed) return savedOutcome;
     await this.showDocument(saved);
+    if (this.disposed) return savedOutcome;
     this.notify("information", `Saved converted constraints: ${target.fsPath}`);
-    return {
-      state: "saved",
-      targetUri: target.toString(),
-      conversion: session.preview.conversion,
-    };
+    return savedOutcome;
+  }
+
+  public discardPreview(xdcDocumentUri: vscode.Uri): boolean {
+    if (this.disposed) return false;
+    return this.sessions.delete(xdcDocumentUri.toString());
   }
 
   public dispose(): void {
@@ -330,11 +362,13 @@ export class ConstraintConversionController implements vscode.Disposable {
   private async openPreviewDocument(
     content: string,
     language: string,
-  ): Promise<vscode.TextDocument> {
+  ): Promise<vscode.TextDocument | undefined> {
     const document = this.options.openPreviewDocument
       ? await this.options.openPreviewDocument(content, language)
       : await vscode.workspace.openTextDocument({ content, language });
+    if (this.disposed) return undefined;
     await this.showDocument(document);
+    if (this.disposed) return undefined;
     return document;
   }
 
@@ -361,6 +395,7 @@ export class ConstraintConversionController implements vscode.Disposable {
     level: "information" | "warning" | "error",
     message: string,
   ): void {
+    if (this.disposed) return;
     if (this.options.notify) {
       this.options.notify(level, message);
       return;
@@ -378,5 +413,30 @@ export class ConstraintConversionController implements vscode.Disposable {
     if (this.disposed) {
       throw new Error("ConstraintConversionController has been disposed.");
     }
+  }
+
+  private disposedPreviewOutcome(): ConstraintPreviewOutcome {
+    return {
+      state: "cancelled",
+      message: "UCF conversion stopped because its feature was disposed.",
+    };
+  }
+
+  private disposedSaveOutcome(): ConstraintSaveOutcome {
+    return {
+      state: "cancelled",
+      message: "Saving the XDC preview stopped because its feature was disposed.",
+    };
+  }
+
+  private savedSaveOutcome(
+    session: PreviewSession,
+    target: vscode.Uri,
+  ): ConstraintSaveOutcome {
+    return {
+      state: "saved",
+      targetUri: target.toString(),
+      conversion: session.preview.conversion,
+    };
   }
 }

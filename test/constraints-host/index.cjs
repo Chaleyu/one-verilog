@@ -17,6 +17,14 @@ async function waitFor(probe, label, timeout = 20_000) {
   throw new Error(`Timed out waiting for ${label}: ${JSON.stringify(value)}`);
 }
 
+function samePath(left, right) {
+  const normalize = (value) => {
+    const resolved = path.normalize(path.resolve(value));
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  };
+  return normalize(left) === normalize(right);
+}
+
 function pathsFromEnvironment() {
   const names = [
     "HDL_CONSTRAINTS_EXTENSION_ROOT",
@@ -56,6 +64,14 @@ exports.run = async function run() {
     "dist",
     "features",
     "ConstraintConversionController.js",
+  ));
+  const {
+    UcfConversionFeature,
+  } = require(path.join(
+    paths.extensionRoot,
+    "dist",
+    "features",
+    "UcfConversionFeature.js",
   ));
   const manifest = JSON.parse(
     fs.readFileSync(path.join(paths.extensionRoot, "package.json"), "utf8"),
@@ -536,6 +552,379 @@ exports.run = async function run() {
     assert.equal(neutralSave.state, "saved");
     assert.equal(fs.readFileSync(neutralTarget, "utf8"), "");
 
+    const closeCandidatePreview = await previewUcf(
+      undefined,
+      neutralSourceUri,
+    );
+    const keepCandidatePreview = await previewUcf(
+      undefined,
+      neutralSourceUri,
+    );
+    assert.equal(closeCandidatePreview.state, "preview");
+    assert.equal(keepCandidatePreview.state, "preview");
+    const closeCandidateDocument = vscode.workspace.textDocuments.find(
+      (document) =>
+        document.uri.toString()
+          === closeCandidatePreview.preview.xdcDocumentUri,
+    );
+    assert.ok(closeCandidateDocument);
+    await vscode.window.showTextDocument(closeCandidateDocument);
+    await vscode.commands.executeCommand(
+      "workbench.action.revertAndCloseActiveEditor",
+    );
+    await waitFor(
+      () => !vscode.workspace.textDocuments.some((document) =>
+        document.uri.toString()
+          === closeCandidatePreview.preview.xdcDocumentUri),
+      "closed XDC preview",
+    );
+    const closedPreviewTarget = path.join(
+      path.dirname(paths.source),
+      "closed-preview.xdc",
+    );
+    const closedPreviewSave = await api.constraints.savePreview(
+      vscode.Uri.parse(closeCandidatePreview.preview.xdcDocumentUri),
+      vscode.Uri.file(closedPreviewTarget),
+    );
+    assert.equal(closedPreviewSave.state, "stale");
+    assert.equal(fs.existsSync(closedPreviewTarget), false);
+    const keptPreviewTarget = path.join(
+      path.dirname(paths.source),
+      "kept-preview.xdc",
+    );
+    const keptPreviewSave = await api.constraints.savePreview(
+      vscode.Uri.parse(keepCandidatePreview.preview.xdcDocumentUri),
+      vscode.Uri.file(keptPreviewTarget),
+    );
+    assert.equal(keptPreviewSave.state, "saved");
+    assert.equal(
+      fs.readFileSync(keptPreviewTarget, "utf8"),
+      keepCandidatePreview.preview.conversion.xdc,
+    );
+
+    const reportClosePreview = await previewUcf(
+      undefined,
+      neutralSourceUri,
+    );
+    assert.equal(reportClosePreview.state, "preview");
+    const reportCloseDocument = vscode.workspace.textDocuments.find(
+      (document) =>
+        document.uri.toString()
+          === reportClosePreview.preview.reportDocumentUri,
+    );
+    assert.ok(reportCloseDocument);
+    await vscode.window.showTextDocument(reportCloseDocument);
+    await vscode.commands.executeCommand(
+      "workbench.action.revertAndCloseActiveEditor",
+    );
+    await waitFor(
+      () => !vscode.workspace.textDocuments.some((document) =>
+        document.uri.toString()
+          === reportClosePreview.preview.reportDocumentUri),
+      "closed conversion report",
+    );
+    const reportClosedTarget = path.join(
+      path.dirname(paths.source),
+      "report-closed.xdc",
+    );
+    const reportClosedSave = await api.constraints.savePreview(
+      vscode.Uri.parse(reportClosePreview.preview.xdcDocumentUri),
+      vscode.Uri.file(reportClosedTarget),
+    );
+    assert.equal(reportClosedSave.state, "stale");
+    assert.equal(fs.existsSync(reportClosedTarget), false);
+
+    let disposePreviewStarted = false;
+    let releaseDisposedPreview;
+    const disposedPreviewRelease = new Promise((resolve) => {
+      releaseDisposedPreview = resolve;
+    });
+    let openedDocumentAfterDispose = false;
+    const disposePreviewController = new ConstraintConversionController({
+      topPorts: async () => {
+        disposePreviewStarted = true;
+        await disposedPreviewRelease;
+        return undefined;
+      },
+      openPreviewDocument: async (content, language) => {
+        openedDocumentAfterDispose = true;
+        return await vscode.workspace.openTextDocument({ content, language });
+      },
+    });
+    try {
+      const disposedPreview = disposePreviewController.preview(
+        neutralSourceUri,
+      );
+      await waitFor(
+        () => disposePreviewStarted,
+        "in-flight preview before controller dispose",
+      );
+      disposePreviewController.dispose();
+      releaseDisposedPreview();
+      const disposedPreviewOutcome = await disposedPreview;
+      assert.equal(disposedPreviewOutcome.state, "cancelled");
+      assert.equal(openedDocumentAfterDispose, false);
+    } finally {
+      releaseDisposedPreview();
+      disposePreviewController.dispose();
+    }
+
+    const disposableFeature = new UcfConversionFeature({
+      reports: () => api.projects.reports(),
+      declarations: (resource) => api.generation.declarations(resource),
+    }, () => undefined);
+    let releaseDisposedSave;
+    const disposedSaveRelease = new Promise((resolve) => {
+      releaseDisposedSave = resolve;
+    });
+    let disposedSaveBlocked = false;
+    const originalLifecycleOpenTextDocument =
+      vscode.workspace.openTextDocument;
+    const originalLifecycleExecuteCommand = vscode.commands.executeCommand;
+    const lifecycleContextUpdates = [];
+    try {
+      const disposablePreview = await disposableFeature.handlers()
+        .convertUcfToXdc(neutralSourceUri);
+      assert.equal(disposablePreview.state, "preview");
+      vscode.workspace.openTextDocument = async function openTextDocument(
+        value,
+        ...args
+      ) {
+        if (
+          !disposedSaveBlocked
+          && value
+          && typeof value === "object"
+          && "scheme" in value
+          && value.toString() === neutralSourceUri.toString()
+        ) {
+          disposedSaveBlocked = true;
+          await disposedSaveRelease;
+        }
+        return await originalLifecycleOpenTextDocument.call(
+          this,
+          value,
+          ...args,
+        );
+      };
+      vscode.commands.executeCommand = async function executeCommand(
+        command,
+        ...args
+      ) {
+        if (
+          command === "setContext"
+          && args[0] === "oneVerilog.ucfConversionPreviewAvailable"
+        ) {
+          lifecycleContextUpdates.push(args[1]);
+        }
+        return await originalLifecycleExecuteCommand.call(
+          this,
+          command,
+          ...args,
+        );
+      };
+      const disposedTarget = path.join(
+        path.dirname(paths.source),
+        "dispose-save.xdc",
+      );
+      const pendingSave = disposableFeature.handlers().savePreview(
+        vscode.Uri.parse(disposablePreview.preview.xdcDocumentUri),
+        vscode.Uri.file(disposedTarget),
+      );
+      await waitFor(
+        () => disposedSaveBlocked,
+        "in-flight save before feature dispose",
+      );
+      disposableFeature.dispose();
+      await waitFor(
+        () => lifecycleContextUpdates.at(-1) === false,
+        "feature dispose context clear",
+      );
+      const contextUpdatesAfterDispose = lifecycleContextUpdates.length;
+      releaseDisposedSave();
+      const disposedSaveOutcome = await pendingSave;
+      assert.equal(disposedSaveOutcome.state, "cancelled");
+      assert.equal(fs.existsSync(disposedTarget), false);
+      await delay(100);
+      assert.equal(
+        lifecycleContextUpdates.length,
+        contextUpdatesAfterDispose,
+        "Disposed save must not publish another preview context",
+      );
+    } finally {
+      releaseDisposedSave();
+      disposableFeature.dispose();
+      vscode.workspace.openTextDocument =
+        originalLifecycleOpenTextDocument;
+      vscode.commands.executeCommand = originalLifecycleExecuteCommand;
+    }
+
+    const discardedChoiceTarget = path.join(
+      path.dirname(paths.source),
+      "discarded-during-target-choice.xdc",
+    );
+    let discardedChoicePreviewUri;
+    let discardedChoiceController;
+    discardedChoiceController = new ConstraintConversionController({
+      chooseSaveTarget: async () => {
+        assert.equal(
+          discardedChoiceController.discardPreview(discardedChoicePreviewUri),
+          true,
+        );
+        return vscode.Uri.file(discardedChoiceTarget);
+      },
+      openPreviewDocument: async (content, language) =>
+        await vscode.workspace.openTextDocument({ content, language }),
+      showDocument: async () => undefined,
+    });
+    try {
+      const discardedChoicePreview = await discardedChoiceController.preview(
+        neutralSourceUri,
+      );
+      assert.equal(discardedChoicePreview.state, "preview");
+      discardedChoicePreviewUri = vscode.Uri.parse(
+        discardedChoicePreview.preview.xdcDocumentUri,
+      );
+      const discardedChoiceSave = await discardedChoiceController.savePreview(
+        discardedChoicePreviewUri,
+      );
+      assert.equal(discardedChoiceSave.state, "stale");
+      assert.equal(fs.existsSync(discardedChoiceTarget), false);
+    } finally {
+      discardedChoiceController.dispose();
+    }
+
+    const postWriteTarget = path.join(
+      path.dirname(paths.source),
+      "post-write-dispose.xdc",
+    );
+    assert.equal(fs.existsSync(postWriteTarget), false);
+    let postWriteShowCalls = 0;
+    let postWriteNotifyCalls = 0;
+    const postWriteController = new ConstraintConversionController({
+      openPreviewDocument: async (content, language) =>
+        await vscode.workspace.openTextDocument({ content, language }),
+      showDocument: async () => {
+        postWriteShowCalls += 1;
+      },
+      notify: () => {
+        postWriteNotifyCalls += 1;
+      },
+    });
+    let releasePostWriteOpen;
+    const postWriteOpenRelease = new Promise((resolve) => {
+      releasePostWriteOpen = resolve;
+    });
+    let postWriteOpenBlocked = false;
+    const originalPostWriteOpenTextDocument =
+      vscode.workspace.openTextDocument;
+    try {
+      const postWritePreview = await postWriteController.preview(
+        neutralSourceUri,
+      );
+      assert.equal(postWritePreview.state, "preview");
+      postWriteShowCalls = 0;
+      postWriteNotifyCalls = 0;
+      vscode.workspace.openTextDocument = async function openTextDocument(
+        value,
+        ...args
+      ) {
+        if (
+          !postWriteOpenBlocked
+          && value
+          && typeof value === "object"
+          && "scheme" in value
+          && value.toString() === vscode.Uri.file(postWriteTarget).toString()
+        ) {
+          postWriteOpenBlocked = true;
+          await postWriteOpenRelease;
+        }
+        return await originalPostWriteOpenTextDocument.call(
+          this,
+          value,
+          ...args,
+        );
+      };
+      const pendingPostWriteSave = postWriteController.savePreview(
+        vscode.Uri.parse(postWritePreview.preview.xdcDocumentUri),
+        vscode.Uri.file(postWriteTarget),
+      );
+      await waitFor(
+        () => postWriteOpenBlocked,
+        "post-write open before dispose",
+      );
+      assert.equal(fs.existsSync(postWriteTarget), true);
+      postWriteController.dispose();
+      releasePostWriteOpen();
+      const postWriteSave = await pendingPostWriteSave;
+      assert.equal(postWriteSave.state, "saved");
+      assert.equal(
+        fs.readFileSync(postWriteTarget, "utf8"),
+        postWritePreview.preview.conversion.xdc,
+      );
+      assert.equal(postWriteShowCalls, 0);
+      assert.equal(postWriteNotifyCalls, 0);
+    } finally {
+      releasePostWriteOpen();
+      postWriteController.dispose();
+      vscode.workspace.openTextDocument =
+        originalPostWriteOpenTextDocument;
+    }
+
+    const existingDuringDisposeTarget = path.join(
+      path.dirname(paths.source),
+      "existing-during-dispose.xdc",
+    );
+    fs.writeFileSync(existingDuringDisposeTarget, "EXISTING SAFELY\n");
+    let existingDuringDisposeNotifications = 0;
+    let existingOpenStarted = false;
+    let disposedWhileOpenPending = false;
+    let existingDuringDisposeController;
+    existingDuringDisposeController = new ConstraintConversionController({
+      openPreviewDocument: async (content, language) =>
+        await vscode.workspace.openTextDocument({ content, language }),
+      showDocument: async () => undefined,
+      notify: () => {
+        existingDuringDisposeNotifications += 1;
+      },
+    });
+    try {
+      const existingDuringDisposePreview =
+        await existingDuringDisposeController.preview(neutralSourceUri);
+      assert.equal(existingDuringDisposePreview.state, "preview");
+      const originalOpen = fs.promises.open;
+      fs.promises.open = function open(...args) {
+        const pendingOpen = originalOpen.apply(fs.promises, args);
+        if (samePath(String(args[0]), existingDuringDisposeTarget)) {
+          existingOpenStarted = true;
+          existingDuringDisposeController.dispose();
+          disposedWhileOpenPending = true;
+        }
+        return pendingOpen;
+      };
+      let existingDuringDisposeSave;
+      try {
+        existingDuringDisposeSave =
+          await existingDuringDisposeController.savePreview(
+            vscode.Uri.parse(
+              existingDuringDisposePreview.preview.xdcDocumentUri,
+            ),
+            vscode.Uri.file(existingDuringDisposeTarget),
+          );
+      } finally {
+        fs.promises.open = originalOpen;
+      }
+      assert.equal(existingDuringDisposeSave.state, "existing");
+      assert.equal(existingOpenStarted, true);
+      assert.equal(disposedWhileOpenPending, true);
+      assert.equal(
+        fs.readFileSync(existingDuringDisposeTarget, "utf8"),
+        "EXISTING SAFELY\n",
+      );
+      assert.equal(existingDuringDisposeNotifications, 0);
+    } finally {
+      existingDuringDisposeController.dispose();
+    }
+
     let releasePorts;
     const blockedPorts = new Promise((resolve) => {
       releasePorts = resolve;
@@ -595,6 +984,18 @@ exports.run = async function run() {
       concurrentPreviewContexts: {
         inputPreviewPreserved: true,
         outputPreviewPreserved: true,
+      },
+      lifecycle: {
+        closedPreviewRejected: true,
+        remainingPreviewSaved: true,
+        closedReportRejected: true,
+        inFlightPreviewDisposeCancelled: true,
+        inFlightSaveDisposeCancelled: true,
+        noPostDisposeContext: true,
+        noPostDisposeWrite: true,
+        discardedDuringTargetChoiceRejected: true,
+        postWriteDisposeReturnsSavedWithoutUi: true,
+        existingDisposeSuppressesNotification: true,
       },
       maliciousTclQuoted: true,
       globalCommand: "hdlToolkit.convertUcfToXdc",

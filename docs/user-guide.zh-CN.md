@@ -226,7 +226,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `slang` | Slang | Verilog、SystemVerilog | 仅编译 | 只有适配器和解析测试，运行时未验证 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
-| `ghdl` | GHDL | VHDL | 仅编译 | 只有适配器测试，运行时未验证 |
+| `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0 核心适配已实测命名库与源码诊断；VS Code 宿主及其他平台未验收 |
 
 相关命令：
 
@@ -405,7 +405,7 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
-- Verilator、Slang 和 GHDL 适配器同样没有运行时验收。
+- Verilator、Slang 适配器没有运行时验收。GHDL 6.0.0 的 Windows 核心适配已真实验证；VS Code 宿主及其他平台仍未验收，中文源路径存在上文记录的工具自身库索引限制。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
 - 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。Remote SSH、WSL 和 Dev Container VS Code 工作流也尚未独立验证。Linux x64 核心探测不能替代这些宿主验收。
 

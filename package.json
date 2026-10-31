@@ -995,7 +995,7 @@
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:sva": "pnpm run compile && node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva/syntax.test.mjs test/sva-host/core.test.mjs",
     "test:sva-host": "pnpm run compile && node scripts/run-sva-host-tests.mjs",
-    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs",
+    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-ghdl.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs",
     "test:validation-host": "pnpm run compile && node scripts/run-validation-host-tests.mjs",
     "test:tools": "pnpm run compile && node --test test/tools/archive-safety.test.mjs test/tools/tool-distribution.test.mjs",
     "test:tools-host": "pnpm run compile && node scripts/run-tools-host-tests.mjs",

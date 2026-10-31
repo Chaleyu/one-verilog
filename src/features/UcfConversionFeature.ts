@@ -102,6 +102,7 @@ export class UcfConversionFeature implements vscode.Disposable {
         const key = document.uri.toString();
         this.topContextByPreview.delete(key);
         if (this.previewUris.delete(key)) {
+          this.controller.discardPreview(document.uri);
           this.updatePreviewContext();
         }
       }),
@@ -147,6 +148,7 @@ export class UcfConversionFeature implements vscode.Disposable {
       context = this.topContextByInvocation.get(previewId);
       this.topContextByInvocation.delete(previewId);
     }
+    if (this.disposed) return outcome;
     if (outcome.state === "preview") {
       const key = outcome.preview.xdcDocumentUri;
       this.previewUris.add(key);
@@ -176,6 +178,7 @@ export class UcfConversionFeature implements vscode.Disposable {
       targetUri,
       token,
     );
+    if (this.disposed) return outcome;
     if (outcome.state === "saved" && previewUri) {
       const key = previewUri.toString();
       this.previewUris.delete(key);
@@ -343,6 +346,7 @@ export class UcfConversionFeature implements vscode.Disposable {
   }
 
   private updatePreviewContext(): void {
+    if (this.disposed) return;
     const active = vscode.window.activeTextEditor?.document.uri.toString();
     void vscode.commands.executeCommand(
       "setContext",
