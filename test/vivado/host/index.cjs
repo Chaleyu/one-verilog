@@ -2,6 +2,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
+const {
+  activateExtensionFromRoot,
+} = require("../../host/assert-extension-root.cjs");
 
 function itemLabel(item) {
   return typeof item.label === "string" ? item.label : item.label.label;
@@ -44,8 +47,15 @@ async function run() {
   const extension = vscode.extensions.getExtension(
     `${manifest.publisher}.${manifest.name}`,
   );
-  assert.ok(extension, "Development extension was not loaded");
-  const api = await extension.activate();
+  assert.ok(extension, "Extension was not loaded");
+  const expectedExtensionRoot =
+    process.env.HDL_VIVADO_EXPECTED_EXTENSION_ROOT;
+  const api = expectedExtensionRoot
+    ? (await activateExtensionFromRoot({
+      extensionId: `${manifest.publisher}.${manifest.name}`,
+      extensionRoot: expectedExtensionRoot,
+    })).api
+    : await extension.activate();
   assert.ok(api?.vivado, "Vivado extension API is missing");
   const registeredCommands = await vscode.commands.getCommands(true);
   for (const commandId of Object.values(VIVADO_COMMAND_IDS)) {
@@ -213,6 +223,7 @@ async function run() {
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
       vscodeVersion: vscode.version,
+      extensionPath: extension.extensionPath,
       helpViewId: VIVADO_HELP_VIEW_ID,
       checks,
       logs,

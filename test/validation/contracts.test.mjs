@@ -346,6 +346,59 @@ test("custom argv cannot replace the unified source plan", () => {
   );
 });
 
+test("help and version custom args cannot masquerade as compilation", () => {
+  const verilogMetaFlags = {
+    "xvlog": ["-help", "--help", "-version", "--version"],
+    "verible-syntax": ["-help", "--help", "-version", "--version"],
+    "verible-lint": ["-help", "--help", "-version", "--version"],
+    "iverilog": ["-h", "-V"],
+    "verilator": ["--help", "--version"],
+    "slang": ["--help", "--version"],
+    "vlog": ["-help", "-version"],
+  };
+  for (const [backendId, flags] of Object.entries(verilogMetaFlags)) {
+    for (const flag of flags) {
+      assert.throws(
+        () => commandArgs(backendId, { enabled: true, args: [flag] }),
+        /help\/version mode/u,
+        `${backendId} accepted ${flag}`,
+      );
+    }
+  }
+
+  const vhdlPlan = createValidationPlan({
+    root,
+    orderedFiles: [{ path: files.vhdl, language: "vhdl" }],
+    targetPath: files.vhdl,
+  });
+  const vhdlMetaFlags = {
+    "xvhdl": ["-help", "--help", "-version", "--version"],
+    "vcom": ["-help", "-version"],
+    "ghdl": ["--help", "--version"],
+  };
+  for (const [backendId, flags] of Object.entries(vhdlMetaFlags)) {
+    for (const flag of flags) {
+      assert.throws(
+        () => buildValidationCommands(
+          backendId,
+          vhdlPlan,
+          { enabled: true, args: [flag] },
+          workDirectory,
+        ),
+        /help\/version mode/u,
+        `${backendId} accepted ${flag}`,
+      );
+    }
+  }
+
+  assert.doesNotThrow(
+    () => commandArgs("xvlog", {
+      enabled: true,
+      args: ["--uvm_version", "1.2", "--relax"],
+    }),
+  );
+});
+
 test("Windows batch forwarding rejects values that cannot cross cmd safely", () => {
   const resolution = {
     batchScript: "C:\\Vivado\\bin\\xvlog.bat",

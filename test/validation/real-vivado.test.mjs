@@ -107,6 +107,42 @@ test("real Vivado 2026.1 xvlog runs through the Windows batch contract", async (
   assert.ok(result.invocations[0].forwardedArgs.includes("--nolog"));
 });
 
+test("real Vivado xvlog rejects help/version validation args without spawning", async (t) => {
+  if (!await exists(xvlogBat)) {
+    t.skip(`Vivado xvlog.bat is unavailable at ${xvlogBat}`);
+    return;
+  }
+  for (const flag of ["-help", "--help", "-version", "--version"]) {
+    const manager = new ValidationManager({
+      backends: {
+        xvlog: {
+          enabled: true,
+          executable: xvlogBat,
+          args: [flag],
+          timeoutMs: 30_000,
+        },
+      },
+      maxConcurrency: 1,
+    });
+    try {
+      const batch = await manager.validate(
+        await requestFor("test/fixtures/acceptance/sample.v", "verilog"),
+        ["xvlog"],
+      );
+      const result = batch.results[0];
+      assert.equal(result.status, "failed", `${flag}: ${JSON.stringify(result)}`);
+      assert.equal(result.failure?.code, "invalid-arguments");
+      assert.match(result.failure?.message, /help\/version mode/u);
+      assert.equal(result.invocations.length, 0);
+      assert.equal(result.commandOutputs.length, 0);
+      assert.equal(result.workDirectoryRemoved, true);
+      assert.equal(await exists(result.workDirectory), false);
+    } finally {
+      manager.dispose();
+    }
+  }
+});
+
 test("the same batch/argv contract runs the additional Vivado 2021.2 install", async (t) => {
   if (!await exists(xvlog2021Bat)) {
     t.skip(`Vivado 2021.2 xvlog.bat is unavailable at ${xvlog2021Bat}`);

@@ -672,6 +672,292 @@ async function runAcceptance(requestFile) {
       },
     };
 
+    const waveformRoot = path.join(rootOne.uri.fsPath, "wsl-waveform");
+    const exportRoot = path.join(waveformRoot, "exports");
+    fs.mkdirSync(exportRoot, { recursive: true });
+    const jwavePath = path.join(waveformRoot, "remote-timing.jwave");
+    fs.writeFileSync(jwavePath, `${JSON.stringify({
+      signal: [
+        { name: "clk", wave: "p...." },
+        { name: "rst_n", wave: "1...." },
+        { name: "req", wave: "01..0", node: ".a..." },
+        { name: "ack", wave: "00010", node: "...b." },
+      ],
+      edge: ["a->b req_ack"],
+      clock: { signal: "clk", edge: "posedge" },
+      reset: { signal: "rst_n", active: "low" },
+    }, null, 2)}\n`, "utf8");
+    const jwaveUri = vscode.Uri.file(jwavePath);
+    const jwaveDocument = await vscode.workspace.openTextDocument(jwaveUri);
+    const waveformReport = await api.waveform.open(jwaveUri, {
+      live: false,
+    });
+    check(
+      "waveform.jwaveBottomWebview",
+      waveformReport?.surface === "bottom-panel"
+        && waveformReport.visible === true
+        && waveformReport.render?.svg.startsWith("<svg") === true
+        && /<path\b/.test(waveformReport.render.svg)
+        && waveformReport.render.width > 0
+        && waveformReport.render.height > 0
+        && waveformReport.render.canGenerateSva === true,
+      JSON.stringify({
+        surface: waveformReport?.surface,
+        visible: waveformReport?.visible,
+        render: waveformReport?.render,
+      }),
+    );
+    const waveformThemeTheme = waveformReport.render.colorTheme;
+    check(
+      "waveform.transparentTheme",
+      waveformReport.render.backgroundTransparent === true
+        && waveformReport.render.contrastRatio >= 4.5
+        && [
+          "light",
+          "dark",
+          "high-contrast-light",
+          "high-contrast-dark",
+        ].includes(waveformThemeTheme),
+      JSON.stringify({
+        colorTheme: waveformThemeTheme,
+        backgroundTransparent:
+          waveformReport.render.backgroundTransparent,
+        contrastRatio: waveformReport.render.contrastRatio,
+      }),
+    );
+    const pngPath = path.join(exportRoot, "remote-timing.png");
+    const svgPath = path.join(exportRoot, "remote-timing.svg");
+    check(
+      "waveform.pngExport",
+      await api.waveform.export(jwaveUri, "png", vscode.Uri.file(pngPath))
+        && fs.existsSync(pngPath),
+      pngPath,
+    );
+    const png = fs.readFileSync(pngPath);
+    linuxPath(pngPath, "Waveform PNG");
+    check(
+      "waveform.pngClientCanvas",
+      png.length > 32
+        && JSON.stringify([...png.subarray(0, 8)])
+          === JSON.stringify([137, 80, 78, 71, 13, 10, 26, 10])
+        && png.toString("ascii", 12, 16) === "IHDR"
+        && png.readUInt32BE(16) >= waveformReport.render.width
+        && png.readUInt32BE(20) >= waveformReport.render.height,
+      JSON.stringify({
+        bytes: png.length,
+        width: png.length > 32 ? png.readUInt32BE(16) : 0,
+        height: png.length > 32 ? png.readUInt32BE(20) : 0,
+      }),
+    );
+    check(
+      "waveform.svgExport",
+      await api.waveform.export(jwaveUri, "svg", vscode.Uri.file(svgPath))
+        && fs.existsSync(svgPath),
+      svgPath,
+    );
+    const svg = fs.readFileSync(svgPath, "utf8");
+    linuxPath(svgPath, "Waveform SVG");
+    check(
+      "waveform.svgRemoteFile",
+      svg.startsWith("<svg")
+        && /<path\b/.test(svg)
+        && !/<(?:script|iframe|foreignobject|image)\b/i.test(svg),
+      svg.slice(0, 160),
+    );
+    const pngBeforeExclusive = fs.readFileSync(pngPath);
+    const svgBeforeExclusive = fs.readFileSync(svgPath, "utf8");
+    const pngOverwrite = await api.waveform.export(
+      jwaveUri,
+      "png",
+      vscode.Uri.file(pngPath),
+    );
+    const svgOverwrite = await api.waveform.export(
+      jwaveUri,
+      "svg",
+      vscode.Uri.file(svgPath),
+    );
+    check(
+      "waveform.exclusiveTarget",
+      pngOverwrite === false
+        && svgOverwrite === false
+        && fs.readFileSync(pngPath).equals(pngBeforeExclusive)
+        && fs.readFileSync(svgPath, "utf8") === svgBeforeExclusive,
+      JSON.stringify({ pngOverwrite, svgOverwrite }),
+    );
+
+    const sampling = {
+      clockSignal: "clk",
+      clockEdge: "posedge",
+      period: 1,
+      phase: 0,
+    };
+    const reset = { signal: "rst_n", active: "low" };
+    const signalDeclarations = ["req", "ack", "clk", "rst_n"].map((name) => ({
+      name,
+      width: 1,
+    }));
+    const svaInvocation = {
+      resource: jwaveUri,
+      sampling,
+      reset,
+      useMetadata: false,
+      wrapInModule: true,
+      moduleName: "wsl_remote_sva",
+      signalDeclarations,
+    };
+    const svaControllerPath = path.join(
+      product.extensionPath,
+      "dist",
+      "features",
+      "SvaController.js",
+    );
+    const { SvaController } = require(svaControllerPath);
+    const installedSvaController = new SvaController({
+      log: () => undefined,
+      settings: () => ({ resetEnabled: false }),
+    });
+    let svaPreview;
+    let svaExport;
+    let svaOverwrite;
+    const svaPath = path.join(waveformRoot, "wsl_remote_sva.sv");
+    let svaBeforeExclusive;
+    try {
+      svaPreview = await installedSvaController.generateSvaPreview(
+        svaInvocation,
+      );
+      check(
+        "sva.explicitSuccess",
+        svaPreview.ok === true
+          && typeof svaPreview.preview === "string"
+          && svaPreview.preview.includes(
+            "Waveform metadata adoption was explicitly disabled.",
+          )
+          && !/Adopted (?:clock|reset) metadata/.test(svaPreview.preview),
+        JSON.stringify({
+          ok: svaPreview.ok,
+          message: svaPreview.message,
+        }),
+      );
+      check(
+        "sva.explicitWrapper",
+        /module\s+wsl_remote_sva\b/.test(svaPreview.preview)
+          && /@\(posedge clk\)/.test(svaPreview.preview)
+          && /\brst_n\b/.test(svaPreview.preview)
+          && /\bassert property\b/.test(svaPreview.preview)
+          && /endmodule\b/.test(svaPreview.preview),
+        svaPreview.preview.slice(0, 800),
+      );
+      svaExport = await installedSvaController.exportSva({
+        ...svaInvocation,
+        destination: vscode.Uri.file(svaPath),
+      });
+      check(
+        "sva.exportRemote",
+        svaExport.ok === true
+          && svaExport.cancelled === false
+          && fs.existsSync(svaPath)
+          && fs.readFileSync(svaPath, "utf8")
+            === svaExport.preview?.preview,
+        JSON.stringify({
+          ok: svaExport.ok,
+          message: svaExport.message,
+          path: svaPath,
+        }),
+      );
+      linuxPath(svaPath, "SVA export");
+      svaBeforeExclusive = fs.readFileSync(svaPath, "utf8");
+      svaOverwrite = await installedSvaController.exportSva({
+        ...svaInvocation,
+        destination: vscode.Uri.file(svaPath),
+      });
+      check(
+        "sva.exclusiveTarget",
+        svaOverwrite.ok === false
+          && svaOverwrite.cancelled === false
+          && /already exists/i.test(svaOverwrite.message)
+          && fs.readFileSync(svaPath, "utf8") === svaBeforeExclusive,
+        JSON.stringify({
+          ok: svaOverwrite.ok,
+          message: svaOverwrite.message,
+        }),
+      );
+    } finally {
+      installedSvaController.dispose();
+    }
+    const veribleSyntaxPath = path.join(
+      request.expected.veribleDirectory,
+      "verible-verilog-syntax",
+    );
+    linuxPath(veribleSyntaxPath, "Linux Verible syntax");
+    const syntaxResult = await execFileAsync(
+      veribleSyntaxPath,
+      ["--export_json", "--printtree", svaPath],
+      {
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+        timeout: 20_000,
+      },
+    );
+    check(
+      "sva.veribleSyntax",
+      syntaxResult.stdout.includes("wsl_remote_sva")
+        && syntaxResult.stdout.length > 0,
+      syntaxResult.stdout.slice(0, 800),
+    );
+    evidence.remoteWaveformSva = {
+      jwave: jwavePath,
+      jwaveVersion: jwaveDocument.version,
+      waveform: {
+        surface: waveformReport.surface,
+        visible: waveformReport.visible,
+        svgLength: waveformReport.render.svg.length,
+        width: waveformReport.render.width,
+        height: waveformReport.render.height,
+        colorTheme: waveformReport.render.colorTheme,
+        backgroundTransparent:
+          waveformReport.render.backgroundTransparent,
+        contrastRatio: waveformReport.render.contrastRatio,
+        pngPath,
+        pngBytes: png.length,
+        svgPath,
+      },
+      sva: {
+        probe: "installed-root SvaController",
+        controllerPath: svaControllerPath,
+        installedRootClassProbes: [
+          "sva.explicitSuccess",
+          "sva.explicitWrapper",
+          "sva.exportRemote",
+          "sva.exclusiveTarget",
+        ],
+        realToolChecks: ["sva.veribleSyntax"],
+        globalSvaInteractive: "not tested",
+        invocation: {
+          resource: jwaveUri.toString(),
+          sampling,
+          reset,
+          useMetadata: false,
+          wrapInModule: true,
+          moduleName: "wsl_remote_sva",
+          signalDeclarations,
+        },
+        sampling,
+        reset,
+        moduleName: "wsl_remote_sva",
+        previewLength: svaPreview.preview.length,
+        path: svaPath,
+        exportMessage: svaExport.message,
+        exclusiveTargetMessage: svaOverwrite.message,
+        bytesPreservedAfterExclusive:
+          fs.readFileSync(svaPath, "utf8") === svaBeforeExclusive,
+        syntax: {
+          executable: veribleSyntaxPath,
+          stdoutLength: syntaxResult.stdout.length,
+        },
+      },
+      clipboard: "not tested",
+    };
+
     const installerPath = path.join(
       product.extensionPath,
       "dist",

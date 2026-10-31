@@ -8,19 +8,49 @@ const delay = (milliseconds) =>
 
 exports.run = async function run() {
   const extensionRoot = process.env.HDL_WAVEFORM_ROOT;
+  const repoRoot = process.env.HDL_WAVEFORM_REPO_ROOT;
   const workspace = process.env.HDL_WAVEFORM_WORKSPACE;
   const ready = process.env.HDL_WAVEFORM_HOLD_READY;
   const stop = process.env.HDL_WAVEFORM_HOLD_STOP;
+  const holdToken = process.env.HDL_WAVEFORM_HOLD_TOKEN;
+  const runnerPid = Number(process.env.HDL_WAVEFORM_HOLD_RUNNER_PID);
   const clipboardOutput = process.env.HDL_WAVEFORM_CLIPBOARD_OUTPUT;
-  assert.ok(extensionRoot && workspace && ready && stop && clipboardOutput);
+  assert.ok(
+    extensionRoot
+      && repoRoot
+      && workspace
+      && ready
+      && stop
+      && holdToken
+      && Number.isInteger(runnerPid)
+      && clipboardOutput,
+  );
+  const {
+    activateExtensionFromRoot,
+  } = require(path.join(
+    repoRoot,
+    "test",
+    "host",
+    "assert-extension-root.cjs",
+  ));
   const manifest = JSON.parse(
     fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
   );
+  const extensionId = `${manifest.publisher}.${manifest.name}`;
   const extension = vscode.extensions.getExtension(
-    `${manifest.publisher}.${manifest.name}`,
+    extensionId,
   );
-  assert.ok(extension, "Development extension not found");
-  const api = await extension.activate();
+  assert.ok(extension, "Extension not found");
+  const expectedExtensionRoot =
+    process.env.HDL_WAVEFORM_EXPECTED_EXTENSION_ROOT;
+  const activated = expectedExtensionRoot
+    ? await activateExtensionFromRoot({
+      extensionId,
+      extensionRoot: expectedExtensionRoot,
+    })
+    : { extension, api: await extension.activate() };
+  const api = activated.api;
+  assert.equal(extension.packageJSON.version, manifest.version);
   const sourcePath = path.join(workspace, "waveform-ui.jwave");
   fs.writeFileSync(sourcePath, JSON.stringify({
     signal: [
@@ -42,11 +72,23 @@ exports.run = async function run() {
   });
   assert.ok(report?.render?.iconFontLoaded);
   assert.ok(report.render.iconGlyphCount >= 7);
-  fs.writeFileSync(ready, JSON.stringify({
+  const readyTemporary = `${ready}.${holdToken}.tmp`;
+  fs.writeFileSync(readyTemporary, JSON.stringify({
+    ownership: {
+      token: holdToken,
+      runnerPid,
+    },
+    mode: expectedExtensionRoot
+      ? "installed-vsix"
+      : "repository-development",
+    extensionPath: extension.extensionPath,
+    extensionUri: extension.extensionUri.toString(),
+    extensionVersion: extension.packageJSON.version,
     workspace,
     uri: uri.toString(),
     render: report.render,
-  }, null, 2));
+  }, null, 2), { flag: "wx" });
+  fs.renameSync(readyTemporary, ready);
   let clipboardEvidenceWritten = false;
   const deadline = Date.now() + 9 * 60_000;
   while (!fs.existsSync(stop) && Date.now() < deadline) {
@@ -68,5 +110,20 @@ exports.run = async function run() {
       clipboardEvidenceWritten = true;
     }
     await delay(250);
+  }
+  if (fs.existsSync(stop)) {
+    const text = fs.readFileSync(stop, "utf8").trim();
+    assert.ok(text, "Waveform hold stop file must identify its owner.");
+    const owner = JSON.parse(text);
+    assert.equal(
+      owner.token,
+      holdToken,
+      "Waveform hold stop file belongs to another session.",
+    );
+    assert.equal(
+      owner.runnerPid,
+      runnerPid,
+      "Waveform hold stop file belongs to another runner.",
+    );
   }
 };

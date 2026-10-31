@@ -299,6 +299,36 @@ function rejectSourceSelectionArgs(
   }
 }
 
+const NON_COMPILE_ARGUMENTS: Record<
+  ValidationBackendId,
+  readonly string[]
+> = {
+  "verible-syntax": ["-help", "--help", "-version", "--version"],
+  "verible-lint": ["-help", "--help", "-version", "--version"],
+  "xvlog": ["-h", "-help", "--help", "-version", "--version"],
+  "vlog": ["-help", "-version"],
+  "iverilog": ["-h", "-V"],
+  "verilator": ["--help", "--version"],
+  "slang": ["--help", "--version"],
+  "xvhdl": ["-help", "--help", "-version", "--version"],
+  "vcom": ["-help", "-version"],
+  "ghdl": ["--help", "--version"],
+};
+
+function rejectNonCompileArgs(
+  id: ValidationBackendId,
+  args: readonly string[],
+): void {
+  const flag = args.find((argument) =>
+    NON_COMPILE_ARGUMENTS[id].includes(argument));
+  if (flag !== undefined) {
+    throw new ValidationArgumentError(
+      `${id} custom args may not use ${flag} because it switches the tool `
+      + "into help/version mode instead of compiling the unified source plan.",
+    );
+  }
+}
+
 function customArgs(
   id: ValidationBackendId,
   config: ValidationBackendConfiguration,
@@ -309,6 +339,7 @@ function customArgs(
       `${id} custom args must be an argv array of strings.`,
     );
   }
+  rejectNonCompileArgs(id, args);
   rejectSourceSelectionArgs(id, args);
   return args;
 }

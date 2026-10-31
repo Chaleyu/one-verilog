@@ -28,6 +28,7 @@ function samePath(left, right) {
 function pathsFromEnvironment() {
   const names = [
     "HDL_CONSTRAINTS_EXTENSION_ROOT",
+    "HDL_CONSTRAINTS_REPO_ROOT",
     "HDL_CONSTRAINTS_SOURCE",
     "HDL_CONSTRAINTS_VHDL_SOURCE",
     "HDL_CONSTRAINTS_VECTOR_SOURCE",
@@ -42,6 +43,7 @@ function pathsFromEnvironment() {
   }
   return {
     extensionRoot: path.resolve(process.env.HDL_CONSTRAINTS_EXTENSION_ROOT),
+    repoRoot: path.resolve(process.env.HDL_CONSTRAINTS_REPO_ROOT),
     source: path.resolve(process.env.HDL_CONSTRAINTS_SOURCE),
     vhdlSource: path.resolve(process.env.HDL_CONSTRAINTS_VHDL_SOURCE),
     vectorSource: path.resolve(process.env.HDL_CONSTRAINTS_VECTOR_SOURCE),
@@ -59,6 +61,22 @@ function isCancelledToken() {
   const source = new vscode.CancellationTokenSource();
   source.cancel();
   return source.token;
+}
+
+function writeResult(outputPath, result) {
+  fs.writeFileSync(
+    outputPath,
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
+}
+
+function scalarPort(name, direction) {
+  return {
+    name,
+    direction,
+    shape: { kind: "scalar" },
+    dimensions: [],
+  };
 }
 
 exports.run = async function run() {
@@ -82,11 +100,25 @@ exports.run = async function run() {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(paths.extensionRoot, "package.json"), "utf8"),
   );
+  const extensionId = `${manifest.publisher}.${manifest.name}`;
   const extension = vscode.extensions.getExtension(
-    `${manifest.publisher}.${manifest.name}`,
+    extensionId,
   );
-  assert.ok(extension, "Development extension was not loaded");
-  const api = await extension.activate();
+  assert.ok(extension, "one-verilog extension was not loaded");
+  const expectedExtensionRoot =
+    process.env.HDL_CONSTRAINTS_EXPECTED_EXTENSION_ROOT;
+  const activated = expectedExtensionRoot
+    ? await require(path.join(
+      paths.repoRoot,
+      "test",
+      "host",
+      "assert-extension-root.cjs",
+    )).activateExtensionFromRoot({
+      extensionId,
+      extensionRoot: expectedExtensionRoot,
+    })
+    : { api: await extension.activate() };
+  const api = activated.api;
   assert.ok(api?.constraints, "Constraint conversion API is missing");
   assert.ok(
     (await vscode.commands.getCommands(true)).includes(
@@ -143,6 +175,133 @@ exports.run = async function run() {
         vscode.window.showSaveDialog = originalSaveDialog;
       }
     };
+    if (expectedExtensionRoot) {
+      const commands = await vscode.commands.getCommands(true);
+      const registeredCommands = [
+        "hdlToolkit.convertUcfToXdc",
+        "hdlToolkit.saveConvertedXdc",
+      ];
+      for (const command of registeredCommands) {
+        assert.ok(commands.includes(command), `Global command missing: ${command}`);
+      }
+      assert.equal(typeof api.constraints.convertUcfToXdc, "function");
+      assert.equal(typeof api.constraints.savePreview, "function");
+      assert.equal(typeof ConstraintConversionController, "function");
+      assert.equal(typeof UcfConversionFeature, "function");
+
+      const commandPreview = await previewUcf();
+      assert.equal(commandPreview.state, "preview");
+      assert.equal(commandPreview.preview.conversion.report.status, "partial");
+      assert.match(
+        commandPreview.preview.conversion.xdc,
+        /set_input_delay -clock \[get_clocks "TS_clk"\] -max "11\.33"/u,
+      );
+      const installedApiTarget = path.join(
+        path.dirname(paths.source),
+        "installed-api.xdc",
+      );
+      const installedApiSave = await api.constraints.savePreview(
+        vscode.Uri.parse(commandPreview.preview.xdcDocumentUri),
+        vscode.Uri.file(installedApiTarget),
+      );
+      assert.equal(installedApiSave.state, "saved");
+      assert.equal(
+        fs.readFileSync(installedApiTarget, "utf8"),
+        commandPreview.preview.conversion.xdc,
+      );
+
+      const directApiPreview = await api.constraints.convertUcfToXdc(sourceUri);
+      assert.equal(directApiPreview.state, "preview");
+      const cancelledApiPreview = await api.constraints.convertUcfToXdc(
+        sourceUri,
+        isCancelledToken(),
+      );
+      assert.equal(cancelledApiPreview.state, "cancelled");
+
+      const existingPreview = await previewUcf();
+      assert.equal(existingPreview.state, "preview");
+      const existingApiSave = await api.constraints.savePreview(
+        vscode.Uri.parse(existingPreview.preview.xdcDocumentUri),
+        vscode.Uri.file(paths.existing),
+      );
+      assert.equal(existingApiSave.state, "existing");
+      assert.equal(
+        fs.readFileSync(paths.existing, "utf8"),
+        "DO NOT OVERWRITE\n",
+      );
+
+      const classTarget = path.join(
+        path.dirname(paths.source),
+        "installed-class.xdc",
+      );
+      const classController = new ConstraintConversionController({
+        topPorts: () => [
+          scalarPort("clk", "input"),
+          scalarPort("data_i", "input"),
+          scalarPort("data_o", "output"),
+        ],
+        openPreviewDocument: async (content, language) =>
+          await vscode.workspace.openTextDocument({ content, language }),
+        showDocument: async () => undefined,
+      });
+      try {
+        const classPreview = await classController.preview(sourceUri);
+        assert.equal(classPreview.state, "preview");
+        assert.match(
+          classPreview.preview.conversion.xdc,
+          /set_input_delay -clock \[get_clocks "TS_clk"\] -max "11\.33"/u,
+        );
+        const classSave = await classController.savePreview(
+          vscode.Uri.parse(classPreview.preview.xdcDocumentUri),
+          vscode.Uri.file(classTarget),
+        );
+        assert.equal(classSave.state, "saved");
+        assert.equal(
+          fs.readFileSync(classTarget, "utf8"),
+          classPreview.preview.conversion.xdc,
+        );
+      } finally {
+        classController.dispose();
+      }
+
+      writeResult(paths.output, {
+        passed: true,
+        testMode: "installed-vsix",
+        vscodeVersion: vscode.version,
+        extensionPath: extension.extensionPath,
+        extensionVersion: extension.packageJSON.version,
+        extensionUri: extension.extensionUri.toString(),
+        fixtureSourceRepoRoot: paths.repoRoot,
+        fixtureWorkspaceRoot: folder.uri.toString(),
+        toolSourceRepoRoot: paths.repoRoot,
+        registeredCommands,
+        actualApiChecks: [
+          "api.constraints.convertUcfToXdc cancellation",
+          "api.constraints.convertUcfToXdc preview",
+          "api.constraints.savePreview exclusive create",
+          "api.constraints.savePreview existing-file rejection",
+          "global hdlToolkit.convertUcfToXdc preview",
+        ],
+        installedRootClassProbes: [
+          "ConstraintConversionController.preview",
+          "ConstraintConversionController.savePreview",
+        ],
+        unexecutedInteractiveChecks: [
+          {
+            command: "hdlToolkit.saveConvertedXdc",
+            reason:
+              "The save dialog cannot be stubbed across the installed extension API boundary; explicit-target API and class saves ran instead.",
+          },
+          {
+            area: "dialog/lifecycle monkeypatch checks",
+            reason:
+              "Cross-extension vscode.window and workspace monkeypatches are development-only; all such checks remain in the development suite.",
+          },
+        ],
+        globalCommand: "hdlToolkit.convertUcfToXdc",
+      });
+      return;
+    }
     const previewOutcome = await previewUcf();
     assert.equal(previewOutcome.state, "preview");
     const preview = previewOutcome.preview;
@@ -1109,10 +1268,14 @@ exports.run = async function run() {
     const stale = await stalePending;
     assert.equal(stale.state, "stale");
 
-    fs.writeFileSync(paths.output, JSON.stringify({
+    writeResult(paths.output, {
       passed: true,
+      testMode: "repository-development",
       vscodeVersion: vscode.version,
       extensionPath: paths.extensionRoot,
+      fixtureSourceRepoRoot: paths.repoRoot,
+      fixtureWorkspaceRoot: folder.uri.toString(),
+      toolSourceRepoRoot: paths.repoRoot,
       previewCreated: true,
       explicitSave: true,
       explicitSaveCommand: "hdlToolkit.saveConvertedXdc",
@@ -1169,14 +1332,14 @@ exports.run = async function run() {
       },
       maliciousTclQuoted: true,
       globalCommand: "hdlToolkit.convertUcfToXdc",
-    }, null, 2));
+    });
   } catch (error) {
-    fs.writeFileSync(paths.output, JSON.stringify({
+    writeResult(paths.output, {
       passed: false,
       vscodeVersion: vscode.version,
       error: String(error),
       stack: error.stack,
-    }, null, 2));
+    });
     throw error;
   } finally {
     conflictController?.dispose();

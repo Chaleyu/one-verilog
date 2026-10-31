@@ -10,11 +10,20 @@ features.
 The extension declares VS Code 1.90.0 or newer. The recorded full-host
 acceptance uses VS Code 1.144.0 on Windows x64. Linux x64 has core and install
 probes for Verible formatting and VHDL-LS, but it does not have the same full
-VS Code, Remote SSH, or Dev Container acceptance. The user has deferred
-macOS arm64 and Questa/ModelSim runtime acceptance until those test
-environments are available. This does not block Windows/WSL or other work and
-does not claim either environment as supported. Windows arm64 and Linux arm64
-are also not yet verified as full hosts.
+VS Code, Remote SSH, or Dev Container acceptance. A real Fedora Linux 44
+Remote-WSL acceptance used the fixed 0.6.0 VSIX with SHA-256 beginning
+`f0c5bbcc`. The normal run passed 71 checks, and the deadline,
+host-result-hang, and failure scenarios produced their expected failures with
+verified cleanup, zero residual owned, unknown, unclaimed, or Windows
+processes, no signals to baseline processes, and unchanged global extension
+registrations. A normal run without `--keep` removed its owned run directory,
+and recovery dry-run sent no signal. See the
+[Remote-WSL acceptance record](./m6-wsl-acceptance.md) for this tested scope.
+Remote SSH, Dev Container, and overall M6 completion remain unverified. The
+user has deferred macOS arm64 and Questa/ModelSim runtime acceptance until
+those test environments are available. This does not block Windows/WSL or
+other work and does not claim either environment as supported. Windows arm64
+and Linux arm64 are also not yet verified as full hosts.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, and the bundled VHDL
@@ -389,6 +398,18 @@ paths, defines, and work libraries come from the shared project compilation
 plan. A backend rejects custom arguments that would select those inputs a
 second way.
 
+On Windows, when a long `xvlog` command would exceed the launcher budget and
+all source paths are ASCII, validation uses an owned response file in one
+compile unit while preserving source order, include paths, and defines. A
+real 500-file `xvlog` run verifies this path. If the over-budget source list
+contains non-ASCII paths, the backend reports `invalid-arguments` before
+starting; it does not split the list into separate compilation units or
+silently drop files. Linux validation keeps one complete argv and is not
+subjected to the Windows response-file limit. The Linux contract test covers
+a 500-file Unicode argument list, but a Linux `xvlog` runtime is not claimed.
+These are backend and platform boundaries; they do not mean every validation
+tool rejects Chinese paths.
+
 The available adapters are:
 
 | Backend id | Display name | Languages | Purpose | Current evidence |
@@ -680,9 +701,11 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
   Partial and manual items require review, and a selected static top with
   typed directions is required for port-level mappings.
 - macOS arm64 runtime acceptance is deferred by the user until a test machine
-  is available; no macOS support is claimed. Remote SSH, WSL, and Dev Container
-  VS Code workflows also remain not independently verified. Linux x64 core
-  probes do not replace those host checks.
+  is available; no macOS support is claimed. The fixed `f0c5bbcc` VSIX has
+  the Fedora Linux 44 Remote-WSL normal and cleanup-failure evidence described
+  above. Remote SSH and Dev Container workflows remain unverified, and the WSL
+  result does not complete M6 overall. Linux x64 core probes do not replace
+  those host checks.
 
 For a difficult setup, run **Doctor**, inspect **Show Log**, verify the project
 filelist or `vhdl_ls.toml`, and check the explicit tool path before enabling

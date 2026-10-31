@@ -11,6 +11,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  createInstalledVsixHost,
+  findVsCodeExecutable,
+  parseVsixOption,
+} from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hostMode = process.argv.includes("--host");
@@ -34,20 +39,19 @@ function runCoreTests() {
 }
 
 function runHostTests() {
-  const codeCandidates = [
-    process.env.VSCODE_EXECUTABLE,
-    "D:\\Programs\\VS Code\\Code.exe",
-    "C:\\Program Files\\Microsoft VS Code\\Code.exe",
-  ].filter(Boolean);
-  const codeExecutable = codeCandidates.find((candidate) =>
-    existsSync(candidate));
-  assert.ok(codeExecutable, "VS Code executable not found.");
+  const codeExecutable = findVsCodeExecutable();
+  const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_VIVADO_VSIX");
+  const packageManifest = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
 
   const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-vivado-"));
   const workspace = join(tempRoot, "workspace");
   const output = join(tempRoot, "result.json");
   const userData = join(tempRoot, "user-data");
   const extensions = join(tempRoot, "extensions");
+  let extensionRoot = root;
+  let vsixHost;
   mkdirSync(workspace, { recursive: true });
   writeFileSync(join(workspace, "complete.xdc"), "cre\ncreate_clock -\n");
   writeFileSync(join(workspace, "timing.sdc"), "cre\n");
@@ -64,25 +68,50 @@ function runHostTests() {
   }, null, 2));
 
   try {
-    const result = spawnSync(codeExecutable, [
-      `--extensionDevelopmentPath=${root}`,
-      `--extensionTestsPath=${join(root, "test", "vivado", "host", "index.cjs")}`,
-      `--user-data-dir=${userData}`,
-      `--extensions-dir=${extensions}`,
-      "--disable-extensions",
-      "--disable-gpu",
-      "--disable-workspace-trust",
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--new-window",
-      "--wait",
-      workspaceFile,
-    ], {
+    if (vsixPath) {
+      vsixHost = createInstalledVsixHost({
+        vsixPath,
+        manifest: packageManifest,
+        codeExecutable,
+        temporaryPrefix: "one-verilog-vivado-vsix-",
+      });
+      extensionRoot = vsixHost.extensionRoot;
+    }
+    const launchArguments = vsixHost
+      ? vsixHost.launchArguments({
+        extensionTestsPath: join(
+          root,
+          "test",
+          "vivado",
+          "host",
+          "index.cjs",
+        ),
+        workspace: workspaceFile,
+        extraArguments: ["--disable-workspace-trust"],
+      })
+      : [
+        `--extensionDevelopmentPath=${root}`,
+        `--extensionTestsPath=${join(root, "test", "vivado", "host", "index.cjs")}`,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensions}`,
+        "--disable-extensions",
+        "--disable-gpu",
+        "--disable-workspace-trust",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--new-window",
+        "--wait",
+        workspaceFile,
+      ];
+    const result = spawnSync(codeExecutable, launchArguments, {
       cwd: workspace,
       encoding: "utf8",
       env: {
         ...process.env,
-        HDL_VIVADO_EXTENSION_ROOT: root,
+        HDL_VIVADO_EXTENSION_ROOT: extensionRoot,
+        ...(vsixHost
+          ? { HDL_VIVADO_EXPECTED_EXTENSION_ROOT: extensionRoot }
+          : {}),
         HDL_VIVADO_WORKSPACE: workspace,
         HDL_VIVADO_OUTPUT: output,
       },
@@ -98,8 +127,22 @@ function runHostTests() {
       `${JSON.stringify(report)}\n${result.stdout}\n${result.stderr}`,
     );
     assert.equal(report.passed, true, report.error);
-    console.log(JSON.stringify(report, null, 2));
+    const extensionSource = vsixHost
+      ? {
+        kind: "installed-vsix",
+        extensionRoot,
+        version: vsixHost.version,
+        sourceVsixPath: vsixHost.sourceVsixPath,
+        pinnedVsixPath: vsixHost.pinnedVsixPath,
+        sha256: vsixHost.sha256,
+      }
+      : {
+        kind: "repository-development",
+        extensionRoot,
+      };
+    console.log(JSON.stringify({ ...report, extensionSource }, null, 2));
   } finally {
+    vsixHost?.cleanup();
     if (process.env.HDL_VIVADO_KEEP_OUTPUT) {
       console.log(`Vivado host workspace: ${tempRoot}`);
     } else {

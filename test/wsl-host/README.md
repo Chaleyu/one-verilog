@@ -92,6 +92,26 @@ The VHDL missing-tool check points `hdlToolkit.vhdlLs.path` at a nonexistent
 run-local executable. A globally installed `vhdl_ls` is recorded but is neither
 required to be absent nor stopped.
 
+The host also creates a run-local `.jwave` fixture and exercises the real
+bottom-panel Webview bridge. It requires a non-empty rendered SVG with visible
+paths, transparent background, resolved theme/contrast evidence, a client
+canvas PNG exported to a remote file, an SVG file export, and exclusive-target
+rejection without modifying the written files.
+
+SVA coverage is an installed-root class probe. The harness loads
+`dist/features/SvaController.js` from the actual installed extension and calls
+`generateSvaPreview` and `exportSva` with one explicit invocation containing
+clock, edge, period, phase, reset, wrapper, module name, and signal
+declarations. This proves that the installed Controller runs in the Remote-WSL
+host and can produce an exclusive remote file that parses with the run's real
+Linux `verible-verilog-syntax`. It does not prove the global interactive SVA
+commands or their QuickPick, InputBox, and Save Dialog flow. The harness does
+not monkeypatch `vscode.window` and records
+`globalSvaInteractive: "not tested"`.
+
+This does not claim trusted OS clipboard behavior in the remote client. The
+host does not use an OS clipboard helper or a mock Webview.
+
 Use `.research/one-verilog-0.6.0-candidate.vsix` with `--vsix` only to validate
 the runner/harness. It does not validate the official product package when that
 package is known to omit a required runtime module.

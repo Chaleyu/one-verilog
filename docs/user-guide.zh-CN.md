@@ -4,7 +4,7 @@
 
 ## 环境要求与验证范围
 
-扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
+扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。固定 0.6.0 VSIX（SHA-256 前缀 `f0c5bbcc`）已有 Fedora Linux 44 真实 Remote-WSL 验收：normal 通过 71 项检查；deadline、host-result-hang 和 failure 场景按预期失败且清理 verified，owned、unknown、unclaimed 或本次 Windows 残留均为 0，未向基线进程发信号，全局扩展登记未变化。不带 `--keep` 的 normal 运行删除了自有 run 目录，recovery dry-run 未发送信号。测试范围见 [Remote-WSL 验收记录](./m6-wsl-acceptance.md)。Remote SSH、Dev Container 和 M6 整体完成仍未验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
 
@@ -215,6 +215,8 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 每个后端还接受字符串数组形式的 `.args`。参数以 argv 传递，不经过 shell。源文件、filelist、include、define 和 work library 来自共享工程编译计划。会重复选择这些输入的参数会被后端拒绝。
 
+在 Windows 上，如果较长的 `xvlog` 命令会超过启动器预算，且源路径全部是 ASCII，校验会在一次编译单元中使用属于当前任务工作目录的 response file，并保持源文件顺序、include 路径和 define。真实的 500 文件 `xvlog` 运行验证了这条路径。如果超预算的源列表含非 ASCII 路径，后端会在启动前报告 `invalid-arguments`；它不会把列表拆成多个编译单元，也不会静默丢弃文件。Linux 校验保留一个完整 argv，不受 Windows response-file 限制；当前 Linux 合同测试覆盖 500 个 Unicode 参数，但不据此宣称已运行 Linux `xvlog`。这些限制属于具体后端和平台，不等于所有校验工具都不支持中文路径。
+
 可用适配器如下：
 
 | 后端 ID | 显示名称 | 语言 | 用途 | 当前证据 |
@@ -413,6 +415,6 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
 - Verilator、Slang 适配器没有运行时验收。GHDL 6.0.0 的 Windows 核心适配已真实验证；VS Code 宿主及其他平台仍未验收，中文源路径存在上文记录的工具自身库索引限制。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
-- 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。Remote SSH、WSL 和 Dev Container VS Code 工作流也尚未独立验证。Linux x64 核心探测不能替代这些宿主验收。
+- 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。固定 `f0c5bbcc` VSIX 已有上文 Fedora Linux 44 Remote-WSL 的 normal 与清理失败场景证据。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
 
 遇到难排查的环境问题时，先运行 **Doctor**、查看 **Show Log**、核对工程 filelist 或 `vhdl_ls.toml`，并在启用更多后端前检查显式工具路径。安全检查失败时，扩展会保留上一活动工具版本，不改动源文件。
