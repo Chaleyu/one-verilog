@@ -1,18 +1,27 @@
 # one-verilog User Guide
 
-This guide describes the behavior of `one-verilog` 0.6.0 in VS Code. Use the
-commands and settings that appear in the installed extension, and keep the
-workspace under source control while you try preview, generation, and export
-features.
+This guide describes the behavior of the `one-verilog` 1.0.0 local acceptance
+candidate in VS Code. Use the commands and settings that appear in the
+installed extension, and keep the workspace under source control while you try
+preview, generation, and export features.
 
 ## Requirements and tested environments
 
 The extension declares VS Code 1.90.0 or newer. The recorded full-host
 acceptance uses VS Code 1.144.0 on Windows x64. Linux x64 has core and install
 probes for Verible formatting and VHDL-LS, but it does not have the same full
-VS Code, Remote SSH, or Dev Container acceptance. A real Fedora Linux 44
-Remote-WSL acceptance used the fixed 0.6.0 VSIX with SHA-256 beginning
-`f0c5bbcc`. The normal run passed 71 checks, and the deadline,
+VS Code, Remote SSH, or Dev Container acceptance.
+
+The fixed pre-version-bump candidate already has scoped Windows x64 VS Code
+1.90 integration and LSP evidence in normal and restricted modes, plus a
+Fedora Linux 44 Remote-WSL 98-check Icarus and Slang backend-host run. See the
+[M5 acceptance ledger](./m5-acceptance.md) and
+[Remote-WSL acceptance record](./m6-wsl-acceptance.md). The new 1.0.0 package
+still requires the same matrix before it is verified; these results do not
+complete M5 or M6.
+
+The following fixed 0.6.0 VSIX with SHA-256 beginning `f0c5bbcc` is retained as
+historical Remote-WSL evidence. Its normal run passed 71 checks, and the deadline,
 host-result-hang, and failure scenarios produced their expected failures with
 verified cleanup, zero residual owned, unknown, unclaimed, or Windows
 processes, no signals to baseline processes, and unchanged global extension
@@ -51,7 +60,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.6.0.vsix
+code --install-extension .\one-verilog-1.0.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

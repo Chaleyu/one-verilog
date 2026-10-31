@@ -18,25 +18,13 @@ import {
   pinVsixFile,
   sha256,
 } from "../../scripts/wsl-host/artifacts.mjs";
+import { resolveAcceptedFixture } from "../host/accepted-vsix-fixture.mjs";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
-const fixtureCandidates = [
-  process.env.REMOTE_ARTIFACT_VSIX,
-  path.join(
-    repositoryRoot,
-    ".research",
-    "acceptance-c3c9921",
-    "one-verilog-0.6.0.vsix",
-  ),
-].filter(Boolean);
-const expectedFixtureSha256 =
-  process.env.REMOTE_ARTIFACT_SHA256
-  ?? "7fba4b9461235c6fc5848a79b4d45e8f5dc6de5e20ab98b66eea885a7d344d93";
-const expectedFixtureFiles =
-  Number(process.env.REMOTE_ARTIFACT_FILES ?? "142");
+const acceptedFixture = resolveAcceptedFixture();
 
 async function firstExisting(paths) {
   for (const candidate of paths) {
@@ -76,8 +64,13 @@ async function temporaryRoot(t) {
 }
 
 test("pinned VSIX bytes remain authoritative after the source file is replaced", async (t) => {
-  const fixture = await firstExisting(fixtureCandidates);
+  const fixture = await firstExisting([acceptedFixture.path]);
   if (!fixture) {
+    if (acceptedFixture.explicit) {
+      throw new Error(
+        `Explicit VSIX fixture is unavailable: ${acceptedFixture.path}`,
+      );
+    }
     t.skip("No fixed VSIX fixture is available for artifact consistency.");
     return;
   }
@@ -87,7 +80,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
   await copyFile(fixture, source);
 
   const pinned = await pinVsixFile(source, pinnedPath);
-  assert.equal(pinned.sha256, expectedFixtureSha256);
+  assert.equal(pinned.sha256, acceptedFixture.sha256);
   await writeFile(source, "source replaced after pinning", "utf8");
   assert.notEqual(sha256(await readFile(source)), pinned.sha256);
   assert.equal(sha256(await readFile(pinned.path)), pinned.sha256);
@@ -95,7 +88,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
   const inspection = await inspectExtensionPackageBytes(
     pinned.bytes,
     "local.one-verilog",
-    "0.6.0",
+    acceptedFixture.version,
   );
   assert.equal(inspection.sha256, pinned.sha256);
   const destination = path.join(root, "extracted-product");
@@ -109,7 +102,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
     await readFile(path.join(destination, "package.json"), "utf8"),
   );
   assert.equal(`${packageJson.publisher}.${packageJson.name}`, "local.one-verilog");
-  assert.equal(packageJson.version, "0.6.0");
+  assert.equal(packageJson.version, acceptedFixture.version);
   await access(path.join(destination, "dist", "validation", "index.js"));
-  assert.equal(extraction.extractedFiles, expectedFixtureFiles);
+  assert.equal(extraction.extractedFiles, acceptedFixture.extractedFiles);
 });

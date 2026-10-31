@@ -46,16 +46,92 @@ function createMemoryWorkspaceState() {
   };
 }
 
+function writeFailureReport(output, report) {
+  if (!output) {
+    console.error(`Integration failure before output path was available: ${JSON.stringify(report)}`);
+    return;
+  }
+  try {
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, JSON.stringify(report, null, 2));
+  } catch (error) {
+    console.error(
+      `Unable to write integration failure report: ${String(error)}\n${JSON.stringify(report, null, 2)}`,
+    );
+  }
+}
+
+function writeCheckpoint(checkpoint, phase, details = {}) {
+  if (!checkpoint) return;
+  try {
+    fs.mkdirSync(path.dirname(checkpoint), { recursive: true });
+    fs.appendFileSync(checkpoint, `${JSON.stringify({
+      timestamp: new Date().toISOString(),
+      pid: process.pid,
+      phase,
+      workspaceFolders: vscode.workspace.workspaceFolders?.map(
+        (folder) => folder.uri.toString(),
+      ) ?? [],
+      ...details,
+    })}\n`);
+  } catch (error) {
+    console.error(`Unable to append integration checkpoint: ${String(error)}`);
+  }
+}
+
 exports.run = async function run() {
+  let phase = "environment";
   const root = process.env.HDL_INTEGRATION_ROOT;
   const workspace = process.env.HDL_INTEGRATION_WORKSPACE;
+  const expectedWorkspaceFile = process.env.HDL_INTEGRATION_WORKSPACE_FILE;
   const output = process.env.HDL_INTEGRATION_OUTPUT;
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  const extensionId = `${manifest.publisher}.${manifest.name}`;
+  const checkpoint = process.env.HDL_INTEGRATION_CHECKPOINT;
+  const setPhase = (next, details = {}) => {
+    phase = next;
+    writeCheckpoint(checkpoint, phase, details);
+  };
   let checksProject;
   let api;
+  let projectProbeDiagnostics = {
+    stage: "not-started",
+    reports: [],
+    compilationContext: null,
+  };
 
   try {
+    setPhase("environment", {
+      vscodeVersion: vscode.version,
+      root,
+      workspace,
+      output,
+      expectedWorkspaceFile,
+      actualWorkspaceFile: vscode.workspace.workspaceFile?.fsPath ?? null,
+      workspaceFolderCount: vscode.workspace.workspaceFolders?.length ?? 0,
+    });
+    assert.ok(root, "HDL_INTEGRATION_ROOT is required");
+    assert.ok(workspace, "HDL_INTEGRATION_WORKSPACE is required");
+    assert.ok(
+      expectedWorkspaceFile,
+      "HDL_INTEGRATION_WORKSPACE_FILE is required",
+    );
+    assert.ok(output, "HDL_INTEGRATION_OUTPUT is required");
+    assert.ok(vscode.workspace.workspaceFile, "Workspace file was not opened");
+    assert.equal(
+      samePath(vscode.workspace.workspaceFile.fsPath, expectedWorkspaceFile),
+      true,
+      "Workspace file must match the run-owned integration workspace",
+    );
+    assert.equal(
+      vscode.workspace.workspaceFolders?.length,
+      1,
+      "Integration workspace must initially contain one folder",
+    );
+    setPhase("manifest");
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(root, "package.json"), "utf8"),
+    );
+    const extensionId = `${manifest.publisher}.${manifest.name}`;
+    setPhase("extension-discovery");
     const extension = vscode.extensions.getExtension(extensionId);
     assert.ok(extension, `Development extension not found: ${extensionId}`);
     assert.equal(extension.id, "local.one-verilog");
@@ -71,6 +147,7 @@ exports.run = async function run() {
       true,
       "Extension URI must match HDL_INTEGRATION_ROOT before activation",
     );
+    setPhase("extension-activation");
     const installedRoot = process.env.HDL_INTEGRATION_EXPECTED_EXTENSION_ROOT;
     if (installedRoot) {
       await activateExtensionFromRoot({
@@ -83,6 +160,7 @@ exports.run = async function run() {
     assert.equal(extension.isActive, true, "Extension did not activate");
     const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR;
     assert.ok(veribleDirectory, "HDL_INTEGRATION_VERIBLE_DIR is required");
+    setPhase("configuration");
     const hdlConfiguration = vscode.workspace.getConfiguration("hdlToolkit");
     await hdlConfiguration.update(
       "verible.path",
@@ -95,6 +173,7 @@ exports.run = async function run() {
       vscode.ConfigurationTarget.Global,
     );
 
+    setPhase("integration-checks");
     const probeRootPath = path.join(path.dirname(workspace), "project-probe-root");
     fs.mkdirSync(probeRootPath, { recursive: true });
     const probeTopFile = path.join(workspace, "persistence-top.sv");
@@ -107,12 +186,21 @@ exports.run = async function run() {
     fs.writeFileSync(probeChildFile, "module cross_root_child; endmodule\n");
     fs.writeFileSync(probeOtherFile, "module other_root_top; endmodule\n");
     const probeRootUri = vscode.Uri.file(probeRootPath);
-    assert.equal(vscode.workspace.updateWorkspaceFolders(
+    setPhase("before-workspace-folders-update", {
+      workspaceFolderCount: vscode.workspace.workspaceFolders.length,
+    });
+    const workspaceFoldersUpdateReturned = vscode.workspace.updateWorkspaceFolders(
       vscode.workspace.workspaceFolders.length,
       0,
       { uri: probeRootUri, name: "project-probe-root" },
-    ), true);
+    );
+    setPhase("after-workspace-folders-update-call", {
+      returned: workspaceFoldersUpdateReturned,
+      workspaceFolderCount: vscode.workspace.workspaceFolders?.length ?? 0,
+    });
+    assert.equal(workspaceFoldersUpdateReturned, true);
     await waitFor(() => vscode.workspace.workspaceFolders?.length === 2, "probe workspace roots");
+    setPhase("after-workspace-folders-update-ready");
 
     const durable = createMemoryWorkspaceState();
     const probeChannel = vscode.window.createOutputChannel("HDL project persistence probe");
@@ -136,6 +224,13 @@ exports.run = async function run() {
           candidate.root === probeFolder.uri.toString());
         return report?.status === "ready" && report.declarations >= 2;
       }, "project persistence probe initial index");
+      projectProbeDiagnostics = {
+        stage: "first-root-ready",
+        reports: initialProbeController.reports(),
+        compilationContext: initialProbeController.compilationContext(
+          probeFolder.uri,
+        ) ?? null,
+      };
       assert.deepEqual(
         initialProbeController.declarations(probeFolder.uri)
           .map((declaration) => declaration.name)
@@ -176,7 +271,43 @@ exports.run = async function run() {
       };
       const secondProbeFolder = vscode.workspace.getWorkspaceFolder(probeRootUri);
       assert.ok(secondProbeFolder);
-      const secondProbeContext = initialProbeController.compilationContext(probeRootUri);
+      setPhase("waiting-second-project-root");
+      let secondProbeContext;
+      try {
+        secondProbeContext = await waitFor(() => {
+          const reports = initialProbeController.reports();
+          const secondReport = reports.find((report) =>
+            report.root === probeRootUri.toString());
+          const context = secondReport?.status === "ready"
+            ? initialProbeController.compilationContext(probeRootUri)
+            : undefined;
+          projectProbeDiagnostics = {
+            stage: "waiting-second-root",
+            reports,
+            secondRootReport: secondReport ?? null,
+            compilationContext: context ?? null,
+            firstRootDeclarations: initialProbeController.declarations(
+              probeFolder.uri,
+            ),
+            secondRootDeclarations: initialProbeController.declarations(
+              probeRootUri,
+            ),
+            firstRootSources: initialProbeController.sources(probeFolder.uri),
+            secondRootSources: initialProbeController.sources(probeRootUri),
+          };
+          return context;
+        }, "second project root ready with compilation context");
+        setPhase("second-project-root-ready", {
+          secondRootReport: projectProbeDiagnostics.secondRootReport,
+          compilationContext: projectProbeDiagnostics.compilationContext,
+        });
+      } catch (error) {
+        throw new Error(
+          `${error instanceof Error ? error.message : String(error)}; `
+          + `actual=${JSON.stringify(projectProbeDiagnostics)}`,
+          { cause: error },
+        );
+      }
       assert.ok(secondProbeContext);
       const secondFileTreeManager = {
         snapshot: () => ({
@@ -618,9 +749,49 @@ exports.run = async function run() {
         preview: false,
         preserveFocus: false,
       });
-      editor.selection = new vscode.Selection(0, 0, 0, 0);
-      await delay(50);
-      await vscode.commands.executeCommand("editor.action.commentLine");
+      const selection = new vscode.Selection(0, 0, 0, 0);
+      editor.selection = selection;
+      await waitFor(() => {
+        const active = vscode.window.activeTextEditor;
+        return active !== undefined
+          && active.document.uri.toString() === document.uri.toString()
+          && active.document.languageId === languageId
+          && active.selection.isEqual(selection)
+          && document.isClosed === false
+          && document.getText() === source;
+      }, `active editor ready for ${languageId} comment configuration`);
+      setPhase(`comment-before:${languageId}`, {
+        documentUri: document.uri.toString(),
+        languageId: document.languageId,
+        documentVersion: document.version,
+        selection: {
+          start: {
+            line: editor.selection.start.line,
+            character: editor.selection.start.character,
+          },
+          end: {
+            line: editor.selection.end.line,
+            character: editor.selection.end.character,
+          },
+          isEmpty: editor.selection.isEmpty,
+        },
+        firstLine: document.lineAt(0).text,
+        editorMatchesDocument: editor.document.uri.toString() === document.uri.toString(),
+        activeEditorMatchesDocument:
+          vscode.window.activeTextEditor?.document.uri.toString()
+            === document.uri.toString(),
+        activeEditorLanguageId: vscode.window.activeTextEditor?.document.languageId ?? null,
+      });
+      const commentResult = await vscode.commands.executeCommand(
+        "editor.action.commentLine",
+      );
+      setPhase(`comment-after:${languageId}`, {
+        documentUri: document.uri.toString(),
+        languageId: document.languageId,
+        documentVersion: document.version,
+        firstLine: document.lineAt(0).text,
+        result: commentResult === undefined ? null : commentResult,
+      });
       assert.ok(
         document.lineAt(0).text.trimStart().startsWith(marker),
         `Comment configuration for ${languageId}`,
@@ -912,8 +1083,10 @@ exports.run = async function run() {
       `Snippet insertion must preserve the HDL $error system task. Actual: ${JSON.stringify(insertedSnippetText)}`,
     );
 
+    setPhase("complete");
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
+      phase,
       vscodeVersion: vscode.version,
       extensionPath: extension.extensionPath,
       snippetInsertion: "$error preserved",
@@ -929,14 +1102,20 @@ exports.run = async function run() {
       projectHierarchy: checksProject,
     }, null, 2));
   } catch (error) {
-    fs.writeFileSync(output, JSON.stringify({
+    const failure = {
       passed: false,
+      phase,
       vscodeVersion: vscode.version,
       error: String(error),
       stack: error.stack,
+      root: root ?? null,
+      workspace: workspace ?? null,
+      output: output ?? null,
       workspaceFolders: vscode.workspace.workspaceFolders?.map((folder) => folder.uri.toString()),
       projects: api?.projects?.reports?.(),
-    }, null, 2));
+      projectProbe: projectProbeDiagnostics,
+    };
+    writeFailureReport(output, failure);
     throw error;
   }
 };

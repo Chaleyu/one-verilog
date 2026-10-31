@@ -108,6 +108,17 @@ function relativeSourcePaths(root, sources) {
     path.relative(root, source.path).replaceAll(path.sep, "/"));
 }
 
+function validationHostDocument(document, folder) {
+  return {
+    uri: document.uri.toString(),
+    fsPath: document.uri.fsPath,
+    rootKey: folder.uri.toString(),
+    languageId: document.languageId,
+    version: document.version,
+    isDirty: document.isDirty,
+  };
+}
+
 async function runAcceptance(requestFile) {
   const request = requestFile.value;
   const checks = [];
@@ -433,7 +444,12 @@ async function runAcceptance(requestFile) {
     check(
       "declarations.one",
       JSON.stringify(declarationNames(declarationsOne))
-        === JSON.stringify(["root_one_entity", "root_one_top", "shared_name"]),
+        === JSON.stringify([
+          "remote_validation_probe",
+          "root_one_entity",
+          "root_one_top",
+          "shared_name",
+        ]),
       JSON.stringify(declarationNames(declarationsOne)),
     );
     check(
@@ -518,6 +534,229 @@ async function runAcceptance(requestFile) {
       views: {
         contributed: ["hdlToolkit.project", "hdlToolkit.projectFiles"],
         focusCommandsExecuted: true,
+      },
+    };
+
+    for (const name of ["runDocument", "stop", "availability"]) {
+      check(
+        `validation.api.${name}`,
+        typeof api.validation?.[name] === "function",
+        typeof api.validation?.[name],
+      );
+    }
+    const validationProbeUri = sourceUri(
+      rootOne,
+      "rtl/validation_probe.sv",
+    );
+    const validationProbeDocument =
+      await vscode.workspace.openTextDocument(validationProbeUri);
+    const validationProbeEditor =
+      await vscode.window.showTextDocument(validationProbeDocument);
+    const validationConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      rootOne.uri,
+    );
+    const setValidationBackend = async (backendId, enabled) => {
+      await validationConfiguration.update(
+        `validation.${backendId}.enabled`,
+        enabled,
+        vscode.ConfigurationTarget.WorkspaceFolder,
+      );
+    };
+    const validationAvailability = (backendId) =>
+      api.validation.availability(rootOne.uri.toString()).find((item) =>
+        item.backendId === backendId);
+    const waitForValidationAvailability = (backendId, enabled) =>
+      waitFor(() => {
+        const report = validationAvailability(backendId);
+        return report?.enabled === enabled
+          && report.state === (enabled ? "available" : "disabled")
+          ? report
+          : undefined;
+      }, `${backendId} availability ${enabled ? "on" : "off"}`);
+    const publishedDiagnostics = () =>
+      vscode.languages.getDiagnostics(validationProbeUri);
+    const assertRemoteDiagnostics = (outcomes) => {
+      const byBackend = new Map(outcomes.map((outcome) => [
+        outcome.backendId,
+        outcome,
+      ]));
+      for (const backendId of ["iverilog", "slang"]) {
+        const outcome = byBackend.get(backendId);
+        check(
+          `validation.run.${backendId}`,
+          outcome?.state === "failed"
+            && outcome.published === true
+            && outcome.diagnostics.length > 0
+            && outcome.diagnostics.every((diagnostic) =>
+              diagnostic.source === backendId
+              && path.resolve(diagnostic.path)
+                === path.resolve(validationProbeUri.fsPath))
+            && outcome.result?.workDirectoryRemoved === true
+            && outcome.result.workDirectory !== undefined
+            && !fs.existsSync(outcome.result.workDirectory),
+          JSON.stringify(outcome),
+        );
+      }
+    };
+
+    await setValidationBackend("iverilog", true);
+    await setValidationBackend("slang", true);
+    const iverilogAvailability =
+      await waitForValidationAvailability("iverilog", true);
+    const slangAvailability =
+      await waitForValidationAvailability("slang", true);
+    for (const [backendId, availability] of [
+      ["iverilog", iverilogAvailability],
+      ["slang", slangAvailability],
+    ]) {
+      check(
+        `validation.availability.${backendId}`,
+        availability.executable
+          === request.expected.validationTools[backendId].executable,
+        JSON.stringify(availability),
+      );
+      linuxPath(
+        availability.executable,
+        `${backendId} validation executable`,
+      );
+    }
+    const positiveValidation = await api.validation.runDocument(
+      validationHostDocument(validationProbeDocument, rootOne),
+    );
+    check(
+      "validation.positive",
+      positiveValidation.length === 2
+        && positiveValidation.every((outcome) =>
+          outcome.state === "completed"
+          && outcome.diagnostics.length === 0
+          && outcome.result?.invocations?.length > 0
+          && outcome.result.invocations.every((invocation) =>
+            invocation.executable
+              === request.expected.validationTools[outcome.backendId]
+                .executable
+              && invocation.cwd.startsWith("/"))
+          && outcome.result?.workDirectoryRemoved === true
+          && outcome.result.workDirectory !== undefined
+          && !fs.existsSync(outcome.result.workDirectory)),
+      JSON.stringify(positiveValidation),
+    );
+
+    await setValidationBackend("iverilog", false);
+    await setValidationBackend("slang", false);
+    await waitForValidationAvailability("iverilog", false);
+    await waitForValidationAvailability("slang", false);
+    const positiveSource = validationProbeDocument.getText();
+    const invalidSource = [
+      "module remote_validation_probe(output logic data_o);",
+      "  missing_validation_module u_missing (.data_o(data_o));",
+      "endmodule",
+      "",
+    ].join("\n");
+    try {
+      check("validation.edit", await validationProbeEditor.edit((edit) => {
+        edit.replace(
+          new vscode.Range(
+            validationProbeDocument.positionAt(0),
+            validationProbeDocument.positionAt(
+              positiveSource.length,
+            ),
+          ),
+          invalidSource,
+        );
+      }), "Unable to edit validation probe.");
+      check(
+        "validation.save",
+        await validationProbeDocument.save(),
+        "Unable to save validation probe.",
+      );
+
+      const refreshedReports = await api.projects.refresh(rootOne.uri);
+      const refreshedReport = refreshedReports.find((item) =>
+        item.root === rootOne.uri.toString());
+      check(
+        "validation.projectRefresh",
+        refreshedReport?.status === "ready",
+        JSON.stringify(refreshedReport),
+      );
+      await setValidationBackend("iverilog", true);
+      await setValidationBackend("slang", true);
+      await waitForValidationAvailability("iverilog", true);
+      await waitForValidationAvailability("slang", true);
+
+      const failingValidation = await api.validation.runDocument(
+        validationHostDocument(validationProbeDocument, rootOne),
+      );
+      assertRemoteDiagnostics(failingValidation);
+      await waitFor(() => {
+        const diagnostics = publishedDiagnostics();
+        return diagnostics.some((item) => item.source === "iverilog")
+          && diagnostics.some((item) => item.source === "slang")
+          ? diagnostics
+          : undefined;
+      }, "published Icarus and Slang diagnostics");
+
+      api.validation.stop(rootOne.uri.toString(), "slang");
+      await waitFor(() => {
+        const diagnostics = publishedDiagnostics();
+        return diagnostics.some((item) => item.source === "iverilog")
+          && !diagnostics.some((item) => item.source === "slang");
+      }, "independent API stop for Slang diagnostics");
+
+      const secondFailingValidation = await api.validation.runDocument(
+        validationHostDocument(validationProbeDocument, rootOne),
+      );
+      assertRemoteDiagnostics(secondFailingValidation);
+      await setValidationBackend("slang", false);
+      await waitForValidationAvailability("slang", false);
+      await waitFor(() => {
+        const diagnostics = publishedDiagnostics();
+        return diagnostics.some((item) => item.source === "iverilog")
+          && !diagnostics.some((item) => item.source === "slang");
+      }, "Slang WorkspaceFolder toggle cleanup");
+
+      await setValidationBackend("slang", true);
+      await waitForValidationAvailability("slang", true);
+      const thirdFailingValidation = await api.validation.runDocument(
+        validationHostDocument(validationProbeDocument, rootOne),
+      );
+      assertRemoteDiagnostics(thirdFailingValidation);
+      await setValidationBackend("iverilog", false);
+      await waitForValidationAvailability("iverilog", false);
+      await waitFor(() => {
+        const diagnostics = publishedDiagnostics();
+        return diagnostics.some((item) => item.source === "slang")
+          && !diagnostics.some((item) => item.source === "iverilog");
+      }, "Icarus WorkspaceFolder toggle cleanup");
+    } finally {
+      await setValidationBackend("slang", false);
+      await setValidationBackend("iverilog", false);
+      await validationProbeEditor.edit((edit) => {
+        edit.replace(
+          new vscode.Range(
+            validationProbeDocument.positionAt(0),
+            validationProbeDocument.positionAt(
+              validationProbeDocument.getText().length,
+            ),
+          ),
+          positiveSource,
+        );
+      });
+      await validationProbeDocument.save();
+    }
+    evidence.validation = {
+      mode: "public extension API in Remote-WSL host",
+      tools: request.expected.validationTools,
+      positive: positiveValidation.map((outcome) => ({
+        backendId: outcome.backendId,
+        state: outcome.state,
+        workDirectoryRemoved: outcome.result?.workDirectoryRemoved,
+      })),
+      negative: "Icarus and Slang both failed with original remote paths",
+      independentStop: "Slang diagnostics cleared while Icarus remained",
+      workspaceFolderToggles: {
+        slangOffPreservedIverilog: true,
+        iverilogOffPreservedSlang: true,
       },
     };
 

@@ -26,6 +26,10 @@ env:
   VERIBLE_LINUX_SHA256: ca83778c7c2b73272277bd670d1851c8caf973fd3283688aeb0d36d4b3598a90
   VHDL_WINDOWS_URL: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-pc-windows-msvc.zip
   VHDL_WINDOWS_SHA256: 999f644aeb86bba19ab1b4bcda7460925186a3a5ca287d2f2f865cb4c1f4579d
+  SLANG_LINUX_URL: https://github.com/MikePopoloski/slang/releases/download/v12.0/slang-linux-x86_64.tar.gz
+  SLANG_LINUX_SHA256: d1f680e2c90b95daab3b812a6431055e3d8828fde281dbf89b72ee3eceb90dd5
+  VHDL_LINUX_087_URL: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-gnu.zip
+  VHDL_LINUX_087_SHA256: 271289e48db945f9a1dba2421d806cb726792092d4cdb4aec483bb0248a6c9e3
 
 jobs:
   verify:
@@ -83,6 +87,8 @@ jobs:
       - name: Install Linux display dependencies
         if: runner.os == 'Linux'
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           sudo apt-get update
           sudo apt-get install -y xvfb libx11-xcb1 libxkbfile1 libsecret-1-0 libgbm1 libasound2t64
         shell: pwsh
@@ -90,6 +96,7 @@ jobs:
       - name: Install fixed VS Code
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $archiveExtension = if ($env:RUNNER_OS -eq 'Linux') { '.tar.gz' } else { '.zip' }
           $archive = Join-Path $env:RUNNER_TEMP "vscode-download$archiveExtension"
           if ($env:RUNNER_OS -eq 'Windows') { curl.exe -fL --retry 3 --retry-all-errors -o $archive '${{ matrix.vscode-url }}' }
@@ -114,6 +121,7 @@ jobs:
       - name: Install fixed real tools
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $toolRoot = Join-Path $env:RUNNER_TEMP 'one-verilog-tools'
           New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
           $veribleArchiveExtension = if ($env:RUNNER_OS -eq 'Windows') { '.zip' } else { '.tar.gz' }
@@ -171,6 +179,7 @@ jobs:
       - name: Prepare fixed tool test archives
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $archiveRoot = Join-Path $PWD '.research/tools'
           New-Item -ItemType Directory -Force -Path $archiveRoot | Out-Null
           function Download-FixedArchive {
@@ -186,18 +195,59 @@ jobs:
           Download-FixedArchive -Path (Join-Path $archiveRoot 'verible-win64.zip') -Url $env:VERIBLE_WINDOWS_URL -Sha256 $env:VERIBLE_WINDOWS_SHA256
           Download-FixedArchive -Path (Join-Path $archiveRoot 'verible-linux-x64.tar.gz') -Url $env:VERIBLE_LINUX_URL -Sha256 $env:VERIBLE_LINUX_SHA256
           Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl-ls-win64.zip') -Url $env:VHDL_WINDOWS_URL -Sha256 $env:VHDL_WINDOWS_SHA256
+          if ($env:RUNNER_OS -eq 'Linux') {
+            Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl_ls-v0.87.0-x86_64-unknown-linux-gnu.zip') -Url $env:VHDL_LINUX_087_URL -Sha256 $env:VHDL_LINUX_087_SHA256
+            Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl_ls-v0.88.0-x86_64-unknown-linux-gnu.zip') -Url '${{ matrix.vhdl-ls-url }}' -Sha256 '${{ matrix.vhdl-ls-sha256 }}'
+            $slangVersionRoot = Join-Path $archiveRoot 'slang/v12.0'
+            New-Item -ItemType Directory -Force -Path $slangVersionRoot | Out-Null
+            $slangArchive = Join-Path $slangVersionRoot 'slang-linux-x86_64.tar.gz'
+            Download-FixedArchive -Path $slangArchive -Url $env:SLANG_LINUX_URL -Sha256 $env:SLANG_LINUX_SHA256
+            $slangRoot = Join-Path $slangVersionRoot 'linux-x86_64'
+            New-Item -ItemType Directory -Force -Path $slangRoot | Out-Null
+            tar -xzf $slangArchive -C $slangRoot
+            $slang = Join-Path $slangRoot 'slang'
+            if (-not (Test-Path -LiteralPath $slang -PathType Leaf)) { throw 'Slang executable was not found after extraction.' }
+            & chmod +x $slang
+            "SLANG_EXECUTABLE=$slang" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          }
         shell: pwsh
 
       - name: Probe fixed tools
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           & $env:VERIBLE_SYNTAX --version
           & $env:VERIBLE_FORMAT_EXECUTABLE --version
           & $env:VERIBLE_LINT --version
           & $env:VHDL_LS_EXECUTABLE --version
         shell: pwsh
 
+      - name: Compile from clean checkout
+        run: pnpm run compile
+        shell: pwsh
+
+      - name: Run manifest and unit tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm run test:manifest
+          pnpm run test:unit
+        shell: pwsh
+
+      - name: Run portable core feature tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva-host/core.test.mjs
+          node --test test/generation/instantiation.test.mjs test/generation/instantiation-signals.test.mjs test/generation/testbench.test.mjs test/generation/simulation-task.test.mjs test/generation/migration-preview.test.mjs
+          node --test test/constraints/core.test.mjs
+          pnpm run test:grammar
+        shell: pwsh
+
       - name: Package and verify VSIX
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           pnpm run package
           pnpm run verify:vsix
         shell: pwsh
@@ -218,23 +268,45 @@ jobs:
         run: pnpm run test:tools
         shell: pwsh
 
-      - name: Run Vivado core tests
+      - name: Run offline Vivado completion tests
         run: pnpm run test:vivado
         shell: pwsh
 
-      - name: Run validation tests with real Verible
+      - name: Run validation tests with available real backends
         run: pnpm run test:validation
         shell: pwsh
 
-      - name: Run Vivado host tests
+      - name: Run explicit Linux Slang and rollback tests
+        if: runner.os == 'Linux'
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm run test:validation-slang
+          pnpm run test:tools-linux-rollback
+        shell: pwsh
+
+      - name: Run Vivado completion host tests with bundled data
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a pnpm run test:vivado-host }
           else { pnpm run test:vivado-host }
+        shell: pwsh
+
+      - name: Run development LSP and restricted hosts
+        if: runner.os != 'macOS'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a pnpm run test:lsp }
+          else { pnpm run test:lsp }
         shell: pwsh
 
       - name: Run tools host tests on Windows
         if: runner.os == 'Windows'
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $env:HDL_TOOLS_CURRENT_ARCHIVE = Join-Path $PWD '.research/tools/vhdl-ls-win64.zip'
           $env:HDL_TOOLS_PREVIOUS_ARCHIVE = Join-Path $PWD 'test/tools/fixtures/vhdl_ls-v0.87.0-x86_64-pc-windows-msvc.zip'
           $env:HDL_TOOLS_VERIBLE_ARCHIVE = Join-Path $PWD '.research/tools/verible-win64.zip'
@@ -243,21 +315,32 @@ jobs:
 
       - name: Run generation host with real Verible
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a pnpm run test:generation-host }
           else { pnpm run test:generation-host }
         shell: pwsh
 
       - name: Run waveform host in real VS Code
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a pnpm run test:waveform-host }
           else { pnpm run test:waveform-host }
         shell: pwsh
 
-      - name: Run installed VSIX integration on Windows
+      - name: Run installed VSIX integration and LSP on Windows
         if: runner.os == 'Windows'
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $vsix = Get-ChildItem -Path . -Filter '*.vsix' | Select-Object -First 1
           if (-not $vsix) { throw 'VSIX was not produced.' }
           $argument = "--vsix=$($vsix.FullName)"
-          pnpm run test:integration -- $argument
+          $sha256 = (Get-FileHash -Algorithm SHA256 $vsix.FullName).Hash.ToLowerInvariant()
+          $env:HDL_INTEGRATION_VSIX_SHA256 = $sha256
+          $env:HDL_LSP_VSIX_SHA256 = $sha256
+          node scripts/run-integration-tests.mjs $argument
+          node scripts/run-lsp-tests.mjs $argument
+          node scripts/run-lsp-tests.mjs --restricted $argument
         shell: pwsh

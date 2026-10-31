@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0 - 2026-11-01
+
+Local acceptance candidate. This entry does not by itself constitute M5 or M6
+sign-off or a public release.
+
+- Delivered a unified Verilog, SystemVerilog, and VHDL editing workflow with
+  formatting, language services, multi-root static project navigation, and
+  conservative generation previews.
+- Added `.jwave` preview and export, explicit SVA generation, independent
+  multi-backend validation, UCF-to-XDC migration preview, and offline Vivado
+  Tcl/XDC completion and help.
+- Added fixed-tool resolution, verified installation and rollback, managed
+  offline caches, and English and Simplified Chinese manifest strings.
+- Remote SSH, Dev Container, macOS arm64, Windows arm64, Linux arm64,
+  Questa/ModelSim, remote trusted clipboard, remote global interactive SVA
+  command flows, native successful Save flows, and final 1.0 packaging remain
+  unverified.
+
 ## 0.6.0 - 2026-10-31
 
 - Added offline WaveDrom `3.7.0` preview for `.jwave` documents only, reusing the

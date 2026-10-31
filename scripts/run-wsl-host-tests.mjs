@@ -263,6 +263,98 @@ async function main(options) {
     const globalVhdlLsCommand = vhdlLsProbe.code === 0
       ? vhdlLsProbe.stdout.trim() || undefined
       : undefined;
+    const iverilogCandidate = process.env.WSL_IVERILOG_EXECUTABLE;
+    if (
+      iverilogCandidate !== undefined
+      && !iverilogCandidate.startsWith("/")
+      && !path.isAbsolute(iverilogCandidate)
+    ) {
+      throw new Error(
+        "WSL_IVERILOG_EXECUTABLE must be an absolute Linux or Windows path.",
+      );
+    }
+    const iverilogProbe = iverilogCandidate === undefined
+      ? await runWsl(
+          distribution,
+          ["which", "iverilog"],
+          { allowFailure: true, timeoutMs: 10_000 },
+        )
+      : undefined;
+    const iverilogWsl = iverilogCandidate === undefined
+      ? iverilogProbe.stdout.trim()
+      : iverilogCandidate.startsWith("/")
+        ? iverilogCandidate
+        : await toWslPath(
+            distribution,
+            path.resolve(iverilogCandidate),
+          );
+    if (
+      (iverilogProbe !== undefined && iverilogProbe.code !== 0)
+      || !iverilogWsl.startsWith("/")
+    ) {
+      throw new Error(
+        "Icarus Verilog is unavailable in the Remote-WSL host. Set WSL_IVERILOG_EXECUTABLE to an absolute Linux executable path.",
+      );
+    }
+    const iverilogVersionResult = await runWsl(
+      distribution,
+      [iverilogWsl, "-V"],
+    );
+    const iverilogVersionOutput =
+      `${iverilogVersionResult.stdout}${iverilogVersionResult.stderr}`;
+    if (!/Icarus Verilog version 13\.0 \(stable\) \(v13_0\)/u.test(
+      iverilogVersionOutput,
+    )) {
+      throw new Error(
+        `Unexpected Icarus Verilog version: ${iverilogVersionOutput.trim()}`,
+      );
+    }
+
+    const slangCandidate = process.env.WSL_SLANG_EXECUTABLE
+      ?? path.join(
+        repositoryRoot,
+        ".research",
+        "tools",
+        "slang",
+        "v12.0",
+        "linux-x86_64",
+        "slang",
+      );
+    if (
+      !slangCandidate.startsWith("/")
+      && !path.isAbsolute(slangCandidate)
+    ) {
+      throw new Error(
+        "WSL_SLANG_EXECUTABLE must be an absolute Linux or Windows path.",
+      );
+    }
+    const slangWsl = slangCandidate.startsWith("/")
+      ? slangCandidate
+      : await toWslPath(distribution, path.resolve(slangCandidate));
+    await runWsl(distribution, ["test", "-x", slangWsl]);
+    const slangHashResult = await runWsl(
+      distribution,
+      ["sha256sum", slangWsl],
+    );
+    const slangSha256 = slangHashResult.stdout.trim().split(/\s+/u)[0];
+    const expectedSlangSha256 =
+      "c6e06db368042fa369a7a84d1082bada97c6ff466f9a14de43b624c25c9944a1";
+    if (slangSha256 !== expectedSlangSha256) {
+      throw new Error(
+        `Slang executable SHA-256 mismatch: ${String(slangSha256)}`,
+      );
+    }
+    const slangVersionResult = await runWsl(
+      distribution,
+      [slangWsl, "--version"],
+    );
+    const slangVersionOutput =
+      `${slangVersionResult.stdout}${slangVersionResult.stderr}`.trim();
+    if (!slangVersionOutput.includes("slang version 12.0.0+545f88b2e")) {
+      throw new Error(
+        `Unexpected Slang version: ${slangVersionOutput}`,
+      );
+    }
     globalExtensionsBefore = await snapshotRemoteExtensionDirectory(
       distribution,
       remoteExtensionsDir,
@@ -367,6 +459,11 @@ async function main(options) {
       veribleDirectory: veribleDirectoryWsl,
       veribleVersion: inspected.verible.version,
       globalVhdlLsCommand,
+      iverilogExecutable: iverilogWsl,
+      iverilogVersion: "13.0",
+      slangExecutable: slangWsl,
+      slangSha256,
+      slangVersion: "12.0.0+545f88b2e",
       repository: repositoryWsl,
     };
 
@@ -519,6 +616,12 @@ async function main(options) {
         "hdlToolkit.languageServices.enabled": true,
         "hdlToolkit.tools.timeoutMs": 30_000,
         "hdlToolkit.validation.verible.enabled": false,
+        "hdlToolkit.validation.iverilog.enabled": false,
+        "hdlToolkit.validation.iverilog.path": iverilogWsl,
+        "hdlToolkit.validation.iverilog.args": [],
+        "hdlToolkit.validation.slang.enabled": false,
+        "hdlToolkit.validation.slang.path": slangWsl,
+        "hdlToolkit.validation.slang.args": [],
       },
     }, null, 2)}\n`, "utf8");
     const workspaceWsl = await toWslPath(distribution, workspacePath);
@@ -570,6 +673,17 @@ async function main(options) {
         veribleVersion: inspected.verible.version,
         veribleDirectory: veribleDirectoryWsl,
         veribleArchivePath: archiveWsl,
+        validationTools: {
+          iverilog: {
+            executable: iverilogWsl,
+            version: "13.0",
+          },
+          slang: {
+            executable: slangWsl,
+            sha256: slangSha256,
+            version: "12.0.0+545f88b2e",
+          },
+        },
         roots: {
           one: {
             name: rootOneName,
@@ -580,6 +694,7 @@ async function main(options) {
             sources: [
               "rtl/root_one_top.sv",
               "rtl/shared.sv",
+              "rtl/validation_probe.sv",
               "rtl/root_one_entity.vhd",
             ],
           },

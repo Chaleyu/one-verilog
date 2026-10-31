@@ -638,15 +638,16 @@ export class ValidationManager {
           && raw.failure?.code !== "snapshot-read"
         ) {
           try {
-            diagnostics = parseBackendOutput(
-              backendId,
-              stdout,
-              stderr,
-              {
-                baseDirectory: request.plan.root,
-                mapPath: configuration.mapDiagnosticPath,
-              },
-            );
+            diagnostics = raw.outputs.flatMap((output) =>
+              parseBackendOutput(
+                backendId,
+                output.stdout,
+                output.stderr,
+                {
+                  baseDirectory: output.invocation.cwd,
+                  mapPath: configuration.mapDiagnosticPath,
+                },
+              ));
           } catch (error) {
             raw = {
               ...raw,

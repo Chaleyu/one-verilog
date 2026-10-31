@@ -11,6 +11,7 @@ const hashFile = async (path) => createHash("sha256")
   .update(await readFile(join(root, path)))
   .digest("hex");
 const manifest = await readJson("package.json");
+const changelog = await readFile(join(root, "CHANGELOG.md"), "utf8");
 const contributes = manifest.contributes ?? {};
 const [englishNls, simplifiedChineseNls] = await Promise.all([
   readJson("package.nls.json"),
@@ -214,8 +215,26 @@ assert.match(
   /test\/project\/project-file-tree\.test\.mjs/,
   "project tests must include the project file tree",
 );
-assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-assert.equal(manifest.version, "0.6.0");
+const stableSemverPattern =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+assert.match(
+  manifest.version,
+  stableSemverPattern,
+  "package version must be stable major.minor.patch",
+);
+const latestChangelogVersion = /^##\s+([^\s]+)\s+-\s+\d{4}-\d{2}-\d{2}\s*$/mu
+  .exec(changelog)?.[1];
+assert.ok(latestChangelogVersion, "CHANGELOG must start with a dated version");
+assert.match(
+  latestChangelogVersion,
+  stableSemverPattern,
+  "latest CHANGELOG version must be stable major.minor.patch",
+);
+assert.equal(
+  manifest.version,
+  latestChangelogVersion,
+  "package version must match the latest CHANGELOG version",
+);
 assert.deepEqual(manifest.extensionKind, ["workspace"]);
 assert.equal(manifest.dependencies?.["vscode-languageclient"], "9.0.1");
 assert.equal(manifest.dependencies?.wavedrom, "3.7.0");

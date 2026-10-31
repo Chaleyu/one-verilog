@@ -1,2 +1,3 @@
 rtl/root_one_top.sv
 rtl/shared.sv
+rtl/validation_probe.sv

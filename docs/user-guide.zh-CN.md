@@ -1,10 +1,14 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 0.6.0 在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.0.0 本地验收候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 ## 环境要求与验证范围
 
-扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。固定 0.6.0 VSIX（SHA-256 前缀 `f0c5bbcc`）已有 Fedora Linux 44 真实 Remote-WSL 验收：normal 通过 71 项检查；deadline、host-result-hang 和 failure 场景按预期失败且清理 verified，owned、unknown、unclaimed 或本次 Windows 残留均为 0，未向基线进程发信号，全局扩展登记未变化。不带 `--keep` 的 normal 运行删除了自有 run 目录，recovery dry-run 未发送信号。测试范围见 [Remote-WSL 验收记录](./m6-wsl-acceptance.md)。Remote SSH、Dev Container 和 M6 整体完成仍未验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
+扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。
+
+升版前的固定候选已有 Windows x64 / VS Code 1.90 的 scoped integration 和 LSP normal/restricted 证据，以及 Fedora Linux 44 Remote-WSL 的 98 项 Icarus/Slang 双后端宿主证据。详见 [M5 验收账本](./m5-acceptance.md) 和 [Remote-WSL 验收记录](./m6-wsl-acceptance.md)。新 1.0.0 包仍需通过同一矩阵验证；这些范围证据不代表 M5/M6 已完成。
+
+以下固定 0.6.0 VSIX（SHA-256 前缀 `f0c5bbcc`）的 71 项结果是保留的历史 Remote-WSL 证据：normal 通过 71 项检查；deadline、host-result-hang 和 failure 场景按预期失败且清理 verified，owned、unknown、unclaimed 或本次 Windows 残留均为 0，未向基线进程发信号，全局扩展登记未变化。不带 `--keep` 的 normal 运行删除了自有 run 目录，recovery dry-run 未发送信号。Remote SSH、Dev Container 和 M6 整体完成仍未验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
 
@@ -21,7 +25,7 @@
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.6.0.vsix
+code --install-extension .\one-verilog-1.0.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。

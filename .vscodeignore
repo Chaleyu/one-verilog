@@ -22,3 +22,14 @@ tsconfig.json
 syntaxes/systemverilog.tmLanguage.yaml
 .vscodeignore
 .gitignore
+**/.env*
+**/*.key
+**/*.pem
+**/*.log
+**/*.tmp
+**/*.pid
+**/.tmp/**
+**/tmp/**
+**/coverage/**
+**/Thumbs.db
+**/.DS_Store

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -21,19 +22,35 @@ import {
   isPathWithinDirectory,
   validateInstalledVsixExtension,
 } from "../../scripts/vscode-host-vsix.mjs";
+import { extractVsixExtension } from "../../scripts/wsl-host/artifacts.mjs";
+import { resolveAcceptedFixture } from "./accepted-vsix-fixture.mjs";
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
-const vsixPath = join(
-  repositoryRoot,
-  ".research",
-  "acceptance-c3c9921",
-  "one-verilog-0.6.0.vsix",
-);
-const expectedSha256 =
-  "7fba4b9461235c6fc5848a79b4d45e8f5dc6de5e20ab98b66eea885a7d344d93";
+const acceptedFixture = resolveAcceptedFixture();
+
+function relativeFileHashes(root) {
+  const result = new Map();
+  const pending = [root];
+  while (pending.length > 0) {
+    const directory = pending.pop();
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const target = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        pending.push(target);
+      } else if (entry.isFile()) {
+        const relativeName = target.slice(root.length + 1).replaceAll("\\", "/");
+        result.set(
+          relativeName,
+          createHash("sha256").update(readFileSync(target)).digest("hex"),
+        );
+      }
+    }
+  }
+  return result;
+}
 
 test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
   const root = mkdtempSync(join(tmpdir(), "one-verilog-vscode-layout-"));
@@ -183,20 +200,28 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   );
 });
 
-test("installs the accepted VSIX into one owned isolated host", (t) => {
-  if (!existsSync(vsixPath)) {
-    t.skip(`Accepted VSIX fixture is unavailable: ${vsixPath}`);
+test("installs the accepted VSIX into one owned isolated host", async (t) => {
+  if (!existsSync(acceptedFixture.path)) {
+    if (acceptedFixture.explicit) {
+      throw new Error(
+        `Explicit accepted VSIX fixture is unavailable: ${acceptedFixture.path}`,
+      );
+    }
+    t.skip(`Accepted VSIX fixture is unavailable: ${acceptedFixture.path}`);
     return;
   }
-  const manifest = JSON.parse(
+  const repositoryManifest = JSON.parse(
     readFileSync(join(repositoryRoot, "package.json"), "utf8"),
   );
-  assert.equal(manifest.name, "one-verilog");
-  assert.equal(manifest.version, "0.6.0");
+  assert.equal(repositoryManifest.name, "one-verilog");
+  const manifest = {
+    ...repositoryManifest,
+    version: acceptedFixture.version,
+  };
   const host = createInstalledVsixHost({
-    vsixPath,
+    vsixPath: acceptedFixture.path,
     manifest,
-    expectedSha256,
+    expectedSha256: acceptedFixture.sha256,
   });
   let cleaned = false;
   t.after(() => {
@@ -208,19 +233,19 @@ test("installs the accepted VSIX into one owned isolated host", (t) => {
   assert.equal(dirname(host.userDataDir), host.temporaryRoot);
   assert.equal(dirname(host.extensionRoot), resolve(host.extensionsDir));
   assert.equal(host.extensionId, "local.one-verilog");
-  assert.equal(host.version, "0.6.0");
-  assert.equal(host.sourceVsixPath, resolve(vsixPath));
+  assert.equal(host.version, acceptedFixture.version);
+  assert.equal(host.sourceVsixPath, resolve(acceptedFixture.path));
   assert.equal(
     host.pinnedVsixPath,
     join(host.temporaryRoot, "candidate.vsix"),
   );
   assert.notEqual(host.sourceVsixPath, host.pinnedVsixPath);
-  assert.equal(host.sha256, expectedSha256);
+  assert.equal(host.sha256, acceptedFixture.sha256);
   const pinnedBytes = readFileSync(host.pinnedVsixPath);
   assert.deepEqual(pinnedBytes, readFileSync(host.sourceVsixPath));
   assert.equal(
     createHash("sha256").update(pinnedBytes).digest("hex"),
-    expectedSha256,
+    acceptedFixture.sha256,
   );
   const installArgumentIndex =
     host.installInvocation.arguments.indexOf("--install-extension");
@@ -235,6 +260,53 @@ test("installs the accepted VSIX into one owned isolated host", (t) => {
   assert.equal(existsSync(join(host.extensionRoot, "node_modules")), false);
   assert.equal(existsSync(join(host.extensionRoot, host.manifest.main)), true);
 
+  const extractedRoot = join(host.temporaryRoot, "extracted-package");
+  const extraction = await extractVsixExtension(
+    pinnedBytes,
+    extractedRoot,
+    acceptedFixture.sha256,
+  );
+  assert.equal(extraction.extractedFiles, acceptedFixture.extractedFiles);
+  const extractedFiles = relativeFileHashes(extractedRoot);
+  const installedFiles = relativeFileHashes(host.extensionRoot);
+  assert.equal(extractedFiles.size, acceptedFixture.extractedFiles);
+  assert.deepEqual(
+    [...installedFiles.keys()]
+      .filter((name) => !extractedFiles.has(name))
+      .sort(),
+    [".vsixmanifest"],
+  );
+  assert.deepEqual(
+    [...extractedFiles.keys()]
+      .filter((name) => !installedFiles.has(name))
+      .sort(),
+    [],
+  );
+  assert.ok(readFileSync(join(host.extensionRoot, ".vsixmanifest")).length > 0);
+  assert.deepEqual(
+    [...extractedFiles]
+      .filter(([name, hash]) => installedFiles.get(name) !== hash)
+      .map(([name]) => name)
+      .sort(),
+    ["package.json"],
+  );
+  const extractedPackage = JSON.parse(
+    readFileSync(join(extractedRoot, "package.json"), "utf8"),
+  );
+  const installedPackage = JSON.parse(
+    readFileSync(join(host.extensionRoot, "package.json"), "utf8"),
+  );
+  const { __metadata: metadata, ...installedPackageWithoutMetadata } =
+    installedPackage;
+  assert.deepEqual(installedPackageWithoutMetadata, extractedPackage);
+  assert.equal(typeof metadata, "object");
+  assert.notEqual(metadata, null);
+  assert.ok(Number.isSafeInteger(metadata.installedTimestamp));
+  assert.ok(metadata.installedTimestamp > 0);
+  assert.equal(typeof metadata.targetPlatform, "string");
+  assert.ok(Number.isSafeInteger(metadata.size));
+  assert.ok(metadata.size > 0);
+
   assert.doesNotThrow(
     () => validateInstalledVsixExtension({
       extensionsDir: host.extensionsDir,
@@ -247,7 +319,7 @@ test("installs the accepted VSIX into one owned isolated host", (t) => {
     () => validateInstalledVsixExtension({
       extensionsDir: host.extensionsDir,
       expectedId: host.extensionId,
-      expectedVersion: "0.5.0",
+      expectedVersion: "0.0.0-mismatch",
     }),
     /was not found/u,
   );
@@ -274,7 +346,7 @@ test("installs the accepted VSIX into one owned isolated host", (t) => {
 
   assert.throws(
     () => createInstalledVsixHost({
-      vsixPath,
+      vsixPath: acceptedFixture.path,
       manifest,
       expectedSha256: "0".repeat(64),
     }),
@@ -282,7 +354,7 @@ test("installs the accepted VSIX into one owned isolated host", (t) => {
   );
   assert.throws(
     () => createInstalledVsixHost({
-      vsixPath,
+      vsixPath: acceptedFixture.path,
       manifest,
       temporaryPrefix: "../escape-",
     }),

@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { builtinModules } from "node:module";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const vsixPath = join(root, `${manifest.name}-${manifest.version}.vsix`);
+const vsixPath = process.argv[2]
+  ? resolve(process.argv[2])
+  : join(root, `${manifest.name}-${manifest.version}.vsix`);
 assert.ok(existsSync(vsixPath), `VSIX not found: ${vsixPath}`);
 
 const archive = readFileSync(vsixPath);
@@ -160,7 +163,9 @@ const forbiddenPatterns = [
   /(^|\/)node_modules(\/|$)/i,
   /(^|\/)\.git(\/|$)/i,
   /(^|\/)\.github(\/|$)/i,
+  /(^|\/)\.vscode(\/|$)/i,
   /(^|\/)\.gitattributes$/i,
+  /(^|\/)(?:AGENTS\.md|\.vscodeignore|\.gitignore)$/i,
   /(^|\/)src(\/|$)/i,
   /(^|\/)test(\/|$)/i,
   /(^|\/)scripts(\/|$)/i,
@@ -168,6 +173,14 @@ const forbiddenPatterns = [
   /(^|\/)pnpm-lock\.yaml$/i,
   /(^|\/)pnpm-workspace\.yaml$/i,
   /(^|\/)tsconfig\.json$/i,
+  /\.tsbuildinfo$/i,
+  /(^|\/)dist\/waveform\/webview(\/|$)/i,
+  /(^|\/)xvlog\.pb$/i,
+  /(^|\/)syntaxes\/systemverilog\.tmLanguage\.yaml$/i,
+  /(^|\/)\.env[^/]*$/i,
+  /\.(?:key|pem|log|tmp|pid)$/i,
+  /(^|\/)(?:\.tmp|tmp|coverage)(\/|$)/i,
+  /(^|\/)(?:Thumbs\.db|\.DS_Store)$/i,
   /\.vsix$/i,
 ];
 for (const name of entries.keys()) {
@@ -197,6 +210,21 @@ const readEntry = (entry) => {
 };
 
 const textExtensions = /\.(?:js|json|md|txt|ya?ml)$/i;
+const waveformLogicalPath = (value, label) => {
+  assert.equal(typeof value, "string", `${label} must be a string`);
+  assert.ok(value.length > 0, `${label} cannot be empty`);
+  assert.equal(
+    value.includes("\\"),
+    false,
+    `${label} must use POSIX separators and cannot be UNC or Windows-absolute`,
+  );
+  assert.equal(/^(?:[A-Za-z]:[\\/]|\/)/u.test(value), false);
+  const normalized = value.startsWith("../../node_modules/")
+    ? value.slice("../../".length)
+    : value;
+  assert.equal(normalized.includes(".."), false, `${label} escapes its root`);
+  return normalized;
+};
 const bundleImports = JSON.parse(readEntry(entries.get("extension/dist/lsp/bundle-externals.json")).toString("utf8"));
 for (const imported of bundleImports) {
   assert.ok(imported === "vscode" || builtinModules.includes(imported) || builtinModules.includes(imported.replace(/^node:/, "")), `Unbundled runtime import: ${imported}`);
@@ -263,6 +291,135 @@ for (const input of lspProvenance.inputs) {
   assert.equal(input.includes(".."), false);
 }
 assert.ok(lspProvenance.externalImports.includes("vscode"));
+
+const waveformLicenses = readEntry(
+  entries.get("extension/dist/waveform/THIRD_PARTY_LICENSES.txt"),
+).toString("utf8");
+const waveformProvenance = JSON.parse(
+  readEntry(
+    entries.get("extension/dist/waveform/bundle-provenance.json"),
+  ).toString("utf8"),
+);
+assert.equal(waveformProvenance.generator, "scripts/bundle-waveform.mjs");
+assert.deepEqual(waveformProvenance.runtime, {
+  wavedrom: "3.7.0",
+  esbuild: "0.25.12",
+});
+assert.equal(waveformProvenance.bundledPackages.length, 6);
+assert.ok(waveformProvenance.inputs.length > 0);
+assert.equal(
+  new Set(waveformProvenance.inputs).size,
+  waveformProvenance.inputs.length,
+);
+assert.deepEqual(waveformProvenance.externalImports, []);
+const expectedWaveformPackages = new Map([
+  ["@vscode/codicons", {
+    version: "0.0.46-24",
+    license: "CC-BY-4.0",
+    integrity: "sha512-KIDWUYxG6eh+DHRg+3G4bS487T+g1ZkLfB4HylOBbCcHsvLdfLMRM/m92DS1Ljhi8nglLr9ucwwWhHTEAC+DpA==",
+    licenseSha256: "de267c10e114a9ed7cff3a2ed7c3b33fc63890ee30af7d738494d3bd34674e81",
+    licenseSources: [
+      "node_modules/.pnpm/@vscode+codicons@0.0.46-24/node_modules/@vscode/codicons/LICENSE",
+      "node_modules/.pnpm/@vscode+codicons@0.0.46-24/node_modules/@vscode/codicons/LICENSE-CODE",
+    ],
+  }],
+  ["bit-field", {
+    version: "1.11.0",
+    license: "MIT",
+    integrity: "sha512-dnwl0OMIMGkEufdrMGId56BiCof5RAbeH2VTnL8XthbppxlXeG/IdVu4orSUpoI0uf8zpW40M0uMhInS8uYcHw==",
+    licenseSha256: "31b9fc1eabd09449fcb1e2d94f4b61b2e2df68bebe9d751a8e7d6fe1bb565de3",
+    licenseSources: [
+      "node_modules/.pnpm/bit-field@1.11.0/node_modules/bit-field/LICENSE",
+    ],
+  }],
+  ["logidrom", {
+    version: "1.2.1",
+    license: "MIT",
+    integrity: "sha512-5TISynYbjbbuVcOR5j+NiVIRABhCgioT4+jCgyJaLGSufelE4y6X7Y9wpbLfWX5XDsLsU4MAC9eC6sgYg3AcNQ==",
+    licenseSha256: "c8bbdb7821d286e9ee42d1a85d335abdfa9594dcf19649d4b449b315efa0ec02",
+    licenseSources: [
+      "node_modules/.pnpm/logidrom@1.2.1/node_modules/logidrom/LICENSE.md",
+    ],
+  }],
+  ["onml", {
+    version: "2.3.0",
+    license: "MIT",
+    integrity: "sha512-wqUg74QPjIpGBM970rWS03P4u6/IRK4TIKIMO45zJteP/wdOY+Xd+J20COVbJIyrfIAKVeo3ajqhBrKTysBOIw==",
+    licenseSha256: "6b05531771fa1229d8766bab2e53078848c00a74ac6b03fab3f85edb77d9c1e7",
+    licenseSources: [
+      "node_modules/.pnpm/onml@2.3.0/node_modules/onml/LICENSE",
+    ],
+  }],
+  ["tspan", {
+    version: "0.4.0",
+    license: "MIT",
+    integrity: "sha512-0ELL9tpLpTqLliFyQySaxgCO43buCML+j3TI4E1LuSI8wkzITGEVhZCyMvv/A+3ek9KpgALhhgnZESRLTbN+iw==",
+    licenseSha256: "8da4ada5d5143fb45121005301a1b79337cc8ae38e751d7de892a0afba781518",
+    licenseSources: [
+      "node_modules/.pnpm/tspan@0.4.0/node_modules/tspan/LICENSE",
+    ],
+  }],
+  ["wavedrom", {
+    version: "3.7.0",
+    license: "MIT",
+    integrity: "sha512-2dd4xLooh+bvkJ4iAudM3lkvHF11MLznAdLgR7QYX2Mfvtu7Jf2yVZsr29l6Z74n8ONso30UKPgRnr3gTFnf3Q==",
+    licenseSha256: "b912866156ca3d5951707046edd4f62dfce1ff155b8add04502dc013e36f4279",
+    licenseSources: [
+      "node_modules/.pnpm/wavedrom@3.7.0/node_modules/wavedrom/LICENSE",
+    ],
+  }],
+]);
+const actualWaveformPackages = new Map();
+for (const item of waveformProvenance.bundledPackages) {
+  const expected = expectedWaveformPackages.get(item.name);
+  assert.ok(expected, `Unexpected Waveform bundled package: ${item.name}`);
+  assert.equal(item.version, expected.version);
+  assert.equal(item.license, expected.license);
+  assert.equal(item.integrity, expected.integrity);
+  assert.deepEqual(
+    item.licenseSources.map((source) =>
+      waveformLogicalPath(source, `${item.name} license source`)),
+    expected.licenseSources,
+  );
+  assert.match(item.repository, /^(?:git|git\+https|https?):/u);
+  actualWaveformPackages.set(item.name, item.version);
+}
+assert.deepEqual([...actualWaveformPackages.keys()], [
+  ...expectedWaveformPackages.keys(),
+]);
+const waveformInputs = waveformProvenance.inputs.map((input, index) =>
+  waveformLogicalPath(input, `Waveform input ${index}`));
+for (const requiredInput of [
+  "src/waveform/host/protocol.ts",
+  "src/waveform/webview/main.ts",
+  "src/waveform/webview/styles.css",
+  "node_modules/.pnpm/wavedrom@3.7.0/node_modules/wavedrom/package.json",
+]) {
+  assert.ok(
+    waveformInputs.includes(requiredInput),
+    `Waveform provenance input missing: ${requiredInput}`,
+  );
+}
+for (const [name, expected] of expectedWaveformPackages) {
+  const heading = `${name} ${expected.version}`;
+  const start = waveformLicenses.indexOf(heading);
+  assert.notEqual(start, -1, `Waveform license heading missing: ${heading}`);
+  const nextOffsets = [...expectedWaveformPackages]
+    .map(([otherName, other]) => waveformLicenses.indexOf(
+      `${otherName} ${other.version}`,
+    ))
+    .filter((offset) => offset > start);
+  const section = waveformLicenses.slice(
+    start,
+    nextOffsets.length > 0 ? Math.min(...nextOffsets) : undefined,
+  );
+  assert.equal(
+    createHash("sha256").update(section).digest("hex"),
+    expected.licenseSha256,
+    `Waveform complete license text changed: ${heading}`,
+  );
+}
+
 const packagedManifest = JSON.parse(
   readEntry(entries.get("extension/package.json")).toString("utf8"),
 );
