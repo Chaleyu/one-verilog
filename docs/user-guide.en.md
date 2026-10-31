@@ -10,8 +10,11 @@ features.
 The extension declares VS Code 1.90.0 or newer. The recorded full-host
 acceptance uses VS Code 1.144.0 on Windows x64. Linux x64 has core and install
 probes for Verible formatting and VHDL-LS, but it does not have the same full
-VS Code, Remote SSH, or Dev Container acceptance. macOS, Windows arm64, and
-Linux arm64 are not yet verified as full hosts.
+VS Code, Remote SSH, or Dev Container acceptance. The user has deferred
+macOS arm64 and Questa/ModelSim runtime acceptance until those test
+environments are available. This does not block Windows/WSL or other work and
+does not claim either environment as supported. Windows arm64 and Linux arm64
+are also not yet verified as full hosts.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, and the bundled VHDL
@@ -54,6 +57,7 @@ extension does not require an account, API key, or background cloud service.
 | `.vhd`, `.vhdl` | `vhdl` | Syntax highlighting, `--` comments, brackets, folding, snippets |
 | `.jwave` | `json` | Strict WaveJSON-style JSON editing, schema help, diagnostics, built-in JSON formatting, waveform preview |
 | `.tcl`, `.xdc`, `.sdc` | `tcl`, `xdc`, `sdc` | Vivado command and option completion plus hover when the Vivado feature is enabled |
+| `.ucf` | `ucf` | UCF-to-XDC preview and explicit converted-XDC save workflow; no dedicated UCF grammar is contributed |
 
 Verilog and SystemVerilog use `//` and `/* ... */` comments. VHDL uses `--`.
 The language configurations include common bracket pairs, auto-closing pairs,
@@ -231,6 +235,12 @@ editable skeleton. **Generate Simulation Task** opens an untitled
 `.vscode/tasks.json` preview that uses Icarus with `vvp` for Verilog or
 SystemVerilog, and GHDL analysis, elaboration, and run tasks for VHDL.
 
+Windows GHDL 6.0.0 has been tested through named-library analysis, elaboration,
+and execution with spaces in source paths. Chinese source paths expose a tool
+limitation: analysis succeeds, but later stages reject the UTF-8 path in GHDL's
+own library index. That case cannot yet complete simulation. These task tests
+do not establish acceptance of the separate GHDL validator host adapter.
+
 Simulation task generation reuses the project's ordered source list and native
 include, define, and VHDL library information. It rejects truncated or
 ambiguous context rather than omitting required files. The generated task is
@@ -377,12 +387,12 @@ The available adapters are:
 | `verible-syntax` | Verible Syntax | Verilog, SystemVerilog | Syntax check | Windows x64 real concurrency evidence |
 | `verible-lint` | Verible Lint | Verilog, SystemVerilog | Lint | Windows x64 real diagnostic evidence |
 | `xvlog` | Vivado xvlog | Verilog, SystemVerilog | Compile only | Windows x64 Vivado 2026.1 and 2021.2 evidence |
-| `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Not verified; Questa/ModelSim is absent from the test environment |
+| `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Adapter and parser tests only; runtime unverified |
 | `slang` | Slang | Verilog, SystemVerilog | Compile only | Adapter and parser tests only; runtime unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
-| `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Not verified; Questa/ModelSim is absent from the test environment |
+| `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Adapter tests only; runtime unverified |
 
 Use these commands:
@@ -408,23 +418,48 @@ the affected root. A newer project generation or request cancels old work and
 clears stale diagnostics. Compile-only and lint results are not synthesis
 results; this version has no synthesis backend.
 
-## UCF to XDC availability
+## Convert UCF to XDC
 
-This VSIX does not expose UCF-to-XDC conversion as a user command. The source
-tree contains a converter and a VS Code controller, but the controller is not
-registered in `extension.ts`, and `package.json` does not contribute a
-conversion command. Do not depend on this workflow until both wiring points
-exist in the installed build.
+UCF conversion is available for `.ucf` documents in a native workspace. Open
+the source file and wait for the static project index before converting.
+Select the intended root with **Set Hierarchy Top** first. Port-level
+conversion uses that selected static top and its typed port directions.
+Without a selected top, port statements remain manual.
 
-The source converter is deliberately narrow. When connected, it is designed to
-preview XDC and a per-statement report for exact top-port `LOC`, `IOSTANDARD`,
-`DRIVE`, `SLEW`, `PULLUP`, `PULLDOWN`, a uniquely resolved simple primary
-`PERIOD`, and selected `OFFSET` forms. Other constraints must remain visible as
-manual items. That is source behavior, not an available user feature in this
-package.
+1. Run **one-verilog: Convert UCF to XDC Preview** from the Command Palette,
+   the `.ucf` editor context menu, or the editor-title icon.
+2. Review the generated untitled XDC and the separate Markdown conversion
+   report.
+3. Keep the XDC preview active and run **one-verilog: Save Converted XDC** from
+   its editor context menu or editor-title icon.
+4. Choose a new `.xdc` path. Save uses exclusive creation and never replaces
+   an existing file.
 
-No conversion path should execute Vivado, run a task, discard an unconverted
-statement, or overwrite an existing XDC file.
+The save entry is shown only for an active XDC preview created by this
+conversion workflow. Invoking save without that tracked preview does not write
+a file. Saving also verifies that the UCF source, generated XDC preview, and
+conversion report still match the reviewed conversion. If any tracked input
+changed, save rejects the result and requires a new conversion. Cancelling the
+dialog or selecting an existing target writes nothing; you can retry with a
+new path.
+
+The deterministic subset includes exact top-port `LOC`, `IOSTANDARD`, `DRIVE`,
+`SLEW`, `PULLUP`, and `PULLDOWN` properties, a uniquely resolved primary
+`PERIOD`, and selected `OFFSET` forms. VHDL `input`, `output`, and `inout`
+directions are preserved. `buffer`, `linkage`, `ref`, and ports whose direction
+is missing or unavailable are treated as unknown: direction-neutral properties
+such as `LOC` can still convert, while primary `PERIOD` requires an input port,
+`OFFSET IN` requires an input port, and `OFFSET OUT` requires an output port.
+
+Duplicate property assignments, pin reuse, and conflicting `PULLUP` and
+`PULLDOWN` modes are reported with their earlier source location and raw
+statement. Conflicting later values are not emitted silently.
+
+Every UCF statement appears in the report as converted, partial, or manual.
+Unsupported and partially converted statements remain visible with their
+source spans and reasons; they are not silently discarded. Conversion does not
+execute Vivado, run a task, modify the UCF source, or write the XDC until you
+explicitly use the save command.
 
 ## Vivado Tcl, XDC, and SDC assistance
 
@@ -512,6 +547,8 @@ already exposed by an editor menu or view toolbar.
 | `hdlToolkit.generateInstantiation` | Generate Instantiation |
 | `hdlToolkit.copyInstantiation` | Copy Instantiation |
 | `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
+| `hdlToolkit.convertUcfToXdc` | Convert UCF to XDC Preview |
+| `hdlToolkit.saveConvertedXdc` | Save Converted XDC |
 | `hdlToolkit.generateTestbench` | Generate Testbench |
 | `hdlToolkit.generateSimulationTask` | Generate Simulation Task |
 | `hdlToolkit.previewConfigurationMigration` | Migrate Configuration Preview |
@@ -608,13 +645,17 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
   certify protocol correctness.
 - Multi-tool validation reports syntax, lint, or compile checks. It does not
   report synthesis or implementation success.
-- Questa/ModelSim `vlog` and `vcom` are not runtime-verified in this build. The
-  adapters exist, but installing Questa does not create test evidence by itself.
+- Questa/ModelSim `vlog` and `vcom` runtime acceptance is deferred by the user
+  because Questa is not installed. The adapters exist, but installing Questa
+  later does not create test evidence by itself.
 - Verilator, Slang, and GHDL adapters are also runtime-unverified.
-- UCF-to-XDC is not exposed by this VSIX as described above.
-- macOS and the full Remote SSH, WSL, and Dev Container VS Code workflows are
-  not independently verified. Linux x64 core probes do not replace those host
-  checks.
+- UCF conversion is limited to the deterministic subset described above.
+  Partial and manual items require review, and a selected static top with
+  typed directions is required for port-level mappings.
+- macOS arm64 runtime acceptance is deferred by the user until a test machine
+  is available; no macOS support is claimed. Remote SSH, WSL, and Dev Container
+  VS Code workflows also remain not independently verified. Linux x64 core
+  probes do not replace those host checks.
 
 For a difficult setup, run **Doctor**, inspect **Show Log**, verify the project
 filelist or `vhdl_ls.toml`, and check the explicit tool path before enabling

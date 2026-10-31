@@ -7,16 +7,25 @@ import {
   type ConstraintPreview,
   type ConstraintPreviewOutcome,
   type ConstraintSaveOutcome,
+  type ConstraintTopPort,
 } from "../constraints";
 import {
   ExistingFileError,
   writeExclusiveFile,
 } from "./ExclusiveFileWriter";
 
+export type ConstraintSaveContextValidation =
+  | { readonly valid: true }
+  | { readonly valid: false; readonly message: string };
+
 export interface ConstraintConversionControllerOptions {
   readonly topPorts?: (
     sourceUri: vscode.Uri,
-  ) => Promise<readonly string[] | undefined> | readonly string[] | undefined;
+    previewId?: string,
+  ) =>
+    | Promise<readonly ConstraintTopPort[] | undefined>
+    | readonly ConstraintTopPort[]
+    | undefined;
   readonly chooseSaveTarget?: (
     sourceUri: vscode.Uri,
   ) => Promise<vscode.Uri | undefined>;
@@ -25,6 +34,9 @@ export interface ConstraintConversionControllerOptions {
     language: string,
   ) => Promise<vscode.TextDocument>;
   readonly showDocument?: (document: vscode.TextDocument) => Promise<unknown>;
+  readonly validateSaveContext?: (
+    previewUri: vscode.Uri,
+  ) => ConstraintSaveContextValidation;
   readonly notify?: (
     level: "information" | "warning" | "error",
     message: string,
@@ -78,6 +90,7 @@ export class ConstraintConversionController implements vscode.Disposable {
   public async preview(
     sourceUri?: vscode.Uri,
     token?: vscode.CancellationToken,
+    previewId?: string,
   ): Promise<ConstraintPreviewOutcome> {
     this.assertActive();
     if (!sourceUri || !isUcf(sourceUri)) {
@@ -92,7 +105,7 @@ export class ConstraintConversionController implements vscode.Disposable {
     const source = await vscode.workspace.openTextDocument(sourceUri);
     const sourceVersion = source.version;
     const sourceText = source.getText();
-    const knownTopPorts = await this.options.topPorts?.(sourceUri);
+    const knownTopPorts = await this.options.topPorts?.(sourceUri, previewId);
     if (cancelled(token)) {
       return { state: "cancelled", message: "UCF conversion was cancelled." };
     }
@@ -242,6 +255,18 @@ export class ConstraintConversionController implements vscode.Disposable {
     const xdcAfterChoice = await vscode.workspace.openTextDocument(
       vscode.Uri.parse(session.xdcUri),
     );
+    let reportAfterChoice: vscode.TextDocument;
+    try {
+      reportAfterChoice = await vscode.workspace.openTextDocument(
+        vscode.Uri.parse(session.reportUri),
+      );
+    } catch {
+      return {
+        state: "stale",
+        message:
+          "The conversion report is no longer open; no file was written.",
+      };
+    }
     if (
       sourceAfterChoice.version !== session.preview.sourceVersion
       || sourceAfterChoice.getText() !== session.sourceText
@@ -251,6 +276,26 @@ export class ConstraintConversionController implements vscode.Disposable {
       return {
         state: "stale",
         message: "The conversion inputs changed while choosing a save target; no file was written.",
+      };
+    }
+    if (
+      reportAfterChoice.version !== session.preview.reportDocumentVersion
+      || reportAfterChoice.getText()
+        !== session.preview.conversion.reportMarkdown
+    ) {
+      return {
+        state: "stale",
+        message:
+          "The conversion report changed while choosing a save target; no file was written.",
+      };
+    }
+    const saveContext = this.options.validateSaveContext?.(
+      vscode.Uri.parse(session.xdcUri),
+    );
+    if (saveContext?.valid === false) {
+      return {
+        state: "stale",
+        message: saveContext.message,
       };
     }
     if (cancelled(token)) {

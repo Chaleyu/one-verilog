@@ -85,12 +85,23 @@ export interface UcfDocument {
   readonly issues: readonly UcfParseIssue[];
 }
 
+export type ConstraintPortDirection =
+  | "input"
+  | "output"
+  | "inout"
+  | "unknown";
+
+export interface ConstraintTopPort {
+  readonly name: string;
+  readonly direction: ConstraintPortDirection;
+}
+
 export interface ConstraintConversionOptions {
   /**
    * Exact top-level port names from an explicit project/top selection.
    * Without this list, NET pin/property statements remain manual.
    */
-  readonly knownTopPorts?: readonly string[];
+  readonly knownTopPorts?: readonly ConstraintTopPort[];
   /**
    * Enables the intentionally narrow OFFSET IN ... BEFORE and
    * OFFSET OUT ... AFTER mapping when a recorded period clock exists.
@@ -116,7 +127,16 @@ export interface ConstraintConversionItem {
   readonly span: SourceSpan;
   readonly disposition: ConstraintStatementDisposition;
   readonly xdc: readonly string[];
+  readonly conflicts?: readonly ConstraintConflict[];
   readonly reason?: string;
+}
+
+export interface ConstraintConflict {
+  readonly kind: "pin-reuse" | "property-reuse" | "pull-mode";
+  readonly message: string;
+  readonly otherStatementIndex: number;
+  readonly otherSpan: SourceSpan;
+  readonly otherRaw: string;
 }
 
 export interface ConstraintConversionReport {

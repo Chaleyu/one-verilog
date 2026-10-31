@@ -25,6 +25,7 @@ export const DEFAULT_WARMUPS = 3;
 export const FORMAT_1K_BUDGET_MS = 500;
 export const FORMAT_10K_BUDGET_MS = 2_000;
 export const INDEX_BUDGET_MS = 10_000;
+export const INCREMENTAL_INDEX_BUDGET_MS = 1_000;
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -41,6 +42,12 @@ const DIST_MODULES = Object.freeze({
     "project",
     "VeribleStaticIndexer.js",
   ),
+  projectManager: path.join(
+    repositoryRoot,
+    "dist",
+    "project",
+    "ProjectManager.js",
+  ),
 });
 
 const SOURCE_MODULES = Object.freeze({
@@ -53,6 +60,12 @@ const SOURCE_MODULES = Object.freeze({
     "src",
     "project",
     "VeribleStaticIndexer.ts",
+  ),
+  projectManager: path.join(
+    repositoryRoot,
+    "src",
+    "project",
+    "ProjectManager.ts",
   ),
 });
 
@@ -675,6 +688,73 @@ export function buildVerilogProjectFileContents(fileIndex) {
   return contents;
 }
 
+export function buildIncrementalProjectFileContents(fileIndex, revision) {
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw new Error("Incremental revision must be a non-negative safe integer.");
+  }
+  const original = buildVerilogProjectFileContents(fileIndex);
+  const originalName = `project_module_${String(fileIndex).padStart(4, "0")}`;
+  const revisedName = `${originalName}_rev_${String(revision)}`;
+  const replacement = original.replace(
+    `module ${originalName}(`,
+    `module ${revisedName}(`,
+  );
+  if (replacement === original) {
+    throw new Error("Unable to replace the project module name for an incremental sample.");
+  }
+  assertLineCount("Incremental project file", replacement, 200);
+  return { contents: replacement, originalName, revisedName };
+}
+
+export function validateIncrementalSnapshot(snapshot, expected) {
+  assert.ok(snapshot && typeof snapshot === "object", "ProjectManager returned no snapshot.");
+  assert.equal(snapshot.status, "ready", "Incremental index did not reach ready.");
+  assert.ok(
+    snapshot.generation > expected.previousGeneration,
+    "Incremental index did not advance the project generation.",
+  );
+  assert.equal(
+    snapshot.sources.length,
+    expected.expectedSources,
+    "Incremental indexing changed the source count.",
+  );
+  const declarations = snapshot.declarations;
+  assert.equal(
+    declarations.length,
+    expected.expectedDeclarations,
+    "Incremental indexing changed the declaration count.",
+  );
+  assert.ok(
+    declarations.some((declaration) => declaration.name === expected.revisedName),
+    `Incremental snapshot is missing ${expected.revisedName}.`,
+  );
+  assert.equal(
+    declarations.some((declaration) => declaration.name === expected.originalName),
+    false,
+    `Incremental snapshot retained stale ${expected.originalName}.`,
+  );
+  const errorDiagnostics = snapshot.diagnostics.filter(
+    (diagnostic) => diagnostic.severity === "error",
+  );
+  assert.equal(
+    errorDiagnostics.length,
+    0,
+    "Incremental indexing produced error diagnostics.",
+  );
+  return {
+    generation: snapshot.generation,
+    sources: snapshot.sources.length,
+    declarations: declarations.length,
+    revisedModule: expected.revisedName,
+    outputSha256: hashText(
+      declarations
+        .map((declaration) => declaration.name)
+        .sort()
+        .join("\n"),
+    ),
+  };
+}
+
 function corpusEntry(id, description, files) {
   const manifest = [...files]
     .sort((left, right) => (
@@ -850,6 +930,7 @@ async function runAll(options) {
     const corpusById = Object.fromEntries(
       corpora.entries.map((corpus) => [corpus.id, corpus]),
     );
+    const projectRoot = path.join(tempRoot, "project-500-files");
     const verilog1k = buildVerilogFormatCorpus(1_000);
     const verilog10k = buildVerilogFormatCorpus(10_000);
     const vhdl1k = buildVhdlFormatCorpus(1_000);
@@ -859,8 +940,11 @@ async function runAll(options) {
     const { ToolRunner } = require(DIST_MODULES.toolRunner);
     const { formatVhdl } = require(DIST_MODULES.vhdl);
     const { VeribleStaticIndexer } = require(DIST_MODULES.index);
+    const { ProjectManager } = require(DIST_MODULES.projectManager);
     const runner = new ToolRunner();
     const benchmarks = [];
+    let incrementalManager;
+    let incrementalSetup;
     try {
       benchmarks.push(await benchmarkRecord({
         id: "verible-format-1k",
@@ -947,7 +1031,7 @@ async function runAll(options) {
           const indexer = new VeribleStaticIndexer();
           try {
             return await indexer.indexFiles(corpora.projectFiles, {
-              root: path.join(tempRoot, "project-500-files"),
+              root: projectRoot,
               explicitVeribleDirectory: path.dirname(tools.syntaxExecutable),
               timeoutMs: options.indexTimeoutMs,
               signal,
@@ -959,7 +1043,82 @@ async function runAll(options) {
         },
         validate: indexValidation(corpusById["project-500-files-100000-lines"]),
       }));
+      incrementalManager = new ProjectManager({
+        root: projectRoot,
+        configuration: async () => ({
+          root: projectRoot,
+          compilerFilelists: [],
+          vhdlLibraries: [],
+          diagnostics: [],
+        }),
+        exclude: () => [],
+        explicitVeribleDirectory: () => path.dirname(tools.syntaxExecutable),
+        timeoutMs: () => options.indexTimeoutMs,
+        nativeToolsAllowed: () => true,
+        indexer: new VeribleStaticIndexer(),
+        getTopDeclarationId: () => undefined,
+        maxFiles: 10_000,
+      });
+      const incrementalSetupStartedAt = performance.now();
+      await incrementalManager.refresh("performance incremental setup");
+      const initialSnapshot = incrementalManager.snapshot();
+      if (
+        initialSnapshot.status !== "ready"
+        || initialSnapshot.sources.length !== 500
+        || initialSnapshot.declarations.length !== 500
+      ) {
+        throw new Error(
+          `Incremental benchmark setup failed: status=${initialSnapshot.status}, sources=${String(initialSnapshot.sources.length)}, declarations=${String(initialSnapshot.declarations.length)}.`,
+        );
+      }
+      incrementalSetup = {
+        purpose: "initial full index; excluded from incremental sample statistics",
+        durationMs: roundMilliseconds(performance.now() - incrementalSetupStartedAt),
+        status: initialSnapshot.status,
+        generation: initialSnapshot.generation,
+        sources: initialSnapshot.sources.length,
+        declarations: initialSnapshot.declarations.length,
+        diagnostics: initialSnapshot.diagnostics.length,
+      };
+      let incrementalRevision = 0;
+      benchmarks.push(await benchmarkRecord({
+        id: "project-incremental-change-500-files-100k",
+        operationName: "ProjectManager.applyChange",
+        corpus: corpusById["project-500-files-100000-lines"],
+        budgetMs: INCREMENTAL_INDEX_BUDGET_MS,
+        timeoutMs: options.indexTimeoutMs,
+        options,
+        operation: async (signal) => {
+          signal.throwIfAborted();
+          const revision = incrementalRevision;
+          incrementalRevision += 1;
+          const fileIndex = (revision * 37) % corpora.projectFiles.length;
+          const file = corpora.projectFiles[fileIndex];
+          const previousGeneration = incrementalManager.snapshot().generation;
+          const changed = buildIncrementalProjectFileContents(fileIndex, revision);
+          await writeFile(file.path, changed.contents, "utf8");
+          await incrementalManager.applyChange({
+            kind: "change",
+            filePath: file.path,
+          });
+          signal.throwIfAborted();
+          return {
+            snapshot: incrementalManager.snapshot(),
+            previousGeneration,
+            originalName: changed.originalName,
+            revisedName: changed.revisedName,
+          };
+        },
+        validate: (result) => validateIncrementalSnapshot(result.snapshot, {
+          previousGeneration: result.previousGeneration,
+          expectedSources: 500,
+          expectedDeclarations: 500,
+          originalName: result.originalName,
+          revisedName: result.revisedName,
+        }),
+      }));
     } finally {
+      incrementalManager?.dispose();
       runner.dispose();
     }
 
@@ -979,9 +1138,12 @@ async function runAll(options) {
         failuresRetained: true,
         emptyOutputRejected: true,
         mockTools: false,
+        incrementalInitialFullIndexExcludedFromSamples: true,
+        incrementalSampleIncludesSourceWriteAndReadySnapshot: true,
         temporaryCorporaRemovedAfterRun: true,
       },
       environment,
+      incrementalSetup,
       corpora: corpora.entries,
       benchmarks,
     };

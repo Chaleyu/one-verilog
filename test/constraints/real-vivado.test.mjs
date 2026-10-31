@@ -44,7 +44,11 @@ test("real Vivado 2026.1 reads and resolves converted pin, clock, and IO propert
   const conversion = convertUcfToXdc(
     parseUcf(source, "file:///constraints/real-vivado.ucf"),
     {
-      knownTopPorts: ["clk", "data_i", "data_o"],
+      knownTopPorts: [
+        { name: "clk", direction: "input" },
+        { name: "data_i", direction: "input" },
+        { name: "data_o", direction: "output" },
+      ],
       convertSimpleIoDelay: true,
     },
   );

@@ -14,6 +14,10 @@ function convert(source, knownTopPorts = []) {
   );
 }
 
+function port(name, direction) {
+  return { name, direction };
+}
+
 test("parses comments, quoted punctuation, UTF-16 locations, and pipes", () => {
   const source = [
     "/* leading ; NET \"ignored\" */",
@@ -53,7 +57,11 @@ test("converts deterministic port properties, period clock, and simple IO timing
     "NET \"data\" OFFSET = IN 5 ns BEFORE \"clk_group\" | IOSTANDARD = LVCMOS33;",
     "NET \"led\" OFFSET = OUT 6 ns AFTER \"clk_group\" | LOC = \"B2\" | DRIVE = 8 | SLEW = FAST | PULLDOWN;",
   ].join("\n");
-  const result = convert(source, ["clk", "data", "led"]);
+  const result = convert(source, [
+    port("clk", "input"),
+    port("data", "input"),
+    port("led", "output"),
+  ]);
   assert.equal(result.report.status, "complete");
   assert.equal(result.report.partialCount, 0);
   assert.equal(result.report.manualCount, 0);
@@ -78,7 +86,10 @@ test("never invents an IOSTANDARD and preserves statement order", () => {
     "NET \"z\" LOC = \"C3\";",
     "NET \"a\" LOC = \"D4\";",
   ].join("\n");
-  const result = convert(source, ["z", "a"]);
+  const result = convert(source, [
+    port("z", "output"),
+    port("a", "output"),
+  ]);
   assert.equal(result.report.status, "complete");
   assert.equal(result.xdc.includes("IOSTANDARD"), false);
   assert.deepEqual(
@@ -99,7 +110,7 @@ test("reports every manual and partially converted statement without dropping so
     "TIMEGRP \"g1\" = FFS;",
     "TIMESPEC \"TS_tig\" = FROM \"FFS:ff1\" TO \"FFS:ff2\" TIG;",
   ].join("\n");
-  const result = convert(source, ["led"]);
+  const result = convert(source, [port("led", "output")]);
   assert.equal(result.report.status, "partial");
   assert.equal(result.report.manualCount, 7);
   assert.equal(result.report.partialCount, 1);
@@ -120,7 +131,7 @@ test("detects duplicate property conflicts and does not emit later overrides", (
     "NET \"led\" LOC = \"A1\";",
     "NET \"led\" LOC = \"B2\";",
   ].join("\n");
-  const result = convert(source, ["led"]);
+  const result = convert(source, [port("led", "output")]);
   assert.equal(result.report.status, "partial");
   assert.equal(result.report.items[0].disposition, "converted");
   assert.equal(result.report.items[1].disposition, "manual");
@@ -133,10 +144,13 @@ test("requires a unique exact TNM_NET and fully specified primary period", () =>
     "NET \"clk_a\" TNM_NET = \"clk\";",
     "NET \"clk_b\" TNM_NET = \"clk\";",
     "TIMESPEC \"TS\" = PERIOD \"clk\" 10 ns HIGH 50 %;",
-  ].join("\n"), ["clk_a", "clk_b"]);
+  ].join("\n"), [
+    port("clk_a", "input"),
+    port("clk_b", "input"),
+  ]);
   assert.equal(duplicate.xdc, "");
   assert.equal(duplicate.report.status, "manual");
-  assert.match(duplicate.report.items[2].reason, /exact known top-port TNM_NET/);
+  assert.match(duplicate.report.items[2].reason, /exact known input-top-port TNM_NET/);
 
   const wildcard = convert([
     "NET \"clk*\" TNM_NET = \"clk\";",
@@ -148,16 +162,19 @@ test("requires a unique exact TNM_NET and fully specified primary period", () =>
   const generatedClock = convert([
     "NET \"clk_generated\" TNM_NET = \"generated_group\";",
     "TIMESPEC \"TS_generated\" = PERIOD \"generated_group\" 8 ns HIGH 50 %;",
-  ].join("\n"), ["board_clk"]);
+  ].join("\n"), [port("board_clk", "input")]);
   assert.equal(generatedClock.xdc, "");
   assert.equal(generatedClock.report.status, "manual");
-  assert.match(generatedClock.report.items[1].reason, /known top-port TNM_NET/);
+  assert.match(
+    generatedClock.report.items[1].reason,
+    /direction unlisted.*only an input top port/,
+  );
 
   const duplicatePeriods = convert([
     "NET \"clk\" TNM_NET = \"clk_group\";",
     "TIMESPEC \"TS_bad\" = PERIOD \"clk_group\" 10 ns;",
     "TIMESPEC \"TS_good\" = PERIOD \"clk_group\" 10 ns HIGH 50 %;",
-  ].join("\n"), ["clk"]);
+  ].join("\n"), [port("clk", "input")]);
   assert.equal(duplicatePeriods.xdc, "");
   assert.equal(duplicatePeriods.report.status, "manual");
 });
@@ -167,7 +184,7 @@ test("supports period units and duty as time without rounding to coarse text", (
     "NET \"clk\" TNM_NET = \"clk_group\";",
     "TIMESPEC \"TS\" = PERIOD \"clk_group\" 13330 ps HIGH 3.5 ns;",
   ].join("\n");
-  const result = convert(source, ["clk"]);
+  const result = convert(source, [port("clk", "input")]);
   assert.equal(result.report.status, "complete");
   assert.match(result.xdc, /-period "13.33"/);
   assert.match(result.xdc, /\[list 0 "3.5"\]/);
@@ -179,11 +196,74 @@ test("does not emit IO delay before its referenced clock in source order", () =>
     "NET \"clk\" TNM_NET = \"clk_group\";",
     "TIMESPEC \"TS_clk\" = PERIOD \"clk_group\" 10 ns HIGH 50 %;",
   ].join("\n");
-  const result = convert(source, ["data_i", "clk"]);
+  const result = convert(source, [
+    port("data_i", "input"),
+    port("clk", "input"),
+  ]);
   assert.equal(result.report.status, "partial");
   assert.equal(result.xdc.includes("set_input_delay"), false);
   assert.match(result.report.items[0].reason, /previously declared/);
   assert.match(result.xdc, /create_clock/);
+});
+
+test("requires explicit matching port directions for clocks and IO timing", () => {
+  const clock = [
+    "NET \"clk\" TNM_NET = \"clk_group\";",
+    "TIMESPEC \"TS_clk\" = PERIOD \"clk_group\" 10 ns HIGH 50 %;",
+  ].join("\n");
+  for (const direction of ["output", "inout", "unknown"]) {
+    const result = convert(clock, [port("clk", direction)]);
+    assert.equal(result.xdc, "");
+    assert.equal(result.report.status, "manual");
+    assert.match(result.report.items[1].reason, /only an input top port/);
+  }
+
+  for (const direction of ["output", "inout", "unknown"]) {
+    const offset = convert([
+      clock,
+      "NET \"data_o\" OFFSET = IN 5 ns BEFORE \"clk_group\";",
+    ].join("\n"), [
+      port("clk", "input"),
+      port("data_o", direction),
+    ]);
+    assert.equal(offset.report.status, "partial");
+    assert.equal(offset.xdc.includes("set_input_delay"), false);
+    assert.match(
+      offset.report.items[2].reason,
+      new RegExp(`requires a known input top port; received ${direction}`),
+    );
+  }
+
+  assert.throws(
+    () => convert(clock, ["clk"]),
+    /explicit input\/output\/inout\/unknown direction/,
+  );
+});
+
+test("reports pin reuse and mutually exclusive pull modes with conflict provenance", () => {
+  const pinReuse = convert([
+    "NET \"a\" LOC = \"A1\";",
+    "NET \"b\" LOC = \"A1\";",
+  ].join("\n"), [
+    port("a", "input"),
+    port("b", "output"),
+  ]);
+  assert.equal(pinReuse.report.status, "partial");
+  assert.equal(pinReuse.report.items[1].disposition, "manual");
+  assert.equal(pinReuse.report.items[1].conflicts[0].kind, "pin-reuse");
+  assert.equal(pinReuse.report.items[1].conflicts[0].otherStatementIndex, 0);
+  assert.match(pinReuse.report.items[1].conflicts[0].otherRaw, /NET "a"/);
+  assert.match(pinReuse.reportMarkdown, /Previous source:[\s\S]*NET "a" LOC = "A1"/);
+  assert.equal(pinReuse.xdc.includes('[get_ports "b"]'), false);
+
+  const pull = convert(
+    "NET \"led\" PULLUP | PULLDOWN;",
+    [port("led", "output")],
+  );
+  assert.equal(pull.report.status, "partial");
+  assert.equal(pull.report.items[0].conflicts[0].kind, "pull-mode");
+  assert.match(pull.report.items[0].reason, /cannot be true while PULLUP is true/);
+  assert.equal(pull.xdc.includes("PULLDOWN"), false);
 });
 
 test("quotes every Tcl value and never executes source script fragments", () => {
@@ -192,7 +272,10 @@ test("quotes every Tcl value and never executes source script fragments", () => 
     "TIMESPEC \"TS\\\"]; puts HACKED; #\" = PERIOD \"clk_group\" 10 ns HIGH 50 %;",
     "NET \"data\" OFFSET = IN 2 ns BEFORE \"clk_group\";",
   ].join("\n");
-  const result = convert(source, ["clk", "data"]);
+  const result = convert(source, [
+    port("clk", "input"),
+    port("data", "input"),
+  ]);
   assert.equal(result.report.status, "complete");
   assert.equal(result.xdc.includes('"]; puts'), false);
   assert.match(result.xdc, /\\"\\]\\; puts HACKED/);

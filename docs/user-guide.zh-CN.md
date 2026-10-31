@@ -4,7 +4,7 @@
 
 ## 环境要求与验证范围
 
-扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。macOS、Windows arm64 和 Linux arm64 尚未作为完整宿主验证。
+扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
 
@@ -35,6 +35,7 @@ code --install-extension .\one-verilog-0.6.0.vsix
 | `.vhd`、`.vhdl` | `vhdl` | 语法高亮、`--` 注释、括号、折叠、片段 |
 | `.jwave` | `json` | 严格 WaveJSON 风格 JSON 编辑、schema 帮助、诊断、内置 JSON 格式化、波形预览 |
 | `.tcl`、`.xdc`、`.sdc` | `tcl`、`xdc`、`sdc` | Vivado 功能启用时提供命令、选项补全与悬停 |
+| `.ucf` | `ucf` | UCF 转 XDC 预览和显式保存流程；不提供专用 UCF grammar |
 
 Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`。语言配置包含常用括号对、自动闭合、选区包裹和 region 折叠。
 
@@ -135,6 +136,8 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 仿真任务复用工程的源文件顺序、原生 include、define 和 VHDL library 信息。工程上下文被截断或库归属不明确时会拒绝生成，避免漏掉必要输入。生成结果只是模板，扩展不会启动编译、仿真或任务运行器。
 
+Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源文件路径实测。中文源文件路径存在工具限制：分析成功后，GHDL 在后续阶段拒绝自身库索引中的 UTF-8 路径。此情形尚不能完成仿真；这项任务测试也不等于 GHDL 校验器宿主适配已验收。
+
 生成预览在选择 **Save Generated File** 并完成保存对话框之前一直保持未命名。保存采用排他创建，已有目标不会被替换。生成使用静态索引；如果所选声明对应的源编辑器有未保存修改，命令会拒绝生成。
 
 所有生成结果都依赖已解析的声明信息。缺少位宽、不支持的 SystemVerilog interface 或 modport 关系、宏派生端口、不受约束的 VHDL 类型和未知关联会显示诊断，扩展不会补齐猜测值。
@@ -217,12 +220,12 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 | `verible-syntax` | Verible Syntax | Verilog、SystemVerilog | 语法检查 | Windows x64 真实并发证据 |
 | `verible-lint` | Verible Lint | Verilog、SystemVerilog | Lint | Windows x64 真实诊断证据 |
 | `xvlog` | Vivado xvlog | Verilog、SystemVerilog | 仅编译 | Windows x64 Vivado 2026.1 与 2021.2 证据 |
-| `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 未验证，测试环境没有 Questa/ModelSim |
+| `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | 只有适配器和解析测试，运行时未验证 |
 | `slang` | Slang | Verilog、SystemVerilog | 仅编译 | 只有适配器和解析测试，运行时未验证 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
-| `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 未验证，测试环境没有 Questa/ModelSim |
+| `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | 只有适配器测试，运行时未验证 |
 
 相关命令：
@@ -236,13 +239,22 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 关闭或重新配置一个后端，只清除受影响根中该后端的结果。新的工程 generation 或请求会取消旧任务，并清除过期诊断。仅编译和 lint 结果不是综合结果；当前版本没有综合后端。
 
-## UCF 转 XDC 的可用性
+## 将 UCF 转换为 XDC
 
-当前 VSIX 没有把 UCF 转 XDC 作为用户命令提供。源码树里已有转换器和 VS Code 控制器，但控制器没有在 `extension.ts` 中注册，`package.json` 也没有贡献转换命令。在两个接线点都进入已安装构建之前，不要依赖这个工作流。
+原生工作区中的 `.ucf` 文档可以使用 UCF 转换。打开源文件并等待静态工程索引完成，先通过 **Set Hierarchy Top** 选择目标顶层。端口级转换使用这个静态顶层及其带方向的端口信息。没有选择顶层时，端口语句保留为 manual。
 
-源码中的转换器故意保持很窄。接线后，它设计为针对明确的顶层端口 `LOC`、`IOSTANDARD`、`DRIVE`、`SLEW`、`PULLUP`、`PULLDOWN`、唯一可解析的简单 primary `PERIOD` 和部分 `OFFSET` 形式生成 XDC 与逐条报告。其他约束必须作为 manual 项保留。这里描述的是源码行为，不是当前包中可用的用户功能。
+1. 从命令面板、`.ucf` 编辑器右键菜单或编辑器标题栏运行 **one-verilog: Convert UCF to XDC Preview**。
+2. 审阅生成的未命名 XDC 和独立的 Markdown 转换报告。
+3. 保持 XDC 预览为活动文档，从它的编辑器右键菜单或标题栏运行 **one-verilog: Save Converted XDC**。
+4. 选择新的 `.xdc` 路径。保存采用排他创建，不会替换已有文件。
 
-任何转换路径都不应执行 Vivado、运行任务、丢弃未转换语句或覆盖已有 XDC 文件。
+保存入口只在当前活动的 XDC 是由本转换流程跟踪的预览时显示。没有跟踪预览时调用保存不会写文件。保存时还会确认 UCF 源文件、生成的 XDC 预览和转换报告仍与审阅过的转换一致。任一跟踪输入发生变化时，保存会拒绝结果并要求重新转换。取消保存对话框或选择已有目标不会写入文件，可以换一个目标路径重试。
+
+确定性转换包括精确顶层端口上的 `LOC`、`IOSTANDARD`、`DRIVE`、`SLEW`、`PULLUP`、`PULLDOWN`，以及唯一可解析的 primary `PERIOD` 和部分 `OFFSET` 形式。VHDL `input`、`output` 和 `inout` 方向会保留。`buffer`、`linkage`、`ref` 和方向缺失或无法取得的端口按 unknown 处理：`LOC` 等方向无关属性仍可转换，但 primary `PERIOD` 要求 input 端口，`OFFSET IN` 要求 input 端口，`OFFSET OUT` 要求 output 端口。
+
+重复 property、复用 pin、以及同时有效的 `PULLUP` 和 `PULLDOWN` 会连同较早来源位置和原始语句写入报告。冲突的后续值不会被静默输出。
+
+每条 UCF 语句都会在报告中标为 converted、partial 或 manual。不支持或部分转换的语句保留来源范围和原因，不会被静默删除。转换过程不会执行 Vivado、运行任务、修改 UCF 源文件，也不会在显式执行保存命令前写入 XDC。
 
 ## Vivado Tcl、XDC 与 SDC 辅助
 
@@ -304,6 +316,8 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 | `hdlToolkit.generateInstantiation` | Generate Instantiation |
 | `hdlToolkit.copyInstantiation` | Copy Instantiation |
 | `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
+| `hdlToolkit.convertUcfToXdc` | Convert UCF to XDC Preview |
+| `hdlToolkit.saveConvertedXdc` | Save Converted XDC |
 | `hdlToolkit.generateTestbench` | Generate Testbench |
 | `hdlToolkit.generateSimulationTask` | Generate Simulation Task |
 | `hdlToolkit.previewConfigurationMigration` | Migrate Configuration Preview |
@@ -390,9 +404,9 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - 波形只接受 `.jwave`。它不是 VCD 查看器、通用 JSON 渲染器或完整协议解释器。
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
-- 本构建没有对 Questa/ModelSim `vlog` 和 `vcom` 做运行时验收。适配器存在，但安装 Questa 本身不会产生测试证据。
+- 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
 - Verilator、Slang 和 GHDL 适配器同样没有运行时验收。
-- 如上一节所述，当前 VSIX 没有暴露 UCF 转 XDC 工作流。
-- macOS 以及完整的 Remote SSH、WSL、Dev Container VS Code 工作流尚未独立验证。Linux x64 核心探测不能替代这些宿主验收。
+- UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
+- 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。Remote SSH、WSL 和 Dev Container VS Code 工作流也尚未独立验证。Linux x64 核心探测不能替代这些宿主验收。
 
 遇到难排查的环境问题时，先运行 **Doctor**、查看 **Show Log**、核对工程 filelist 或 `vhdl_ls.toml`，并在启用更多后端前检查显式工具路径。安全检查失败时，扩展会保留上一活动工具版本，不改动源文件。

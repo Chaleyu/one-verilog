@@ -10,6 +10,10 @@ import {
   type ProjectRootReport,
 } from "./features/ProjectWorkspaceController";
 import {
+  UcfConversionFeature,
+  type UcfConversionFeatureHandlers,
+} from "./features/UcfConversionFeature";
+import {
   SvaController,
   SVA_COMMAND_IDS,
 } from "./features/SvaController";
@@ -50,6 +54,7 @@ import {
 
 let outputChannel: vscode.OutputChannel | undefined;
 let formatCoordinator: FormatCoordinator | undefined;
+let ucfConversionController: UcfConversionFeature | undefined;
 let generationController: GenerationController | undefined;
 let languageClientManager: LanguageClientManager | undefined;
 let projectController: ProjectWorkspaceController | undefined;
@@ -76,6 +81,7 @@ export interface VerilogToolkitApi {
     options: vscode.FormattingOptions,
     token?: vscode.CancellationToken,
   ) => Promise<vscode.TextEdit[]>;
+  readonly constraints: UcfConversionFeatureHandlers;
   readonly projects: {
     readonly reports: () => readonly ProjectRootReport[];
     readonly refresh: (resource?: vscode.Uri) => Promise<readonly ProjectRootReport[]>;
@@ -261,6 +267,9 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     () => new VeribleStaticIndexer(resolveInstalledTool),
   );
   const projects = projectController;
+  ucfConversionController = new UcfConversionFeature(projects, log);
+  const ucf = ucfConversionController;
+  const ucfHandlers = ucf.handlers();
   generationController = new GenerationController(projects, channel, log);
   const generation = generationController;
   svaController = new SvaController({ log });
@@ -301,6 +310,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     tools,
     ...tools.registerCommands(),
     coordinator,
+    ucf,
+    ...ucf.registerCommands(),
     services,
     projects,
     generation,
@@ -424,6 +435,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         cancellation.dispose();
       }
     },
+    constraints: ucfHandlers,
     projects: {
       reports: () => projects.reports(),
       refresh: (resource) => projects.refresh(resource),
@@ -493,6 +505,8 @@ export async function deactivate(): Promise<void> {
   validationController = undefined;
   vivadoCompletionController?.dispose();
   vivadoCompletionController = undefined;
+  ucfConversionController?.dispose();
+  ucfConversionController = undefined;
   toolInstallationController?.dispose();
   toolInstallationController = undefined;
   generationController?.dispose();

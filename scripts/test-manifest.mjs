@@ -58,6 +58,14 @@ assert.ok(
   manifest.scripts?.["test:vivado-host"],
   "Vivado host test script must exist",
 );
+assert.ok(
+  manifest.scripts?.["test:constraints"],
+  "constraint conversion test script must exist",
+);
+assert.ok(
+  manifest.scripts?.["test:constraints-host"],
+  "constraint conversion host test script must exist",
+);
 assert.ok(manifest.scripts?.["test:waveform"], "waveform test script must exist");
 assert.ok(
   manifest.scripts?.["test:waveform-host"],
@@ -84,6 +92,11 @@ assert.match(
   "the main test aggregate must include tool distribution tests",
 );
 assert.match(
+  manifest.scripts?.test,
+  /test:constraints(?:\s|$)/,
+  "the main test aggregate must include constraint conversion tests",
+);
+assert.match(
   manifest.scripts?.check,
   /test:generation-host/,
   "the check aggregate must include the generation host suite",
@@ -107,6 +120,11 @@ assert.match(
   manifest.scripts?.check,
   /test:vivado-host/,
   "the check aggregate must include the Vivado host suite",
+);
+assert.match(
+  manifest.scripts?.check,
+  /test:constraints-host/,
+  "the check aggregate must include the constraint conversion host suite",
 );
 assert.match(
   manifest.scripts?.test,
@@ -155,6 +173,8 @@ for (const command of [
   "hdlToolkit.generateInstantiation",
   "hdlToolkit.copyInstantiation",
   "hdlToolkit.insertInstantiationPreview",
+  "hdlToolkit.convertUcfToXdc",
+  "hdlToolkit.saveConvertedXdc",
   "hdlToolkit.generateTestbench",
   "hdlToolkit.generateSimulationTask",
   "hdlToolkit.previewConfigurationMigration",
@@ -187,6 +207,8 @@ for (const command of [
   "hdlToolkit.generateInstantiation",
   "hdlToolkit.copyInstantiation",
   "hdlToolkit.insertInstantiationPreview",
+  "hdlToolkit.convertUcfToXdc",
+  "hdlToolkit.saveConvertedXdc",
   "hdlToolkit.generateTestbench",
   "hdlToolkit.generateSimulationTask",
   "hdlToolkit.previewConfigurationMigration",
@@ -255,6 +277,16 @@ assert.equal(
   contributes.commands?.find((item) =>
     item.command === "hdlToolkit.insertInstantiationPreview")?.icon,
   "$(insert)",
+);
+assert.equal(
+  contributes.commands?.find((item) =>
+    item.command === "hdlToolkit.convertUcfToXdc")?.icon,
+  "$(arrow-swap)",
+);
+assert.equal(
+  contributes.commands?.find((item) =>
+    item.command === "hdlToolkit.saveConvertedXdc")?.icon,
+  "$(save)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
@@ -377,6 +409,13 @@ for (const languageId of ["tcl", "xdc", "sdc"]) {
     `missing Vivado host language contribution: ${languageId}`,
   );
 }
+assert.ok(
+  contributes.languages?.some((language) =>
+    language.id === "ucf"
+    && language.aliases?.includes("UCF")
+    && language.extensions?.includes(".ucf")),
+  "missing UCF language contribution",
+);
 
 const configuration = contributes.configuration?.properties;
 assert.equal(configuration?.["hdlToolkit.verible.path"]?.type, "string");

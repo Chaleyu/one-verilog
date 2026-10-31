@@ -3,8 +3,10 @@ import test from "node:test";
 
 import {
   MINIMUM_SAMPLES,
+  INCREMENTAL_INDEX_BUDGET_MS,
   assertCompleteSamples,
   buildVerilogFormatCorpus,
+  buildIncrementalProjectFileContents,
   buildVerilogProjectFileContents,
   buildVhdlFormatCorpus,
   countLines,
@@ -13,6 +15,7 @@ import {
   parseArguments,
   percentile,
   summarizeSamples,
+  validateIncrementalSnapshot,
   validateIndexResult,
 } from "../../scripts/benchmark-performance.mjs";
 
@@ -34,6 +37,57 @@ test("builds deterministic valid-size formatter corpora without touching user RT
   const projectFile = buildVerilogProjectFileContents(17);
   assert.equal(countLines(projectFile), 200);
   assert.match(projectFile, /\bmodule project_module_0017\b/);
+});
+
+test("builds and validates a real ProjectManager incremental change protocol", () => {
+  const changed = buildIncrementalProjectFileContents(17, 4);
+  assert.equal(countLines(changed.contents), 200);
+  assert.match(changed.contents, /\bmodule project_module_0017_rev_4\(/);
+  assert.equal(changed.originalName, "project_module_0017");
+  assert.equal(changed.revisedName, "project_module_0017_rev_4");
+
+  const declarations = Array.from(
+    { length: 500 },
+    (_, index) => ({
+      name: index === 17
+        ? changed.revisedName
+        : `project_module_${String(index).padStart(4, "0")}`,
+    }),
+  );
+  const snapshot = {
+    status: "ready",
+    generation: 3,
+    sources: new Array(500),
+    declarations,
+    diagnostics: [],
+  };
+  const evidence = validateIncrementalSnapshot(snapshot, {
+    previousGeneration: 2,
+    expectedSources: 500,
+    expectedDeclarations: 500,
+    originalName: changed.originalName,
+    revisedName: changed.revisedName,
+  });
+  assert.equal(evidence.generation, 3);
+  assert.equal(evidence.sources, 500);
+  assert.equal(evidence.declarations, 500);
+  assert.equal(INCREMENTAL_INDEX_BUDGET_MS, 1_000);
+
+  assert.throws(
+    () => validateIncrementalSnapshot({
+      ...snapshot,
+      declarations: declarations.map((declaration, index) => (
+        index === 17 ? { name: changed.originalName } : declaration
+      )),
+    }, {
+      previousGeneration: 2,
+      expectedSources: 500,
+      expectedDeclarations: 500,
+      originalName: changed.originalName,
+      revisedName: changed.revisedName,
+    }),
+    /missing project_module_0017_rev_4/,
+  );
 });
 
 test("requires at least thirty measured samples and a separate warm-up", () => {

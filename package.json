@@ -43,6 +43,8 @@
     "onCommand:hdlToolkit.generateInstantiation",
     "onCommand:hdlToolkit.copyInstantiation",
     "onCommand:hdlToolkit.insertInstantiationPreview",
+    "onCommand:hdlToolkit.convertUcfToXdc",
+    "onCommand:hdlToolkit.saveConvertedXdc",
     "onCommand:hdlToolkit.generateTestbench",
     "onCommand:hdlToolkit.generateSimulationTask",
     "onCommand:hdlToolkit.previewConfigurationMigration",
@@ -72,6 +74,7 @@
     "onLanguage:tcl",
     "onLanguage:xdc",
     "onLanguage:sdc",
+    "onLanguage:ucf",
     "onLanguage:verilog",
     "onLanguage:systemverilog",
     "onLanguage:vhdl"
@@ -150,6 +153,15 @@
         ],
         "extensions": [
           ".sdc"
+        ]
+      },
+      {
+        "id": "ucf",
+        "aliases": [
+          "UCF"
+        ],
+        "extensions": [
+          ".ucf"
         ]
       }
     ],
@@ -256,6 +268,18 @@
         "title": "Insert Instantiation Preview",
         "category": "one-verilog",
         "icon": "$(insert)"
+      },
+      {
+        "command": "hdlToolkit.convertUcfToXdc",
+        "title": "Convert UCF to XDC Preview",
+        "category": "one-verilog",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "hdlToolkit.saveConvertedXdc",
+        "title": "Save Converted XDC",
+        "category": "one-verilog",
+        "icon": "$(save)"
       },
       {
         "command": "hdlToolkit.generateTestbench",
@@ -472,6 +496,16 @@
           "command": "hdlToolkit.showVivadoHelp",
           "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
           "group": "4_vivado@1"
+        },
+        {
+          "command": "hdlToolkit.convertUcfToXdc",
+          "when": "resourceExtname == .ucf",
+          "group": "5_constraints@1"
+        },
+        {
+          "command": "hdlToolkit.saveConvertedXdc",
+          "when": "oneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
+          "group": "5_constraints@2"
         }
       ],
       "editor/title": [
@@ -494,6 +528,16 @@
           "command": "hdlToolkit.showVivadoHelp",
           "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
           "group": "navigation@23"
+        },
+        {
+          "command": "hdlToolkit.convertUcfToXdc",
+          "when": "resourceExtname == .ucf",
+          "group": "navigation@24"
+        },
+        {
+          "command": "hdlToolkit.saveConvertedXdc",
+          "when": "oneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
+          "group": "navigation@25"
         }
       ],
       "view/title": [
@@ -941,9 +985,9 @@
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
     "clean": "node scripts/clean.mjs",
     "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs",
-    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
+    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
     "test:manifest": "node scripts/test-manifest.mjs",
-    "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/lsp/root-boundary.test.mjs",
+    "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/unit/bundle-provenance.test.mjs test/lsp/root-boundary.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
     "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
     "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs",
@@ -957,6 +1001,8 @@
     "test:tools-host": "pnpm run compile && node scripts/run-tools-host-tests.mjs",
     "test:vivado": "pnpm run compile && node scripts/run-vivado-tests.mjs",
     "test:vivado-host": "pnpm run compile && node scripts/run-vivado-tests.mjs --host",
+    "test:constraints": "pnpm run compile && node --test test/constraints/core.test.mjs test/constraints/real-vivado.test.mjs",
+    "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
     "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
     "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
     "test:waveform-hold": "pnpm run compile && node scripts/run-waveform-tests.mjs --hold",
@@ -964,7 +1010,7 @@
     "test:grammar": "node scripts/run-grammar-tests.mjs",
     "test:integration": "pnpm run compile && node scripts/run-integration-tests.mjs",
     "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
-    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
+    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
     "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
     "verify:vsix": "node scripts/verify-vsix.mjs"
   },

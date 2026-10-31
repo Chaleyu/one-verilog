@@ -71,6 +71,7 @@ const requiredEntries = [
   "extension/dist/features/ValidationController.js",
   "extension/dist/features/VivadoCompletionController.js",
   "extension/dist/features/ConstraintConversionController.js",
+  "extension/dist/features/UcfConversionFeature.js",
   "extension/dist/generation/GenerationTypes.js",
   "extension/dist/generation/Identifiers.js",
   "extension/dist/generation/Instantiation.js",
