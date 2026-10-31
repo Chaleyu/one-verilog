@@ -13,18 +13,21 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  createInstalledVsixHost,
+  findVsCodeExecutable,
+  parseVsixOption,
+} from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const xvlog = process.env.VIVADO_XVLOG
   ?? "D:\\Xilinx\\2026.1\\Vivado\\bin\\xvlog.bat";
 assert.ok(existsSync(xvlog), `Vivado xvlog not found: ${xvlog}`);
-const codeCandidates = [
-  process.env.VSCODE_EXECUTABLE,
-  "D:\\Programs\\VS Code\\Code.exe",
-  "C:\\Program Files\\Microsoft VS Code\\Code.exe",
-].filter(Boolean);
-const codeExecutable = codeCandidates.find((candidate) => existsSync(candidate));
-assert.ok(codeExecutable, "VS Code executable not found.");
+const codeExecutable = findVsCodeExecutable();
+const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_SVA_VSIX");
+const packageManifest = JSON.parse(
+  readFileSync(join(root, "package.json"), "utf8"),
+);
 
 const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-sva-host-"));
 const workspace = join(tempRoot, "workspace");
@@ -34,9 +37,15 @@ const destinationDirectory = join(tempRoot, "generated");
 const output = join(tempRoot, "result.json");
 const userData = join(tempRoot, "user-data");
 const extensions = join(tempRoot, "extensions");
+let extensionRoot = root;
+let vsixHost;
 mkdirSync(waveRoot, { recursive: true });
 mkdirSync(otherRoot, { recursive: true });
 mkdirSync(destinationDirectory, { recursive: true });
+if (!vsixPath) {
+  mkdirSync(userData, { recursive: true });
+  mkdirSync(extensions, { recursive: true });
+}
 
 for (const name of [
   "normal.jwave",
@@ -67,25 +76,46 @@ writeFileSync(workspaceFile, JSON.stringify({
 }, null, 2));
 
 try {
-  const result = spawnSync(codeExecutable, [
-    `--extensionDevelopmentPath=${root}`,
-    `--extensionTestsPath=${join(root, "test", "sva-host", "index.cjs")}`,
-    `--user-data-dir=${userData}`,
-    `--extensions-dir=${extensions}`,
-    "--disable-extensions",
-    "--disable-gpu",
-    "--disable-workspace-trust",
-    "--skip-welcome",
-    "--skip-release-notes",
-    "--new-window",
-    "--wait",
-    workspaceFile,
-  ], {
+  if (vsixPath) {
+    vsixHost = createInstalledVsixHost({
+      vsixPath,
+      manifest: packageManifest,
+      expectedSha256: process.env.HDL_SVA_VSIX_SHA256,
+      codeExecutable,
+      temporaryPrefix: "one-verilog-sva-vsix-",
+    });
+    extensionRoot = vsixHost.extensionRoot;
+  }
+  const launchArguments = vsixHost
+    ? vsixHost.launchArguments({
+      extensionTestsPath: join(root, "test", "sva-host", "index.cjs"),
+      workspace: workspaceFile,
+      extraArguments: ["--disable-workspace-trust"],
+    })
+    : [
+      `--extensionDevelopmentPath=${root}`,
+      `--extensionTestsPath=${join(root, "test", "sva-host", "index.cjs")}`,
+      `--user-data-dir=${userData}`,
+      `--extensions-dir=${extensions}`,
+      "--disable-extensions",
+      "--disable-gpu",
+      "--disable-workspace-trust",
+      "--skip-welcome",
+      "--skip-release-notes",
+      "--new-window",
+      "--wait",
+      workspaceFile,
+    ];
+  const result = spawnSync(codeExecutable, launchArguments, {
     cwd: workspace,
     encoding: "utf8",
     env: {
       ...process.env,
-      HDL_SVA_EXTENSION_ROOT: root,
+      HDL_SVA_EXTENSION_ROOT: extensionRoot,
+      HDL_SVA_REPO_ROOT: root,
+      ...(vsixHost
+        ? { HDL_SVA_EXPECTED_EXTENSION_ROOT: extensionRoot }
+        : {}),
       HDL_SVA_NORMAL: join(waveRoot, "normal.jwave"),
       HDL_SVA_FLEXIBLE: join(waveRoot, "flexible.jwave"),
       HDL_SVA_EXEC_METADATA: join(waveRoot, "executable-metadata.jwave"),
@@ -107,8 +137,31 @@ try {
     `${JSON.stringify(report)}\n${result.stdout}\n${result.stderr}`,
   );
   assert.equal(report.passed, true, report.error);
-  console.log(JSON.stringify(report, null, 2));
+  const extensionSource = vsixHost
+    ? {
+      kind: "installed-vsix",
+      extensionRoot,
+      version: vsixHost.version,
+      sourceVsixPath: vsixHost.sourceVsixPath,
+      pinnedVsixPath: vsixHost.pinnedVsixPath,
+      sha256: vsixHost.sha256,
+      extensionPathVerified: true,
+      extensionUriVerified: true,
+      nodeModulesAbsent: true,
+    }
+    : {
+      kind: "repository-development",
+      extensionRoot,
+    };
+  const recorded = { ...report, extensionSource };
+  mkdirSync(join(root, ".research"), { recursive: true });
+  writeFileSync(
+    join(root, ".research", "m5-sva-host-result.json"),
+    `${JSON.stringify(recorded, null, 2)}\n`,
+  );
+  console.log(JSON.stringify(recorded, null, 2));
 } finally {
+  vsixHost?.cleanup();
   if (process.env.HDL_SVA_KEEP_OUTPUT) {
     console.log(`SVA host workspace: ${tempRoot}`);
   } else {

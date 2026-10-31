@@ -1,9 +1,13 @@
 import {
   parseHostMessage,
+  type HostPngRequestMessage,
   type HostRenderMessage,
+  type WaveformDocumentIdentity,
   type WaveformColorTheme,
   type WaveformDiagnosticView,
   type WaveformSkin,
+  type WebviewClipboardResultMessage,
+  type WebviewSvaRequestMessage,
   type WebviewToHostMessage,
 } from "../host/protocol";
 import type { JsonObject } from "../model";
@@ -99,6 +103,13 @@ let renderState: RenderState | undefined;
 let testMode = false;
 let canGenerateSva = false;
 let documentOpen = true;
+let pendingSvaDeliveryDelayMs = 0;
+let pendingDocumentDeliveryDelayMs = 0;
+let pendingSvaRequest: {
+  readonly requestId: string;
+  readonly uri: string;
+  readonly version: number;
+} | undefined;
 
 ids.refresh.addEventListener("click", () => post({ type: "refresh" }));
 ids.live.addEventListener("click", () => post({ type: "toggle-live" }));
@@ -120,6 +131,16 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
       break;
     case "document-state":
       if (message.uri === boundUri) {
+        if (message.state === "open" && message.version !== undefined) {
+          currentVersion = message.version;
+          ids.documentVersion.textContent = `v${String(message.version)}`;
+          if (pendingSvaRequest
+            && (pendingSvaRequest.uri !== message.uri
+              || pendingSvaRequest.version !== currentVersion)) {
+            pendingSvaRequest = undefined;
+            ids.generateSva.removeAttribute("aria-busy");
+          }
+        }
         setStatus(
           message.state === "open"
             ? `Document open at version ${String(message.version ?? 0)}.`
@@ -132,12 +153,21 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
       }
       break;
     case "png-request":
-      void sendPng(message.requestId);
+      void sendPng(message);
       break;
     case "export-status":
+      if (!matchesCurrentDocument(message)) break;
       setStatus(message.message, message.ok ? "info" : "error");
       break;
     case "sva-result":
+      if (message.uri !== boundUri || message.version !== currentVersion) {
+        break;
+      }
+      if (pendingSvaRequest
+        && pendingSvaRequest.requestId !== message.requestId) {
+        break;
+      }
+      pendingSvaRequest = undefined;
       ids.generateSva.removeAttribute("aria-busy");
       ids.generateSva.disabled = !canGenerateSva;
       setStatus(
@@ -156,7 +186,38 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
             : message.action === "export-svg"
               ? ids.exportSvg
               : ids.generateSva;
-        button.click();
+        const svaDeliveryDelayMs = message.action === "generate-sva"
+          ? message.svaDeliveryDelayMs ?? 0
+          : 0;
+        const deliveryDelayMs = message.deliveryDelayMs ?? 0;
+        pendingSvaDeliveryDelayMs =
+          message.action === "generate-sva"
+            ? svaDeliveryDelayMs
+            : 0;
+        pendingDocumentDeliveryDelayMs = deliveryDelayMs;
+        const revealButton = message.action === "reveal"
+          ? ids.diagnostics.querySelector<HTMLButtonElement>("button.diagnostic")
+          : undefined;
+        const actionButton = message.action === "reveal"
+          ? revealButton
+          : button;
+        const clicked = !actionButton?.disabled
+          && actionButton?.hidden !== true
+          && actionButton !== undefined;
+        actionButton?.click();
+        post({
+          type: "test-click-result",
+          action: message.action,
+          clicked,
+          disabled: actionButton?.disabled ?? true,
+          hidden: actionButton?.hidden ?? true,
+          canGenerateSva,
+          testMode,
+          uri: boundUri ?? "",
+          version: currentVersion,
+          ...(svaDeliveryDelayMs > 0 ? { svaDeliveryDelayMs } : {}),
+          ...(deliveryDelayMs > 0 ? { deliveryDelayMs } : {}),
+        });
       }
       break;
   }
@@ -168,6 +229,12 @@ async function render(message: HostRenderMessage): Promise<void> {
   if (boundUri === message.uri && message.version < currentVersion) return;
   boundUri = message.uri;
   currentVersion = message.version;
+  if (pendingSvaRequest
+    && (pendingSvaRequest.uri !== boundUri
+      || pendingSvaRequest.version !== currentVersion)) {
+    pendingSvaRequest = undefined;
+    ids.generateSva.removeAttribute("aria-busy");
+  }
   testMode = message.testMode;
   canGenerateSva = message.canGenerateSva;
   ids.documentName.textContent = message.fileName;
@@ -190,7 +257,10 @@ async function render(message: HostRenderMessage): Promise<void> {
     ? "Generate an SVA preview"
     : "SVA integration is not connected yet";
   applyTheme(message.colorTheme);
-  renderDiagnostics(message.diagnostics);
+  renderDiagnostics(message.diagnostics, {
+    uri: message.uri,
+    version: message.version,
+  });
   documentOpen = true;
   setBusy(true);
   if (!message.source) {
@@ -282,11 +352,16 @@ async function render(message: HostRenderMessage): Promise<void> {
       || layout.actionsRight > viewportWidth + 1) {
       throw new Error("Waveform controls overflow the Webview viewport.");
     }
+    setStatus(
+      `${message.live ? "Live preview" : "Manual preview"} rendered at ${String(width)} by ${String(height)} pixels.`,
+    );
+    setBusy(false);
     post({
       type: "rendered",
       requestId: message.requestId,
       uri: message.uri,
       version: message.version,
+      live: message.live,
       svg: sanitized,
       width,
       height,
@@ -305,15 +380,12 @@ async function render(message: HostRenderMessage): Promise<void> {
       contrastRatio: sanitizedTheme.contrastRatio,
       layout,
     });
-    setStatus(
-      `${message.live ? "Live preview" : "Manual preview"} rendered at ${String(width)} by ${String(height)} pixels.`,
-    );
-    setBusy(false);
   } catch (error) {
     renderState = undefined;
     const text = error instanceof Error ? error.message : String(error);
     ids.view.replaceChildren(emptyState(text));
     setStatus(`Render failed: ${text}`, "error");
+    setBusy(false);
     post({
       type: "render-error",
       requestId: message.requestId,
@@ -321,11 +393,13 @@ async function render(message: HostRenderMessage): Promise<void> {
       version: message.version,
       message: text,
     });
-    setBusy(false);
   }
 }
 
-function renderDiagnostics(diagnostics: readonly WaveformDiagnosticView[]): void {
+function renderDiagnostics(
+  diagnostics: readonly WaveformDiagnosticView[],
+  identity: WaveformDocumentIdentity,
+): void {
   ids.diagnosticCount.textContent = String(diagnostics.length);
   ids.diagnostics.replaceChildren(...diagnostics.map((diagnostic) => {
     const item = document.createElement("li");
@@ -346,11 +420,16 @@ function renderDiagnostics(diagnostics: readonly WaveformDiagnosticView[]): void
     pointer.textContent = diagnostic.pointer || "/";
     copy.append(message, pointer);
     button.append(marker, copy);
-    button.addEventListener("click", () => post({
-      type: "reveal",
-      pointer: diagnostic.pointer,
-      version: currentVersion,
-    }));
+    button.addEventListener("click", () => {
+      const message = {
+        type: "reveal" as const,
+        pointer: diagnostic.pointer,
+        ...identity,
+      };
+      const delay = consumeDocumentDeliveryDelay();
+      if (delay > 0) window.setTimeout(() => post(message), delay);
+      else post(message);
+    });
     item.append(button);
     return item;
   }));
@@ -366,21 +445,38 @@ function applyTheme(colorTheme: WaveformColorTheme): void {
 }
 
 function requestExport(format: "png" | "svg"): void {
+  const identity = currentRenderIdentity();
+  if (!identity) {
+    setStatus("Render the waveform before exporting it.", "error");
+    return;
+  }
   setStatus(`Choose a destination for the ${format.toUpperCase()} file.`);
-  post({
+  const message = {
     type: "export-request",
     requestId: requestId(),
     format,
-  });
+    ...identity,
+  } as const;
+  const delay = consumeDocumentDeliveryDelay();
+  if (delay > 0) window.setTimeout(() => post(message), delay);
+  else post(message);
 }
 
-async function sendPng(request: string): Promise<void> {
+async function sendPng(request: HostPngRequestMessage): Promise<void> {
+  const owner = currentRenderIdentity();
   try {
-    const canvas = await renderCanvas();
+    if (!owner
+      || owner.uri !== request.uri
+      || owner.version !== request.version) {
+      throw new Error("The waveform document changed before PNG generation.");
+    }
+    const canvas = await renderCanvas(owner);
     const blob = await canvasBlob(canvas);
     post({
       type: "png-result",
-      requestId: request,
+      requestId: request.requestId,
+      uri: request.uri,
+      version: request.version,
       ok: true,
       data: await dataUrlBase64(blob),
       width: canvas.width,
@@ -389,7 +485,9 @@ async function sendPng(request: string): Promise<void> {
   } catch (error) {
     post({
       type: "png-result",
-      requestId: request,
+      requestId: request.requestId,
+      uri: request.uri,
+      version: request.version,
       ok: false,
       message: error instanceof Error ? error.message : String(error),
     });
@@ -397,10 +495,18 @@ async function sendPng(request: string): Promise<void> {
 }
 
 async function copyImage(click: MouseEvent): Promise<void> {
+  const owner = currentDocumentIdentity();
+  const deliveryDelay = consumeDocumentDeliveryDelay();
   ids.copyImage.disabled = true;
   ids.copyImage.setAttribute("aria-busy", "true");
   ids.copyImage.title = "Copying waveform image";
   ids.copyImage.setAttribute("aria-label", "Copying waveform image");
+  if (!owner) {
+    const message = "Could not copy waveform image: No current waveform is available.";
+    setStatus(message, "error");
+    finishClipboardAction();
+    return;
+  }
   try {
     const trustedClick = click.isTrusted;
     const userActivation = navigator.userActivation?.isActive === true;
@@ -412,30 +518,49 @@ async function copyImage(click: MouseEvent): Promise<void> {
     if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
       throw new Error("Image clipboard access is unavailable in this Webview.");
     }
-    const canvasPromise = renderCanvas();
+    const canvasPromise = renderCanvas(owner);
     const blobPromise = canvasPromise.then((canvas) => canvasBlob(canvas));
+    if (!matchesCurrentDocument(owner)) {
+      throw new Error(
+        "The waveform document changed before clipboard write.",
+      );
+    }
     await navigator.clipboard.write([
       new ClipboardItem({ "image/png": blobPromise }),
     ]);
     const canvas = await canvasPromise;
     const message = `Waveform image copied (${String(canvas.width)} by ${String(canvas.height)} pixels).`;
-    setStatus(message);
-    post({
-      type: "clipboard-result",
+    if (matchesCurrentDocument(owner)) setStatus(message);
+    postClipboardResult(owner, {
       ok: true,
       message,
       width: canvas.width,
       height: canvas.height,
       trustedClick,
       userActivation,
-    });
+    }, deliveryDelay);
   } catch (error) {
     const message = `Could not copy waveform image: ${error instanceof Error ? error.message : String(error)}`;
-    setStatus(message, "error");
-    post({ type: "clipboard-result", ok: false, message });
+    if (matchesCurrentDocument(owner)) setStatus(message, "error");
+    postClipboardResult(owner, { ok: false, message }, deliveryDelay);
   } finally {
     finishClipboardAction();
   }
+}
+
+function postClipboardResult(
+  owner: WaveformDocumentIdentity,
+  result: Omit<WebviewClipboardResultMessage, "type" | "uri" | "version">,
+  delay: number,
+): void {
+  const message: WebviewClipboardResultMessage = {
+    type: "clipboard-result",
+    uri: owner.uri,
+    version: owner.version,
+    ...result,
+  };
+  if (delay > 0) window.setTimeout(() => post(message), delay);
+  else post(message);
 }
 
 function finishClipboardAction(): void {
@@ -445,19 +570,51 @@ function finishClipboardAction(): void {
   ids.copyImage.setAttribute("aria-label", "Copy waveform image");
 }
 
-async function renderCanvas(): Promise<HTMLCanvasElement> {
-  if (!renderState) throw new Error("No valid rendered waveform is available.");
-  const svgBlob = new Blob([renderState.svg], { type: "image/svg+xml" });
+function currentDocumentIdentity(): WaveformDocumentIdentity | undefined {
+  return boundUri && currentVersion >= 0
+    ? { uri: boundUri, version: currentVersion }
+    : undefined;
+}
+
+function currentRenderIdentity(): WaveformDocumentIdentity | undefined {
+  const identity = currentDocumentIdentity();
+  return identity
+    && renderState?.uri === identity.uri
+    && renderState.version === identity.version
+    ? identity
+    : undefined;
+}
+
+function matchesCurrentDocument(identity: WaveformDocumentIdentity): boolean {
+  return identity.uri === boundUri && identity.version === currentVersion;
+}
+
+function consumeDocumentDeliveryDelay(): number {
+  const delay = pendingDocumentDeliveryDelayMs;
+  pendingDocumentDeliveryDelayMs = 0;
+  return delay;
+}
+
+async function renderCanvas(
+  owner: WaveformDocumentIdentity,
+): Promise<HTMLCanvasElement> {
+  const snapshot = renderState;
+  if (!snapshot
+    || snapshot.uri !== owner.uri
+    || snapshot.version !== owner.version) {
+    throw new Error("The rendered waveform no longer matches its document.");
+  }
+  const svgBlob = new Blob([snapshot.svg], { type: "image/svg+xml" });
   const objectUrl = URL.createObjectURL(svgBlob);
   try {
     const image = await loadImage(objectUrl);
     const scale = 2;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.min(32_767, renderState.width * scale);
-    canvas.height = Math.min(32_767, renderState.height * scale);
+    canvas.width = Math.min(32_767, snapshot.width * scale);
+    canvas.height = Math.min(32_767, snapshot.height * scale);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas 2D is unavailable.");
-    context.fillStyle = themePalette(renderState.colorTheme).background;
+    context.fillStyle = themePalette(snapshot.colorTheme).background;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas;
@@ -471,9 +628,31 @@ function requestSva(): void {
     setStatus("SVA integration is not connected yet.", "error");
     return;
   }
+  if (!boundUri || currentVersion < 0) {
+    setStatus("Render the waveform before generating SVA.", "error");
+    return;
+  }
   ids.generateSva.disabled = true;
+  const svaRequestId = requestId();
+  pendingSvaRequest = {
+    requestId: svaRequestId,
+    uri: boundUri,
+    version: currentVersion,
+  };
   ids.generateSva.setAttribute("aria-busy", "true");
-  post({ type: "sva-request", requestId: requestId() });
+  const message: WebviewSvaRequestMessage = {
+    type: "sva-request",
+    requestId: svaRequestId,
+    uri: boundUri,
+    version: currentVersion,
+  };
+  const deliveryDelay = pendingSvaDeliveryDelayMs;
+  pendingSvaDeliveryDelayMs = 0;
+  if (deliveryDelay > 0) {
+    window.setTimeout(() => post(message), deliveryDelay);
+  } else {
+    post(message);
+  }
 }
 
 function setBusy(busy: boolean): void {
@@ -488,7 +667,10 @@ function setBusy(busy: boolean): void {
   ids.exportPng.disabled = busy || !documentOpen;
   ids.exportSvg.disabled = busy || !documentOpen;
   ids.copyImage.disabled = busy || !documentOpen;
-  ids.generateSva.disabled = busy || !documentOpen || !canGenerateSva;
+  ids.generateSva.disabled = busy
+    || !documentOpen
+    || !canGenerateSva
+    || pendingSvaRequest !== undefined;
   root.setAttribute("aria-busy", String(busy));
 }
 

@@ -12,19 +12,38 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createInstalledVsixHost,
+  findVsCodeExecutable,
+  parseVsixOption,
+} from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hostMode = process.argv.includes("--host");
 const holdMode = process.argv.includes("--hold");
+const vsixArgumentPresent = process.argv.slice(2).some((argument) =>
+  argument === "--vsix" || argument.startsWith("--vsix="));
+const requestedVsixPath = hostMode
+  ? parseVsixOption(process.argv.slice(2), "HDL_WAVEFORM_VSIX")
+  : undefined;
 
-assert.ok(
-  existsSync(join(root, "dist", "waveform", "webview.js")),
-  "Waveform Webview bundle is missing. Run pnpm run compile.",
+assert.equal(hostMode && holdMode, false, "Use either --host or --hold.");
+assert.equal(
+  vsixArgumentPresent && !hostMode,
+  false,
+  "--vsix is supported by --host only. --hold remains development-only.",
 );
-assert.ok(
-  existsSync(join(root, "dist", "waveform", "webview.css")),
-  "Waveform Webview stylesheet is missing. Run pnpm run compile.",
-);
+
+if (!hostMode || !requestedVsixPath) {
+  assert.ok(
+    existsSync(join(root, "dist", "waveform", "webview.js")),
+    "Waveform Webview bundle is missing. Run pnpm run compile.",
+  );
+  assert.ok(
+    existsSync(join(root, "dist", "waveform", "webview.css")),
+    "Waveform Webview stylesheet is missing. Run pnpm run compile.",
+  );
+}
 
 if (holdMode) {
   runHold();
@@ -47,7 +66,7 @@ if (holdMode) {
 }
 
 function runHold() {
-  const codeExecutable = findVsCode();
+  const codeExecutable = findVsCodeExecutable();
   const temporary = mkdtempSync(join(tmpdir(), "one-verilog-waveform-hold-"));
   const workspace = join(temporary, "waveform-hold");
   const userData = join(temporary, "user-data");
@@ -114,56 +133,97 @@ function runHold() {
 }
 
 function runHost() {
-  const codeExecutable = findVsCode();
+  const codeExecutable = findVsCodeExecutable();
+  const packageManifest = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
   const temporary = mkdtempSync(join(tmpdir(), "one-verilog-waveform-"));
   const workspace = join(temporary, "workspace");
   const userData = join(temporary, "user-data");
   const extensions = join(temporary, "extensions");
   const output = join(temporary, "result.json");
+  let extensionRoot = root;
+  let vsixHost;
   mkdirSync(workspace, { recursive: true });
-  mkdirSync(join(userData, "User"), { recursive: true });
-  mkdirSync(extensions, { recursive: true });
-  writeFileSync(
-    join(userData, "User", "settings.json"),
-    JSON.stringify({
-      "window.zoomLevel": 0,
-      "hdlToolkit.waveform.livePreviewDelayMs": 80,
-      "hdlToolkit.waveform.skin": "auto",
-      "hdlToolkit.sva.sampling.clock": "clk",
-      "hdlToolkit.sva.sampling.edge": "posedge",
-      "hdlToolkit.sva.sampling.period": 1,
-      "hdlToolkit.sva.sampling.phase": 0,
-      "security.workspace.trust.enabled": false,
-    }, null, 2),
-  );
+  if (!requestedVsixPath) {
+    mkdirSync(join(userData, "User"), { recursive: true });
+    mkdirSync(extensions, { recursive: true });
+  }
+  const settings = {
+    "window.zoomLevel": 0,
+    "hdlToolkit.waveform.livePreviewDelayMs": 80,
+    "hdlToolkit.waveform.skin": "auto",
+    "hdlToolkit.sva.sampling.clock": "clk",
+    "hdlToolkit.sva.sampling.edge": "posedge",
+    "hdlToolkit.sva.sampling.period": 1,
+    "hdlToolkit.sva.sampling.phase": 0,
+    "security.workspace.trust.enabled": false,
+  };
 
   let report = { passed: false, error: "No host report." };
   try {
-    const result = spawnSync(codeExecutable, [
-      `--extensionDevelopmentPath=${root}`,
-      `--extensionTestsPath=${join(root, "test", "waveform-host", "index.cjs")}`,
-      `--user-data-dir=${userData}`,
-      `--extensions-dir=${extensions}`,
-      "--disable-extensions",
-      "--disable-gpu",
-      "--disable-workspace-trust",
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--new-window",
-      "--wait",
-      workspace,
-    ], {
+    if (requestedVsixPath) {
+      vsixHost = createInstalledVsixHost({
+        vsixPath: requestedVsixPath,
+        manifest: packageManifest,
+        expectedSha256: process.env.HDL_WAVEFORM_VSIX_SHA256,
+        codeExecutable,
+        temporaryPrefix: "one-verilog-waveform-vsix-",
+      });
+      extensionRoot = vsixHost.extensionRoot;
+    }
+    const effectiveUserData = vsixHost?.userDataDir ?? userData;
+    mkdirSync(join(effectiveUserData, "User"), { recursive: true });
+    writeFileSync(
+      join(effectiveUserData, "User", "settings.json"),
+      JSON.stringify(settings, null, 2),
+    );
+    const launchArguments = vsixHost
+      ? vsixHost.launchArguments({
+        extensionTestsPath: join(
+          root,
+          "test",
+          "waveform-host",
+          "index.cjs",
+        ),
+        workspace,
+        extraArguments: ["--disable-workspace-trust"],
+      })
+      : [
+        `--extensionDevelopmentPath=${root}`,
+        `--extensionTestsPath=${join(root, "test", "waveform-host", "index.cjs")}`,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensions}`,
+        "--disable-extensions",
+        "--disable-gpu",
+        "--disable-workspace-trust",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--new-window",
+        "--wait",
+        workspace,
+      ];
+    const result = spawnSync(codeExecutable, launchArguments, {
       cwd: workspace,
       encoding: "utf8",
       env: {
         ...process.env,
-        HDL_WAVEFORM_ROOT: root,
+        HDL_WAVEFORM_ROOT: extensionRoot,
+        HDL_WAVEFORM_REPO_ROOT: root,
         HDL_WAVEFORM_WORKSPACE: workspace,
         HDL_WAVEFORM_OUTPUT: output,
+        ...(vsixHost
+          ? { HDL_WAVEFORM_EXPECTED_EXTENSION_ROOT: extensionRoot }
+          : {}),
       },
       timeout: 180_000,
     });
-    if (result.error) throw result.error;
+    if (result.error) {
+      const partialReport = existsSync(output)
+        ? `\nPartial host report:\n${readFileSync(output, "utf8")}`
+        : "\nPartial host report: unavailable";
+      throw new Error(`${result.error.message}${partialReport}`);
+    }
     report = existsSync(output)
       ? JSON.parse(readFileSync(output, "utf8"))
       : report;
@@ -173,10 +233,26 @@ function runHost() {
       `${JSON.stringify(report, null, 2)}\n${result.stdout ?? ""}\n${result.stderr ?? ""}`,
     );
     assert.equal(report.passed, true, report.error);
+    const extensionSource = vsixHost
+      ? {
+        kind: "installed-vsix",
+        extensionRoot,
+        version: vsixHost.version,
+        sourceVsixPath: vsixHost.sourceVsixPath,
+        pinnedVsixPath: vsixHost.pinnedVsixPath,
+        sha256: vsixHost.sha256,
+        extensionPathVerified: true,
+        extensionUriVerified: true,
+        nodeModulesAbsent: true,
+      }
+      : {
+        kind: "repository-development",
+        extensionRoot,
+      };
     mkdirSync(join(root, ".research"), { recursive: true });
     writeFileSync(
       join(root, ".research", "m5w-waveform-host-result.json"),
-      `${JSON.stringify(report, null, 2)}\n`,
+      `${JSON.stringify({ ...report, extensionSource }, null, 2)}\n`,
     );
     for (const extension of ["png", "svg"]) {
       const source = join(workspace, "exports", `timing.${extension}`);
@@ -190,20 +266,9 @@ function runHost() {
     console.log(
       `Waveform host passed in VS Code ${report.vscodeVersion}: ${report.checks.join(", ")}.`,
     );
+    console.log(`Waveform extension source: ${JSON.stringify(extensionSource)}`);
   } finally {
+    vsixHost?.cleanup();
     rmSync(temporary, { recursive: true, force: true });
   }
-}
-
-function findVsCode() {
-  const candidates = [
-    process.env.VSCODE_EXECUTABLE,
-    "D:\\Programs\\VS Code\\Code.exe",
-    "C:\\Program Files\\Microsoft VS Code\\Code.exe",
-    "/usr/bin/code",
-    "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
-  ].filter(Boolean);
-  const result = candidates.find((candidate) => existsSync(candidate));
-  assert.ok(result, "VS Code executable not found. Set VSCODE_EXECUTABLE.");
-  return result;
 }

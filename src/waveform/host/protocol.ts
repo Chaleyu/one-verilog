@@ -30,6 +30,11 @@ export interface WaveformLayoutMetrics {
   readonly bodyScrollWidth: number;
 }
 
+export interface WaveformDocumentIdentity {
+  readonly uri: string;
+  readonly version: number;
+}
+
 export interface HostRenderMessage {
   readonly type: "render";
   readonly requestId: string;
@@ -52,12 +57,12 @@ export interface HostDocumentStateMessage {
   readonly version?: number;
 }
 
-export interface HostPngRequestMessage {
+export interface HostPngRequestMessage extends WaveformDocumentIdentity {
   readonly type: "png-request";
   readonly requestId: string;
 }
 
-export interface HostExportStatusMessage {
+export interface HostExportStatusMessage extends WaveformDocumentIdentity {
   readonly type: "export-status";
   readonly requestId: string;
   readonly ok: boolean;
@@ -67,6 +72,8 @@ export interface HostExportStatusMessage {
 export interface HostSvaResultMessage {
   readonly type: "sva-result";
   readonly requestId: string;
+  readonly uri: string;
+  readonly version: number;
   readonly ok: boolean;
   readonly message: string;
   readonly preview?: string;
@@ -78,7 +85,10 @@ export interface HostTestClickMessage {
     | "copy-image"
     | "export-png"
     | "export-svg"
-    | "generate-sva";
+    | "generate-sva"
+    | "reveal";
+  readonly svaDeliveryDelayMs?: number;
+  readonly deliveryDelayMs?: number;
 }
 
 export type HostToWebviewMessage =
@@ -98,6 +108,7 @@ export interface WebviewRenderedMessage {
   readonly requestId: string;
   readonly uri: string;
   readonly version: number;
+  readonly live: boolean;
   readonly svg: string;
   readonly width: number;
   readonly height: number;
@@ -134,13 +145,13 @@ export interface WebviewOptionsMessage {
   readonly skin: WaveformSkin;
 }
 
-export interface WebviewExportRequestMessage {
+export interface WebviewExportRequestMessage extends WaveformDocumentIdentity {
   readonly type: "export-request";
   readonly requestId: string;
   readonly format: WaveformExportFormat;
 }
 
-export interface WebviewPngResultMessage {
+export interface WebviewPngResultMessage extends WaveformDocumentIdentity {
   readonly type: "png-result";
   readonly requestId: string;
   readonly ok: boolean;
@@ -150,7 +161,7 @@ export interface WebviewPngResultMessage {
   readonly message?: string;
 }
 
-export interface WebviewClipboardResultMessage {
+export interface WebviewClipboardResultMessage extends WaveformDocumentIdentity {
   readonly type: "clipboard-result";
   readonly ok: boolean;
   readonly message: string;
@@ -161,13 +172,24 @@ export interface WebviewClipboardResultMessage {
   readonly userActivation?: boolean;
 }
 
-export interface WebviewRevealMessage {
+export interface WebviewRevealMessage extends WaveformDocumentIdentity {
   readonly type: "reveal";
   readonly pointer: string;
-  readonly version: number;
 }
 
-export interface WebviewSvaRequestMessage {
+export interface WebviewTestClickResultMessage extends WaveformDocumentIdentity {
+  readonly type: "test-click-result";
+  readonly action: HostTestClickMessage["action"];
+  readonly clicked: boolean;
+  readonly disabled: boolean;
+  readonly hidden: boolean;
+  readonly canGenerateSva: boolean;
+  readonly testMode: boolean;
+  readonly svaDeliveryDelayMs?: number;
+  readonly deliveryDelayMs?: number;
+}
+
+export interface WebviewSvaRequestMessage extends WaveformDocumentIdentity {
   readonly type: "sva-request";
   readonly requestId: string;
 }
@@ -183,6 +205,7 @@ export type WebviewToHostMessage =
   | WebviewPngResultMessage
   | WebviewClipboardResultMessage
   | WebviewRevealMessage
+  | WebviewTestClickResultMessage
   | WebviewSvaRequestMessage;
 
 const MAX_MESSAGE_TEXT = 64 * 1024;
@@ -200,6 +223,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
       const id = requestId(value.requestId);
       const uri = text(value.uri, MAX_MESSAGE_TEXT);
       const version = safeVersion(value.version);
+      const live = booleanValue(value.live);
       const svg = text(value.svg, MAX_SVG_TEXT);
       const width = dimension(value.width);
       const height = dimension(value.height);
@@ -218,7 +242,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
         ? value.contrastRatio
         : undefined;
       const layout = layoutMetrics(value.layout);
-      return id && uri && version !== undefined && svg
+      return id && uri && version !== undefined && live !== undefined && svg
         && width && height && skin && colorTheme && waveDromVersion
         && toolbarIcons !== undefined && labelledControls !== undefined
         && iconFontLoaded !== undefined && iconGlyphCount !== undefined
@@ -229,6 +253,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
           requestId: id,
           uri,
           version,
+          live,
           svg,
           width,
           height,
@@ -265,27 +290,42 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
     case "export-request": {
       const id = requestId(value.requestId);
       const format = exportFormat(value.format);
-      return id && format ? { type: "export-request", requestId: id, format } : undefined;
+      const identity = documentIdentity(value);
+      return id && format && identity
+        ? { type: "export-request", requestId: id, format, ...identity }
+        : undefined;
     }
     case "png-result": {
       const id = requestId(value.requestId);
       const ok = booleanValue(value.ok);
-      if (!id || ok === undefined) return undefined;
+      const identity = documentIdentity(value);
+      if (!id || ok === undefined || !identity) return undefined;
       if (!ok) {
         const message = text(value.message, MAX_MESSAGE_TEXT);
-        return message ? { type: "png-result", requestId: id, ok, message } : undefined;
+        return message
+          ? { type: "png-result", requestId: id, ok, message, ...identity }
+          : undefined;
       }
       const data = text(value.data, MAX_PNG_BASE64);
       const width = dimension(value.width);
       const height = dimension(value.height);
       return data && width && height
-        ? { type: "png-result", requestId: id, ok, data, width, height }
+        ? {
+          type: "png-result",
+          requestId: id,
+          ok,
+          data,
+          width,
+          height,
+          ...identity,
+        }
         : undefined;
     }
     case "clipboard-result": {
       const ok = booleanValue(value.ok);
       const message = text(value.message, MAX_MESSAGE_TEXT);
-      if (ok === undefined || !message) return undefined;
+      const identity = documentIdentity(value);
+      if (ok === undefined || !message || !identity) return undefined;
       const width = optionalDimension(value.width);
       const height = optionalDimension(value.height);
       const trustedClick = value.trustedClick === undefined
@@ -302,6 +342,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
             type: "clipboard-result",
             ok,
             message,
+            ...identity,
             width,
             height,
             trustedClick,
@@ -310,14 +351,52 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
     }
     case "reveal": {
       const pointer = text(value.pointer, 4096);
-      const version = safeVersion(value.version);
-      return pointer !== undefined && version !== undefined
-        ? { type: "reveal", pointer, version }
+      const identity = documentIdentity(value);
+      return pointer !== undefined && identity
+        ? { type: "reveal", pointer, ...identity }
+        : undefined;
+    }
+    case "test-click-result": {
+      const action = testClickAction(value.action);
+      const clicked = booleanValue(value.clicked);
+      const disabled = booleanValue(value.disabled);
+      const hidden = booleanValue(value.hidden);
+      const canGenerateSva = booleanValue(value.canGenerateSva);
+      const testMode = booleanValue(value.testMode);
+      const identity = documentIdentity(value);
+      const svaDeliveryDelayMs = value.svaDeliveryDelayMs === undefined
+        ? undefined
+        : testDelay(value.svaDeliveryDelayMs);
+      const deliveryDelayMs = value.deliveryDelayMs === undefined
+        ? undefined
+        : testDelay(value.deliveryDelayMs);
+      return action && clicked !== undefined && disabled !== undefined
+        && hidden !== undefined && canGenerateSva !== undefined
+        && testMode !== undefined && identity
+        && (value.svaDeliveryDelayMs === undefined
+          || svaDeliveryDelayMs !== undefined)
+        && (value.deliveryDelayMs === undefined || deliveryDelayMs !== undefined)
+        ? {
+          type: "test-click-result",
+          action,
+          clicked,
+          disabled,
+          hidden,
+          canGenerateSva,
+          testMode,
+          ...identity,
+          ...(svaDeliveryDelayMs === undefined ? {} : { svaDeliveryDelayMs }),
+          ...(deliveryDelayMs === undefined ? {} : { deliveryDelayMs }),
+        }
         : undefined;
     }
     case "sva-request": {
       const id = requestId(value.requestId);
-      return id ? { type: "sva-request", requestId: id } : undefined;
+      const uri = text(value.uri, MAX_MESSAGE_TEXT);
+      const version = safeVersion(value.version);
+      return id && uri && version !== undefined
+        ? { type: "sva-request", requestId: id, uri, version }
+        : undefined;
     }
     default:
       return undefined;
@@ -374,26 +453,41 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
     }
     case "png-request": {
       const id = requestId(value.requestId);
-      return id ? { type: "png-request", requestId: id } : undefined;
+      const identity = documentIdentity(value);
+      return id && identity
+        ? { type: "png-request", requestId: id, ...identity }
+        : undefined;
     }
     case "export-status": {
       const id = requestId(value.requestId);
       const ok = booleanValue(value.ok);
       const message = text(value.message, MAX_MESSAGE_TEXT);
-      return id && ok !== undefined && message
-        ? { type: "export-status", requestId: id, ok, message }
+      const identity = documentIdentity(value);
+      return id && ok !== undefined && message && identity
+        ? { type: "export-status", requestId: id, ok, message, ...identity }
         : undefined;
     }
     case "sva-result": {
       const id = requestId(value.requestId);
+      const uri = text(value.uri, MAX_MESSAGE_TEXT);
+      const version = safeVersion(value.version);
       const ok = booleanValue(value.ok);
       const message = text(value.message, MAX_MESSAGE_TEXT);
       const preview = value.preview === undefined
         ? undefined
         : text(value.preview, 256 * 1024);
-      return id && ok !== undefined && message
+      return id && uri && version !== undefined
+        && ok !== undefined && message
         && (value.preview === undefined || preview !== undefined)
-        ? { type: "sva-result", requestId: id, ok, message, preview }
+        ? {
+          type: "sva-result",
+          requestId: id,
+          uri,
+          version,
+          ok,
+          message,
+          preview,
+        }
         : undefined;
     }
     case "test-click": {
@@ -401,9 +495,26 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
         || value.action === "export-png"
         || value.action === "export-svg"
         || value.action === "generate-sva"
+        || value.action === "reveal"
         ? value.action
         : undefined;
-      return action ? { type: "test-click", action } : undefined;
+      const svaDeliveryDelayMs = value.svaDeliveryDelayMs === undefined
+        ? undefined
+        : testDelay(value.svaDeliveryDelayMs);
+      const deliveryDelayMs = value.deliveryDelayMs === undefined
+        ? undefined
+        : testDelay(value.deliveryDelayMs);
+      return action
+        && (value.svaDeliveryDelayMs === undefined
+          || svaDeliveryDelayMs !== undefined)
+        && (value.deliveryDelayMs === undefined || deliveryDelayMs !== undefined)
+        ? {
+          type: "test-click",
+          action,
+          ...(svaDeliveryDelayMs === undefined ? {} : { svaDeliveryDelayMs }),
+          ...(deliveryDelayMs === undefined ? {} : { deliveryDelayMs }),
+        }
+        : undefined;
     }
     default:
       return undefined;
@@ -443,6 +554,14 @@ function text(value: unknown, maximum: number): string | undefined {
 
 function requestId(value: unknown): string | undefined {
   return typeof value === "string" && REQUEST_ID.test(value) ? value : undefined;
+}
+
+function documentIdentity(
+  value: Record<string, unknown>,
+): WaveformDocumentIdentity | undefined {
+  const uri = text(value.uri, MAX_MESSAGE_TEXT);
+  const version = safeVersion(value.version);
+  return uri && version !== undefined ? { uri, version } : undefined;
 }
 
 function safeVersion(value: unknown): number | undefined {
@@ -541,4 +660,25 @@ function skinValue(value: unknown): WaveformSkin | undefined {
 
 function exportFormat(value: unknown): WaveformExportFormat | undefined {
   return value === "png" || value === "svg" ? value : undefined;
+}
+
+function testClickAction(
+  value: unknown,
+): HostTestClickMessage["action"] | undefined {
+  return value === "copy-image"
+    || value === "export-png"
+    || value === "export-svg"
+    || value === "generate-sva"
+    || value === "reveal"
+    ? value
+    : undefined;
+}
+
+function testDelay(value: unknown): number | undefined {
+  return typeof value === "number"
+    && Number.isInteger(value)
+    && value >= 0
+    && value <= 5_000
+    ? value
+    : undefined;
 }

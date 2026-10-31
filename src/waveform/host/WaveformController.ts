@@ -7,6 +7,7 @@ import {
   WaveformPanel,
   type WaveformPanelReport,
   type WaveformSvaHandler,
+  type WaveformTestActionOptions,
 } from "./WaveformPanel";
 import type {
   WaveformColorTheme,
@@ -50,7 +51,10 @@ export interface WaveformHostApi {
       | "copy-image"
       | "export-png"
       | "export-svg"
-      | "generate-sva",
+      | "generate-sva"
+      | "reveal"
+      | "host-sva-request",
+    options?: WaveformTestActionOptions,
   ) => Promise<void>;
 }
 
@@ -81,6 +85,7 @@ export class WaveformController implements vscode.Disposable {
     this.subscriptions.push(
       vscode.workspace.onDidChangeTextDocument((event) => {
         if (!this.diagnostics.isJwaveDocument(event.document)) return;
+        this.sessionFor(event.document.uri)?.sourceVersionChanged(event.document);
         this.scheduleLive(event.document);
       }),
       vscode.workspace.onDidOpenTextDocument((document) => {
@@ -283,11 +288,14 @@ export class WaveformController implements vscode.Disposable {
       | "copy-image"
       | "export-png"
       | "export-svg"
-      | "generate-sva",
+      | "generate-sva"
+      | "reveal"
+      | "host-sva-request",
+    options: WaveformTestActionOptions = {},
   ): Promise<void> {
     const panel = this.sessionFor(resource);
     if (!panel) throw new Error("The waveform panel is not open.");
-    await panel.simulateAction(action);
+    await panel.simulateAction(action, options);
   }
 
   public dispose(): void {

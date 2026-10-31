@@ -8,7 +8,9 @@ import type { WaveformAnalysis, WaveformDiagnostics } from "./WaveformDiagnostic
 import type {
   WebviewClipboardResultMessage,
   WebviewPngResultMessage,
+  WebviewTestClickResultMessage,
   WebviewToHostMessage,
+  WaveformDocumentIdentity,
   WaveformColorTheme,
   WaveformExportFormat,
   WaveformSkin,
@@ -22,9 +24,22 @@ export interface WaveformSvaResult {
   readonly preview?: string;
 }
 
+export interface WaveformSvaRequestContext {
+  readonly requestId: string;
+  readonly uri: vscode.Uri;
+  readonly version: number;
+  readonly signal: AbortSignal;
+}
+
+export interface WaveformTestActionOptions {
+  readonly svaDeliveryDelayMs?: number;
+  readonly deliveryDelayMs?: number;
+}
+
 export type WaveformSvaHandler = (
   document: vscode.TextDocument,
   analysis: WaveformAnalysis,
+  request: WaveformSvaRequestContext,
 ) => Promise<WaveformSvaResult>;
 
 export interface WaveformPanelOptions {
@@ -46,6 +61,7 @@ export interface WaveformPanelOptions {
 export interface RenderedWaveformReport {
   readonly uri: string;
   readonly version: number;
+  readonly live: boolean;
   readonly requestId: string;
   readonly svg: string;
   readonly width: number;
@@ -53,7 +69,18 @@ export interface RenderedWaveformReport {
   readonly skin: WaveformSkin;
   readonly colorTheme: WaveformColorTheme;
   readonly waveDromVersion: string;
+  readonly canGenerateSva: boolean;
   readonly renderedAt: number;
+}
+
+export interface WaveformSvaReport {
+  readonly requestId: string;
+  readonly uri: string;
+  readonly version: number;
+  readonly ok: boolean;
+  readonly message: string;
+  readonly preview?: string;
+  readonly completedAt: number;
 }
 
 export interface WaveformPanelReport {
@@ -66,21 +93,46 @@ export interface WaveformPanelReport {
   readonly skin: WaveformSkin;
   readonly rows: number;
   readonly diagnostics: number;
+  readonly canGenerateSva: boolean;
   readonly render?: RenderedWaveformReport;
   readonly renderError?: string;
   readonly clipboard?: WebviewClipboardResultMessage;
+  readonly svaRequestId?: string;
+  readonly sva?: WaveformSvaReport;
+  readonly testClick?: WebviewTestClickResultMessage;
 }
 
 interface RenderWaiter {
+  readonly uri: string;
+  readonly version: number;
+  readonly colorTheme: WaveformColorTheme;
+  readonly skin: WaveformSkin;
+  readonly live: boolean;
   readonly resolve: (report: RenderedWaveformReport) => void;
   readonly reject: (error: Error) => void;
   readonly timer: NodeJS.Timeout;
 }
 
+interface RenderRequest {
+  readonly document: vscode.TextDocument;
+  readonly uri: string;
+  readonly version: number;
+  readonly colorTheme: WaveformColorTheme;
+  readonly skin: WaveformSkin;
+  readonly live: boolean;
+}
+
 interface PngWaiter {
+  readonly uri: string;
+  readonly version: number;
   readonly resolve: (message: WebviewPngResultMessage) => void;
   readonly reject: (error: Error) => void;
   readonly timer: NodeJS.Timeout;
+}
+
+interface ActiveSvaRequest extends WaveformSvaRequestContext {
+  readonly controller: AbortController;
+  readonly document: vscode.TextDocument;
 }
 
 const MAX_SVG_BYTES = 16 * 1024 * 1024;
@@ -102,9 +154,14 @@ export class WaveformPanel implements vscode.Disposable {
   private renderReport: RenderedWaveformReport | undefined;
   private renderError: string | undefined;
   private clipboardResult: WebviewClipboardResultMessage | undefined;
+  private lastSvaRequestId: string | undefined;
+  private svaReport: WaveformSvaReport | undefined;
+  private testClickResult: WebviewTestClickResultMessage | undefined;
+  private readonly activeSvaRequests = new Map<string, ActiveSvaRequest>();
   private disposed = false;
   private requestSequence = 0;
   private renderSequence = 0;
+  private renderTail: Promise<void> = Promise.resolve();
 
   public static create(
     document: vscode.TextDocument,
@@ -215,9 +272,13 @@ export class WaveformPanel implements vscode.Disposable {
       skin: this.skinState,
       rows: analysis?.rowCount ?? 0,
       diagnostics: analysis?.result.diagnostics.length ?? 0,
+      canGenerateSva: this.options.svaHandler !== undefined,
       render: this.renderReport,
       renderError: this.renderError,
       clipboard: this.clipboardResult,
+      svaRequestId: this.lastSvaRequestId,
+      sva: this.svaReport,
+      testClick: this.testClickResult,
     };
   }
 
@@ -250,24 +311,58 @@ export class WaveformPanel implements vscode.Disposable {
 
   public requestSva(): boolean {
     if (!this.options.svaHandler) return false;
-    void this.generateSva(`sva-command-${String(++this.requestSequence)}`);
+    void this.generateSva(
+      `sva-command-${String(++this.requestSequence)}`,
+      this.document.uri.toString(),
+      this.document.version,
+    );
     return true;
   }
 
   public async rebind(document: vscode.TextDocument): Promise<void> {
+    this.cancelPendingSvaRequests(
+      "SVA generation was cancelled because the waveform document changed.",
+    );
     this.document = document;
     this.renderReport = undefined;
     this.renderError = undefined;
+    this.lastSvaRequestId = undefined;
+    this.svaReport = undefined;
+    this.clipboardResult = undefined;
+    this.testClickResult = undefined;
     if (this.panel) this.panel.title = `Waveform: ${baseName(document.uri)}`;
     this.postState();
     await this.renderNow();
   }
 
+  public sourceVersionChanged(document: vscode.TextDocument): void {
+    if (document.uri.toString() !== this.document.uri.toString()) return;
+    if ([...this.activeSvaRequests.values()].some((request) =>
+      request.version !== document.version)) {
+      this.cancelPendingSvaRequests(
+        "SVA generation was cancelled because the source changed.",
+      );
+    }
+    if (this.svaReport?.version !== document.version) {
+      this.lastSvaRequestId = undefined;
+      this.svaReport = undefined;
+    }
+    if (this.clipboardResult?.uri !== document.uri.toString()
+      || this.clipboardResult.version !== document.version) {
+      this.clipboardResult = undefined;
+    }
+    this.postState();
+  }
+
   public async documentChanged(): Promise<void> {
+    this.sourceVersionChanged(this.document);
     if (this.liveState) await this.renderNow();
   }
 
   public documentClosed(): void {
+    this.cancelPendingSvaRequests(
+      "SVA generation was cancelled because the source document closed.",
+    );
     this.post({
       type: "document-state",
       uri: this.document.uri.toString(),
@@ -280,8 +375,34 @@ export class WaveformPanel implements vscode.Disposable {
   }
 
   public async renderNow(): Promise<RenderedWaveformReport> {
+    const request = this.captureRenderRequest();
+    const result = this.renderTail.then(() => this.performRender(request));
+    this.renderTail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return await result;
+  }
+
+  private captureRenderRequest(): RenderRequest {
+    return {
+      document: this.document,
+      uri: this.document.uri.toString(),
+      version: this.document.version,
+      colorTheme: this.colorTheme,
+      skin: this.skinState,
+      live: this.liveState,
+    };
+  }
+
+  private async performRender(
+    request: RenderRequest,
+  ): Promise<RenderedWaveformReport> {
     await withTimeout(this.readyPromise, 15_000, "Waveform Webview did not become ready.");
-    const analysis = this.options.diagnostics.analyze(this.document);
+    if (!this.isCurrentRenderRequest(request)) {
+      throw new Error("Waveform render was superseded by a newer document state.");
+    }
+    const analysis = this.options.diagnostics.analyze(request.document);
     const requestId = `render-${String(++this.renderSequence)}`;
     const reportPromise = new Promise<RenderedWaveformReport>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -289,19 +410,28 @@ export class WaveformPanel implements vscode.Disposable {
         reject(new Error("Waveform Webview did not report a rendered SVG."));
       }, 15_000);
       timer.unref();
-      this.renderWaiters.set(requestId, { resolve, reject, timer });
+      this.renderWaiters.set(requestId, {
+        uri: request.uri,
+        version: request.version,
+        colorTheme: request.colorTheme,
+        skin: request.skin,
+        live: request.live,
+        resolve,
+        reject,
+        timer,
+      });
     });
     this.post({
       type: "render",
       requestId,
-      uri: this.document.uri.toString(),
-      fileName: baseName(this.document.uri),
-      version: this.document.version,
+      uri: request.uri,
+      fileName: baseName(request.document.uri),
+      version: request.version,
       source: analysis.source ?? null,
-      diagnostics: this.options.diagnostics.views(this.document.uri),
-      colorTheme: this.colorTheme,
-      skin: this.skinState,
-      live: this.liveState,
+      diagnostics: this.options.diagnostics.views(request.document.uri),
+      colorTheme: request.colorTheme,
+      skin: request.skin,
+      live: request.live,
       canGenerateSva: this.options.svaHandler !== undefined,
       testMode: this.options.testMode,
     });
@@ -311,23 +441,40 @@ export class WaveformPanel implements vscode.Disposable {
   public async exportTo(
     format: WaveformExportFormat,
     destination: vscode.Uri,
+    identity: WaveformDocumentIdentity = this.currentDocumentIdentity(),
+    showWarning = true,
   ): Promise<boolean> {
     try {
-      const render = this.renderReport?.version === this.document.version
+      this.assertCurrentDocumentIdentity(identity);
+      const render = this.renderReport?.uri === identity.uri
+        && this.renderReport.version === identity.version
         ? this.renderReport
         : await this.renderNow();
+      this.assertCurrentDocumentIdentity(identity);
+      if (render.uri !== identity.uri || render.version !== identity.version) {
+        throw new Error("The waveform changed before the export could start.");
+      }
       if (format === "svg") {
         validateSanitizedSvg(render.svg);
+        this.assertCurrentDocumentIdentity(identity);
         await writeExclusiveFile(destination, Buffer.from(render.svg, "utf8"));
       } else {
         const pngRequest = `png-${String(++this.requestSequence)}`;
-        const resultPromise = this.waitForPng(pngRequest);
-        this.post({ type: "png-request", requestId: pngRequest });
+        const resultPromise = this.waitForPng(pngRequest, identity);
+        this.post({
+          type: "png-request",
+          requestId: pngRequest,
+          ...identity,
+        });
         const result = await resultPromise;
         if (!result.ok || !result.data || !result.width || !result.height) {
           throw new Error(result.message ?? "The Webview did not produce a PNG image.");
         }
+        if (result.uri !== identity.uri || result.version !== identity.version) {
+          throw new Error("The Webview returned a PNG for another document.");
+        }
         const bytes = validatePng(result.data, result.width, result.height);
+        this.assertCurrentDocumentIdentity(identity);
         await writeExclusiveFile(destination, bytes);
       }
       this.options.log(`Exported waveform ${format} to ${destination.fsPath}.`);
@@ -337,9 +484,11 @@ export class WaveformPanel implements vscode.Disposable {
         ? error.message
         : error instanceof Error ? error.message : String(error);
       this.options.log(`Waveform ${format} export failed: ${message}`);
-      void vscode.window.showWarningMessage(
-        `Waveform ${format.toUpperCase()} was not saved: ${message}`,
-      );
+      if (showWarning) {
+        void vscode.window.showWarningMessage(
+          `Waveform ${format.toUpperCase()} was not saved: ${message}`,
+        );
+      }
       return false;
     }
   }
@@ -349,18 +498,40 @@ export class WaveformPanel implements vscode.Disposable {
       | "copy-image"
       | "export-png"
       | "export-svg"
-      | "generate-sva",
+      | "generate-sva"
+      | "reveal"
+      | "host-sva-request",
+    options: WaveformTestActionOptions = {},
   ): Promise<void> {
     if (!this.options.testMode) {
       throw new Error("Waveform Webview simulation is available only in test mode.");
     }
+    if (action === "host-sva-request") {
+      if (!this.requestSva()) {
+        throw new Error("The SVA handler is not connected.");
+      }
+      return;
+    }
     await withTimeout(this.readyPromise, 15_000, "Waveform Webview did not become ready.");
-    this.post({ type: "test-click", action });
+    this.post({
+      type: "test-click",
+      action,
+      ...(options.svaDeliveryDelayMs === undefined
+        ? {}
+        : { svaDeliveryDelayMs: options.svaDeliveryDelayMs }),
+      ...(options.deliveryDelayMs === undefined
+        ? {}
+        : { deliveryDelayMs: options.deliveryDelayMs }),
+    });
   }
 
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const request of this.activeSvaRequests.values()) {
+      request.controller.abort("The waveform preview was closed.");
+    }
+    this.activeSvaRequests.clear();
     for (const waiter of this.renderWaiters.values()) {
       clearTimeout(waiter.timer);
       waiter.reject(new Error("Waveform panel was closed."));
@@ -386,11 +557,10 @@ export class WaveformPanel implements vscode.Disposable {
         this.handleRendered(message);
         break;
       case "render-error":
-        if (message.uri !== this.document.uri.toString()
-          || message.version !== this.document.version) {
-          return;
+        if (message.uri === this.document.uri.toString()
+          && message.version === this.document.version) {
+          this.renderError = message.message;
         }
-        this.renderError = message.message;
         this.rejectRender(message.requestId, new Error(message.message));
         break;
       case "refresh":
@@ -411,12 +581,24 @@ export class WaveformPanel implements vscode.Disposable {
         });
         break;
       case "export-request":
-        void this.handleUserExport(message.requestId, message.format);
+        if (!this.matchesCurrentDocument(message)) {
+          this.logStaleDocumentMessage("export request", message);
+          break;
+        }
+        void this.handleUserExport(
+          message.requestId,
+          message.format,
+          message,
+        );
         break;
       case "png-result":
         this.resolvePng(message);
         break;
       case "clipboard-result":
+        if (!this.matchesCurrentDocument(message)) {
+          this.logStaleDocumentMessage("clipboard result", message);
+          break;
+        }
         this.clipboardResult = message;
         if (!message.ok) {
           this.options.log(message.message);
@@ -424,10 +606,31 @@ export class WaveformPanel implements vscode.Disposable {
         }
         break;
       case "reveal":
-        void this.revealDiagnostic(message.pointer, message.version);
+        if (!this.matchesCurrentDocument(message)) {
+          this.logStaleDocumentMessage("diagnostic reveal", message);
+          break;
+        }
+        void this.revealDiagnostic(message.pointer, message);
+        break;
+      case "test-click-result":
+        if (!this.matchesCurrentDocument(message)) {
+          this.logStaleDocumentMessage("test click result", message);
+          break;
+        }
+        this.testClickResult = message;
+        this.options.log(
+          `Waveform test click ${message.action}: clicked=${String(message.clicked)}, disabled=${String(message.disabled)}, hidden=${String(message.hidden)}.`,
+        );
         break;
       case "sva-request":
-        void this.generateSva(message.requestId);
+        this.options.log(`Waveform Webview requested SVA ${message.requestId}.`);
+        if (!this.matchesCurrentDocument(message)) {
+          this.options.log(
+            `Ignored stale SVA request ${message.requestId} for ${message.uri} version ${String(message.version)}.`,
+          );
+          break;
+        }
+        void this.generateSva(message.requestId, message.uri, message.version);
         break;
     }
   }
@@ -435,29 +638,38 @@ export class WaveformPanel implements vscode.Disposable {
   private handleRendered(
     message: Extract<WebviewToHostMessage, { type: "rendered" }>,
   ): void {
-    if (message.uri !== this.document.uri.toString()
-      || message.version !== this.document.version) {
+    const waiter = this.renderWaiters.get(message.requestId);
+    if (!waiter || !this.matchesRenderWaiter(waiter, message)) {
+      if (waiter) {
+        this.rejectRender(
+          message.requestId,
+          new Error("Waveform render was superseded by a newer request."),
+        );
+      }
       return;
     }
     try {
       validateSanitizedSvg(message.svg);
     } catch (error) {
-      this.renderError = error instanceof Error ? error.message : String(error);
-      this.rejectRender(message.requestId, new Error(this.renderError));
+      const renderError = error instanceof Error ? error.message : String(error);
+      if (this.isCurrentRenderEnvelope(message)) {
+        this.renderError = renderError;
+      }
+      this.rejectRender(message.requestId, new Error(renderError));
       return;
     }
     const report: RenderedWaveformReport = {
       ...message,
+      canGenerateSva: this.options.svaHandler !== undefined,
       renderedAt: Date.now(),
     };
-    this.renderReport = report;
-    this.renderError = undefined;
-    const waiter = this.renderWaiters.get(message.requestId);
-    if (waiter) {
-      clearTimeout(waiter.timer);
-      this.renderWaiters.delete(message.requestId);
-      waiter.resolve(report);
+    if (this.isCurrentRenderEnvelope(message)) {
+      this.renderReport = report;
+      this.renderError = undefined;
     }
+    clearTimeout(waiter.timer);
+    this.renderWaiters.delete(message.requestId);
+    waiter.resolve(report);
   }
 
   private postState(): void {
@@ -474,6 +686,63 @@ export class WaveformPanel implements vscode.Disposable {
     void this.webview.postMessage(message);
   }
 
+  private currentDocumentIdentity(): WaveformDocumentIdentity {
+    return {
+      uri: this.document.uri.toString(),
+      version: this.document.version,
+    };
+  }
+
+  private matchesCurrentDocument(identity: WaveformDocumentIdentity): boolean {
+    return !this.disposed
+      && identity.uri === this.document.uri.toString()
+      && identity.version === this.document.version;
+  }
+
+  private assertCurrentDocumentIdentity(identity: WaveformDocumentIdentity): void {
+    if (!this.matchesCurrentDocument(identity)) {
+      throw new Error("The waveform document changed during export.");
+    }
+  }
+
+  private logStaleDocumentMessage(
+    messageType: string,
+    identity: WaveformDocumentIdentity,
+  ): void {
+    this.options.log(
+      `Ignored stale ${messageType} for ${identity.uri} version ${String(identity.version)}.`,
+    );
+  }
+
+  private isCurrentRenderRequest(request: RenderRequest): boolean {
+    return !this.disposed
+      && this.document === request.document
+      && this.document.uri.toString() === request.uri
+      && this.document.version === request.version;
+  }
+
+  private matchesRenderWaiter(
+    waiter: RenderWaiter,
+    message: Extract<WebviewToHostMessage, { type: "rendered" }>,
+  ): boolean {
+    return waiter.uri === message.uri
+      && waiter.version === message.version
+      && waiter.colorTheme === message.colorTheme
+      && waiter.skin === message.skin
+      && waiter.live === message.live;
+  }
+
+  private isCurrentRenderEnvelope(
+    message: Extract<WebviewToHostMessage, { type: "rendered" }>,
+  ): boolean {
+    return !this.disposed
+      && message.uri === this.document.uri.toString()
+      && message.version === this.document.version
+      && message.colorTheme === this.colorTheme
+      && message.skin === this.skinState
+      && message.live === this.liveState;
+  }
+
   private rejectRender(requestId: string, error: Error): void {
     const waiter = this.renderWaiters.get(requestId);
     if (!waiter) return;
@@ -482,14 +751,23 @@ export class WaveformPanel implements vscode.Disposable {
     waiter.reject(error);
   }
 
-  private waitForPng(requestId: string): Promise<WebviewPngResultMessage> {
+  private waitForPng(
+    requestId: string,
+    identity: WaveformDocumentIdentity,
+  ): Promise<WebviewPngResultMessage> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pngWaiters.delete(requestId);
         reject(new Error("Waveform Webview did not produce a PNG image."));
       }, 15_000);
       timer.unref();
-      this.pngWaiters.set(requestId, { resolve, reject, timer });
+      this.pngWaiters.set(requestId, {
+        uri: identity.uri,
+        version: identity.version,
+        resolve,
+        reject,
+        timer,
+      });
     });
   }
 
@@ -498,13 +776,24 @@ export class WaveformPanel implements vscode.Disposable {
     if (!waiter) return;
     clearTimeout(waiter.timer);
     this.pngWaiters.delete(message.requestId);
+    if (waiter.uri !== message.uri || waiter.version !== message.version) {
+      waiter.reject(
+        new Error("The Webview returned PNG data for another document."),
+      );
+      return;
+    }
     waiter.resolve(message);
   }
 
   private async handleUserExport(
     requestIdValue: string,
     format: WaveformExportFormat,
+    identity: WaveformDocumentIdentity,
   ): Promise<void> {
+    if (!this.matchesCurrentDocument(identity)) {
+      this.logStaleDocumentMessage("export request", identity);
+      return;
+    }
     const suffix = format === "png" ? "png" : "svg";
     const stem = baseName(this.document.uri).replace(/\.[^.]+$/u, "");
     const suggested = this.document.uri.scheme === "file"
@@ -525,10 +814,21 @@ export class WaveformPanel implements vscode.Disposable {
         requestId: requestIdValue,
         ok: false,
         message: "Export cancelled. No file was created.",
+        ...identity,
       });
       return;
     }
-    const ok = await this.exportTo(format, destination);
+    if (!this.matchesCurrentDocument(identity)) {
+      this.post({
+        type: "export-status",
+        requestId: requestIdValue,
+        ok: false,
+        message: "The waveform document changed. No file was written.",
+        ...identity,
+      });
+      return;
+    }
+    const ok = await this.exportTo(format, destination, identity, false);
     this.post({
       type: "export-status",
       requestId: requestIdValue,
@@ -536,54 +836,173 @@ export class WaveformPanel implements vscode.Disposable {
       message: ok
         ? `Created ${path.basename(destination.fsPath)}.`
         : `Could not create ${path.basename(destination.fsPath)}.`,
+      ...identity,
     });
   }
 
   private async revealDiagnostic(
     pointer: string,
-    version: number,
+    identity: WaveformDocumentIdentity,
   ): Promise<void> {
-    if (version !== this.document.version) {
+    if (!this.matchesCurrentDocument(identity)) {
       void vscode.window.showInformationMessage(
         "The source changed after this diagnostic was generated. Run preview again.",
       );
       return;
     }
-    const range = this.options.diagnostics.rangeForPointer(this.document, pointer);
-    await vscode.window.showTextDocument(this.document, {
+    const document = this.document;
+    const range = this.options.diagnostics.rangeForPointer(document, pointer);
+    if (!this.matchesCurrentDocument(identity)) return;
+    await vscode.window.showTextDocument(document, {
       preview: true,
       selection: range,
     });
   }
 
-  private async generateSva(requestIdValue: string): Promise<void> {
+  private async generateSva(
+    requestIdValue: string,
+    expectedUri: string,
+    expectedVersion: number,
+  ): Promise<void> {
+    const request = this.beginSvaRequest(
+      requestIdValue,
+      expectedUri,
+      expectedVersion,
+    );
+    if (!request) return;
     if (!this.options.svaHandler) {
-      this.post({
-        type: "sva-result",
-        requestId: requestIdValue,
-        ok: false,
-        message: "SVA integration is not connected yet.",
-      });
+      this.postSvaResult(
+        request,
+        false,
+        "SVA integration is not connected yet.",
+      );
       return;
     }
     try {
-      const analysis = this.options.diagnostics.analyze(this.document);
-      const result = await this.options.svaHandler(this.document, analysis);
-      this.post({
-        type: "sva-result",
-        requestId: requestIdValue,
-        ok: result.ok,
-        message: result.message,
-        preview: result.preview,
-      });
+      const analysis = this.options.diagnostics.analyze(request.document);
+      const result = await this.options.svaHandler(
+        request.document,
+        analysis,
+        {
+          requestId: request.requestId,
+          uri: request.uri,
+          version: request.version,
+          signal: request.signal,
+        },
+      );
+      this.postSvaResult(
+        request,
+        result.ok,
+        result.message,
+        result.preview,
+      );
     } catch (error) {
-      this.post({
-        type: "sva-result",
-        requestId: requestIdValue,
-        ok: false,
-        message: `SVA generation failed: ${error instanceof Error ? error.message : String(error)}`,
-      });
+      this.postSvaResult(
+        request,
+        false,
+        `SVA generation failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
+  }
+
+  private beginSvaRequest(
+    requestIdValue: string,
+    expectedUri: string,
+    expectedVersion: number,
+  ): ActiveSvaRequest | undefined {
+    if (!this.matchesCurrentDocument({
+      uri: expectedUri,
+      version: expectedVersion,
+    })) {
+      return undefined;
+    }
+    this.cancelPendingSvaRequests(
+      "SVA generation was superseded by a newer request.",
+    );
+    const controller = new AbortController();
+    const request: ActiveSvaRequest = {
+      requestId: requestIdValue,
+      uri: this.document.uri,
+      version: this.document.version,
+      document: this.document,
+      signal: controller.signal,
+      controller,
+    };
+    this.activeSvaRequests.set(requestIdValue, request);
+    this.lastSvaRequestId = requestIdValue;
+    this.svaReport = undefined;
+    return request;
+  }
+
+  private cancelPendingSvaRequests(message: string): void {
+    if (this.activeSvaRequests.size === 0) return;
+    const requests = [...this.activeSvaRequests.values()];
+    this.activeSvaRequests.clear();
+    this.lastSvaRequestId = undefined;
+    this.svaReport = undefined;
+    for (const request of requests) {
+      request.controller.abort(message);
+      this.postSvaTerminal(request, false, message);
+    }
+  }
+
+  private postSvaResult(
+    request: ActiveSvaRequest,
+    ok: boolean,
+    message: string,
+    preview?: string,
+  ): void {
+    if (this.disposed || this.activeSvaRequests.get(request.requestId) !== request) {
+      return;
+    }
+    this.activeSvaRequests.delete(request.requestId);
+    if (!this.isCurrentSvaRequest(request)) {
+      if (this.lastSvaRequestId === request.requestId) {
+        this.lastSvaRequestId = undefined;
+        this.svaReport = undefined;
+      }
+      this.postSvaTerminal(
+        request,
+        false,
+        "SVA generation finished after its source changed and was not published.",
+      );
+      return;
+    }
+    this.svaReport = {
+      requestId: request.requestId,
+      uri: request.uri.toString(),
+      version: request.version,
+      ok,
+      message,
+      ...(preview === undefined ? {} : { preview }),
+      completedAt: Date.now(),
+    };
+    this.postSvaTerminal(request, ok, message, preview);
+  }
+
+  private isCurrentSvaRequest(request: ActiveSvaRequest): boolean {
+    return !request.signal.aborted
+      && this.document === request.document
+      && this.document.uri.toString() === request.uri.toString()
+      && this.document.version === request.version
+      && this.lastSvaRequestId === request.requestId;
+  }
+
+  private postSvaTerminal(
+    request: WaveformSvaRequestContext,
+    ok: boolean,
+    message: string,
+    preview?: string,
+  ): void {
+    this.post({
+      type: "sva-result",
+      requestId: request.requestId,
+      uri: request.uri.toString(),
+      version: request.version,
+      ok,
+      message,
+      preview,
+    });
   }
 
 }

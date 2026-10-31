@@ -33,26 +33,57 @@ async function replaceDocument(document, text) {
 
 exports.run = async function run() {
   const extensionRoot = process.env.HDL_WAVEFORM_ROOT;
+  const repoRoot = process.env.HDL_WAVEFORM_REPO_ROOT;
   const workspace = process.env.HDL_WAVEFORM_WORKSPACE;
   const output = process.env.HDL_WAVEFORM_OUTPUT;
   const checks = [];
   const themeChecks = [];
   let api;
+  let progressTimer;
 
   try {
     assert.ok(extensionRoot, "HDL_WAVEFORM_ROOT is required");
+    assert.ok(repoRoot, "HDL_WAVEFORM_REPO_ROOT is required");
     assert.ok(workspace, "HDL_WAVEFORM_WORKSPACE is required");
     assert.ok(output, "HDL_WAVEFORM_OUTPUT is required");
+    const writeProgress = () => {
+      fs.writeFileSync(output, JSON.stringify({
+        passed: false,
+        progress: true,
+        vscodeVersion: vscode.version,
+        extensionRoot,
+        checks,
+      }, null, 2));
+    };
+    writeProgress();
+    progressTimer = setInterval(writeProgress, 1_000);
+    progressTimer.unref();
+    const {
+      activateExtensionFromRoot,
+    } = require(path.join(
+      repoRoot,
+      "test",
+      "host",
+      "assert-extension-root.cjs",
+    ));
     const manifest = JSON.parse(
       fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
     );
-    const extension = vscode.extensions.getExtension(
-      `${manifest.publisher}.${manifest.name}`,
-    );
-    assert.ok(extension, "Development extension was not loaded");
+    const extensionId = `${manifest.publisher}.${manifest.name}`;
+    const extension = vscode.extensions.getExtension(extensionId);
+    assert.ok(extension, `Extension was not loaded: ${extensionId}`);
+    const expectedExtensionRoot =
+      process.env.HDL_WAVEFORM_EXPECTED_EXTENSION_ROOT;
+    const activated = expectedExtensionRoot
+      ? await activateExtensionFromRoot({
+        extensionId,
+        extensionRoot: expectedExtensionRoot,
+      })
+      : { extension, api: await extension.activate() };
     assert.equal(extension.id, "local.one-verilog");
-    assert.equal(extension.packageJSON.displayName, manifest.displayName);
-    api = await extension.activate();
+    assert.equal(extension.packageJSON.displayName, "one-verilog");
+    assert.equal(extension.packageJSON.version, manifest.version);
+    api = activated.api;
     assert.ok(api?.waveform, "Waveform API is missing");
     checks.push("real extension activation");
 
@@ -296,6 +327,283 @@ exports.run = async function run() {
     assert.equal(fs.readFileSync(existingPath, "utf8"), existing);
     checks.push("exclusive export no overwrite");
 
+    const documentDeliveryDelayMs = 400;
+    const staleExportPath = path.join(exportDirectory, "stale-a.png");
+    const originalDelayedSaveDialog = vscode.window.showSaveDialog;
+    let delayedSaveDialogCalls = 0;
+    let secondReportBeforeDelayedExport;
+    try {
+      vscode.window.showSaveDialog = async () => {
+        delayedSaveDialogCalls += 1;
+        return vscode.Uri.file(staleExportPath);
+      };
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: true });
+      await api.waveform.simulateAction(firstUri, "export-png", {
+        deliveryDelayMs: documentDeliveryDelayMs,
+      });
+      const deferredExportClick = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.action === "export-png"
+          && result.deliveryDelayMs === documentDeliveryDelayMs
+          ? result
+          : undefined;
+      }, "deferred A PNG export was requested by the Webview");
+      assert.equal(deferredExportClick.clicked, true);
+      await vscode.window.showTextDocument(secondDocument);
+      secondReportBeforeDelayedExport = await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === secondUri.toString()
+          && item.surface === "bottom-panel");
+        return report?.render?.version === secondDocument.version
+          ? report
+          : undefined;
+      }, "bottom panel rebind before delayed export arrival");
+      await delay(documentDeliveryDelayMs + 120);
+      assert.equal(
+        delayedSaveDialogCalls,
+        0,
+        "A stale export request must be rejected before showing a save dialog",
+      );
+      assert.equal(fs.existsSync(staleExportPath), false);
+      const secondReportAfterDelayedExport = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString()
+        && item.surface === "bottom-panel");
+      assert.equal(
+        secondReportAfterDelayedExport?.render?.renderedAt,
+        secondReportBeforeDelayedExport.render.renderedAt,
+      );
+      assert.equal(secondReportAfterDelayedExport?.clipboard, undefined);
+    } finally {
+      vscode.window.showSaveDialog = originalDelayedSaveDialog;
+    }
+    checks.push("delayed old-URI export request cannot export rebound document");
+
+    const currentBPngPath = path.join(exportDirectory, "timing-b.png");
+    const currentBSvgPath = path.join(exportDirectory, "timing-b.svg");
+    assert.equal(
+      await api.waveform.export(
+        secondUri,
+        "png",
+        vscode.Uri.file(currentBPngPath),
+      ),
+      true,
+    );
+    const currentBPng = fs.readFileSync(currentBPngPath);
+    assert.deepEqual(
+      [...currentBPng.subarray(0, 8)],
+      [137, 80, 78, 71, 13, 10, 26, 10],
+    );
+    assert.ok(currentBPng.readUInt32BE(16) > 0);
+    assert.ok(currentBPng.readUInt32BE(20) > 0);
+    assert.equal(
+      await api.waveform.export(
+        secondUri,
+        "svg",
+        vscode.Uri.file(currentBSvgPath),
+      ),
+      true,
+    );
+    const currentBSvg = fs.readFileSync(currentBSvgPath, "utf8");
+    assert.match(currentBSvg, /^<svg/);
+    assert.match(currentBSvg, /<path\b/);
+    checks.push("current rebound document still exports real PNG and SVG");
+
+    const staleVersionExportPath = path.join(
+      exportDirectory,
+      "stale-version.svg",
+    );
+    const originalVersionSaveDialog = vscode.window.showSaveDialog;
+    let versionSaveDialogCalls = 0;
+    try {
+      vscode.window.showSaveDialog = async () => {
+        versionSaveDialogCalls += 1;
+        return vscode.Uri.file(staleVersionExportPath);
+      };
+      const isolatedBReport = await api.waveform.openEditor(secondUri, {
+        live: false,
+      });
+      assert.equal(isolatedBReport?.surface, "editor");
+      const isolatedBVersion = isolatedBReport.render.version;
+      const isolatedBRenderedAt = isolatedBReport.render.renderedAt;
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: false });
+      await api.waveform.simulateAction(firstUri, "export-svg", {
+        deliveryDelayMs: documentDeliveryDelayMs,
+      });
+      await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.action === "export-svg"
+          && result.deliveryDelayMs === documentDeliveryDelayMs
+          ? result
+          : undefined;
+      }, "deferred old-version SVG export was requested by the Webview");
+      await replaceDocument(firstDocument, JSON.stringify({
+        signal: [
+          { name: "clk", wave: "p......" },
+          { name: "data", wave: "x.12x..", data: ["A", "B"] },
+          { name: "ready", wave: "0.1...." },
+        ],
+      }));
+      await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString()
+          && item.surface === "bottom-panel");
+        return report?.version === firstDocument.version
+          ? report
+          : undefined;
+      }, "manual source version advanced before delayed export arrival");
+      await delay(documentDeliveryDelayMs + 120);
+      assert.equal(
+        versionSaveDialogCalls,
+        0,
+        "A stale-version export request must be rejected before the save dialog",
+      );
+      assert.equal(fs.existsSync(staleVersionExportPath), false);
+      const isolatedBAfter = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString() && item.surface === "editor");
+      assert.equal(isolatedBAfter?.render?.version, isolatedBVersion);
+      assert.equal(isolatedBAfter?.render?.renderedAt, isolatedBRenderedAt);
+    } finally {
+      vscode.window.showSaveDialog = originalVersionSaveDialog;
+    }
+    checks.push("delayed old-version export request cannot write current document");
+
+    const revealAPath = path.join(workspace, "reveal-a.jwave");
+    const revealBPath = path.join(workspace, "reveal-b.jwave");
+    const revealText = JSON.stringify({
+      signal: [{ name: "clk", wave: "p...." }],
+      assign: [],
+    });
+    const revealBText = JSON.stringify({
+      signal: [{ name: "clk", wave: "p...." }],
+    });
+    fs.writeFileSync(revealAPath, revealText);
+    fs.writeFileSync(revealBPath, revealBText);
+    const revealAUri = vscode.Uri.file(revealAPath);
+    const revealBUri = vscode.Uri.file(revealBPath);
+    const revealADocument = await vscode.workspace.openTextDocument(revealAUri);
+    const revealBDocument = await vscode.workspace.openTextDocument(revealBUri);
+    await vscode.window.showTextDocument(revealADocument);
+    await api.waveform.open(revealAUri, { live: false });
+    assert.ok(api.waveform.diagnostics(revealAUri).length > 0);
+    await api.waveform.simulateAction(revealAUri, "reveal", {
+      deliveryDelayMs: documentDeliveryDelayMs,
+    });
+    const deferredRevealClick = await waitFor(() => {
+      const result = api.waveform.reports().find((item) =>
+        item.uri === revealAUri.toString())?.testClick;
+      return result?.action === "reveal"
+        && result.deliveryDelayMs === documentDeliveryDelayMs
+        ? result
+        : undefined;
+    }, "deferred diagnostic reveal was requested by the Webview");
+    assert.equal(deferredRevealClick.clicked, true);
+    await vscode.window.showTextDocument(revealBDocument);
+    const revealBReportBefore = await waitFor(() => {
+      const report = api.waveform.reports().find((item) =>
+        item.uri === revealBUri.toString()
+        && item.surface === "bottom-panel");
+      return report?.render?.version === revealBDocument.version
+        ? report
+        : undefined;
+    }, "bottom panel rebound before delayed reveal arrival");
+    await delay(documentDeliveryDelayMs + 120);
+    assert.equal(
+      vscode.window.activeTextEditor?.document.uri.toString(),
+      revealBUri.toString(),
+      "A stale reveal must not navigate away from the rebound document",
+    );
+    const revealBReportAfter = api.waveform.reports().find((item) =>
+      item.uri === revealBUri.toString()
+      && item.surface === "bottom-panel");
+    assert.equal(
+      revealBReportAfter?.render?.renderedAt,
+      revealBReportBefore.render.renderedAt,
+    );
+    checks.push("delayed old-URI diagnostic reveal cannot navigate new document");
+
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+    await api.waveform.simulateAction(firstUri, "copy-image", {
+      deliveryDelayMs: documentDeliveryDelayMs,
+    });
+    await waitFor(() => {
+      const result = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.testClick;
+      return result?.action === "copy-image"
+        && result.deliveryDelayMs === documentDeliveryDelayMs
+        ? result
+        : undefined;
+    }, "delayed clipboard result was requested by the Webview");
+    await vscode.window.showTextDocument(revealBDocument);
+    const clipboardBReportBefore = await waitFor(() => {
+      const report = api.waveform.reports().find((item) =>
+        item.uri === revealBUri.toString()
+        && item.surface === "bottom-panel");
+      return report?.render?.version === revealBDocument.version
+        ? report
+        : undefined;
+    }, "bottom panel rebound before delayed clipboard result");
+    await delay(documentDeliveryDelayMs + 120);
+    const clipboardBReportAfter = api.waveform.reports().find((item) =>
+      item.uri === revealBUri.toString()
+      && item.surface === "bottom-panel");
+    assert.equal(clipboardBReportAfter?.clipboard, undefined);
+    assert.equal(
+      clipboardBReportAfter?.render?.renderedAt,
+      clipboardBReportBefore.render.renderedAt,
+    );
+    checks.push("stale clipboard result cannot attach to rebound document report");
+
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+    await api.waveform.simulateAction(firstUri, "copy-image");
+    const currentClipboard = await waitFor(() => {
+      const result = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.clipboard;
+      return result;
+    }, "current clipboard result before rebind");
+    assert.equal(currentClipboard.uri, firstUri.toString());
+    await vscode.window.showTextDocument(revealBDocument);
+    const reboundWithoutClipboard = await waitFor(() => {
+      const report = api.waveform.reports().find((item) =>
+        item.uri === revealBUri.toString()
+        && item.surface === "bottom-panel");
+      return report?.render?.version === revealBDocument.version
+        ? report
+        : undefined;
+    }, "rebind clears previous clipboard report");
+    assert.equal(reboundWithoutClipboard.clipboard, undefined);
+
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+    await api.waveform.simulateAction(firstUri, "copy-image");
+    await waitFor(() =>
+      api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.clipboard,
+    "clipboard result before source version change");
+    await replaceDocument(firstDocument, JSON.stringify({
+      signal: [
+        { name: "clk", wave: "p......" },
+        { name: "data", wave: "x.12x..", data: ["A", "B"] },
+      ],
+    }));
+    const versionedWithoutClipboard = await waitFor(() => {
+      const report = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString());
+      return report?.version === firstDocument.version
+        ? report
+        : undefined;
+    }, "source version clears clipboard report");
+    assert.equal(versionedWithoutClipboard.clipboard, undefined);
+    checks.push("clipboard report clears on rebind and source version change");
+
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+
     const beforeThemeChange = api.waveform.reports().find(
       (item) => item.uri === firstUri.toString(),
     )?.render?.renderedAt;
@@ -359,41 +667,894 @@ exports.run = async function run() {
     assert.equal(revived.visible, true);
     checks.push("bottom panel close hides, preserves, and revives");
 
+    const svaInputText = JSON.stringify({
+      signal: [
+        { name: "clk", wave: "p...." },
+        { name: "req", wave: "0.1..", node: ".a..." },
+        { name: "ack", wave: "0...1", node: "....b" },
+      ],
+      edge: ["a->b"],
+    });
+    await replaceDocument(firstDocument, svaInputText);
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+
     const documentsBeforeSva = new Set(
       vscode.workspace.textDocuments.map((document) => document.uri.toString()),
     );
-    await api.waveform.simulateAction(firstUri, "generate-sva");
-    const svaPreview = await waitFor(() =>
-      vscode.workspace.textDocuments.find((document) =>
-        !documentsBeforeSva.has(document.uri.toString())
-        && document.languageId === "systemverilog"
-        && document.getText().includes(
-          "--- one-verilog SVA generation report ---",
-        )),
-    "SVA preview created by the Waveform Webview callback");
+    const unexpectedSvaPrompts = [];
+    const originalSvaInputBox = vscode.window.showInputBox;
+    const originalSvaQuickPick = vscode.window.showQuickPick;
+    let svaPreview;
+    let svaSuccess;
+    try {
+      vscode.window.showInputBox = async (options) => {
+        unexpectedSvaPrompts.push(`input:${options?.title ?? "untitled"}`);
+        return undefined;
+      };
+      vscode.window.showQuickPick = async (items, options) => {
+        unexpectedSvaPrompts.push(`pick:${options?.title ?? "untitled"}`);
+        return undefined;
+      };
+      await api.waveform.simulateAction(firstUri, "generate-sva");
+      const svaClick = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.action === "generate-sva" ? result : undefined;
+      }, "Waveform SVA test click acknowledgement");
+      assert.equal(
+        svaClick.clicked,
+        true,
+        `SVA button was not clickable: ${JSON.stringify(svaClick)}`,
+      );
+      assert.equal(svaClick.canGenerateSva, true);
+      assert.equal(svaClick.testMode, true);
+      const svaRequestId = await waitFor(() => {
+        const requestId = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.svaRequestId;
+        return requestId;
+      }, "Waveform SVA request reached host");
+      assert.match(svaRequestId, /^[A-Za-z0-9._-]{1,96}$/);
+      const svaResult = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.sva;
+        return result?.requestId === svaRequestId ? result : undefined;
+      }, "Waveform Webview SVA result");
+      assert.equal(
+        svaResult.ok,
+        true,
+        `${svaResult.message}\nprompts=${JSON.stringify(unexpectedSvaPrompts)}`,
+      );
+      svaSuccess = svaResult;
+      svaPreview = await waitFor(() =>
+        vscode.workspace.textDocuments.find((document) =>
+          !documentsBeforeSva.has(document.uri.toString())
+          && document.languageId === "systemverilog"
+          && document.getText().includes(
+            "--- one-verilog SVA generation report ---",
+          )),
+      "SVA preview created by the Waveform Webview callback");
+      assert.deepEqual(unexpectedSvaPrompts, []);
+    } finally {
+      vscode.window.showInputBox = originalSvaInputBox;
+      vscode.window.showQuickPick = originalSvaQuickPick;
+    }
     assert.equal(svaPreview.isUntitled, true);
     assert.match(svaPreview.getText(), /assert property/);
+    assert.match(svaSuccess.message, /SVA/iu);
+    assert.match(svaSuccess.preview, /assert property/);
+    assert.equal(svaSuccess.uri, firstUri.toString());
+    assert.equal(svaSuccess.version, firstDocument.version);
     checks.push("Waveform SVA callback through SvaController");
 
-    fs.writeFileSync(output, JSON.stringify({
-      passed: true,
-      vscodeVersion: vscode.version,
-      extensionPath: extension.extensionPath,
-      render: {
-        width: currentFirst.render.width,
-        height: currentFirst.render.height,
-        svgBytes: Buffer.byteLength(currentFirst.render.svg),
-      },
-      png: { width: pngWidth, height: pngHeight, bytes: png.length },
-      svgBytes: Buffer.byteLength(svg),
-      layout: firstReport.render.layout,
-      themeChecks,
-      checks,
-    }, null, 2));
+    const installedMode = Boolean(expectedExtensionRoot);
+    const writeSuccessReport = () => {
+      clearInterval(progressTimer);
+      const actualExtensionApiChecks = checks.slice(
+        0,
+        checks.indexOf("Waveform SVA callback through SvaController") + 1,
+      );
+      const postApiChecks = checks.slice(actualExtensionApiChecks.length);
+      const developmentLifecycleCheckNames = [
+        "Waveform SVA preview and real SvaController export",
+        "SvaController AbortSignal blocks stale preview publication",
+        "delayed old-URI SVA request is rejected before handler",
+        "current document SVA button remains functional after stale URI",
+        "delayed old-version SVA request is rejected before handler",
+        "host-command SVA positive result remains visible",
+        "same-document SVA terminal correlation uses requestId",
+        "pending SVA request stays isolated across document rebind",
+        "pending SVA request stays isolated across source versions",
+        "disposed waveform panel cancels its pending SVA request",
+        "ambiguous clock rejection and panel isolation",
+      ];
+      const coverage = {
+        mode: installedMode
+          ? "installed-vsix"
+          : "repository-development",
+        executedChecks: checks,
+        actualExtensionApiChecks,
+        installedRootClassProbeChecks: installedMode ? postApiChecks : [],
+        developmentLifecycleChecks: installedMode ? [] : postApiChecks,
+        unexecutedInteractiveLifecycleChecks: installedMode
+          ? developmentLifecycleCheckNames.map((check) => ({
+            check,
+            reason:
+              "vscode.window prompt/dialog monkeypatches do not cross the installed extension API boundary.",
+          }))
+          : [],
+        developmentEvidence: installedMode
+          ? {
+            mode: "repository-development",
+            checkCount: 30,
+            note:
+              "The separate dev host run executes the full interactive lifecycle suite.",
+          }
+          : {
+            mode: "repository-development",
+            checkCount: checks.length,
+          },
+      };
+      fs.writeFileSync(output, JSON.stringify({
+        passed: true,
+        testMode: coverage.mode,
+        vscodeVersion: vscode.version,
+        extensionPath: extension.extensionPath,
+        extensionVersion: extension.packageJSON.version,
+        render: {
+          width: currentFirst.render.width,
+          height: currentFirst.render.height,
+          svgBytes: Buffer.byteLength(currentFirst.render.svg),
+        },
+        png: { width: pngWidth, height: pngHeight, bytes: png.length },
+        svgBytes: Buffer.byteLength(svg),
+        layout: firstReport.render.layout,
+        themeChecks,
+        checks,
+        coverage,
+      }, null, 2));
+    };
+    if (installedMode) {
+      const {
+        SvaController,
+      } = require(path.join(
+        extensionRoot,
+        "dist",
+        "features",
+        "SvaController.js",
+      ));
+      const controller = new SvaController({
+        log: () => undefined,
+        settings: () => ({
+          clock: "clk",
+          edge: "posedge",
+          period: 1,
+          phase: 0,
+          resetEnabled: false,
+        }),
+      });
+      try {
+        const installedPreview = await controller.generateSvaPreview({
+          resource: firstUri,
+          reset: null,
+        });
+        assert.equal(
+          installedPreview.ok,
+          true,
+          installedPreview.message,
+        );
+        assert.match(installedPreview.preview ?? "", /assert property/);
+
+        const aborted = new AbortController();
+        aborted.abort("Installed-root controlled cancellation probe.");
+        const installedCancelled = await controller.generateSvaPreview({
+          resource: firstUri,
+          reset: null,
+          signal: aborted.signal,
+        });
+        assert.equal(installedCancelled.ok, false);
+        assert.equal(installedCancelled.cancelled, true);
+        assert.equal(installedCancelled.preview, undefined);
+      } finally {
+        controller.dispose();
+      }
+      checks.push("installed-root SvaController preview and cancellation probe");
+      writeSuccessReport();
+      return;
+    }
+    const svaExportPath = path.join(exportDirectory, "waveform-generated.sv");
+    const originalSvaSaveDialog = vscode.window.showSaveDialog;
+    let svaExport;
+    try {
+      vscode.window.showSaveDialog = async () =>
+        vscode.Uri.file(svaExportPath);
+      svaExport = await api.sva.exportSva(firstUri);
+    } finally {
+      vscode.window.showSaveDialog = originalSvaSaveDialog;
+    }
+    assert.equal(svaExport?.ok, true, JSON.stringify(svaExport));
+    assert.match(fs.readFileSync(svaExportPath, "utf8"), /assert property/);
+    checks.push("Waveform SVA preview and real SvaController export");
+
+    const {
+      SvaController,
+    } = require(path.join(extensionRoot, "dist", "features", "SvaController.js"));
+    const {
+      parseJwave,
+      flattenWaveSignals,
+    } = require(path.join(extensionRoot, "dist", "waveform", "model", "index.js"));
+    const createAnalysis = (document) => {
+      const parsed = parseJwave(document.getText());
+      assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+      return {
+        uri: document.uri,
+        version: document.version,
+        result: parsed,
+        source: JSON.parse(document.getText()),
+        rowCount: flattenWaveSignals(parsed.document).length,
+      };
+    };
+
+    const directCancellationController = new SvaController({
+      log: () => undefined,
+      settings: () => ({
+        edge: "posedge",
+        period: 1,
+        phase: 0,
+        resetEnabled: false,
+      }),
+    });
+    const documentsBeforeDirectCancellation = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    const originalDirectInputBox = vscode.window.showInputBox;
+    try {
+      let releaseClock;
+      let signalClockPrompt;
+      const clockPromptSeen = new Promise((resolve) => {
+        signalClockPrompt = resolve;
+      });
+      vscode.window.showInputBox = async (options) => {
+        assert.match(options?.title ?? "", /SVA sampling clock/u);
+        signalClockPrompt();
+        return await new Promise((resolve) => {
+          releaseClock = resolve;
+        });
+      };
+      const abortController = new AbortController();
+      const handler = directCancellationController.createWaveformSvaHandler();
+      const handlerPromise = handler(
+        firstDocument,
+        createAnalysis(firstDocument),
+        {
+          requestId: "sva-direct-cancel",
+          uri: firstUri,
+          version: firstDocument.version,
+          signal: abortController.signal,
+        },
+      );
+      await clockPromptSeen;
+      abortController.abort("The Waveform Panel was rebound.");
+      releaseClock("clk");
+      const cancelledResult = await handlerPromise;
+      assert.equal(cancelledResult.ok, false);
+      assert.match(cancelledResult.message, /cancel/iu);
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeDirectCancellation.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "An aborted SvaController waveform request must not open a preview",
+      );
+    } finally {
+      vscode.window.showInputBox = originalDirectInputBox;
+      directCancellationController.dispose();
+    }
+    checks.push("SvaController AbortSignal blocks stale preview publication");
+
+    const clockConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      firstUri,
+    );
+    const originalClock = clockConfiguration.get("sva.sampling.clock");
+    await replaceDocument(secondDocument, svaInputText);
+    await waitFor(() => {
+      const report = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString());
+      return report?.render?.version === secondDocument.version
+        ? report
+        : undefined;
+    }, "second document render before delayed SVA requests");
+
+    const staleDeliveryDelayMs = 400;
+    const originalStaleUriInputBox = vscode.window.showInputBox;
+    let staleUriPromptCalls = 0;
+    const documentsBeforeStaleUri = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    try {
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        undefined,
+        vscode.ConfigurationTarget.Global,
+      );
+      vscode.window.showInputBox = async () => {
+        staleUriPromptCalls += 1;
+        return undefined;
+      };
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: true });
+      await api.waveform.simulateAction(firstUri, "generate-sva", {
+        svaDeliveryDelayMs: staleDeliveryDelayMs,
+      });
+      const deferredClick = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.action === "generate-sva"
+          && result.svaDeliveryDelayMs === staleDeliveryDelayMs
+          ? result
+          : undefined;
+      }, "deferred A SVA request was created in the Webview");
+      assert.equal(deferredClick.clicked, true);
+      assert.equal(
+        api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.svaRequestId,
+        undefined,
+      );
+      await vscode.window.showTextDocument(secondDocument);
+      const reboundBeforeDelivery = await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === secondUri.toString()
+          && item.surface === "bottom-panel");
+        return report?.render?.version === secondDocument.version
+          ? report
+          : undefined;
+      }, "bottom panel rebound before delayed SVA arrival");
+      await delay(staleDeliveryDelayMs + 120);
+      assert.equal(
+        staleUriPromptCalls,
+        0,
+        "A stale SVA envelope must be rejected before invoking the handler",
+      );
+      const reboundAfterDelivery = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString()
+        && item.surface === "bottom-panel");
+      assert.equal(reboundAfterDelivery?.svaRequestId, undefined);
+      assert.equal(reboundAfterDelivery?.sva, undefined);
+      assert.equal(
+        reboundAfterDelivery?.render?.renderedAt,
+        reboundBeforeDelivery.render.renderedAt,
+      );
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeStaleUri.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "A stale URI SVA envelope must not create a preview",
+      );
+    } finally {
+      vscode.window.showInputBox = originalStaleUriInputBox;
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        originalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    checks.push("delayed old-URI SVA request is rejected before handler");
+
+    const documentsBeforeCurrentB = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    await api.waveform.simulateAction(secondUri, "generate-sva");
+    const currentBRequestId = await waitFor(() => {
+      const requestId = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString()
+        && item.surface === "bottom-panel")?.svaRequestId;
+      return requestId;
+    }, "current B SVA request after stale A rejection");
+    const currentBResult = await waitFor(() => {
+      const result = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString()
+        && item.surface === "bottom-panel")?.sva;
+      return result?.requestId === currentBRequestId ? result : undefined;
+    }, "current B SVA result after stale A rejection");
+    assert.equal(currentBResult.ok, true, currentBResult.message);
+    assert.equal(currentBResult.uri, secondUri.toString());
+    assert.equal(currentBResult.version, secondDocument.version);
+    await waitFor(() =>
+      vscode.workspace.textDocuments.find((document) =>
+        !documentsBeforeCurrentB.has(document.uri.toString())
+        && document.languageId === "systemverilog"
+        && document.getText().includes("assert property")),
+    "current B SVA preview after stale A rejection");
+    checks.push("current document SVA button remains functional after stale URI");
+
+    const originalStaleVersionInputBox = vscode.window.showInputBox;
+    let staleVersionPromptCalls = 0;
+    const documentsBeforeStaleVersion = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    let secondEditorBeforeStaleVersion;
+    try {
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        undefined,
+        vscode.ConfigurationTarget.Global,
+      );
+      vscode.window.showInputBox = async () => {
+        staleVersionPromptCalls += 1;
+        return undefined;
+      };
+      const isolatedBReport = await api.waveform.openEditor(secondUri, {
+        live: false,
+      });
+      assert.equal(isolatedBReport?.surface, "editor");
+      secondEditorBeforeStaleVersion = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString() && item.surface === "editor");
+      assert.ok(secondEditorBeforeStaleVersion?.render);
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: false });
+      await api.waveform.simulateAction(firstUri, "generate-sva", {
+        svaDeliveryDelayMs: staleDeliveryDelayMs,
+      });
+      await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.action === "generate-sva"
+          && result.svaDeliveryDelayMs === staleDeliveryDelayMs
+          ? result
+          : undefined;
+      }, "deferred old-version SVA request was created in the Webview");
+      assert.equal(
+        api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.svaRequestId,
+        undefined,
+      );
+      await replaceDocument(firstDocument, JSON.stringify({
+        signal: [
+          { name: "clk", wave: "p......" },
+          { name: "req", wave: "0.1....", node: ".a...." },
+          { name: "ack", wave: "0..1...", node: "...b.." },
+        ],
+        edge: ["a->b"],
+      }));
+      await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString()
+          && item.surface === "bottom-panel");
+        return report?.version === firstDocument.version
+          ? report
+          : undefined;
+      }, "manual source version advanced before delayed SVA arrival");
+      await delay(staleDeliveryDelayMs + 120);
+      assert.equal(
+        staleVersionPromptCalls,
+        0,
+        "An old-version SVA envelope must be rejected before invoking the handler",
+      );
+      const changedVersionReport = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString()
+        && item.surface === "bottom-panel");
+      assert.equal(changedVersionReport?.svaRequestId, undefined);
+      assert.equal(changedVersionReport?.sva, undefined);
+      const secondEditorAfterStaleVersion = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString() && item.surface === "editor");
+      assert.equal(
+        secondEditorAfterStaleVersion?.render?.renderedAt,
+        secondEditorBeforeStaleVersion.render.renderedAt,
+      );
+      assert.equal(secondEditorAfterStaleVersion?.sva, undefined);
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeStaleVersion.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "A stale-version SVA envelope must not create a preview",
+      );
+    } finally {
+      vscode.window.showInputBox = originalStaleVersionInputBox;
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        originalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    checks.push("delayed old-version SVA request is rejected before handler");
+
+    await vscode.window.showTextDocument(firstDocument);
+    await api.waveform.open(firstUri, { live: true });
+    await clockConfiguration.update(
+      "sva.sampling.clock",
+      "clk",
+      vscode.ConfigurationTarget.Global,
+    );
+    const documentsBeforeHostSva = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    await api.waveform.simulateAction(firstUri, "host-sva-request");
+    const hostSvaResult = await waitFor(() => {
+      const result = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.sva;
+      return result?.requestId.startsWith("sva-command-") && result.ok
+        ? result
+        : undefined;
+    }, "host-command SVA result without a Webview pending request");
+    assert.equal(hostSvaResult.uri, firstUri.toString());
+    assert.equal(hostSvaResult.version, firstDocument.version);
+    await waitFor(() =>
+      vscode.workspace.textDocuments.find((document) =>
+        !documentsBeforeHostSva.has(document.uri.toString())
+        && document.languageId === "systemverilog"
+        && document.getText().includes("assert property")),
+    "host-command SVA positive preview");
+    checks.push("host-command SVA positive result remains visible");
+
+    await clockConfiguration.update(
+      "sva.sampling.clock",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    );
+    const originalSupersedeInputBox = vscode.window.showInputBox;
+    const supersedePrompts = [];
+    let supersedePromptCount = 0;
+    try {
+      vscode.window.showInputBox = async (options) => {
+        assert.match(options?.title ?? "", /SVA sampling clock/u);
+        supersedePromptCount += 1;
+        return await new Promise((resolve) => {
+          supersedePrompts.push(resolve);
+        });
+      };
+      await api.waveform.simulateAction(firstUri, "host-sva-request");
+      await waitFor(
+        () => supersedePromptCount >= 1 ? true : undefined,
+        "host-command SVA prompt",
+      );
+      const hostRequestId = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.svaRequestId;
+      assert.match(hostRequestId, /^sva-command-/u);
+
+      await api.waveform.simulateAction(firstUri, "generate-sva");
+      await waitFor(
+        () => supersedePromptCount >= 2 ? true : undefined,
+        "Webview SVA prompt superseded the host request",
+      );
+      const webviewRequestId = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.svaRequestId;
+      assert.match(webviewRequestId, /^[A-Za-z0-9._-]{1,96}$/);
+      assert.notEqual(webviewRequestId, hostRequestId);
+
+      await api.waveform.simulateAction(firstUri, "generate-sva", {
+        svaDeliveryDelayMs: 1,
+      });
+      const blockedClick = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.testClick;
+        return result?.svaDeliveryDelayMs === 1 ? result : undefined;
+      }, "Webview SVA busy state after superseded host terminal");
+      assert.equal(
+        blockedClick.clicked,
+        false,
+        "An old host-command terminal must not clear the newer Webview request",
+      );
+      assert.equal(supersedePromptCount, 2);
+
+      supersedePrompts[0]("clk");
+      await delay(60);
+      supersedePrompts[1]("clk");
+      const supersededResult = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString())?.sva;
+        return result?.requestId === webviewRequestId ? result : undefined;
+      }, "new Webview SVA result after host-command supersede");
+      assert.equal(supersededResult.ok, true, supersededResult.message);
+    } finally {
+      for (const resolve of supersedePrompts) resolve(undefined);
+      vscode.window.showInputBox = originalSupersedeInputBox;
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        originalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    checks.push("same-document SVA terminal correlation uses requestId");
+
+    await clockConfiguration.update(
+      "sva.sampling.clock",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    );
+    const originalRaceInputBox = vscode.window.showInputBox;
+    let releaseRebindClock;
+    let signalRebindPrompt;
+    const rebindPromptSeen = new Promise((resolve) => {
+      signalRebindPrompt = resolve;
+    });
+    const documentsBeforeRebind = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    let rebindRequestId;
+    try {
+      vscode.window.showInputBox = async (options) => {
+        assert.match(options?.title ?? "", /SVA sampling clock/u);
+        signalRebindPrompt();
+        return await new Promise((resolve) => {
+          releaseRebindClock = resolve;
+        });
+      };
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: true });
+      await api.waveform.simulateAction(firstUri, "generate-sva");
+      await rebindPromptSeen;
+      rebindRequestId = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.svaRequestId;
+      assert.match(rebindRequestId, /^[A-Za-z0-9._-]{1,96}$/);
+      await vscode.window.showTextDocument(secondDocument);
+      const rebound = await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === secondUri.toString());
+        return report?.surface === "bottom-panel" ? report : undefined;
+      }, "waveform rebind while SVA request is pending");
+      assert.equal(rebound.svaRequestId, undefined);
+      assert.equal(rebound.sva, undefined);
+      releaseRebindClock("clk");
+      await delay(120);
+      assert.equal(
+        api.waveform.reports().find((item) => item.uri === secondUri.toString())
+          ?.sva?.requestId,
+        undefined,
+        "The old SVA result must not attach to the rebound document",
+      );
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeRebind.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "Rebinding the panel must cancel the old SVA preview request",
+      );
+    } finally {
+      if (releaseRebindClock) releaseRebindClock("clk");
+      vscode.window.showInputBox = originalRaceInputBox;
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        originalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    checks.push("pending SVA request stays isolated across document rebind");
+
+    await clockConfiguration.update(
+      "sva.sampling.clock",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    );
+    const originalVersionInputBox = vscode.window.showInputBox;
+    let releaseVersionClock;
+    let signalVersionPrompt;
+    const versionPromptSeen = new Promise((resolve) => {
+      signalVersionPrompt = resolve;
+    });
+    const documentsBeforeVersionRace = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    try {
+      vscode.window.showInputBox = async (options) => {
+        assert.match(options?.title ?? "", /SVA sampling clock/u);
+        signalVersionPrompt();
+        return await new Promise((resolve) => {
+          releaseVersionClock = resolve;
+        });
+      };
+      await vscode.window.showTextDocument(firstDocument);
+      await api.waveform.open(firstUri, { live: true });
+      await api.waveform.simulateAction(firstUri, "generate-sva");
+      await versionPromptSeen;
+      const staleRequestId = api.waveform.reports().find((item) =>
+        item.uri === firstUri.toString())?.svaRequestId;
+      assert.match(staleRequestId, /^[A-Za-z0-9._-]{1,96}$/);
+      await replaceDocument(firstDocument, JSON.stringify({
+        signal: [
+          { name: "clk", wave: "p....." },
+          { name: "req", wave: "0.1...", node: ".a..." },
+          { name: "ack", wave: "0..1..", node: "...b." },
+        ],
+        edge: ["a->b"],
+      }));
+      const changed = await waitFor(() => {
+        const report = api.waveform.reports().find((item) =>
+          item.uri === firstUri.toString());
+        return report?.render?.version === firstDocument.version
+          ? report
+          : undefined;
+      }, "render after source change during SVA request");
+      assert.equal(changed.svaRequestId, undefined);
+      assert.equal(changed.sva, undefined);
+      releaseVersionClock("clk");
+      await delay(120);
+      assert.equal(
+        api.waveform.reports().find((item) => item.uri === firstUri.toString())
+          ?.sva,
+        undefined,
+        "A result from the old source version must be discarded",
+      );
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeVersionRace.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "Changing the source version must cancel the pending SVA preview",
+      );
+    } finally {
+      if (releaseVersionClock) releaseVersionClock("clk");
+      vscode.window.showInputBox = originalVersionInputBox;
+      await clockConfiguration.update(
+        "sva.sampling.clock",
+        originalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    checks.push("pending SVA request stays isolated across source versions");
+
+    const disposalPath = path.join(workspace, "dispose-race.jwave");
+    fs.writeFileSync(disposalPath, svaInputText);
+    const disposalUri = vscode.Uri.file(disposalPath);
+    const disposalDocument = await vscode.workspace.openTextDocument(disposalUri);
+    const disposalReport = await api.waveform.openEditor(disposalUri, {
+      live: false,
+    });
+    assert.equal(disposalReport?.surface, "editor");
+    const disposalConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      disposalUri,
+    );
+    const originalDisposalClock = disposalConfiguration.get(
+      "sva.sampling.clock",
+    );
+    await disposalConfiguration.update(
+      "sva.sampling.clock",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    );
+    const originalDisposalInputBox = vscode.window.showInputBox;
+    let releaseDisposalClock;
+    let signalDisposalPrompt;
+    const disposalPromptSeen = new Promise((resolve) => {
+      signalDisposalPrompt = resolve;
+    });
+    const documentsBeforeDisposalRace = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    try {
+      vscode.window.showInputBox = async (options) => {
+        assert.match(options?.title ?? "", /SVA sampling clock/u);
+        signalDisposalPrompt();
+        return await new Promise((resolve) => {
+          releaseDisposalClock = resolve;
+        });
+      };
+      await api.waveform.simulateAction(disposalUri, "generate-sva");
+      await disposalPromptSeen;
+      const requestId = api.waveform.reports().find((item) =>
+        item.uri === disposalUri.toString())?.svaRequestId;
+      assert.match(requestId, /^[A-Za-z0-9._-]{1,96}$/);
+      api.waveform.close(disposalUri);
+      assert.equal(
+        api.waveform.reports().some((item) =>
+          item.uri === disposalUri.toString()),
+        false,
+      );
+      releaseDisposalClock("clk");
+      await delay(120);
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeDisposalRace.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "Disposing the Webview must cancel the pending SVA preview",
+      );
+    } finally {
+      if (releaseDisposalClock) releaseDisposalClock("clk");
+      vscode.window.showInputBox = originalDisposalInputBox;
+      await disposalConfiguration.update(
+        "sva.sampling.clock",
+        originalDisposalClock,
+        vscode.ConfigurationTarget.Global,
+      );
+    }
+    await vscode.window.showTextDocument(disposalDocument);
+    checks.push("disposed waveform panel cancels its pending SVA request");
+
+    const ambiguousPath = path.join(workspace, "ambiguous-clock.jwave");
+    const ambiguousText = JSON.stringify({
+      signal: [
+        { name: "clk_a", wave: "p...." },
+        { name: "clk_b", wave: "p...." },
+        { name: "req", wave: "0.1..", node: ".a..." },
+        { name: "ack", wave: "0..1.", node: "...b." },
+      ],
+      edge: ["a->b"],
+    });
+    fs.writeFileSync(ambiguousPath, ambiguousText);
+    const ambiguousUri = vscode.Uri.file(ambiguousPath);
+    const ambiguousDocument = await vscode.workspace.openTextDocument(
+      ambiguousUri,
+    );
+    await vscode.window.showTextDocument(ambiguousDocument);
+    const ambiguousReport = await api.waveform.open(ambiguousUri, {
+      live: true,
+    });
+    assert.ok(ambiguousReport?.render);
+    const previousSvaRequestId = api.waveform.reports().find((item) =>
+      item.uri === firstUri.toString())?.sva?.requestId;
+    const secondEditorRenderVersion = api.waveform.reports().find((item) =>
+      item.uri === secondUri.toString())?.render?.version;
+    const secondEditorRenderedAt = api.waveform.reports().find((item) =>
+      item.uri === secondUri.toString())?.render?.renderedAt;
+    const documentsBeforeSvaRejections = new Set(
+      vscode.workspace.textDocuments.map((document) => document.uri.toString()),
+    );
+    const svaConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      ambiguousUri,
+    );
+    const samplingKeys = [
+      "sva.sampling.clock",
+      "sva.sampling.edge",
+      "sva.sampling.period",
+      "sva.sampling.phase",
+    ];
+    const originalSamplingValues = samplingKeys.map((key) =>
+      svaConfiguration.get(key));
+    const originalInputBox = vscode.window.showInputBox;
+    try {
+      for (const key of samplingKeys) {
+        await svaConfiguration.update(
+          key,
+          undefined,
+          vscode.ConfigurationTarget.Global,
+        );
+      }
+      vscode.window.showInputBox = async () => undefined;
+      await api.waveform.simulateAction(ambiguousUri, "generate-sva");
+      const rejected = await waitFor(() => {
+        const result = api.waveform.reports().find((item) =>
+          item.uri === ambiguousUri.toString())?.sva;
+        return result
+          && result.requestId !== previousSvaRequestId
+          && result.ok === false
+          ? result
+          : undefined;
+      }, "ambiguous clock SVA rejection");
+      assert.match(rejected.message, /cancel|clock|sampling/iu);
+      assert.equal(
+        vscode.workspace.textDocuments.some((document) =>
+          !documentsBeforeSvaRejections.has(document.uri.toString())
+          && document.languageId === "systemverilog"),
+        false,
+        "Rejected SVA generation must not create a preview document",
+      );
+      const isolatedEditor = api.waveform.reports().find((item) =>
+        item.uri === secondUri.toString())?.render;
+      assert.equal(isolatedEditor?.version, secondEditorRenderVersion);
+      assert.equal(isolatedEditor?.renderedAt, secondEditorRenderedAt);
+    } finally {
+      vscode.window.showInputBox = originalInputBox;
+      for (const [index, key] of samplingKeys.entries()) {
+        await svaConfiguration.update(
+          key,
+          originalSamplingValues[index],
+          vscode.ConfigurationTarget.Global,
+        );
+      }
+    }
+    checks.push("ambiguous clock rejection and panel isolation");
+    writeSuccessReport();
   } catch (error) {
+    clearInterval(progressTimer);
     fs.writeFileSync(output, JSON.stringify({
       passed: false,
       vscodeVersion: vscode.version,
+      extensionRoot,
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
       checks,

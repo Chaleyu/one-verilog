@@ -43,6 +43,7 @@ import type {
 } from "../waveform/host/WaveformDiagnostics";
 import type {
   WaveformSvaHandler,
+  WaveformSvaRequestContext,
   WaveformSvaResult,
 } from "../waveform/host/WaveformPanel";
 
@@ -96,8 +97,9 @@ export class SvaController implements vscode.Disposable {
     return async (
       document: vscode.TextDocument,
       analysis: WaveformAnalysis,
+      request: WaveformSvaRequestContext,
     ): Promise<WaveformSvaResult> => {
-      const result = await this.handleWaveformSva(document, analysis);
+      const result = await this.handleWaveformSva(document, analysis, request);
       return {
         ok: result.ok,
         message: result.message,
@@ -244,8 +246,21 @@ export class SvaController implements vscode.Disposable {
   private async handleWaveformSva(
     document: vscode.TextDocument,
     analysis: WaveformAnalysis,
+    request: WaveformSvaRequestContext,
   ): Promise<SvaPreview> {
     this.assertActive();
+    if (
+      request.signal.aborted
+      || request.uri.toString() !== document.uri.toString()
+      || request.version !== document.version
+    ) {
+      return failure(
+        "SVA generation was cancelled because its source is no longer current.",
+        analysis.result.diagnostics,
+        document,
+        true,
+      );
+    }
     if (
       document.uri.toString() !== analysis.uri.toString()
       || analysis.version !== document.version
@@ -262,7 +277,7 @@ export class SvaController implements vscode.Disposable {
     return (await this.generate(
       document,
       analysis,
-      { resource: document.uri },
+      { resource: document.uri, signal: request.signal },
       true,
       true,
       false,
@@ -375,6 +390,17 @@ export class SvaController implements vscode.Disposable {
       interactive,
       offerProtocolTemplate,
     );
+    if (invocation.signal?.aborted) {
+      return preparedFailure(
+        document,
+        failure(
+          "SVA generation was cancelled because its waveform preview is no longer current.",
+          [],
+          document,
+          true,
+        ),
+      );
+    }
     if (typeof resolved === "string") {
       return preparedFailure(document, failure(
         resolved,
@@ -429,10 +455,32 @@ export class SvaController implements vscode.Disposable {
     );
     let previewDocument: vscode.TextDocument | undefined;
     if (openPreview) {
+      if (invocation.signal?.aborted) {
+        return preparedFailure(
+          document,
+          failure(
+            "SVA generation was cancelled before its preview was published.",
+            [],
+            document,
+            true,
+          ),
+        );
+      }
       previewDocument = await vscode.workspace.openTextDocument({
         content: previewText,
         language: "systemverilog",
       });
+      if (invocation.signal?.aborted) {
+        return preparedFailure(
+          document,
+          failure(
+            "SVA generation was cancelled before its preview was shown.",
+            [],
+            document,
+            true,
+          ),
+        );
+      }
       await vscode.window.showTextDocument(previewDocument, {
         preview: true,
         preserveFocus: false,

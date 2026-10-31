@@ -76,6 +76,7 @@ function compileWithXvlog(xvlog, sourcePath, workDirectory) {
 
 exports.run = async function run() {
   const extensionRoot = requiredEnvironment("HDL_SVA_EXTENSION_ROOT");
+  const repoRoot = requiredEnvironment("HDL_SVA_REPO_ROOT");
   const normalPath = requiredEnvironment("HDL_SVA_NORMAL");
   const flexiblePath = requiredEnvironment("HDL_SVA_FLEXIBLE");
   const executableMetadataPath = requiredEnvironment("HDL_SVA_EXEC_METADATA");
@@ -88,18 +89,38 @@ exports.run = async function run() {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
   );
-  const extension = vscode.extensions.getExtension(
-    `${manifest.publisher}.${manifest.name}`,
-  );
-  assert.ok(extension, "Development extension was not loaded");
-  const extensionApi = await extension.activate();
+  const {
+    activateExtensionFromRoot,
+  } = require(path.join(
+    repoRoot,
+    "test",
+    "host",
+    "assert-extension-root.cjs",
+  ));
+  const extensionId = `${manifest.publisher}.${manifest.name}`;
+  const extension = vscode.extensions.getExtension(extensionId);
+  assert.ok(extension, `Extension was not loaded: ${extensionId}`);
+  const expectedExtensionRoot =
+    process.env.HDL_SVA_EXPECTED_EXTENSION_ROOT;
+  const activated = expectedExtensionRoot
+    ? await activateExtensionFromRoot({
+      extensionId,
+      extensionRoot: expectedExtensionRoot,
+    })
+    : { extension, api: await extension.activate() };
+  const extensionApi = activated.api;
+  assert.equal(extension.packageJSON.version, manifest.version);
   assert.ok(extensionApi?.sva, "SVA extension API is missing");
+  assert.equal(typeof extensionApi.sva.generateSva, "function");
+  assert.equal(typeof extensionApi.sva.exportSva, "function");
+  assert.equal(typeof extensionApi.sva.createSpiWaveTemplate, "function");
   const commands = await vscode.commands.getCommands(true);
-  for (const command of [
+  const registeredCommands = [
     "hdlToolkit.generateSvaFromWaveform",
     "hdlToolkit.exportSvaFromWaveform",
     "hdlToolkit.createSpiWaveTemplate",
-  ]) {
+  ];
+  for (const command of registeredCommands) {
     assert.ok(commands.includes(command), `Global command missing: ${command}`);
   }
 
@@ -334,6 +355,11 @@ exports.run = async function run() {
         result: parsed,
         source: JSON.parse(handlerDocument.getText()),
         rowCount: flattenWaveSignals(parsed.document).length,
+      }, {
+        requestId: "sva-metadata-host",
+        uri: handlerDocument.uri,
+        version: handlerDocument.version,
+        signal: new AbortController().signal,
       });
       assert.equal(handlerResult.ok, true, handlerResult.message);
       assert.match(handlerResult.preview, /Adopted clock metadata/);
@@ -343,23 +369,27 @@ exports.run = async function run() {
     }
 
     await vscode.window.showTextDocument(normalDocument);
-    const originalQuickPick = vscode.window.showQuickPick;
-    let globalPreview;
-    try {
-      vscode.window.showQuickPick = async (items) =>
-        items.find((item) => item?.value === false);
-      globalPreview = await vscode.commands.executeCommand(
-        "hdlToolkit.generateSvaFromWaveform",
-        normalDocument.uri,
+    let executedGenerateGlobal = false;
+    if (!expectedExtensionRoot) {
+      const originalQuickPick = vscode.window.showQuickPick;
+      let globalPreview;
+      try {
+        vscode.window.showQuickPick = async (items) =>
+          items.find((item) => item?.value === false);
+        globalPreview = await vscode.commands.executeCommand(
+          "hdlToolkit.generateSvaFromWaveform",
+          normalDocument.uri,
+        );
+        executedGenerateGlobal = true;
+      } finally {
+        vscode.window.showQuickPick = originalQuickPick;
+      }
+      assert.equal(globalPreview.ok, true, globalPreview.message);
+      assert.match(
+        globalPreview.preview,
+        /--- one-verilog SVA generation report ---/,
       );
-    } finally {
-      vscode.window.showQuickPick = originalQuickPick;
     }
-    assert.equal(globalPreview.ok, true, globalPreview.message);
-    assert.match(
-      globalPreview.preview,
-      /--- one-verilog SVA generation report ---/,
-    );
     const globalSpi = await vscode.commands.executeCommand(
       "hdlToolkit.createSpiWaveTemplate",
     );
@@ -367,10 +397,38 @@ exports.run = async function run() {
     assert.equal(parseJwave(globalSpi.getText()).ok, true);
 
     assert.equal(sha256(normalPath), normalBefore);
+    const testMode = expectedExtensionRoot
+      ? "installed-vsix"
+      : "repository-development";
+    const executedGlobalCommands = [
+      ...(executedGenerateGlobal
+        ? ["hdlToolkit.generateSvaFromWaveform"]
+        : []),
+      "hdlToolkit.createSpiWaveTemplate",
+    ];
+    const unexecutedGlobalCommands = [
+      ...(!executedGenerateGlobal
+        ? [{
+          command: "hdlToolkit.generateSvaFromWaveform",
+          reason:
+            "Interactive QuickPick cannot be stubbed across the installed extension API boundary.",
+        }]
+        : []),
+      {
+        command: "hdlToolkit.exportSvaFromWaveform",
+        reason:
+          "The host exercises exclusive export through the real SvaController with an explicit destination; it does not open a global save dialog.",
+      },
+    ];
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
+      testMode,
       vscodeVersion: vscode.version,
-      extensionPath: extensionRoot,
+      registeredCommands,
+      executedGlobalCommands,
+      unexecutedGlobalCommands,
+      extensionPath: extension.extensionPath,
+      extensionVersion: extension.packageJSON.version,
       sourceBinding: "explicit URI while another root was active",
       generatedProperties: preview.artifact.properties.length,
       sourceMappings: preview.artifact.sourceMappings.length,
@@ -387,16 +445,37 @@ exports.run = async function run() {
       existingFileRejected: true,
       jsonRejected: true,
       spiTemplate: "strict JWave preview; not a protocol checker",
-      globalCommands: [
-        "generateSvaFromWaveform",
-        "exportSvaFromWaveform",
-        "createSpiWaveTemplate",
-      ],
+      coverage: {
+        mode: testMode,
+        registeredCommands,
+        executedGlobalCommands,
+        unexecutedGlobalCommands,
+        installedRootClassProbes:
+          testMode === "installed-vsix"
+            ? [
+              "SvaController.generateSvaPreview",
+              "SvaController.exportSva",
+              "SvaController.createWaveformSvaHandler",
+              "SvaController.createSpiWaveformPreview",
+            ]
+            : [],
+        developmentClassProbes:
+          testMode === "repository-development"
+            ? [
+              "SvaController.generateSvaPreview",
+              "SvaController.exportSva",
+              "SvaController.createWaveformSvaHandler",
+              "SvaController.createSpiWaveformPreview",
+            ]
+            : [],
+      },
     }, null, 2));
   } catch (error) {
     fs.writeFileSync(output, JSON.stringify({
       passed: false,
       vscodeVersion: vscode.version,
+      extensionRoot,
+      repoRoot,
       error: String(error),
       stack: error.stack,
       workspaceFolders: vscode.workspace.workspaceFolders?.map((folder) =>

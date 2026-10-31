@@ -50,6 +50,7 @@ import {
   type WaveformOpenOptions,
   type WaveformPanelReport,
   type WaveformSkin,
+  type WaveformTestActionOptions,
 } from "./waveform/host";
 
 let outputChannel: vscode.OutputChannel | undefined;
@@ -168,7 +169,10 @@ export interface VerilogToolkitApi {
         | "copy-image"
         | "export-png"
         | "export-svg"
-        | "generate-sva",
+        | "generate-sva"
+        | "reveal"
+        | "host-sva-request",
+      options?: WaveformTestActionOptions,
     ) => Promise<void>;
   };
 }
@@ -488,8 +492,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         waveform.setOptions(resource, skin),
       export: (resource, format, destination) =>
         waveform.export(resource, format, destination),
-      simulateAction: (resource, action) =>
-        waveform.simulateAction(resource, action),
+      simulateAction: (resource, action, options) =>
+        waveform.simulateAction(resource, action, options),
     },
   };
 }

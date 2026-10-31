@@ -32,6 +32,17 @@ test("validates typed host render messages without accepting script fields", () 
     undefined,
   );
   assert.equal(parseHostMessage({ ...message, requestId: "../bad" }), undefined);
+  const svaResult = {
+    type: "sva-result",
+    requestId: "sva-request-1",
+    uri: "file:///tmp/demo.jwave",
+    version: 2,
+    ok: true,
+    message: "Generated SVA.",
+    preview: "assert property (@(posedge clk) req |-> ack);",
+  };
+  assert.deepEqual(parseHostMessage(svaResult), svaResult);
+  assert.equal(parseHostMessage({ ...svaResult, uri: undefined }), undefined);
 });
 
 test("allows test-driven SVA button activation without user source input", () => {
@@ -39,6 +50,69 @@ test("allows test-driven SVA button activation without user source input", () =>
     parseHostMessage({ type: "test-click", action: "generate-sva" }),
     { type: "test-click", action: "generate-sva" },
   );
+  assert.deepEqual(parseHostMessage({
+    type: "test-click",
+    action: "generate-sva",
+    svaDeliveryDelayMs: 350,
+  }), {
+    type: "test-click",
+    action: "generate-sva",
+    svaDeliveryDelayMs: 350,
+  });
+  assert.equal(parseHostMessage({
+    type: "test-click",
+    action: "generate-sva",
+    svaDeliveryDelayMs: -1,
+  }), undefined);
+  const svaRequest = {
+    type: "sva-request",
+    requestId: "sva-request-uri-version",
+    uri: "file:///tmp/demo.jwave",
+    version: 7,
+  };
+  assert.deepEqual(parseWebviewMessage(svaRequest), svaRequest);
+  assert.equal(parseWebviewMessage({ ...svaRequest, uri: undefined }), undefined);
+  assert.equal(parseWebviewMessage({ ...svaRequest, version: undefined }), undefined);
+  assert.deepEqual(parseWebviewMessage({
+    type: "test-click-result",
+    action: "generate-sva",
+    clicked: true,
+    disabled: false,
+    hidden: false,
+    canGenerateSva: true,
+    testMode: true,
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+    deliveryDelayMs: 250,
+  }), {
+    type: "test-click-result",
+    action: "generate-sva",
+    clicked: true,
+    disabled: false,
+    hidden: false,
+    canGenerateSva: true,
+    testMode: true,
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+    deliveryDelayMs: 250,
+  });
+  const exportRequest = {
+    type: "export-request",
+    requestId: "export-1",
+    format: "svg",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+  };
+  assert.deepEqual(parseWebviewMessage(exportRequest), exportRequest);
+  assert.equal(parseWebviewMessage({ ...exportRequest, uri: undefined }), undefined);
+  const reveal = {
+    type: "reveal",
+    pointer: "/signal/0/wave",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+  };
+  assert.deepEqual(parseWebviewMessage(reveal), reveal);
+  assert.equal(parseWebviewMessage({ ...reveal, version: undefined }), undefined);
 });
 
 test("validates Webview render and PNG envelopes", () => {
@@ -47,6 +121,7 @@ test("validates Webview render and PNG envelopes", () => {
     requestId: "render-2",
     uri: "file:///tmp/demo.jwave",
     version: 3,
+    live: true,
     svg: "<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0\"/></svg>",
     width: 120,
     height: 40,
@@ -75,6 +150,8 @@ test("validates Webview render and PNG envelopes", () => {
   assert.equal(parseWebviewMessage({
     type: "png-result",
     requestId: "png-1",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
     ok: true,
     data: "aGVsbG8=",
     width: 240,
@@ -82,11 +159,15 @@ test("validates Webview render and PNG envelopes", () => {
   })?.ok, true);
   assert.equal(parseWebviewMessage({
     type: "clipboard-result",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
     ok: false,
     message: "Clipboard unavailable",
   })?.ok, false);
   assert.deepEqual(parseWebviewMessage({
     type: "clipboard-result",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
     ok: true,
     message: "Waveform image copied",
     width: 1440,
@@ -95,6 +176,8 @@ test("validates Webview render and PNG envelopes", () => {
     userActivation: true,
   }), {
     type: "clipboard-result",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
     ok: true,
     message: "Waveform image copied",
     width: 1440,
@@ -102,6 +185,23 @@ test("validates Webview render and PNG envelopes", () => {
     trustedClick: true,
     userActivation: true,
   });
+  const pngRequest = {
+    type: "png-request",
+    requestId: "png-2",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+  };
+  assert.deepEqual(parseHostMessage(pngRequest), pngRequest);
+  assert.equal(parseHostMessage({ ...pngRequest, version: undefined }), undefined);
+  const exportStatus = {
+    type: "export-status",
+    requestId: "export-1",
+    uri: "file:///tmp/demo.jwave",
+    version: 3,
+    ok: true,
+    message: "Created demo.svg.",
+  };
+  assert.deepEqual(parseHostMessage(exportStatus), exportStatus);
 });
 
 test("rejects unknown or oversized protocol data", () => {
