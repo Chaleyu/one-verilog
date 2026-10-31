@@ -32,6 +32,7 @@ import {
   runWsl,
   snapshotRemoteExtensionDirectory,
   toWslPath,
+  withWslEnvVariable,
   writeRunLog,
 } from "./wsl-host/host-context.mjs";
 import {
@@ -355,6 +356,91 @@ async function main(options) {
         `Unexpected Slang version: ${slangVersionOutput}`,
       );
     }
+
+    const verilatorOptIn = process.env.WSL_VERILATOR_TEST === "1";
+    let verilatorRuntime;
+    if (verilatorOptIn) {
+      const executable = process.env.WSL_VERILATOR_EXECUTABLE;
+      const root = process.env.WSL_VERILATOR_ROOT;
+      const perl5lib = process.env.WSL_PERL5LIB;
+      if (!executable || !executable.startsWith("/")) {
+        throw new Error(
+          "WSL_VERILATOR_EXECUTABLE must be an absolute Linux path.",
+        );
+      }
+      if (!root || !root.startsWith("/")) {
+        throw new Error(
+          "WSL_VERILATOR_ROOT must be an absolute Linux path.",
+        );
+      }
+      if (!perl5lib || !perl5lib.split(":").every((item) =>
+        item.startsWith("/"))) {
+        throw new Error(
+          "WSL_PERL5LIB must contain only absolute Linux paths.",
+        );
+      }
+      await runWsl(distribution, ["test", "-x", executable]);
+      await runWsl(distribution, ["test", "-d", root]);
+      for (const directory of perl5lib.split(":")) {
+        await runWsl(distribution, ["test", "-d", directory]);
+      }
+      const binary = path.posix.join(root, "bin", "verilator_bin");
+      await runWsl(distribution, ["test", "-x", binary]);
+      const wrapperHashResult = await runWsl(
+        distribution,
+        ["sha256sum", executable],
+      );
+      const wrapperSha256 =
+        wrapperHashResult.stdout.trim().split(/\s+/u)[0];
+      if (
+        wrapperSha256
+        !== "308c54eb0194bb5c95d7cc093e0491922d2455177d401b03a8224ad7efe5cf35"
+      ) {
+        throw new Error(
+          `Verilator wrapper SHA-256 mismatch: ${String(wrapperSha256)}`,
+        );
+      }
+      const binaryHashResult = await runWsl(
+        distribution,
+        ["sha256sum", binary],
+      );
+      const binarySha256 = binaryHashResult.stdout.trim().split(/\s+/u)[0];
+      if (
+        binarySha256
+        !== "179b3bb5bfaa0bdc72ce4b2ed3501d290c56b23ba19bff600bbca3b6bb510f46"
+      ) {
+        throw new Error(
+          `Verilator binary SHA-256 mismatch: ${String(binarySha256)}`,
+        );
+      }
+      const versionResult = await runWsl(
+        distribution,
+        [
+          "env",
+          `VERILATOR_ROOT=${root}`,
+          `PERL5LIB=${perl5lib}`,
+          executable,
+          "--version",
+        ],
+      );
+      const versionOutput =
+        `${versionResult.stdout}${versionResult.stderr}`.trim();
+      if (!/\bVerilator 5\.052\b/u.test(versionOutput)) {
+        throw new Error(
+          `Unexpected Verilator version: ${versionOutput}`,
+        );
+      }
+      verilatorRuntime = {
+        executable,
+        root,
+        perl5lib,
+        wrapperSha256,
+        binarySha256,
+        topModule: "remote_validation_probe",
+        version: "5.052",
+        versionOutput,
+      };
+    }
     globalExtensionsBefore = await snapshotRemoteExtensionDirectory(
       distribution,
       remoteExtensionsDir,
@@ -464,6 +550,9 @@ async function main(options) {
       slangExecutable: slangWsl,
       slangSha256,
       slangVersion: "12.0.0+545f88b2e",
+      ...(verilatorRuntime === undefined
+        ? {}
+        : { verilatorRuntime }),
       repository: repositoryWsl,
     };
 
@@ -622,6 +711,17 @@ async function main(options) {
         "hdlToolkit.validation.slang.enabled": false,
         "hdlToolkit.validation.slang.path": slangWsl,
         "hdlToolkit.validation.slang.args": [],
+        ...(verilatorRuntime === undefined
+          ? {}
+          : {
+              "hdlToolkit.validation.verilator.enabled": false,
+              "hdlToolkit.validation.verilator.path":
+                verilatorRuntime.executable,
+              "hdlToolkit.validation.verilator.args": [
+                "--top-module",
+                verilatorRuntime.topModule,
+              ],
+            }),
       },
     }, null, 2)}\n`, "utf8");
     const workspaceWsl = await toWslPath(distribution, workspacePath);
@@ -683,6 +783,19 @@ async function main(options) {
             sha256: slangSha256,
             version: "12.0.0+545f88b2e",
           },
+          ...(verilatorRuntime === undefined
+            ? {}
+            : {
+                verilator: {
+                  executable: verilatorRuntime.executable,
+                  root: verilatorRuntime.root,
+                  perl5lib: verilatorRuntime.perl5lib,
+                  wrapperSha256: verilatorRuntime.wrapperSha256,
+                  binarySha256: verilatorRuntime.binarySha256,
+                  topModule: verilatorRuntime.topModule,
+                  version: verilatorRuntime.version,
+                },
+              }),
         },
         roots: {
           one: {
@@ -750,21 +863,52 @@ async function main(options) {
     };
 
     launchAttempted = true;
-    const launch = await launchRemoteHost({
-      codeExecutable,
-      claimRemoteProcesses,
-      extensionRootWindows,
-      serverDataRootWindows,
-      distribution,
-      workspaceUri,
-      resultFile: hostResultPath,
-      runDirectory,
-      runToken,
-      postResultExitTimeoutMs,
-      testPhase: options.cleanupTest,
-      timeoutMs: launchTimeoutMs,
-      remoteHome,
-    });
+    const previousEnvironment = new Map();
+    let launch;
+    try {
+      if (verilatorRuntime !== undefined) {
+        const launchEnvironment = withWslEnvVariable(
+          withWslEnvVariable(
+            process.env,
+            "VERILATOR_ROOT",
+            verilatorRuntime.root,
+          ),
+          "PERL5LIB",
+          verilatorRuntime.perl5lib,
+        );
+        for (const name of ["VERILATOR_ROOT", "PERL5LIB", "WSLENV"]) {
+          previousEnvironment.set(name, process.env[name]);
+          if (launchEnvironment[name] === undefined) {
+            delete process.env[name];
+          } else {
+            process.env[name] = launchEnvironment[name];
+          }
+        }
+      }
+      launch = await launchRemoteHost({
+        codeExecutable,
+        claimRemoteProcesses,
+        extensionRootWindows,
+        serverDataRootWindows,
+        distribution,
+        workspaceUri,
+        resultFile: hostResultPath,
+        runDirectory,
+        runToken,
+        postResultExitTimeoutMs,
+        testPhase: options.cleanupTest,
+        timeoutMs: launchTimeoutMs,
+        remoteHome,
+      });
+    } finally {
+      for (const [name, value] of previousEnvironment) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    }
     result.hostResult = launch.hostResult;
     result.hostLaunchArgs = launch.launchArgs;
     result.launcher = {

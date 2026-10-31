@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-## Bundled language client runtime (0.3.0)
+## Bundled language client runtime
 
 `dist/lsp/LanguageClientManager.js` includes vscode-languageclient 9.0.1 and its
 fixed lockfile dependencies: vscode-languageserver-protocol 3.17.5,

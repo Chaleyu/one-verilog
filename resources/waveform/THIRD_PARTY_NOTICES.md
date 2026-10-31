@@ -11,10 +11,11 @@ The waveform preview bundles the official npm package `wavedrom` version
 
 The Webview build records every package actually included by
 `scripts/bundle-waveform.mjs` in `dist/waveform/bundle-provenance.json` and emits
-the complete license texts to `dist/waveform/THIRD_PARTY_LICENSES.txt`.
-WaveDrom dependencies from the fixed lockfile include `onml`, `tspan`,
-`logidrom`, `bit-field`, and `json5`, plus their bundled transitive dependencies.
-No JavaScript is loaded from a CDN at runtime.
+the complete license texts to `dist/waveform/THIRD_PARTY_LICENSES.txt`. The
+current bundle includes `wavedrom`, `onml`, `tspan`, `logidrom`, `bit-field`, and
+`@vscode/codicons`. Although WaveDrom's fixed lockfile also lists dependencies
+such as `json5`, those dependencies are not shipped unless they appear in the
+actual bundle provenance. No JavaScript is loaded from a CDN at runtime.
 
 The toolbar icons use `@vscode/codicons` version `0.0.46-24`, the icon font
 published by Microsoft for Visual Studio Code. The icon artwork is distributed

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  createHostExportStatusMessage,
   parseHostMessage,
   parseWebviewMessage,
 } from "../../dist/waveform/host/protocol.js";
@@ -193,15 +194,34 @@ test("validates Webview render and PNG envelopes", () => {
   };
   assert.deepEqual(parseHostMessage(pngRequest), pngRequest);
   assert.equal(parseHostMessage({ ...pngRequest, version: undefined }), undefined);
-  const exportStatus = {
-    type: "export-status",
-    requestId: "export-1",
+  const dirtyExportRequestIdentity = {
+    type: "export-request",
+    requestId: "must-not-override-result",
+    format: "svg",
     uri: "file:///tmp/demo.jwave",
     version: 3,
-    ok: true,
-    message: "Created demo.svg.",
   };
-  assert.deepEqual(parseHostMessage(exportStatus), exportStatus);
+  for (const [ok, message] of [
+    [true, "Created demo.svg."],
+    [false, "Export cancelled. No file was created."],
+    [false, "Could not create demo.svg."],
+  ]) {
+    const exportStatus = createHostExportStatusMessage(
+      dirtyExportRequestIdentity,
+      "export-status-1",
+      ok,
+      message,
+    );
+    assert.deepEqual(exportStatus, {
+      type: "export-status",
+      requestId: "export-status-1",
+      uri: "file:///tmp/demo.jwave",
+      version: 3,
+      ok,
+      message,
+    });
+    assert.deepEqual(parseHostMessage(exportStatus), exportStatus);
+  }
 });
 
 test("rejects unknown or oversized protocol data", () => {

@@ -574,6 +574,34 @@ async function runAcceptance(requestFile) {
           ? report
           : undefined;
       }, `${backendId} availability ${enabled ? "on" : "off"}`);
+    const expectedVerilator = request.expected.validationTools?.verilator;
+    const refreshProjectAfterSave = async (
+      generationBeforeSave,
+      checkId,
+      description,
+    ) => {
+      check(
+        `${checkId}.generation`,
+        Number.isSafeInteger(generationBeforeSave),
+        String(generationBeforeSave),
+      );
+      await waitFor(() => {
+        const report = api.projects.reports().find((item) =>
+          item.root === rootOne.uri.toString());
+        return report?.status === "ready"
+          && report.generation > generationBeforeSave
+          ? report
+          : undefined;
+      }, `${description} save-triggered refresh`);
+      const refreshedReports = await api.projects.refresh(rootOne.uri);
+      const refreshedReport = refreshedReports.find((item) =>
+        item.root === rootOne.uri.toString());
+      check(
+        checkId,
+        refreshedReport?.status === "ready",
+        JSON.stringify(refreshedReport),
+      );
+    };
     const publishedDiagnostics = () =>
       vscode.languages.getDiagnostics(validationProbeUri);
     const assertRemoteDiagnostics = (outcomes) => {
@@ -731,6 +759,8 @@ async function runAcceptance(requestFile) {
     } finally {
       await setValidationBackend("slang", false);
       await setValidationBackend("iverilog", false);
+      const generationBeforeRestore = api.projects.reports().find((item) =>
+        item.root === rootOne.uri.toString())?.generation;
       await validationProbeEditor.edit((edit) => {
         edit.replace(
           new vscode.Range(
@@ -743,6 +773,13 @@ async function runAcceptance(requestFile) {
         );
       });
       await validationProbeDocument.save();
+      if (expectedVerilator !== undefined) {
+        await refreshProjectAfterSave(
+          generationBeforeRestore,
+          "validation.verilator.beforePositiveProject",
+          "Verilator positive",
+        );
+      }
     }
     evidence.validation = {
       mode: "public extension API in Remote-WSL host",
@@ -759,6 +796,177 @@ async function runAcceptance(requestFile) {
         iverilogOffPreservedSlang: true,
       },
     };
+
+    if (expectedVerilator !== undefined) {
+      check(
+        "validation.verilator.environment.root",
+        process.env.VERILATOR_ROOT === expectedVerilator.root,
+        `${String(process.env.VERILATOR_ROOT)} != ${expectedVerilator.root}`,
+      );
+      check(
+        "validation.verilator.environment.perl5lib",
+        process.env.PERL5LIB === expectedVerilator.perl5lib,
+        `${String(process.env.PERL5LIB)} != ${expectedVerilator.perl5lib}`,
+      );
+      const wslEnvEntries = (process.env.WSLENV ?? "").split(":")
+        .filter(Boolean);
+      check(
+        "validation.verilator.environment.wslenv",
+        wslEnvEntries.filter((entry) =>
+          /^VERILATOR_ROOT(?:\/|$)/iu.test(entry)).length === 1
+        && wslEnvEntries.filter((entry) =>
+          /^PERL5LIB(?:\/|$)/iu.test(entry)).length === 1,
+        String(process.env.WSLENV),
+      );
+
+      await setValidationBackend("verilator", true);
+      const verilatorAvailability = await waitForValidationAvailability(
+        "verilator",
+        true,
+      );
+      check(
+        "validation.verilator.available",
+        verilatorAvailability.executable
+          === expectedVerilator.executable,
+        JSON.stringify(verilatorAvailability),
+      );
+      linuxPath(
+        verilatorAvailability.executable,
+        "Verilator validation executable",
+      );
+
+      const verilatorPositive = await api.validation.runDocument(
+        validationHostDocument(validationProbeDocument, rootOne),
+      );
+      const positiveVerilator = verilatorPositive.find((outcome) =>
+        outcome.backendId === "verilator");
+      check(
+        "validation.verilator.positive",
+        verilatorPositive.length === 1
+          && positiveVerilator?.state === "completed"
+          && positiveVerilator.diagnostics.length === 0
+          && positiveVerilator.result?.invocations?.length > 0
+          && positiveVerilator.result.invocations.every((invocation) =>
+            invocation.executable === expectedVerilator.executable
+            && invocation.cwd.startsWith("/")
+            && invocation.args.includes("--top-module")
+            && invocation.args[
+              invocation.args.indexOf("--top-module") + 1
+            ] === expectedVerilator.topModule)
+          && positiveVerilator.result.workDirectoryRemoved === true
+          && positiveVerilator.result.workDirectory !== undefined
+          && !fs.existsSync(positiveVerilator.result.workDirectory),
+        JSON.stringify(verilatorPositive),
+      );
+
+      await setValidationBackend("verilator", false);
+      await waitForValidationAvailability("verilator", false);
+      const verilatorPositiveSource = validationProbeDocument.getText();
+      try {
+        const generationBeforeNegative = api.projects.reports().find((item) =>
+          item.root === rootOne.uri.toString())?.generation;
+        check(
+          "validation.verilator.edit",
+          await validationProbeEditor.edit((edit) => {
+            edit.replace(
+              new vscode.Range(
+                validationProbeDocument.positionAt(0),
+                validationProbeDocument.positionAt(
+                  verilatorPositiveSource.length,
+                ),
+              ),
+              invalidSource,
+            );
+          }),
+          "Unable to edit Verilator validation probe.",
+        );
+        check(
+          "validation.verilator.save",
+          await validationProbeDocument.save(),
+          "Unable to save Verilator validation probe.",
+        );
+        await refreshProjectAfterSave(
+          generationBeforeNegative,
+          "validation.verilator.negative.projectRefresh",
+          "Verilator negative",
+        );
+
+        await setValidationBackend("verilator", true);
+        await waitForValidationAvailability("verilator", true);
+        const verilatorNegative = await api.validation.runDocument(
+          validationHostDocument(validationProbeDocument, rootOne),
+        );
+        const negativeVerilator = verilatorNegative.find((outcome) =>
+          outcome.backendId === "verilator");
+        check(
+          "validation.verilator.negative",
+          verilatorNegative.length === 1
+            && negativeVerilator?.state === "failed"
+            && negativeVerilator.published === true
+            && negativeVerilator.diagnostics.length > 0
+            && negativeVerilator.diagnostics.every((diagnostic) =>
+              diagnostic.source === "verilator"
+              && path.resolve(diagnostic.path)
+                === path.resolve(validationProbeUri.fsPath))
+            && negativeVerilator.result !== undefined
+            && negativeVerilator.result?.exitCode !== 0
+            && negativeVerilator.result.workDirectoryRemoved === true
+            && negativeVerilator.result.workDirectory !== undefined
+            && !fs.existsSync(negativeVerilator.result.workDirectory),
+          JSON.stringify(verilatorNegative),
+        );
+        await waitFor(
+          () => publishedDiagnostics().some((item) =>
+            item.source === "verilator"),
+          "published Verilator diagnostics",
+        );
+
+        await setValidationBackend("verilator", false);
+        await waitForValidationAvailability("verilator", false);
+        await waitFor(
+          () => !publishedDiagnostics().some((item) =>
+            item.source === "verilator"),
+          "Verilator-only diagnostic clear",
+        );
+        evidence.verilatorValidation = {
+          available: verilatorAvailability,
+          positive: {
+            state: positiveVerilator.state,
+            invocations: positiveVerilator.result.invocations,
+            workDirectoryRemoved:
+              positiveVerilator.result.workDirectoryRemoved,
+          },
+          negative: {
+            state: negativeVerilator.state,
+            diagnostics: negativeVerilator.diagnostics,
+            workDirectoryRemoved:
+              negativeVerilator.result.workDirectoryRemoved,
+          },
+          disabledClearedDiagnostics: true,
+        };
+      } finally {
+        await setValidationBackend("verilator", false);
+        const generationBeforeRestore = api.projects.reports().find((item) =>
+          item.root === rootOne.uri.toString())?.generation;
+        await validationProbeEditor.edit((edit) => {
+          edit.replace(
+            new vscode.Range(
+              validationProbeDocument.positionAt(0),
+              validationProbeDocument.positionAt(
+                validationProbeDocument.getText().length,
+              ),
+            ),
+            verilatorPositiveSource,
+          );
+        });
+        await validationProbeDocument.save();
+        await refreshProjectAfterSave(
+          generationBeforeRestore,
+          "validation.verilator.restore.projectRefresh",
+          "Verilator restore",
+        );
+      }
+    }
 
     await api.languageServices.ensureDocument(topOneDocument);
     await api.languageServices.ensureDocument(topTwoDocument);

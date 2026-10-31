@@ -15,7 +15,10 @@ import type {
   WaveformExportFormat,
   WaveformSkin,
 } from "./protocol";
-import { parseWebviewMessage } from "./protocol";
+import {
+  createHostExportStatusMessage,
+  parseWebviewMessage,
+} from "./protocol";
 import { createWaveformWebviewHtml } from "./WebviewHtml";
 
 export interface WaveformSvaResult {
@@ -464,7 +467,8 @@ export class WaveformPanel implements vscode.Disposable {
         this.post({
           type: "png-request",
           requestId: pngRequest,
-          ...identity,
+          uri: identity.uri,
+          version: identity.version,
         });
         const result = await resultPromise;
         if (!result.ok || !result.data || !result.width || !result.height) {
@@ -585,10 +589,14 @@ export class WaveformPanel implements vscode.Disposable {
           this.logStaleDocumentMessage("export request", message);
           break;
         }
+        const identity: WaveformDocumentIdentity = {
+          uri: message.uri,
+          version: message.version,
+        };
         void this.handleUserExport(
           message.requestId,
           message.format,
-          message,
+          identity,
         );
         break;
       case "png-result":
@@ -809,35 +817,32 @@ export class WaveformPanel implements vscode.Disposable {
         : { "SVG image": ["svg"] },
     });
     if (!destination) {
-      this.post({
-        type: "export-status",
-        requestId: requestIdValue,
-        ok: false,
-        message: "Export cancelled. No file was created.",
-        ...identity,
-      });
+      this.post(createHostExportStatusMessage(
+        identity,
+        requestIdValue,
+        false,
+        "Export cancelled. No file was created.",
+      ));
       return;
     }
     if (!this.matchesCurrentDocument(identity)) {
-      this.post({
-        type: "export-status",
-        requestId: requestIdValue,
-        ok: false,
-        message: "The waveform document changed. No file was written.",
-        ...identity,
-      });
+      this.post(createHostExportStatusMessage(
+        identity,
+        requestIdValue,
+        false,
+        "The waveform document changed. No file was written.",
+      ));
       return;
     }
     const ok = await this.exportTo(format, destination, identity, false);
-    this.post({
-      type: "export-status",
-      requestId: requestIdValue,
+    this.post(createHostExportStatusMessage(
+      identity,
+      requestIdValue,
       ok,
-      message: ok
+      ok
         ? `Created ${path.basename(destination.fsPath)}.`
         : `Could not create ${path.basename(destination.fsPath)}.`,
-      ...identity,
-    });
+    ));
   }
 
   private async revealDiagnostic(

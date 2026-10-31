@@ -69,6 +69,22 @@ export interface HostExportStatusMessage extends WaveformDocumentIdentity {
   readonly message: string;
 }
 
+export function createHostExportStatusMessage(
+  identity: WaveformDocumentIdentity,
+  requestIdValue: string,
+  ok: boolean,
+  message: string,
+): HostExportStatusMessage {
+  return {
+    type: "export-status",
+    requestId: requestIdValue,
+    uri: identity.uri,
+    version: identity.version,
+    ok,
+    message,
+  };
+}
+
 export interface HostSvaResultMessage {
   readonly type: "sva-result";
   readonly requestId: string;
