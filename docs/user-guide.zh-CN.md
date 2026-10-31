@@ -1,0 +1,398 @@
+# one-verilog 用户指南
+
+这份指南说明 `one-verilog` 0.6.0 在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+
+## 环境要求与验证范围
+
+扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。macOS、Windows arm64 和 Linux arm64 尚未作为完整宿主验证。
+
+原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
+
+固定工具清单包含多个平台资产，但资产存在不等于平台已被验收。只有对应宿主和完整工作流都经过测试，才能把该平台写成已验证。
+
+## 安装扩展
+
+1. 取得要测试版本的 VSIX。
+2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
+3. 如果 VS Code 要求重新加载窗口，按提示执行。
+4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
+5. 运行 **one-verilog: Doctor** 和 **one-verilog: Show Log**。Doctor 会显示宿主、工作区信任状态、Verible 状态、语言服务报告、工程报告和工具缓存预览。
+
+也可以在终端执行：
+
+```powershell
+code --install-extension .\one-verilog-0.6.0.vsix
+```
+
+请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
+
+## 文件类型与基础编辑
+
+| 文件 | VS Code 语言 ID | 主要行为 |
+|---|---|---|
+| `.v`、`.vh`、`.vl` | `verilog` | 语法高亮、注释与括号编辑、折叠、片段 |
+| `.sv`、`.svh` | `systemverilog` | 语法高亮、注释与括号编辑、折叠、片段 |
+| `.vhd`、`.vhdl` | `vhdl` | 语法高亮、`--` 注释、括号、折叠、片段 |
+| `.jwave` | `json` | 严格 WaveJSON 风格 JSON 编辑、schema 帮助、诊断、内置 JSON 格式化、波形预览 |
+| `.tcl`、`.xdc`、`.sdc` | `tcl`、`xdc`、`sdc` | Vivado 功能启用时提供命令、选项补全与悬停 |
+
+Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`。语言配置包含常用括号对、自动闭合、选区包裹和 region 折叠。
+
+片段通过普通 IntelliSense 出现。常用前缀包括 `module`、`paramod`、`interface`、`package`、`class`、`always_ff`、`always_comb`、`assert`、`entity`、`architecture`、`vhdl-design`、`process`、`generate` 和 `port map`。
+
+普通 `.json` 和 `.json5` 文件不会进入波形流程，请把波形源文件改为 `.jwave`。**Create SPI Wave Template** 会创建一个可编辑的未命名 JSON 示例。使用波形预览或生成 SVA 前，先把它保存为 `.jwave` 文件。
+
+## 配置外部工具
+
+Verilog 和 SystemVerilog 的原生集成使用 Verible，VHDL 使用 VHDL-LS。扩展激活时不会自动下载工具。
+
+直接安装固定工具的步骤是：
+
+1. 运行 **one-verilog: Install Fixed Tools**。
+2. 在可多选列表中选择需要的工具。
+3. 检查显示的平台、来源 URL 和 SHA-256，然后确认安装。
+4. 等待下载、压缩包校验、解压和版本探测完成。
+5. 运行 **one-verilog: Show Tool Cache Status** 和 **one-verilog: Doctor**。
+
+也可以自行安装兼容工具：
+
+```json
+{
+  "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin",
+  "hdlToolkit.vhdlLs.path": "C:\\Tools\\vhdl-ls\\bin\\vhdl_ls.exe"
+}
+```
+
+`hdlToolkit.verible.path` 指向可执行文件所在目录，`hdlToolkit.vhdlLs.path` 指向可执行文件本身。Verible 目录留空时，先查找扩展验证过的缓存，再查找 `PATH`。`hdlToolkit.vhdlLs.path` 留空时也会查找托管缓存和 `PATH`。显式路径无效时会直接报告，不会悄悄回退到别的版本，也不会启动下载。
+
+## 格式化 HDL 文档
+
+使用 VS Code 标准的 **Format Document**。三种 HDL 语言由本扩展提供唯一的格式化器，因此不需要额外的快捷键。
+
+- Verilog 与 SystemVerilog 使用 `verible-verilog-format`。
+- VHDL 使用打包在扩展内的 g2384 VHDLFormatter worker，不需要网络。
+- **Format Selection** 只适用于 Verilog 和 SystemVerilog。请选择完整行；如果选区结束在下一行第 0 列，不会包含下一行。
+- 如果 Verible 改动了选区之外的内容，扩展会拒绝这次编辑，此时改用 **Format Document**。
+
+格式化器读取当前编辑器缓冲区，包括未保存内容，不会把源文件写回磁盘。它保留文档编码中的 BOM 元数据和原行尾风格。空输入、工具输出为空、工具失败、语法失败、超时、取消或文档版本变化时，都不会产生编辑。
+
+Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertSpaces` 为 false 仍会输出空格。这样可避免误改字符串或注释内部的空白。
+
+`hdlToolkit.verible.formatArgs` 接受字符串数组和安全展开的 Verible 样式 flagfile。它会拒绝 shell 文本、源文件注入、原地编辑、行选择、诊断 dump、元参数、嵌套 flagfile、未知参数和超限文件。源文件和行范围始终由扩展控制。
+
+可以启用 VS Code 常规的 **Editor: Format On Save**。扩展没有另一套保存时格式化设置。
+
+## 语言服务与导航
+
+语言服务按工作区根和语言族懒启动。Verilog 与 SystemVerilog 共用一个 Verible LS，VHDL 使用 VHDL-LS。多根工作区为每个根分别保存客户端和诊断。扩展移除了语言服务器自带的格式化能力，由上一节的格式化行为负责。
+
+在目标根中打开 HDL 文档后，使用 VS Code 常规的转到定义、查找引用、大纲、补全、悬停和重命名。具体能不能用，以服务器公布的能力为准。
+
+- Verible 按其自身能力提供定义、引用、文档符号和诊断。高级 UVM 语义、hover 和 SystemVerilog rename 不做保证。
+- VHDL-LS 提供定义、引用、补全、文档符号、hover，并在 `prepareRename` 成功时提供 rename。
+- 如果服务器返回所属工作区根之外的编辑，或者包含文件资源操作，整个重命名会被拒绝。外部共享库仍可只读导航，修改时请手工处理。
+
+修改工具路径、服务器参数，或语言服务器无法恢复时，运行 **one-verilog: Restart Language Services**。存在活动编辑器时只重启该编辑器所属根；没有根绑定时重启已打开文档对应的服务。
+
+在资源级设置中关闭 `hdlToolkit.languageServices.enabled` 会停止该根的语言客户端。只要各自的限制允许，工程编辑和内置 VHDL 格式化仍然可用。
+
+## 配置与浏览工程
+
+扩展在资源管理器中提供两个视图：
+
+- **HDL Project Files** 按目录树显示已发现的源文件，并标明来源是扫描、编译器 filelist、`verible.filelist`，还是 VHDL library。
+- **HDL Static Hierarchy** 显示源码级声明和显式实例关系。工具栏的刷新图标会同时重建这两个视图。
+
+工程发现优先使用原生配置：
+
+- `verible.filelist` 选择 Verilog 和 SystemVerilog 源文件。
+- `.f` 编译器 filelist 最多跟随 8 层嵌套 `-f` 或 `-F`，读取 `+incdir+` 或 `-I` 及 `+define+` 或 `-D`。
+- `vhdl_ls.toml` 提供 VHDL library 文件集、依赖和 library 设置。
+- 没有显式 filelist 或 library 选择时，扩展扫描根目录中的受支持 HDL 文件。
+
+扫描会跳过 `.git`、`.hg`、`.svn`、`node_modules`、`build`、`dist`、`out`、`coverage`、`.cache`、配置的排除项和符号链接。发现 10,000 个源文件后停止，并明确标记结果已截断。
+
+运行 **one-verilog: Initialize Project Configuration** 可以预览 `verible.filelist` 和 `vhdl_ls.toml` 的内容。预览打开为未命名文档，扩展不会覆盖已有文件，也不会主动保存。确认后使用 VS Code 常规保存操作创建文件。
+
+**Set Hierarchy Top** 为当前根选择和保存顶层声明，**Clear Hierarchy Top** 清除选择。只有名称在根内唯一时才能安全复用；有重名时请通过 Quick Pick 选择具体声明，API 调用应使用声明 ID。
+
+层次树是静态源码模型。它不预处理宏，不展开 generate 分支，不选择 VHDL configuration，不执行 elaboration，也不承诺跨语言绑定。无法确定的关系会显示为 unresolved、ambiguous、conditional 或 cycle，扩展不会猜测。
+
+## 生成 HDL 文本
+
+在目标根中打开源文件，编辑器右键菜单提供 **Generate Instantiation** 和 **Copy Instantiation**。根内存在多个 module 或 entity 时，在 Quick Pick 中选择声明。
+
+**Generate Instantiation** 在源文件旁打开未命名预览，同时记录原编辑器、选区、文档版本和声明源文件哈希。修改源文件时按下面操作：
+
+1. 审阅未命名预览。
+2. 如果插入位置发生变化，回到原编辑器重新选择。
+3. 在捕获的选区、目标文档或声明源文件变化之前，运行 **one-verilog: Insert Instantiation Preview**，或点击提示中的 **Insert Preview**。
+4. 插入后按一次 Undo 即可撤销。
+
+插入只修改编辑器缓冲区，不会自动保存。目标编辑器关闭、版本变化、选区变化、声明源变化、预览关闭或所属根变化时都会拒绝插入。
+
+**Copy Instantiation** 把生成文本写入 VS Code 客户端剪贴板，不编辑文件。**Generate Testbench** 打开可继续编辑的未命名骨架。**Generate Simulation Task** 打开未命名的 `.vscode/tasks.json` 预览：Verilog 和 SystemVerilog 使用 Icarus 编译并通过 `vvp` 运行，VHDL 使用 GHDL 分析、elaborate 和运行。
+
+仿真任务复用工程的源文件顺序、原生 include、define 和 VHDL library 信息。工程上下文被截断或库归属不明确时会拒绝生成，避免漏掉必要输入。生成结果只是模板，扩展不会启动编译、仿真或任务运行器。
+
+生成预览在选择 **Save Generated File** 并完成保存对话框之前一直保持未命名。保存采用排他创建，已有目标不会被替换。生成使用静态索引；如果所选声明对应的源编辑器有未保存修改，命令会拒绝生成。
+
+所有生成结果都依赖已解析的声明信息。缺少位宽、不支持的 SystemVerilog interface 或 modport 关系、宏派生端口、不受约束的 VHDL 类型和未知关联会显示诊断，扩展不会补齐猜测值。
+
+可选的 **Migrate Configuration Preview** 只在执行时读取明确设置过的旧配置键，生成未命名 JSON 报告，不修改全局、工作区或工作区文件夹设置。
+
+## 编辑与预览 JWave
+
+波形功能只处理以 `.jwave` 结尾的文件。内容必须是严格 JSON，根对象包含 WaveJSON 风格的 `signal`、`assign` 或 `reg`。打包 schema 提供编辑器帮助，本扩展提供模型诊断。格式化复用 VS Code 内置 JSON formatter，不重复注册 JSON formatter。
+
+诊断快速修复只处理可确定的语法问题：
+
+- 删除开头的 BOM；
+- 删除多余的末尾逗号；
+- 在文件末尾补上可唯一确定的缺失闭合符。
+
+不支持的 WaveJSON 成员和语义错误仍会保留为诊断。快速修复不会凭空补信号、数值或时序关系。
+
+普通预览的操作步骤：
+
+1. 打开 `.jwave` 文档，最好先保存。
+2. 运行 **one-verilog: Open Waveform Panel**，点击编辑器标题栏的 `pulse` 图标，或打开底部 **Waveform** Panel 视图。
+3. 源码保持在上方编辑器，预览默认停靠底部 Panel。
+4. 手动修改后使用刷新按钮，或开启 **Live** 自动重绘。延迟由 `hdlToolkit.waveform.livePreviewDelayMs` 控制。
+
+预览跟随活动 `.jwave` 编辑器。切换到另一个 `.jwave` 时，Panel 重新绑定该文档；切换到非 JWave 文件时，保留上一次绑定。关闭 Panel 只隐藏预览并保留会话，再次执行命令可恢复。
+
+命令、Panel 容器和入口统一使用 `pulse` 波形线图标。常用控件使用 VS Code 图标；PNG、SVG 和 SVA 等需要区分的操作保留短标签。控件具备悬停说明、无障碍名称、键盘焦点、busy 状态、Live 的按下状态和主题化禁用状态。
+
+### 外观与导出
+
+颜色跟随 VS Code 当前浅色、深色或高对比主题，主题变化时自动更新。没有单独的颜色主题选择器。`hdlToolkit.waveform.skin` 只改变 WaveDrom 版式宽度，不会覆盖主题配色。
+
+渲染和导出的 SVG 会移除 WaveDrom 的白色底层矩形，因此 SVG 默认透明。Panel 预览以透明方式叠在 VS Code 表面上，线条和文字颜色来自当前主题。PNG 由 Webview 的真实 canvas 生成，会合成当前编辑器背景，因此是背景不透明的栅格图。
+
+需要透明矢量文件时使用 **Export Waveform as SVG**，需要栅格图时使用 **Export Waveform as PNG**。复制图像按钮在真实用户点击后调用 Webview 剪贴板接口。导出必须经过保存对话框，并且不会覆盖已有文件。
+
+需要独立编辑器标签页时，可以显式运行 **Open Waveform in Editor Tab**。普通入口仍保持底部 Panel。
+
+## 从 JWave 生成 SVA
+
+波形渲染和 SVA 生成是两个独立步骤。波形能渲染不代表协议关系正确，SystemVerilog 编译通过也不代表 property 表达了预期协议。
+
+生成可审阅片段的步骤：
+
+1. 保存并打开具有 `signal` 根节点的 `.jwave` 文档。
+2. 运行 **one-verilog: Generate SVA from Waveform**，或点击 Waveform Panel 中的 SVA 控件。
+3. 在提示中填写时钟信号、边沿、正的整数 visual-tick 周期和整数相位。完整波形元数据或设置可以提供时钟与边沿，但命令不会猜测。
+4. 波形使用 flexible timing operator 时，输入明确的有限 min..max 周期范围。界面可以显示视觉范围作为建议，但仍需确认。
+5. 只有明确 reset 信号和高有效或低有效极性时，才启用并填写 reset。
+6. 审阅未命名的 SystemVerilog 预览、诊断、来源映射和协议建议。
+7. 如需落盘，运行 **Export SVA from Waveform** 并选择新的 `.sv` 路径。
+
+只有完整的 `clock: {signal, edge}` 和 `reset: {signal, active}` 元数据会被采用，缺少的值不会推断。条件、properties、custom properties 和 extended configuration 等 WaveRenderSVA 可执行元数据会被保留用于诊断或直接拒绝，不会转换成永真断言。
+
+默认输出是可嵌入的 properties 片段。模块包装和未知信号位宽属于 API 行为，需要显式声明；交互命令不会猜测模块接口。源版本检查、取消和排他创建可防止过期或已取消的生成写出文件。
+
+## 同时运行多个校验后端
+
+每个后端都有独立的启用开关、可执行路径和 argv 数组。启用一个后端不会关闭另一个。外部后端默认关闭；只要 `hdlToolkit.validation.verible.enabled` 不为 false，Verible 语言服务默认发布诊断。
+
+在当前工作区根中启用工具，例如：
+
+```json
+{
+  "hdlToolkit.validation.verible-syntax.enabled": true,
+  "hdlToolkit.validation.xvlog.enabled": true,
+  "hdlToolkit.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
+  "hdlToolkit.validation.iverilog.enabled": true,
+  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin"
+}
+```
+
+每个后端还接受字符串数组形式的 `.args`。参数以 argv 传递，不经过 shell。源文件、filelist、include、define 和 work library 来自共享工程编译计划。会重复选择这些输入的参数会被后端拒绝。
+
+可用适配器如下：
+
+| 后端 ID | 显示名称 | 语言 | 用途 | 当前证据 |
+|---|---|---|---|---|
+| `verible-syntax` | Verible Syntax | Verilog、SystemVerilog | 语法检查 | Windows x64 真实并发证据 |
+| `verible-lint` | Verible Lint | Verilog、SystemVerilog | Lint | Windows x64 真实诊断证据 |
+| `xvlog` | Vivado xvlog | Verilog、SystemVerilog | 仅编译 | Windows x64 Vivado 2026.1 与 2021.2 证据 |
+| `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 未验证，测试环境没有 Questa/ModelSim |
+| `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
+| `verilator` | Verilator | Verilog、SystemVerilog | Lint | 只有适配器和解析测试，运行时未验证 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | 只有适配器和解析测试，运行时未验证 |
+| `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
+| `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 未验证，测试环境没有 Questa/ModelSim |
+| `ghdl` | GHDL | VHDL | 仅编译 | 只有适配器测试，运行时未验证 |
+
+相关命令：
+
+- **Run Validation for Active Document** 按所属根的完整编译顺序校验已保存的活动 HDL 文件。
+- **Run Validation for Workspace Roots** 为所有原生根运行已启用且语言匹配的后端。
+- **Stop Validation** 取消活动根的任务并清除校验结果。
+- **Show Validation Backend Availability** 把结构化可用性信息返回给命令或 API 调用方。本构建没有专门展示该报告的状态面板。
+
+校验前请保存 HDL。后端读取已保存快照，并跳过 dirty 文档。校验需要可信原生根和完整工程上下文。索引缺失、被截断、包含阻断性 filelist 或 library 诊断，或者目标不在编译顺序中时，会阻止运行，不使用猜测的源顺序。
+
+关闭或重新配置一个后端，只清除受影响根中该后端的结果。新的工程 generation 或请求会取消旧任务，并清除过期诊断。仅编译和 lint 结果不是综合结果；当前版本没有综合后端。
+
+## UCF 转 XDC 的可用性
+
+当前 VSIX 没有把 UCF 转 XDC 作为用户命令提供。源码树里已有转换器和 VS Code 控制器，但控制器没有在 `extension.ts` 中注册，`package.json` 也没有贡献转换命令。在两个接线点都进入已安装构建之前，不要依赖这个工作流。
+
+源码中的转换器故意保持很窄。接线后，它设计为针对明确的顶层端口 `LOC`、`IOSTANDARD`、`DRIVE`、`SLEW`、`PULLUP`、`PULLDOWN`、唯一可解析的简单 primary `PERIOD` 和部分 `OFFSET` 形式生成 XDC 与逐条报告。其他约束必须作为 manual 项保留。这里描述的是源码行为，不是当前包中可用的用户功能。
+
+任何转换路径都不应执行 Vivado、运行任务、丢弃未转换语句或覆盖已有 XDC 文件。
+
+## Vivado Tcl、XDC 与 SDC 辅助
+
+文档语言 ID 为 `tcl`、`xdc` 或 `sdc` 时，**one-verilog** 提供离线命令与选项补全、悬停和底部 **Vivado Help** Panel。打包数据标识 Vivado 2024.2，包含 730 条命令和 3,886 条选项记录。它不宣称覆盖本地安装的每个 Vivado 版本。
+
+使用方式：
+
+1. 确认文件被识别为 Tcl、XDC 或 SDC。
+2. 输入命令名，或在已识别命令后输入选项，然后使用 VS Code 常规补全。
+3. 悬停已识别的命令或选项查看简述，需要完整离线条目时点击帮助链接。
+4. 把光标放在命令上，运行 **one-verilog: Show Vivado Help**，打开或聚焦底部帮助 Panel。
+5. 使用帮助视图中的返回、前进和语言切换图标。
+
+`hdlToolkit.vivado.help.autoOpen` 默认是 `onCompletion`，选择补全后打开帮助。`always` 在光标进入已识别命令时跟随更新；`never` 只在显式执行帮助命令或点击链接时打开。
+
+`hdlToolkit.vivado.language` 可以选择 `auto`、英文或简体中文。Auto 跟随 VS Code 显示语言。只有经过校验的上游中文文本才会显示，缺失时使用英文源。
+
+字符串、braced literal 和注释上下文不会出现补全或悬停。该功能只读取静态参考数据，不解析完整 Tcl 语义，不执行命令，不访问 AMD，不调用 MCP 服务，也不会悄悄创建源文件。
+
+## 安装、验证、缓存与回退工具
+
+固定安装器管理 Verible `v0.0-4298-g085eef05`、VHDL-LS `0.88.0`，以及可回退的 VHDL-LS `0.87.0` 记录。安装位置属于当前 VS Code 扩展宿主的 global storage，因此 Remote SSH 或 Dev Container 宿主各有自己的缓存。
+
+安装器会：
+
+1. 确定当前平台和固定资产；
+2. 检查可用的已验证缓存；
+3. 只在用户明确选择并确认后下载；
+4. 校验预期 SHA-256 和有界压缩包内容；
+5. 解压到临时目录；
+6. 检查必需可执行文件和版本字符串；
+7. 所有检查通过后才切换活动版本。
+
+取消、网络失败、哈希不符、不安全压缩包或版本探测失败都会保留原来的活动版本。安装或回退成功后，扩展会刷新工程索引并重启受影响的语言服务。
+
+相关命令：
+
+- **Install Fixed Tools** 选择并安装固定原生工具。
+- **Show Tool Cache Status** 在输出通道中写入每个托管工具的最新版、活动版、验证状态和平台。
+- **Verify Cached Tool** 重新检查缓存文件、可执行 payload 和版本。
+- **Roll Back Cached Tool** 提供可用的较早已验证兼容版本，并在切换前确认。
+- **Cancel Tool Operation** 请求取消当前安装、验证或回退。
+
+普通界面没有任意离线压缩包安装入口。可以无网络复用有效的托管缓存，或者通过路径设置使用已有本地可执行文件。显式路径失败时不会回退。
+
+## 命令参考
+
+在命令面板中搜索 `one-verilog`。编辑器菜单或视图工具栏已经提供的命令可以直接从对应位置执行。
+
+| 命令 ID | 标题 |
+|---|---|
+| `hdlToolkit.restartLanguageServices` | Restart Language Services |
+| `hdlToolkit.showLog` | Show Log |
+| `hdlToolkit.doctor` | Doctor |
+| `hdlToolkit.refreshHierarchy` | Refresh Static Hierarchy |
+| `hdlToolkit.setTop` | Set Hierarchy Top |
+| `hdlToolkit.clearTop` | Clear Hierarchy Top |
+| `hdlToolkit.initializeProject` | Initialize Project Configuration |
+| `hdlToolkit.generateInstantiation` | Generate Instantiation |
+| `hdlToolkit.copyInstantiation` | Copy Instantiation |
+| `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
+| `hdlToolkit.generateTestbench` | Generate Testbench |
+| `hdlToolkit.generateSimulationTask` | Generate Simulation Task |
+| `hdlToolkit.previewConfigurationMigration` | Migrate Configuration Preview |
+| `hdlToolkit.openWaveformPreview` | Open Waveform Panel |
+| `hdlToolkit.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
+| `hdlToolkit.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
+| `hdlToolkit.generateSvaFromWaveform` | Generate SVA from Waveform |
+| `hdlToolkit.exportSvaFromWaveform` | Export SVA from Waveform |
+| `hdlToolkit.createSpiWaveTemplate` | Create SPI Wave Template |
+| `hdlToolkit.validation.runDocument` | Run Validation for Active Document |
+| `hdlToolkit.validation.runAll` | Run Validation for Workspace Roots |
+| `hdlToolkit.validation.stop` | Stop Validation |
+| `hdlToolkit.validation.availability` | Show Validation Backend Availability |
+| `hdlToolkit.installTools` | Install Fixed Tools |
+| `hdlToolkit.toolStatus` | Show Tool Cache Status |
+| `hdlToolkit.verifyTools` | Verify Cached Tool |
+| `hdlToolkit.rollbackTool` | Roll Back Cached Tool |
+| `hdlToolkit.cancelToolOperation` | Cancel Tool Operation |
+| `hdlToolkit.showVivadoHelp` | Show Vivado Help |
+| `hdlToolkit.vivadoHelp.goBack` | Vivado Help: Back |
+| `hdlToolkit.vivadoHelp.goForward` | Vivado Help: Forward |
+| `hdlToolkit.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
+
+## 设置参考
+
+通用工具、格式化、服务和工程设置：
+
+| 设置 | 默认值 | 范围或含义 |
+|---|---:|---|
+| `hdlToolkit.verible.path` | 空 | Verible 可执行目录；空时使用验证缓存和 `PATH` |
+| `hdlToolkit.verible.formatArgs` | `[]` | 额外允许的 Verible 样式参数 |
+| `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 参数；变化后重启受影响根 |
+| `hdlToolkit.vhdlLs.path` | 空 | VHDL-LS 可执行文件；空时使用验证缓存和 `PATH` |
+| `hdlToolkit.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
+| `hdlToolkit.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
+| `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |
+| `hdlToolkit.waveform.livePreviewDelayMs` | `180` | `.jwave` 变化后等待多久重绘 |
+| `hdlToolkit.waveform.skin` | `"auto"` | 版式：`auto`、`narrow`、`narrower` 或 `narrowerer` |
+
+SVA 设置：
+
+| 设置 | 默认值 | 含义 |
+|---|---:|---|
+| `hdlToolkit.sva.sampling.clock` | 空 | 显式时钟信号 |
+| `hdlToolkit.sva.sampling.edge` | 空 | 空、`posedge` 或 `negedge` |
+| `hdlToolkit.sva.sampling.period` | 未设置 | 正 visual-tick 周期 |
+| `hdlToolkit.sva.sampling.phase` | 未设置 | 整数 visual-tick 相位 |
+| `hdlToolkit.sva.reset.enabled` | `false` | 添加 reset guard |
+| `hdlToolkit.sva.reset.signal` | 空 | 显式 reset 信号 |
+| `hdlToolkit.sva.reset.active` | 空 | 空、`high` 或 `low` |
+| `hdlToolkit.sva.moduleName` | 空 | API 模块包装时使用的显式模块名 |
+| `hdlToolkit.sva.flexibleBounds.minCycles` | 未设置 | 最小周期边界 |
+| `hdlToolkit.sva.flexibleBounds.maxCycles` | 未设置 | 最大周期边界 |
+
+Vivado 设置：
+
+| 设置 | 默认值 | 含义 |
+|---|---:|---|
+| `hdlToolkit.vivado.enabled` | `true` | 启用离线补全、悬停和帮助 |
+| `hdlToolkit.vivado.language` | `"auto"` | `auto`、`en` 或 `zh-cn` 帮助源 |
+| `hdlToolkit.vivado.version` | `"2024.2"` | 打包数据基线 |
+| `hdlToolkit.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`、`always` 或 `never` |
+
+校验设置：
+
+`hdlToolkit.validation.verible.enabled` 默认是 `true`，只控制现有 Verible 语言服务的诊断是否发布。
+
+校验表中的每个后端都有一组资源级设置：
+
+```text
+hdlToolkit.validation.<backend>.enabled   默认：false
+hdlToolkit.validation.<backend>.path      默认：空
+hdlToolkit.validation.<backend>.args      默认：[]
+```
+
+后端 ID 是 `verible-syntax`、`verible-lint`、`xvlog`、`vlog`、`iverilog`、`verilator`、`slang`、`xvhdl`、`vcom` 和 `ghdl`。
+
+## 已知限制
+
+- 静态层次是源码分析，不是编译 elaboration。
+- Verilog 和 SystemVerilog 的格式化、语言服务、语法索引及相应校验路径依赖兼容的外部 Verible。
+- 不提供 VHDL 选区格式化。VHDL rename 依赖 VHDL-LS。
+- 生成的 testbench 是骨架，不会推断时钟、复位、协议 stimulus 或时序意图。
+- 波形只接受 `.jwave`。它不是 VCD 查看器、通用 JSON 渲染器或完整协议解释器。
+- SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
+- 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
+- 本构建没有对 Questa/ModelSim `vlog` 和 `vcom` 做运行时验收。适配器存在，但安装 Questa 本身不会产生测试证据。
+- Verilator、Slang 和 GHDL 适配器同样没有运行时验收。
+- 如上一节所述，当前 VSIX 没有暴露 UCF 转 XDC 工作流。
+- macOS 以及完整的 Remote SSH、WSL、Dev Container VS Code 工作流尚未独立验证。Linux x64 核心探测不能替代这些宿主验收。
+
+遇到难排查的环境问题时，先运行 **Doctor**、查看 **Show Log**、核对工程 filelist 或 `vhdl_ls.toml`，并在启用更多后端前检查显式工具路径。安全检查失败时，扩展会保留上一活动工具版本，不改动源文件。

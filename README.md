@@ -1,0 +1,337 @@
+# one-verilog
+
+源码中的 `docs/README.md` 提供文档导航；使用说明位于 `docs/user-guide.zh-CN.md` 与 `docs/user-guide.en.md`。完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
+
+one-verilog 0.6.0 是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
+之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
+testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
+Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
+snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式化。
+
+## 支持范围
+
+- Verilog：`.v`、`.vh`、`.vl`
+- SystemVerilog：`.sv`、`.svh`
+- VHDL：`.vhd`、`.vhdl`
+- JWave：仅 `.jwave`，以标准 JSON 编辑并复用 VS Code 内置 JSON 格式化与 schema
+- Verilog/SystemVerilog：通过外部 Verible 格式化全文或完整行选区
+- VHDL：通过打包在扩展内的 g2384/VHDLFormatter worker 格式化全文
+- Verilog/SystemVerilog：通过真实 `verible-verilog-syntax` CST 提取模块、
+  端口、参数、显式实例和精确源位置
+- VHDL：通过打包 sidecar 提取 entity、generic、port、architecture、显式 entity
+  实例及未解析项
+- Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
+  引用/歧义/循环/generate 状态和源码位置跳转
+- `Initialize Project Configuration` 只在未命名文档中预览原生
+  `verible.filelist` 和 `vhdl_ls.toml`，不写入或覆盖工作区文件
+- `Generate Instantiation`：按声明顺序生成 Verilog/SV 或 VHDL 的具名参数、
+  generic 和端口关联
+- `Copy Instantiation`：生成同样的具名例化并通过 `vscode.env.clipboard`
+  写入 VSCode 客户端剪贴板；不创建文件，也不编辑源码
+- `Insert Instantiation Preview`：只在用户显式选择后，把已打开的 untitled
+  例化预览插入生成时捕获的目标编辑器选区和版本
+- `Generate Testbench`：生成可继续编辑的 testbench 骨架，保留参数类型和位宽，
+  不推断时钟、复位或协议 stimulus
+- `Generate Simulation Task`：按当前根的索引源顺序、语言族和原生 include、
+  define、VHDL library 信息生成未命名 `tasks.json` 预览，不启动编译或仿真任务
+- `Migrate Configuration Preview`：仅在该命令执行时读取已登记的上游旧配置键，
+  输出建议值与冲突预览，不修改全局、工作区或工作区根设置
+- `Open Waveform Preview`：默认在底部 Panel 的 Waveform WebviewView 中打开
+  当前 `.jwave`，源码编辑器保留在上方，并支持手动刷新和按文档开启的 live preview
+- 波形 Webview 支持 VS Code native color theme、WaveDrom 版式皮肤、过滤后 SVG、真实 canvas PNG、
+  SVG 文件导出和显式点击复制图像
+- 命令 `one-verilog: Doctor`：显示宿主、信任状态、Verible 路径与版本
+- 命令 `one-verilog: Show Log`：打开扩展输出日志
+- Verilog/SV 选区格式化和 BOM、行尾、末尾换行保护
+- 同一文档的新请求取消旧请求；文档版本变化、取消、超时或失败时不产生编辑
+- 受限工作区禁止执行外部 Verible；内置 VHDL 编辑与格式化仍可使用
+- Verible 外部工具只处理 `file`、`untitled`、`vscode-remote` 文档；
+  `git`、`vscode-vfs` 等虚拟文档不启动原生进程
+
+本版本的层次仍是**静态源代码关系**，不是仿真或综合 elaboration。它不展开
+generate 分支、不预处理宏、不选择 VHDL configuration，也不做 SV/VHDL 跨语言
+精确绑定。生成结果用于人工审阅，不承诺构造协议 stimulus 或正确时钟复位约束。
+
+## 生成与工作流
+
+生成命令先确定资源所属的工作区根，再只列出该根内的 module 或 entity 声明。
+当前编辑器属于某个根时直接使用该根；多根工作区没有可归属资源时会显示根选择器，
+不会默认取列表第一项。同一根内同名声明可从 picker 按源码位置区分；API 调用在
+重名时应传稳定声明 ID。Verilog 与 VHDL 的同名声明仍各自使用本语言模型。
+
+若所选声明来自仍在编辑器中的 dirty 源文件，命令会拒绝使用旧的静态索引，并提示
+显式保存后重试。扩展不会为生成命令保存源文件、插入代码或编辑当前文件。恢复
+索引后重新执行命令即可。
+
+所有生成结果先打开为 `untitled` 文档。选择 `Save Generated File` 或调用 API 的
+显式保存动作后，扩展才创建文件；文件以 exclusive-create 方式打开，已存在目标
+不会被替换。取消根/声明选择、取消保存对话框、生成诊断失败或关闭预览都不会写
+源码或生成文件。仿真任务只包含用户可审阅的标准 VS Code `tasks.json` 模板，
+扩展不会调用 `Run Task`。任务源列表复用工程控制器已索引的
+`orderedSources` 和 `compilationContext`，不执行第二套目录扫描，也不会把
+VHDL 交给 Icarus 或把 SV 交给 GHDL。Verilog/SV 任务保留 native filelist 顺序并
+传入 `+incdir+`、`-I`、`+define+`、`-D` 对应的 argv；VHDL 任务按已索引
+`libraryNames` 生成 GHDL 的 `--work` 分析、elaborate 和运行计划。索引截断、
+来源归属多个 VHDL library、无法安全解释的 filelist 选项或缺失编译输入会明确
+拒绝生成。Icarus 默认输出按顶层名生成，例如
+`${workspaceFolder}/simulation-same_name.vvp`，因此干净工作区无需预先创建
+`build` 目录，也降低不同 top 共用固定目录时的碰撞。任务仍只在用户显式运行时
+产生或覆盖该顶层专属输出。
+
+例化生成的 HDL 上下文菜单位于文件右键菜单，可使用 Generate Instantiation 或
+Copy Instantiation。插入动作不会跟随后来切换的活动编辑器：预览生成时会固定
+目标 URI、工作区根、选区、document version，以及声明源文件的版本和内容哈希。
+插入前任一侧发生变化、目标编辑器关闭或选区改变都会拒绝写入。成功插入是单次
+可 Undo 的编辑，只使目标文档变为 dirty，不自动保存。多个工作区根不会共用插入
+目标。
+
+SV interface/modport、宏派生端口、无法确定的 VHDL unconstrained 类型、未知
+关联项等结构会在生成前返回诊断，不通过猜测宽度或隐藏成员补齐。迁移预览只包含
+上游 `package.json` 或随源码提供的 schema 能证明的关系；旧字符串参数与新的 argv
+数组、单一语言开关与统一语言服务开关等语义差异不会被自动改写。`rust_hdl`
+源码归档没有 VS Code `package.json`，因此不从 README 文本推断扩展设置键。
+
+## 波形预览
+
+只有 `.jwave` 文档进入波形流程。扩展复用 VS Code 的 JSON language、内置 JSON
+formatter 和本地 `resources/schemas/jwave.schema.json`，不会为普通 `.json`、
+`.json5` 或其他后缀增加预览入口，也不重复注册 JSON formatter。
+
+默认入口使用底部 Panel 的 `WebviewView`，编辑器标签页继续显示源码。活动编辑器
+切换到另一个 `.jwave` 时，已打开的底部预览重新绑定该文档；切换到普通
+`.json`、`.json5` 或其他文件时保留当前绑定。关闭 Panel 只隐藏预览并保留会话，
+再次执行命令即可恢复并重绘。显式的 `Open Waveform in Editor Tab` 命令仍可创建
+独立编辑器 Webview。编辑器变化先经过轻量延迟，宿主在回调时再次核对 URI、
+document version 与索引 generation；过期结果不会覆盖新文档。编辑器 Webview
+serializer 只保存 URI，不会把源文本写入 HTML 或脚本。
+
+渲染使用固定 npm 包 WaveDrom `3.7.0`，由 `scripts/bundle-waveform.mjs` 离线打包
+到 `dist/waveform/webview.js`；运行时不访问 CDN。Webview 使用 nonce CSP、本地
+resource roots、结构化消息校验和宿主 `JSON.parse`。SVG 在注入 DOM 和导出前均经
+标签、属性、样式与外部引用白名单过滤。PNG 由 Webview 的真实 canvas 生成，宿主
+验证 PNG 签名和 IHDR 尺寸后以 exclusive-create 写入；SVG 使用已过滤结果写入。
+复制图像仅由 Webview 中受信任的按钮点击触发，使用客户端
+`navigator.clipboard.write` 接收 `ClipboardItem` 的 PNG `Blob` Promise，以保留
+用户激活。该路径不会在 WSL、SSH 或 Dev Container 的扩展宿主上写远端系统
+剪贴板，也不依赖 `xclip`、`wl-copy` 或 `osascript`。复制失败会显示具体错误，
+不以成功 toast 掩盖。
+
+波形面板不提供独立 light/dark 选择，始终跟随 VSCode 当前 color theme；
+`light`、`dark` 与 high contrast 主题变化会立即触发已打开面板重绘。Skin 仅控制
+窄宽版式，颜色统一映射到当前主题 token。SVG 会移除 WaveDrom 的白色底层背景
+矩形并保持透明；PNG 在 Webview canvas 上使用当前 VSCode editor background
+合成不透明图片。
+
+预览命令、底部 Panel 容器和编辑器 Webview 入口统一使用 Codicon `pulse`
+波形线图标。工具栏使用 Refresh、Pulse、Save、Copy、Checklist 等语义图标；
+图标按钮都有 `title` 和 `aria-label`，Live 暴露 `aria-pressed`，busy 与 disabled
+状态可见，键盘焦点使用 VS Code focus border，字体仍使用 VSCode 原生 token。
+
+Curie 的 `parseJwave` 是唯一 strict JSON/WaveJSON 解析入口，提供 typed timing、
+assign、reg 模型、pointer、UTF-16 span 与安全 correction。宿主把其诊断写入
+Diagnostics，并只为 BOM、末尾冗余逗号和 EOF 闭合提供显式 quick fix。SVA 的
+typed callback 已保留在 host 边界，但 SVA 生成与逐拍语义验收仍由独立模块完成，
+本版本不宣称 SVA 完成。
+
+## 静态工程与层次
+
+每个本地或原生远端工作区根拥有独立 `ProjectManager`、索引缓存、监听器、取消
+状态和顶层选择。SV/VHDL 同名声明不会跨根串用；同一根内同一语言和声明类型的
+同名声明会显示为歧义，不会静默选择第一个。跨 SV 与 VHDL 的同名声明不互相绑定。
+
+工程发现优先读取根目录原生 `verible.filelist`；没有该文件时扫描 HDL 源文件。
+VHDL-LS 原生 `vhdl_ls.toml` 的 `libraries` 文件集合会加入对应根。扫描忽略
+`.git`、`.hg`、`.svn`、`node_modules`、`build`、`dist`、`out`、`coverage`
+和 `hdlToolkit.project.exclude`，不跟随符号链接。VHDL library glob 从首个
+通配符前的固定目录开始遍历，`rtl/**/*.vhd` 不会被误当成
+`rtl/**` 目录；起点或中间路径为 junction/symlink 时不向外根扫描。
+
+普通编译器 `.f` 文件按保守规则读取，支持普通源路径、嵌套 `-f`/`-F`、
+`+incdir+`/`-I` 和 `+define+`/`-D`。这些配置只用于索引与诊断；扩展不会执行
+compiler 参数、展开宏或猜测条件编译。缺失 include、未知选项、宏定义和嵌套
+循环会保留为明确诊断。嵌套 `-f` 按真实累计深度最多跟随 8 层，扫描到的
+子 filelist 不会被再次当作独立根来绕过限制。
+
+TreeView 中的声明和实例节点直接打开对应源文件与行列位置。generate 内实例以
+conditional 标记展示；未找到类型、同名歧义、循环和宏派生结构均明确标注。
+跨文件 VHDL architecture 在同一根内按 entity 名和 library 收集；实例中显式给出
+`library.entity(architecture)` 时沿该 source 关系展开。有多个 architecture
+但未显式指定时不选择、不展开，并提示候选名称。
+`Set Hierarchy Top` 保存到当前根的 `workspaceState`，根内重名时必须从 picker
+选择具体声明 ID；直接 API 用名称选择重名顶层会被拒绝并列出候选。
+历史选择先匹配完整 ID；仅当旧 ID 失效且同根恰好剩一个同类型声明时才迁移，
+零候选或多候选都会清除旧选择并提示重新选择。
+
+SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具一致：
+`hdlToolkit.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
+不启动原生索引进程，状态明确显示 SV 索引工具不可用；编辑、格式化以及打包的
+VHDL 工程分析和 formatter 保持可用。混合工程中即使 SV 工具缺失，已经解析的
+VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
+
+## 语言服务
+
+首次打开工作区内的 Verilog/SystemVerilog 或 VHDL 文件时，每个根目录、
+每个语言族最多启动一个服务器。Verilog 与 SystemVerilog 共用 Verible LS；
+VHDL 使用 VHDL-LS。配置从文件所属的工作区根读取，多根同名模块不混用客户端。
+服务只处理 `file` 和原生远端文件；工作区外、untitled 与虚拟文档保留编辑和
+相应格式化能力，不为它们启动语言服务器。扩展声明 `extensionKind: workspace`，
+远端工具由远端工作区宿主执行。
+
+- Verible：定义、引用、大纲及带 `Verible` 来源的诊断；支持程度以原生后端为准，
+  不承诺完整 UVM 语义、hover 或 SV rename。
+- VHDL-LS：定义、引用、补全、大纲、hover，以及服务器 prepareRename 成功后的
+  rename；不提供文本搜索或正则替代结果。
+- 项目库可映射到 `../shared` 等外部目录，允许只读导航；rename 的原始结果若包含
+  任意外根目标或创建/删除/重命名文件的资源操作，则整次拒绝，不返回部分编辑。
+  跨根或共享库重命名需手动处理。
+- 工作区文件创建、删除和重命名事件只发给所属根的服务器；跨根移动在旧路径或
+  新路径属于该根时保留对应条目，不发送空事件。
+- LSP 的全文、选区和输入时格式化 feature 均不注册，标准格式化继续由 M2 协调器负责。
+- 禁用服务、移除根目录或退出扩展时清理客户端、诊断和进程；异常退出最多自动重启
+  一次，之后使用 `one-verilog: Restart Language Services` 显式恢复。
+- 该重启命令作用于当前编辑器所属根；没有所属根时重启已打开文档对应的全部根。
+  Doctor 日志及返回报告包含每根状态、工具路径、PID、重启次数、后端能力、标准库
+  配置路径及实际注册的格式化 feature 列表。
+
+Verible 目录需另含 `verible-verilog-ls`。VHDL-LS 的
+`hdlToolkit.vhdlLs.path` 是**可执行文件路径**，留空查找 PATH；显式无效路径
+不回退、不下载。当前真实验收固定 Verible `v0.0-4298-g085eef05` 与 VHDL-LS
+`0.88.0`，仅在 Windows x64 / VS Code 1.144.0 实测；远端及其他平台尚未实测。
+
+工程使用原生 `verible.filelist`、`.rules.verible_lint` 和 `vhdl_ls.toml`。
+修改这些文件或工具路径、serverArgs、enabled 设置，会重启受影响的客户端。
+VHDL 的项目库名使用 `defaultlib` 等名称，不能配置为 `work`；引用库时需有
+`library defaultlib;` 声明。标准库优先查找可执行文件旁的
+`../vhdl_libraries/vhdl_ls.toml`；找到后将其**目录**传入 0.88.0 的 `--libraries`，
+否则使用服务器自身的标准库搜索。自定义库与诊断级别使用项目 TOML。
+初始化最多等待 15 秒；`tools.timeoutMs` 仅用于格式化，不用于长期运行的服务器。
+
+虚拟工作区仍可使用三语言编辑和内置 VHDL worker 全文格式化。Verible 只注册
+到本地文件、未保存缓冲区和原生远端 host；仓库差异视图或虚拟文件系统不会因
+标准格式化命令启动外部工具。WSL、SSH 和 Dev Container 中使用
+`vscode-remote`/`file` 的扩展宿主不受此限制。
+
+## Verible
+
+扩展不会自动下载 Verible。请自行安装 Verible，并把
+`hdlToolkit.verible.path` 设成包含这些可执行文件的**目录**，例如：
+
+```json
+{
+  "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin"
+}
+```
+
+该目录必须包含 `verible-verilog-format.exe`（Windows）或
+`verible-verilog-format`（Linux/macOS）。留空时只搜索 `PATH`。配置的目录
+无效时 Doctor 会直接报告，不会静默改用其他版本，也不会联网下载。
+
+当前开发验收使用固定 release `v0.0-4298-g085eef05`。扩展从 stdin 读取
+编辑器当前缓冲区，以原文件名作为诊断提示，并将文档目录设为工作目录。它会
+向上查找 `.rules.verible_format`，也可通过 `hdlToolkit.verible.formatArgs`
+传入独立 argv 参数。调用使用 `shell: false` 和
+`--failsafe_success=false`；Verible 非零退出不会改写文档。
+
+`verible.formatArgs` 只接受登记过的格式化 style flags。flag 值可写成
+`--column_limit=120`，也允许已识别取值 flag 的两个数组项
+`["--column_limit", "120"]`；flagfile 同样支持
+`["--flagfile", "path/to/file"]` 或 `["--flagfile=path/to/file"]`。
+裸文件路径、`-`、`--`、`--inplace`、`--lines`、诊断 dump、stdin 文件名、
+failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由扩展读取并展开，
+文件路径不会交给 Verible 解析。每行仅支持一个 `--flag=value` 或布尔 `--flag`，
+以及空行和整行 `#` 注释；不解析 shell 引号、行尾注释或独立值。
+嵌套 flagfile、未知 flag、`--version`/`--help` 和写盘参数会使整个请求失败，
+所有规则文件合计最多 64 KiB。相对路径以文档工作目录为基准，路径可包含空格。
+规则内容与直接参数使用相同的样式允许列表；argv 尾部仍追加 `--inplace=false`。
+
+格式化超时由 `hdlToolkit.tools.timeoutMs` 控制，默认 10000 ms。一次请求的
+时限包含等待格式化 slot 和执行时间；同一时间最多运行两个格式化任务。
+
+## 格式化行为
+
+- `Format Document` 用于三语言全文格式化。
+- `Format Selection` 只用于 Verilog/SystemVerilog，选择按完整行转换为
+  inclusive 1-based Verible 行范围；结束位置位于下一行第 0 列时不包含该行。
+- 选区范围外内容若被改变，扩展拒绝应用结果并提示改用全文格式化。
+- 空文档不启动进程；非空输入返回空输出时拒绝编辑。
+- 保留文件 BOM、原行尾风格和末尾换行。VS Code 将 BOM 作为文档编码元数据
+  存取，格式化只产生最小文本编辑。
+- `FormattingOptions.tabSize` 映射为 Verible `indentation_spaces`。Verible
+  只生成空格缩进，因此 `insertSpaces=false` 也保守输出空格，避免改写字符串
+  续行或注释内部的前导空白。
+- 工具缺失、语法错误、超时、取消、崩溃、输出超过 32 MiB、选区越界或文档
+  版本变化时保留原文。
+
+## 设置
+
+| 设置 | 默认值 | 用途 |
+|---|---:|---|
+| `hdlToolkit.verible.path` | 空 | `verible-verilog-format` 所在目录 |
+| `hdlToolkit.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
+| `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
+| `hdlToolkit.vhdlLs.path` | 空 | VHDL-LS 可执行文件路径 |
+| `hdlToolkit.languageServices.enabled` | `true` | 按根懒启动语言服务 |
+| `hdlToolkit.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
+| `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
+| `hdlToolkit.waveform.livePreviewDelayMs` | `180` | JWave live preview 更新延迟 |
+| `hdlToolkit.waveform.skin` | `auto` | WaveDrom 版式宽度；颜色始终跟随 VSCode 主题 |
+
+## 开发与检查
+
+需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
+
+用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
+`local.one-verilog`，0.6.0 产物名为 `one-verilog-0.6.0.vsix`。固定使用的
+`@vscode/vsce` 4.1.0
+`out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
+并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
+保持不变。
+
+```powershell
+pnpm install
+pnpm run test
+pnpm run test:project
+pnpm run test:generation
+pnpm run test:generation-host
+pnpm run test:waveform
+pnpm run test:waveform-host
+pnpm run test:integration
+pnpm run test:lsp
+pnpm run package
+pnpm run verify:vsix
+```
+
+开发目录中的真实 Verible 测试和集成宿主默认查找固定研究工具目录。也可用
+`VERIBLE_FORMAT_EXECUTABLE` 或 `HDL_INTEGRATION_VERIBLE_DIR` 指定等价工具。
+`test` 包含类型检查、清单/grammar/snippets、ToolRunner 真实子进程树、文本
+编辑、并发 gate、真实 Verible/VHDL 工程解析、多层次/歧义/取消测试、真实
+VHDL worker 和 TextMate 回归。
+`test:integration` 使用本机 VS Code 扩展宿主。
+`test:generation` 运行真实 Verible/VHDL-LS 生成语料和纯迁移预览断言；
+`test:generation-host` 在独立的多根 VS Code 宿主中检查按根声明隔离、dirty 源拒绝、
+untitled 预览、客户端剪贴板复制、目标编辑器捕获与单步 Undo、源/目标变化拒绝、
+显式 exclusive 保存、取消、已有文件不变与任务不执行。
+`test:waveform` 校验 typed Webview 消息边界；`test:waveform-host` 在真实扩展宿主和
+Webview 中检查底部 WebviewView、非空 SVG、活动文档绑定、双文档 live 隔离、
+内置 JSON formatter、安全 quick fix、恶意标签过滤、真实 canvas PNG 签名与尺寸、
+SVG 文件、exclusive 覆盖保护、skin、light/dark/high-contrast 自动重绘、开关
+Panel 后会话保留与恢复，以及复制操作的焦点和结果处理。
+工程回归专门覆盖真实 Verible SV CST、UTF-8 源位置、VHDL 跨文件 architecture、
+显式 library/architecture、glob/junction 边界、深层与循环 filelist、重名 top、
+Manager 取消、完成通知以及“初次 3 文件、增量 1 文件”的实际索引调用计数。
+`test:lsp` 使用真实 Verible / VHDL-LS 与多根宿主，再运行真正受限的宿主，
+测试导航、补全、rename、诊断、清理和崩溃恢复。可通过 `VHDL_LS_EXECUTABLE`
+指定服务器；`HDL_LSP_KEEP_OUTPUT=1` 保留临时目录及日志。
+将 `HDL_LSP_VSIX` 设为最终包绝对路径后运行 `node scripts/run-lsp-tests.mjs`，
+会先安装至隔离目录，再从已安装扩展执行同一组用例，避免开发目录依赖掩盖漏包。
+客户端固定 `vscode-languageclient 9.0.1`，通过 esbuild 打入独立 LSP 模块；
+构建拒绝任何未打包的第三方 runtime import，完整依赖许可证随 VSIX 分发。
+
+## 第三方资源
+
+文本 grammar、snippets、行配置和 VHDL formatter 的来源 commit、归档
+SHA-256、文件 SHA-256、修改说明和许可证记录在
+`third_party/PROVENANCE.json` 与 `THIRD_PARTY_NOTICES.md`。VHDL 固定使用
+g2384/VHDLFormatter `v2.8` commit
+`f199f14308f7c0270f06087177417b6c3c2be4ef`；worker 与未经修改的 vendor
+JavaScript 均进入 VSIX。

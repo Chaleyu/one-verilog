@@ -1,0 +1,18 @@
+{
+  "signal": [
+    {
+      "name": "req",
+      "wave": "01...",
+      "node": ".a..."
+    },
+    {
+      "name": "data",
+      "wave": "x=.=.",
+      "data": ["D0", "D1"],
+      "node": "..b.."
+    }
+  ],
+  "edge": [
+    "a->b request_to_data"
+  ]
+}

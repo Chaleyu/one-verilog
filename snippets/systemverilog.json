@@ -1,0 +1,149 @@
+{
+  "Module with parameters": {
+    "prefix": [
+      "paramod",
+      "module #"
+    ],
+    "body": [
+      "module ${1:module_name} #(",
+      "\tparameter int ${2:WIDTH} = ${3:8}",
+      ") (",
+      "\t${4:ports}",
+      ");",
+      "\t$0",
+      "endmodule"
+    ],
+    "description": "Insert a SystemVerilog module with one parameter."
+  },
+  "Module": {
+    "prefix": [
+      "module",
+      "mod"
+    ],
+    "body": [
+      "module ${1:module_name} (",
+      "\t${2:ports}",
+      ");",
+      "\t$0",
+      "endmodule"
+    ],
+    "description": "Insert a SystemVerilog module."
+  },
+  "interface": {
+    "prefix": "interface",
+    "body": [
+      "interface ${1:interface_name};",
+      "\t$0",
+      "endinterface"
+    ],
+    "description": "Insert a SystemVerilog interface."
+  },
+  "package": {
+    "prefix": "package",
+    "body": [
+      "package ${1:package_name};",
+      "\t$0",
+      "endpackage"
+    ],
+    "description": "Insert a SystemVerilog package."
+  },
+  "class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:class_name};",
+      "\tfunction new();",
+      "\t\t$0",
+      "\tendfunction",
+      "endclass"
+    ],
+    "description": "Insert a SystemVerilog class."
+  },
+  "always_ff": {
+    "prefix": "always_ff",
+    "body": [
+      "always_ff @(posedge ${1:clk}) begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert an always_ff block."
+  },
+  "always_comb": {
+    "prefix": "always_comb",
+    "body": [
+      "always_comb begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert an always_comb block."
+  },
+  "always_latch": {
+    "prefix": "always_latch",
+    "body": [
+      "always_latch begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert an always_latch block."
+  },
+  "typedef struct packed": {
+    "prefix": [
+      "typedef struct packed",
+      "struct"
+    ],
+    "body": [
+      "typedef struct packed {",
+      "\t$0",
+      "} ${1:type_name};"
+    ],
+    "description": "Insert a packed struct type."
+  },
+  "typedef enum": {
+    "prefix": [
+      "typedef enum",
+      "enum"
+    ],
+    "body": [
+      "typedef enum ${1:logic [1:0]} {",
+      "\t${2:VALUE_A},",
+      "\t${3:VALUE_B}",
+      "} ${4:type_name};"
+    ],
+    "description": "Insert an enum type."
+  },
+  "Package import": {
+    "prefix": "import",
+    "body": "import ${1:package_name}::*;$0",
+    "description": "Import a SystemVerilog package."
+  },
+  "Modport": {
+    "prefix": "modport",
+    "body": [
+      "modport ${1:name} (",
+      "\tinput ${2:inputs},",
+      "\toutput ${3:outputs}",
+      ");"
+    ],
+    "description": "Insert a modport declaration."
+  },
+  "Assertion": {
+    "prefix": "assert",
+    "body": [
+      "assert (${1:condition})",
+      "else \\$error(\"${2:message}\");",
+      "$0"
+    ],
+    "description": "Insert an immediate assertion."
+  },
+  "Fork join": {
+    "prefix": [
+      "fork join",
+      "fork"
+    ],
+    "body": [
+      "fork",
+      "\t$0",
+      "join"
+    ],
+    "description": "Insert a fork/join block."
+  }
+}

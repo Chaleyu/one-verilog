@@ -1,0 +1,23 @@
+{
+  "signal": [
+    {
+      "name": "req",
+      "wave": "01",
+      "node": ".a"
+    },
+    {
+      "name": "ack",
+      "wave": "001",
+      "node": "..b"
+    }
+  ],
+  "edge": [
+    "a->b"
+  ],
+  "condition": "enable",
+  "custom_properties": [
+    {
+      "name": "opaque"
+    }
+  ]
+}

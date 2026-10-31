@@ -1,0 +1,164 @@
+# Changelog
+
+## 0.6.0 - 2026-10-31
+
+- Added offline WaveDrom `3.7.0` preview for `.jwave` documents only, reusing the
+  built-in JSON language, formatter, and local schema without adding a JSON
+  formatter or menu.
+- Added a default bottom-panel Waveform WebviewView with the source editor above,
+  active `.jwave` rebinding, debounced URI/version freshness checks, independent
+  editor sessions when explicitly requested, and hide/reveal state preservation.
+- Added native-theme UI without a theme selector, layout-only WaveDrom skins,
+  filtered transparent SVG display, real-canvas PNG export, SVG export,
+  exclusive file creation, and client-side image clipboard handling that reports
+  failures instead of claiming success.
+- Added nonce CSP, local Webview assets, typed message validation, strict SVG
+  element/attribute/style filtering, external-reference rejection, and host
+  JSON parsing without evaluating or embedding user source in HTML.
+- Added hosted diagnostics and safe code actions for JWave parse/model findings,
+  keyed by document URI and version so stale analysis cannot overwrite newer
+  state.
+- Bundled official WaveDrom and every actual runtime package with generated
+  licenses and provenance. The Webview performs no CDN or network requests.
+- Added a typed SVA callback boundary. SVA generation and cycle semantics remain
+  a separate, unfinished acceptance item.
+- Added protocol tests and a real multi-document VS Code Webview suite covering
+  the bottom WebviewView, non-empty SVG, active-document rebinding, live
+  isolation, built-in JSON formatting, safe fixes, malicious markup, PNG
+  signature and dimensions, SVG files, automatic light/dark/high-contrast
+  updates, and hide/reveal state preservation.
+- Updated waveform task and editor entry icons to the Codicon `pulse` waveform
+  line and added a licensed local Panel icon asset.
+- Changed simulation-task generation to consume the indexed compilation context
+  and native filelist order, filter Verilog-family and VHDL sources separately,
+  preserve include/define and GHDL library metadata, and avoid requiring a
+  pre-created `build` directory.
+- Added explicit Copy Instantiation and Insert Instantiation Preview commands.
+  Copy uses the VSCode client clipboard. Insert is gated to a reviewed preview,
+  captures the destination editor root, URI, selection, and version, rejects
+  source or destination changes, leaves the target dirty, and supports Undo.
+- Finalized the user-visible display name, internal slug, development extension
+  ID, and artifact name as `one-verilog`, `one-verilog`, `local.one-verilog`, and
+  `one-verilog-0.6.0.vsix`.
+
+## 0.5.0 - 2026-10-31
+
+- Changed the user-visible brand to the exact name `one-verilog`. VS Code
+  requires the manifest name to match `/^[a-z0-9][a-z0-9\-]*$/i`, so the legal
+  internal slug is `one-verilog`, the development extension ID is
+  `local.one-verilog`, and the artifact is `one-verilog-0.5.0.vsix`.
+  Existing `hdlToolkit.*` command and setting IDs remain unchanged.
+- Added `Generate Instantiation`, `Generate Testbench`,
+  `Generate Simulation Task`, and `Migrate Configuration Preview` commands and
+  exposed their preview/save operations through the extension API.
+- Added declaration-order named parameter, generic, and port associations for
+  Verilog, SystemVerilog, and VHDL, with explicit diagnostics for incomplete
+  interfaces instead of inferred hidden members or widths.
+- Added editable testbench skeletons that preserve declared parameter types and
+  dimensions without claiming protocol stimulus, clock, or reset correctness.
+- Added standard VS Code task templates that are never started by generation and
+  are written only through an explicit save action.
+- Selected declarations strictly from the resource's workspace root. Multi-root
+  generation uses an explicit root picker when no resource identifies the owner
+  and never falls back to the first root.
+- Rejected dirty declaration sources and required an explicit user save before
+  retrying; generation never saves or edits source files.
+- Opened every result as an untitled preview and used exclusive file creation so
+  cancellation and existing destinations leave files unchanged.
+- Added an explicit configuration migration preview backed by keys verified in
+  the fixed Verible, mshr-h, Better SystemVerilog Syntax, and rust_hdl upstream
+  source archives. Unsupported semantic conversions and target conflicts remain
+  visible and are never written to settings.
+- Added `test:generation` and an isolated real VS Code multi-root
+  `test:generation-host` suite; included the VHDL source model in `test:project`
+  and required generation runtime files in VSIX verification.
+
+## 0.4.0 - 2026-10-31
+
+- Renamed the published extension identity and user-facing brand to
+  `one-verilog-toolkit` (`local.one-verilog-toolkit` in development builds),
+  while preserving every `hdlToolkit.*` command and configuration ID.
+- Added one independent project manager, file watcher set, index generation,
+  cancellation state, and workspace-scoped top selection per workspace root.
+- Added restricted project discovery for native `verible.filelist`,
+  `vhdl_ls.toml` VHDL libraries, and conservative compiler `.f` parsing with
+  nested filelists, include directories, defines, and explicit diagnostics.
+- Added real Verible CST indexing for modules, ports, parameters, and explicit
+  instances, plus typed VHDL sidecar integration for entities, architectures,
+  generics, ports, and explicit entity instances.
+- Added a native TreeView static hierarchy with source navigation, top selection,
+  cycle detection, duplicate-name ambiguity, unresolved instances, and
+  source-level generate candidates.
+- Added atomic incremental handling for saved changes, create/delete/rename,
+  configuration refresh, and cancellation of superseded project runs.
+- Preserved already parsed VHDL declarations when mixed-project SV indexing is
+  unavailable, and made completed automatic refreshes notify the TreeView.
+- Enforced real cumulative nested-filelist depth, recursive VHDL glob fixed
+  prefixes, and junction/symlink boundaries.
+- Kept only one-file reindexing for ready-state edits; ambiguous historical tops
+  are no longer silently migrated to the first matching declaration.
+- Added non-overwriting, unsaved configuration preview generation for
+  `verible.filelist` and `vhdl_ls.toml`.
+- Kept editing and bundled VHDL features available when Verible syntax indexing
+  is missing; restricted hosts report the SV indexing capability as unavailable.
+- Added real CLI source-position tests, project-engine unit tests, multi-root
+  VS Code-host acceptance, restricted-host acceptance, and VSIX runtime checks.
+- Verification status: M4 self-tests are complete, but the milestone remains
+  unaccepted until the main agent completes independent acceptance.
+
+## 0.3.0 - 2026-10-31
+
+- Filtered workspace file events by owning root, preserving entering/leaving
+  renames and dropping empty notifications to unrelated servers.
+- Normalized VHDL-LS 0.88.0 null file-operation schemes so languageclient 9
+  delivers matching real file events before the root boundary is applied.
+- Rejected complete native rename results containing external-root edits or
+  file resource operations; shared-library navigation remains available.
+
+- Added one lazy Verible or VHDL-LS client per workspace root and language family,
+  with resource configuration, native project configuration watchers, and remote workspace-host execution.
+- Added native definition/references, VHDL completion and guarded semantic rename,
+  diagnostics, restart command, and per-root Doctor reports.
+- Removed all LSP formatting features so the M2 formatter remains the sole provider.
+- Added restricted/virtual workspace blocking, bounded initialization, one crash restart,
+  and awaited cleanup on disable, root removal, and deactivation.
+- Bundled fixed vscode-languageclient 9.0.1 and its runtime dependencies with license texts;
+  added real multi-root, restricted-host, crash, cleanup, and isolated VSIX tests.
+- Located VHDL-LS 0.88.0 standard libraries using the directory form actually accepted
+  by its implementation, avoiding a missing-standard-library server panic.
+
+## 0.2.0 - 2026-10-31
+
+- 安全修复：规则文件在扩展内按样式允许列表解析后展开，不再交给 Verible；拒绝 meta flags、嵌套文件及超限内容，防止成功退出的版本/帮助文本替换源码。
+- 修复：VHDL 排队超时按 VHDL formatter 报错，不再误报 Verible 故障。
+
+- Added asynchronous argv-only tool execution with `shell: false`, timeout,
+  cancellation, process-tree termination, and a 32 MiB output limit.
+- Added Verible formatter resolution from a configured directory or `PATH`,
+  without automatic downloads, and a Doctor command for host/tool diagnostics.
+- Added Verilog and SystemVerilog full-document and inclusive line-range
+  formatting with `--failsafe_success=false`.
+- Added document-version rejection, per-document request cancellation, and a
+  two-task limit whose timeout includes queue time.
+- Added minimal text edits that preserve BOM metadata, line endings, and final
+  newline behavior.
+- Restricted Verible format arguments to formatter flags and flag files, with
+  forced `--inplace=false`; Verible output uses spaces even when the editor
+  prefers tab indentation so protected text is not rewritten after parsing.
+- Added full-document VHDL formatting through an isolated worker and the fixed
+  g2384/VHDLFormatter v2.8 vendor source.
+- Added restricted-workspace blocking for external Verible execution.
+- Limited Verible providers and direct formatting calls to file, untitled,
+  and native remote-host schemes; virtual document schemes stay process-free.
+- Added real Node process, real Verible, real worker, VS Code host, and VSIX
+  packaging regressions.
+
+## 0.1.0 - 2026-10-31
+
+- Added offline Verilog, SystemVerilog, and VHDL language recognition.
+- Added TextMate grammars and curated snippets.
+- Added comments, brackets, folding markers, and word patterns.
+- Added extension activation logging and the `Show Log` command.
+- Added reproducible grammar generation, unit, grammar, integration, packaging,
+  and VSIX content checks.
+- Added file-level third-party provenance and notices.

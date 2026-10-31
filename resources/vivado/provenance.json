@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/Gladtbam/vivado-completion",
+  "commit": "1224c83da6ad637d162188741cea26070bab4581",
+  "packageVersion": "0.2.0",
+  "archiveSha256": "386a2247d499fb2029e82565aaadd256a1814493cd4ce1b38b3979554ff762d9",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Gladtbam",
+  "dataVersion": "2024.2",
+  "dataFile": "data/vivado_api_2024.2.txt",
+  "snapshotDate": "2026-10-31",
+  "commandCount": 730,
+  "englishHelpCount": 730,
+  "chineseHelpCount": 729,
+  "generatedFileSha256": {
+    "catalog-2024.2.json": "a7ab171c242d17e384ccd124f9508afae7010d7d320bbae7af209c38e6ac1f09",
+    "help-en-2024.2.json": "fab0749d3044eec7fad115a30df759d8f9e2442b5cdfb04ab15de30e385c54c3",
+    "help-zh-cn-2024.2.json": "d29d0c44616c70b1f48a11d7e1fddf3c0e76cd66b7eb272502b6c965a079132b",
+    "LICENSE.Gladtbam-MIT": "80965547a6b57d70b41ed8b1f3c9ec7bc0b164b5ff50595ac2d4d01f72ed6d4a"
+  },
+  "translationPolicy": "Only Chinese help whose _source_hash matches the English source and whose translated body is nonempty is bundled. Missing, stale, or bodyless translations fall back to English.",
+  "versionPolicy": "The bundled command data is the upstream 2024.2 Vivado API export. It does not claim compatibility with or replace data from a locally installed Vivado release.",
+  "rightsNote": "The fixed Gladtbam snapshot includes an MIT repository license. The command-help bodies originate from its Vivado API extraction; no separate AMD documentation redistribution grant was independently verified.",
+  "upstreamLicensePath": "LICENSE.Gladtbam-MIT"
+}

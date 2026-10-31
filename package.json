@@ -1,0 +1,985 @@
+{
+  "name": "one-verilog",
+  "displayName": "one-verilog",
+  "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
+  "version": "0.6.0",
+  "publisher": "local",
+  "license": "MIT",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "Syntax and the bundled VHDL formatter remain available. Restricted workspaces never execute external formatters or language servers."
+    },
+    "virtualWorkspaces": {
+      "supported": true,
+      "description": "Editing and the bundled VHDL worker remain available. Virtual workspaces never start native language servers; external Verible formatting is limited to file, untitled, and native remote-host documents."
+    }
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Snippets",
+    "Visualization"
+  ],
+  "keywords": [
+    "verilog",
+    "systemverilog",
+    "vhdl",
+    "hdl",
+    "syntax highlighting",
+    "verible"
+  ],
+  "activationEvents": [
+    "onCommand:hdlToolkit.showLog",
+    "onCommand:hdlToolkit.doctor",
+    "onCommand:hdlToolkit.restartLanguageServices",
+    "onCommand:hdlToolkit.refreshHierarchy",
+    "onCommand:hdlToolkit.setTop",
+    "onCommand:hdlToolkit.initializeProject",
+    "onCommand:hdlToolkit.generateInstantiation",
+    "onCommand:hdlToolkit.copyInstantiation",
+    "onCommand:hdlToolkit.insertInstantiationPreview",
+    "onCommand:hdlToolkit.generateTestbench",
+    "onCommand:hdlToolkit.generateSimulationTask",
+    "onCommand:hdlToolkit.previewConfigurationMigration",
+    "onCommand:hdlToolkit.openWaveformPreview",
+    "onCommand:hdlToolkit.openWaveformPreviewInEditor",
+    "onCommand:hdlToolkit.toggleWaveformLivePreview",
+    "onCommand:hdlToolkit.generateSvaFromWaveform",
+    "onCommand:hdlToolkit.exportSvaFromWaveform",
+    "onCommand:hdlToolkit.createSpiWaveTemplate",
+    "onCommand:hdlToolkit.validation.runDocument",
+    "onCommand:hdlToolkit.validation.runAll",
+    "onCommand:hdlToolkit.validation.stop",
+    "onCommand:hdlToolkit.validation.availability",
+    "onCommand:hdlToolkit.installTools",
+    "onCommand:hdlToolkit.toolStatus",
+    "onCommand:hdlToolkit.verifyTools",
+    "onCommand:hdlToolkit.rollbackTool",
+    "onCommand:hdlToolkit.cancelToolOperation",
+    "onCommand:hdlToolkit.showVivadoHelp",
+    "onCommand:hdlToolkit.vivadoHelp.goBack",
+    "onCommand:hdlToolkit.vivadoHelp.goForward",
+    "onCommand:hdlToolkit.vivadoHelp.toggleLanguage",
+    "onView:hdlToolkit.project",
+    "onView:hdlToolkit.waveformView",
+    "onView:hdlToolkit.vivadoHelpView",
+    "onLanguage:json",
+    "onLanguage:tcl",
+    "onLanguage:xdc",
+    "onLanguage:sdc",
+    "onLanguage:verilog",
+    "onLanguage:systemverilog",
+    "onLanguage:vhdl"
+  ],
+  "main": "./dist/extension.js",
+  "extensionKind": ["workspace"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "verilog",
+        "aliases": [
+          "Verilog",
+          "verilog"
+        ],
+        "extensions": [
+          ".v",
+          ".vh",
+          ".vl"
+        ],
+        "configuration": "./language-configurations/verilog.json"
+      },
+      {
+        "id": "systemverilog",
+        "aliases": [
+          "SystemVerilog",
+          "System Verilog",
+          "systemverilog",
+          "sv"
+        ],
+        "extensions": [
+          ".sv",
+          ".svh"
+        ],
+        "configuration": "./language-configurations/systemverilog.json"
+      },
+      {
+        "id": "vhdl",
+        "aliases": [
+          "VHDL",
+          "vhdl"
+        ],
+        "extensions": [
+          ".vhd",
+          ".vhdl"
+        ],
+        "configuration": "./language-configurations/vhdl.json"
+      },
+      {
+        "id": "json",
+        "extensions": [
+          ".jwave"
+        ]
+      },
+      {
+        "id": "tcl",
+        "aliases": [
+          "Tcl"
+        ],
+        "extensions": [
+          ".tcl"
+        ]
+      },
+      {
+        "id": "xdc",
+        "aliases": [
+          "XDC"
+        ],
+        "extensions": [
+          ".xdc"
+        ]
+      },
+      {
+        "id": "sdc",
+        "aliases": [
+          "SDC"
+        ],
+        "extensions": [
+          ".sdc"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "verilog",
+        "scopeName": "source.verilog",
+        "path": "./syntaxes/verilog.tmLanguage.json",
+        "balancedBracketScopes": [
+          "*"
+        ],
+        "unbalancedBracketScopes": [
+          "variable.other.identifier.verilog",
+          "variable.other.constant.verilog",
+          "entity.name.type.module.verilog",
+          "entity.name.tag.module.reference.verilog",
+          "entity.name.tag.module.identifier.verilog"
+        ]
+      },
+      {
+        "language": "systemverilog",
+        "scopeName": "source-text.sv",
+        "path": "./syntaxes/systemverilog.tmLanguage.json",
+        "balancedBracketScopes": [
+          "*"
+        ],
+        "unbalancedBracketScopes": [
+          "variable.other.sv"
+        ]
+      },
+      {
+        "language": "vhdl",
+        "scopeName": "source.vhdl",
+        "path": "./syntaxes/vhdl.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "verilog",
+        "path": "./snippets/verilog.json"
+      },
+      {
+        "language": "systemverilog",
+        "path": "./snippets/systemverilog.json"
+      },
+      {
+        "language": "vhdl",
+        "path": "./snippets/vhdl.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "hdlToolkit.restartLanguageServices",
+        "title": "Restart Language Services",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.showLog",
+        "title": "Show Log",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.doctor",
+        "title": "Doctor",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.refreshHierarchy",
+        "title": "Refresh Static Hierarchy",
+        "category": "one-verilog",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "hdlToolkit.setTop",
+        "title": "Set Hierarchy Top",
+        "category": "one-verilog",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "hdlToolkit.clearTop",
+        "title": "Clear Hierarchy Top",
+        "category": "one-verilog",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "hdlToolkit.initializeProject",
+        "title": "Initialize Project Configuration",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.generateInstantiation",
+        "title": "Generate Instantiation",
+        "category": "one-verilog",
+        "icon": "$(symbol-snippet)"
+      },
+      {
+        "command": "hdlToolkit.copyInstantiation",
+        "title": "Copy Instantiation",
+        "category": "one-verilog",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "hdlToolkit.insertInstantiationPreview",
+        "title": "Insert Instantiation Preview",
+        "category": "one-verilog",
+        "icon": "$(insert)"
+      },
+      {
+        "command": "hdlToolkit.generateTestbench",
+        "title": "Generate Testbench",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.generateSimulationTask",
+        "title": "Generate Simulation Task",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.previewConfigurationMigration",
+        "title": "Migrate Configuration Preview",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.openWaveformPreview",
+        "title": "Open Waveform Panel",
+        "category": "one-verilog",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "hdlToolkit.openWaveformPreviewInEditor",
+        "title": "Open Waveform in Editor Tab",
+        "category": "one-verilog",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "hdlToolkit.toggleWaveformLivePreview",
+        "title": "Toggle Waveform Live Preview",
+        "category": "one-verilog",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "hdlToolkit.generateSvaFromWaveform",
+        "title": "Generate SVA from Waveform",
+        "category": "one-verilog",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "hdlToolkit.exportSvaFromWaveform",
+        "title": "Export SVA from Waveform",
+        "category": "one-verilog",
+        "icon": "$(export)"
+      },
+      {
+        "command": "hdlToolkit.createSpiWaveTemplate",
+        "title": "Create SPI Wave Template",
+        "category": "one-verilog",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "hdlToolkit.validation.runDocument",
+        "title": "Run Validation for Active Document",
+        "category": "one-verilog",
+        "icon": "$(check)"
+      },
+      {
+        "command": "hdlToolkit.validation.runAll",
+        "title": "Run Validation for Workspace Roots",
+        "category": "one-verilog",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "hdlToolkit.validation.stop",
+        "title": "Stop Validation",
+        "category": "one-verilog",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "hdlToolkit.validation.availability",
+        "title": "Show Validation Backend Availability",
+        "category": "one-verilog",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "hdlToolkit.installTools",
+        "title": "Install Fixed Tools",
+        "category": "one-verilog",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "hdlToolkit.toolStatus",
+        "title": "Show Tool Cache Status",
+        "category": "one-verilog",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "hdlToolkit.verifyTools",
+        "title": "Verify Cached Tool",
+        "category": "one-verilog",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "hdlToolkit.rollbackTool",
+        "title": "Roll Back Cached Tool",
+        "category": "one-verilog",
+        "icon": "$(history)"
+      },
+      {
+        "command": "hdlToolkit.cancelToolOperation",
+        "title": "Cancel Tool Operation",
+        "category": "one-verilog",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "hdlToolkit.showVivadoHelp",
+        "title": "Show Vivado Help",
+        "category": "one-verilog",
+        "icon": "$(book)"
+      },
+      {
+        "command": "hdlToolkit.vivadoHelp.goBack",
+        "title": "Vivado Help: Back",
+        "category": "one-verilog",
+        "icon": "$(arrow-left)"
+      },
+      {
+        "command": "hdlToolkit.vivadoHelp.goForward",
+        "title": "Vivado Help: Forward",
+        "category": "one-verilog",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "hdlToolkit.vivadoHelp.toggleLanguage",
+        "title": "Vivado Help: Toggle English / Chinese Source",
+        "category": "one-verilog",
+        "icon": "$(globe)"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "hdlToolkit-waveform",
+          "title": "Waveform",
+          "icon": "resources/waveform/pulse.svg"
+        },
+        {
+          "id": "hdlToolkit-vivado",
+          "title": "Vivado Help",
+          "icon": "resources/vivado/book.svg"
+        }
+      ]
+    },
+    "views": {
+      "hdlToolkit-waveform": [
+        {
+          "type": "webview",
+          "id": "hdlToolkit.waveformView",
+          "name": "Waveform",
+          "icon": "resources/waveform/pulse.svg"
+        }
+      ],
+      "hdlToolkit-vivado": [
+        {
+          "type": "webview",
+          "id": "hdlToolkit.vivadoHelpView",
+          "name": "Command Reference",
+          "icon": "resources/vivado/book.svg"
+        }
+      ],
+      "explorer": [
+        {
+          "id": "hdlToolkit.project",
+          "name": "HDL Static Hierarchy",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "id": "hdlToolkit.projectFiles",
+          "name": "HDL Project Files",
+          "when": "workspaceFolderCount > 0"
+        }
+      ]
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "hdlToolkit.generateInstantiation",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "1_generation@1"
+        },
+        {
+          "command": "hdlToolkit.copyInstantiation",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "1_generation@2"
+        },
+        {
+          "command": "hdlToolkit.insertInstantiationPreview",
+          "when": "oneVerilog.instantiationPreviewAvailable && resourceScheme == untitled && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "1_generation@3"
+        },
+        {
+          "command": "hdlToolkit.generateSvaFromWaveform",
+          "when": "resourceExtname == .jwave",
+          "group": "2_sva@1"
+        },
+        {
+          "command": "hdlToolkit.exportSvaFromWaveform",
+          "when": "resourceExtname == .jwave",
+          "group": "2_sva@2"
+        },
+        {
+          "command": "hdlToolkit.validation.runDocument",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "3_validation@1"
+        },
+        {
+          "command": "hdlToolkit.validation.stop",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "3_validation@2"
+        },
+        {
+          "command": "hdlToolkit.showVivadoHelp",
+          "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
+          "group": "4_vivado@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "hdlToolkit.openWaveformPreview",
+          "when": "resourceExtname == .jwave",
+          "group": "navigation@20"
+        },
+        {
+          "command": "hdlToolkit.generateSvaFromWaveform",
+          "when": "resourceExtname == .jwave",
+          "group": "navigation@21"
+        },
+        {
+          "command": "hdlToolkit.exportSvaFromWaveform",
+          "when": "resourceExtname == .jwave",
+          "group": "navigation@22"
+        },
+        {
+          "command": "hdlToolkit.showVivadoHelp",
+          "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
+          "group": "navigation@23"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "hdlToolkit.refreshHierarchy",
+          "when": "view == hdlToolkit.project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hdlToolkit.setTop",
+          "when": "view == hdlToolkit.project",
+          "group": "navigation@2"
+        },
+        {
+          "command": "hdlToolkit.clearTop",
+          "when": "view == hdlToolkit.project",
+          "group": "navigation@3"
+        },
+        {
+          "command": "hdlToolkit.vivadoHelp.goBack",
+          "when": "view == hdlToolkit.vivadoHelpView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hdlToolkit.vivadoHelp.goForward",
+          "when": "view == hdlToolkit.vivadoHelpView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "hdlToolkit.vivadoHelp.toggleLanguage",
+          "when": "view == hdlToolkit.vivadoHelpView",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "hdlToolkit",
+      "properties": {
+        "hdlToolkit.verible.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Directory containing Verible executables including verible-verilog-format and verible-verilog-syntax. Leave empty to search PATH. An invalid configured directory is reported without fallback."
+        },
+        "hdlToolkit.verible.formatArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Allowed Verible style flags as separate argv entries. Flagfiles are expanded safely: one --flag=value or boolean flag per line, blank lines and # comments; no nested files or meta flags; 64 KiB total."
+        },
+        "hdlToolkit.verible.serverArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Arguments for the per-workspace-root Verible language server, passed without a shell. Changing this setting restarts the affected service."
+        },
+        "hdlToolkit.vhdlLs.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Path to the vhdl_ls executable file; empty searches PATH. Standard libraries are located at ../vhdl_libraries/vhdl_ls.toml beside bin. Invalid explicit paths do not fall back."
+        },
+        "hdlToolkit.languageServices.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable language services lazily per workspace root and language family. Restricted and virtual workspaces never start native servers."
+        },
+        "hdlToolkit.tools.timeoutMs": {
+          "type": "integer",
+          "default": 10000,
+          "minimum": 1,
+          "scope": "machine-overridable",
+          "description": "Timeout for short-lived native formatting tools."
+        },
+        "hdlToolkit.project.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional workspace-relative paths or glob patterns excluded from static project discovery. Built-in ignored directories include .git, node_modules, build, dist, out, and coverage."
+        },
+        "hdlToolkit.waveform.livePreviewDelayMs": {
+          "type": "integer",
+          "default": 180,
+          "minimum": 0,
+          "maximum": 2000,
+          "scope": "resource",
+          "description": "Delay after a .jwave document changes before live preview is regenerated. Out-of-date document versions are discarded."
+        },
+        "hdlToolkit.waveform.skin": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "narrow",
+            "narrower",
+            "narrowerer"
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "description": "WaveDrom layout skin. Auto uses the default layout. All skins derive colors from the active VS Code color theme."
+        },
+        "hdlToolkit.sva.sampling.clock": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit SystemVerilog clock signal used for SVA sampling. Empty asks interactively unless waveform metadata supplies it."
+        },
+        "hdlToolkit.sva.sampling.edge": {
+          "type": "string",
+          "enum": [
+            "",
+            "posedge",
+            "negedge"
+          ],
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit SVA sampling edge. Empty asks interactively unless waveform metadata supplies it."
+        },
+        "hdlToolkit.sva.sampling.period": {
+          "type": "integer",
+          "minimum": 1,
+          "scope": "resource",
+          "description": "Positive visual-tick period for SVA sampling. No period is inferred when this and explicit invocation data are absent."
+        },
+        "hdlToolkit.sva.sampling.phase": {
+          "type": "integer",
+          "scope": "resource",
+          "description": "Integer visual-tick phase offset for SVA sampling. It must be selected explicitly."
+        },
+        "hdlToolkit.sva.reset.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Add a reset guard using the configured reset signal and polarity."
+        },
+        "hdlToolkit.sva.reset.signal": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit reset signal accepted only when reset guards are enabled."
+        },
+        "hdlToolkit.sva.reset.active": {
+          "type": "string",
+          "enum": [
+            "",
+            "high",
+            "low"
+          ],
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit active polarity for the configured SVA reset signal."
+        },
+        "hdlToolkit.sva.moduleName": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Optional module name when SVA output is explicitly wrapped in a module. Empty derives a deterministic name from the JWave file."
+        },
+        "hdlToolkit.sva.flexibleBounds.minCycles": {
+          "type": "integer",
+          "minimum": 0,
+          "scope": "resource",
+          "description": "Explicit minimum cycle bound for SVA operators that require finite timing. Both flexible-bound settings are required together."
+        },
+        "hdlToolkit.sva.flexibleBounds.maxCycles": {
+          "type": "integer",
+          "minimum": 0,
+          "scope": "resource",
+          "description": "Explicit maximum cycle bound for SVA operators that require finite timing. It must be greater than or equal to the minimum."
+        },
+        "hdlToolkit.vivado.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable offline Vivado command, option, hover, and help support for Tcl, XDC, and SDC documents."
+        },
+        "hdlToolkit.vivado.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn"
+          ],
+          "default": "auto",
+          "scope": "window",
+          "description": "Help source language. Chinese is shown only when a hash-valid upstream Chinese help source exists."
+        },
+        "hdlToolkit.vivado.version": {
+          "type": "string",
+          "enum": [
+            "2024.2"
+          ],
+          "default": "2024.2",
+          "scope": "window",
+          "description": "Offline Vivado command-data baseline. The bundled data identifies 2024.2 and is not a claim about the locally installed Vivado version."
+        },
+        "hdlToolkit.vivado.help.autoOpen": {
+          "type": "string",
+          "enum": [
+            "onCompletion",
+            "always",
+            "never"
+          ],
+          "default": "onCompletion",
+          "scope": "window",
+          "description": "Open the bottom help panel after command completion, whenever the cursor enters a recognized command, or only on explicit commands."
+        },
+        "hdlToolkit.validation.verible.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Only controls presentation of Verible LSP diagnostics for this workspace root. When disabled, Verible diagnostics are cleared and blocked; navigation, formatting, VHDL, and other roots are unaffected. This does not start a duplicate Verible CLI validation backend."
+        },
+        "hdlToolkit.validation.verible-syntax.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the Verible syntax validation backend for this workspace root. When Verible LSP diagnostics are enabled, this CLI backend is reported as LSP-owned instead of running twice."
+        },
+        "hdlToolkit.validation.verible-syntax.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit verible-verilog-syntax executable file or containing directory. Empty uses normal managed/PATH resolution; an invalid explicit path does not fall back."
+        },
+        "hdlToolkit.validation.verible-syntax.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for verible-verilog-syntax. Source selection is controlled by the shared compilation plan."
+        },
+        "hdlToolkit.validation.verible-lint.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Verible lint validation backend for this workspace root."
+        },
+        "hdlToolkit.validation.verible-lint.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit verible-verilog-lint executable file or containing directory."
+        },
+        "hdlToolkit.validation.verible-lint.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for verible-verilog-lint."
+        },
+        "hdlToolkit.validation.xvlog.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Vivado xvlog compile-only validation backend."
+        },
+        "hdlToolkit.validation.xvlog.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit xvlog or xvlog.bat executable file or containing directory."
+        },
+        "hdlToolkit.validation.xvlog.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for xvlog. Filelists, include/define selection, and work libraries are controlled by the shared compilation plan."
+        },
+        "hdlToolkit.validation.vlog.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the Questa/ModelSim vlog compile-only validation backend. This remains unverified unless the installed tool is explicitly tested."
+        },
+        "hdlToolkit.validation.vlog.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit Questa/ModelSim vlog executable file or containing directory."
+        },
+        "hdlToolkit.validation.vlog.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for vlog."
+        },
+        "hdlToolkit.validation.iverilog.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Icarus Verilog compile-only validation backend."
+        },
+        "hdlToolkit.validation.iverilog.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit iverilog executable file or containing directory."
+        },
+        "hdlToolkit.validation.iverilog.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for iverilog. Filelists, include/define selection, and libraries are controlled by the shared compilation plan."
+        },
+        "hdlToolkit.validation.verilator.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Verilator lint backend. Runtime verification remains unverified until explicitly tested on this host."
+        },
+        "hdlToolkit.validation.verilator.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit verilator or verilator_bin executable file or containing directory."
+        },
+        "hdlToolkit.validation.verilator.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for Verilator."
+        },
+        "hdlToolkit.validation.slang.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Slang compile-only backend. Runtime verification remains unverified until explicitly tested on this host."
+        },
+        "hdlToolkit.validation.slang.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit slang executable file or containing directory."
+        },
+        "hdlToolkit.validation.slang.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for Slang."
+        },
+        "hdlToolkit.validation.xvhdl.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent Vivado xvhdl compile-only validation backend."
+        },
+        "hdlToolkit.validation.xvhdl.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit xvhdl or xvhdl.bat executable file or containing directory."
+        },
+        "hdlToolkit.validation.xvhdl.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for xvhdl. Filelists and work libraries are controlled by the shared compilation plan."
+        },
+        "hdlToolkit.validation.vcom.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the Questa/ModelSim vcom compile-only validation backend. This remains unverified unless installed and explicitly tested."
+        },
+        "hdlToolkit.validation.vcom.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit Questa/ModelSim vcom executable file or containing directory."
+        },
+        "hdlToolkit.validation.vcom.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for vcom."
+        },
+        "hdlToolkit.validation.ghdl.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable the independent GHDL compile-only validation backend."
+        },
+        "hdlToolkit.validation.ghdl.path": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Explicit ghdl executable file or containing directory."
+        },
+        "hdlToolkit.validation.ghdl.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Additional argv entries for GHDL. Work libraries and search paths are controlled by the shared compilation plan."
+        }
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "*.jwave",
+        "url": "./resources/schemas/jwave.schema.json"
+      }
+    ]
+  },
+  "scripts": {
+    "package:prepare": "pnpm run build:grammars && pnpm run check-types && pnpm run clean && pnpm run compile",
+    "build:grammars": "node scripts/build-grammars.mjs",
+    "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
+    "clean": "node scripts/clean.mjs",
+    "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs",
+    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
+    "test:manifest": "node scripts/test-manifest.mjs",
+    "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/lsp/root-boundary.test.mjs",
+    "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
+    "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs",
+    "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
+    "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
+    "test:sva": "pnpm run compile && node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva/syntax.test.mjs test/sva-host/core.test.mjs",
+    "test:sva-host": "pnpm run compile && node scripts/run-sva-host-tests.mjs",
+    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs",
+    "test:validation-host": "pnpm run compile && node scripts/run-validation-host-tests.mjs",
+    "test:tools": "pnpm run compile && node --test test/tools/archive-safety.test.mjs test/tools/tool-distribution.test.mjs",
+    "test:tools-host": "pnpm run compile && node scripts/run-tools-host-tests.mjs",
+    "test:vivado": "pnpm run compile && node scripts/run-vivado-tests.mjs",
+    "test:vivado-host": "pnpm run compile && node scripts/run-vivado-tests.mjs --host",
+    "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
+    "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
+    "test:waveform-hold": "pnpm run compile && node scripts/run-waveform-tests.mjs --hold",
+    "verify:waveform-clipboard": "powershell.exe -NoProfile -STA -File scripts/verify-waveform-clipboard.ps1",
+    "test:grammar": "node scripts/run-grammar-tests.mjs",
+    "test:integration": "pnpm run compile && node scripts/run-integration-tests.mjs",
+    "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
+    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
+    "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
+    "verify:vsix": "node scripts/verify-vsix.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.0",
+    "esbuild": "0.25.12",
+    "js-yaml": "4.1.1",
+    "typescript": "5.9.3",
+    "vscode-tmgrammar-test": "0.1.3"
+  },
+  "dependencies": {
+    "@vscode/codicons": "0.0.46-24",
+    "vscode-languageclient": "9.0.1",
+    "wavedrom": "3.7.0"
+  }
+}

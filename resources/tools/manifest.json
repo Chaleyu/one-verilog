@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "tools": [
+    {
+      "id": "verible",
+      "displayName": "Verible",
+      "version": "v0.0-4298-g085eef05",
+      "repository": "https://github.com/chipsalliance/verible",
+      "license": "Apache-2.0",
+      "rollbackCompatible": true,
+      "requiredExecutables": [
+        "verible-verilog-format",
+        "verible-verilog-lint",
+        "verible-verilog-ls",
+        "verible-verilog-syntax"
+      ],
+      "versionProbe": {
+        "args": [
+          "--version"
+        ],
+        "contains": "v0.0-4298-g085eef05",
+        "timeoutMs": 10000
+      },
+      "platformAssets": [
+        {
+          "platform": "win32",
+          "arch": "x64",
+          "format": "zip",
+          "url": "https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-win64.zip",
+          "sha256": "5d22bb16318ec8b1134fdff95ecdcf64a493dfddea7f5ce8fd47c23c63c1da3f",
+          "sizeBytes": 6903862
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "format": "tar.gz",
+          "url": "https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-linux-static-x86_64.tar.gz",
+          "sha256": "ca83778c7c2b73272277bd670d1851c8caf973fd3283688aeb0d36d4b3598a90",
+          "sizeBytes": 17582801
+        },
+        {
+          "platform": "linux",
+          "arch": "arm64",
+          "format": "tar.gz",
+          "url": "https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-linux-static-arm64.tar.gz",
+          "sha256": "b0c9367535d61ce8d5f021c6d434bef9c774692bbd751bd86d16602c57afbe9c"
+        },
+        {
+          "platform": "darwin",
+          "arch": "x64",
+          "format": "tar.gz",
+          "url": "https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-macOS.tar.gz",
+          "sha256": "260ff58d63188e175d2f63be2823a65dcea21383ee4a83f370fd3e1b05f0e977"
+        },
+        {
+          "platform": "darwin",
+          "arch": "arm64",
+          "format": "tar.gz",
+          "url": "https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-macOS.tar.gz",
+          "sha256": "260ff58d63188e175d2f63be2823a65dcea21383ee4a83f370fd3e1b05f0e977"
+        }
+      ]
+    },
+    {
+      "id": "vhdl-ls",
+      "displayName": "VHDL-LS",
+      "version": "v0.88.0",
+      "repository": "https://github.com/VHDL-LS/rust_hdl",
+      "license": "MPL-2.0",
+      "rollbackCompatible": true,
+      "requiredExecutables": [
+        "vhdl_ls"
+      ],
+      "versionProbe": {
+        "args": [
+          "--version"
+        ],
+        "contains": "vhdl_ls 0.88.0",
+        "timeoutMs": 10000
+      },
+      "platformAssets": [
+        {
+          "platform": "win32",
+          "arch": "x64",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-pc-windows-msvc.zip",
+          "sha256": "999f644aeb86bba19ab1b4bcda7460925186a3a5ca287d2f2f865cb4c1f4579d",
+          "sizeBytes": 2703233
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "gnu",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-unknown-linux-gnu.zip",
+          "sha256": "8cba241c6df50c9d6d8c2bd7e8ddd592b15c54f5b7656c440265de25bc3335f3"
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "musl",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-unknown-linux-musl.zip",
+          "sha256": "5cb90333e5f93e11d83d4f980b7c7ff204b11283c854efcafe2ff0b5cf41f7ec"
+        },
+        {
+          "platform": "darwin",
+          "arch": "arm64",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-aarch64-apple-darwin.zip",
+          "sha256": "685a95065d464a8578dc06fc816bc8e58ab2ca152f2337943269cf6300d865e3"
+        }
+      ]
+    },
+    {
+      "id": "vhdl-ls",
+      "displayName": "VHDL-LS",
+      "version": "v0.87.0",
+      "repository": "https://github.com/VHDL-LS/rust_hdl",
+      "license": "MPL-2.0",
+      "rollbackCompatible": true,
+      "requiredExecutables": [
+        "vhdl_ls"
+      ],
+      "versionProbe": {
+        "args": [
+          "--version"
+        ],
+        "contains": "vhdl_ls 0.87.0",
+        "timeoutMs": 10000
+      },
+      "platformAssets": [
+        {
+          "platform": "win32",
+          "arch": "x64",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-pc-windows-msvc.zip",
+          "sha256": "f1b9ecb9977289d2823ac4db153440f21b3ce0efd1dcd85d21f9efed4caa9fd6",
+          "sizeBytes": 2698468
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "gnu",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-gnu.zip",
+          "sha256": "271289e48db945f9a1dba2421d806cb726792092d4cdb4aec483bb0248a6c9e3"
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "musl",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-musl.zip",
+          "sha256": "062aebb375a17e3ed18710af19a8adeb654ff13d4673917f3175a5dbbc3d33fa"
+        },
+        {
+          "platform": "darwin",
+          "arch": "arm64",
+          "format": "zip",
+          "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-aarch64-apple-darwin.zip",
+          "sha256": "8e2b810a05e91393e3e845d52c4aa06290cf320d42beb7b2d29175ce74833493"
+        }
+      ]
+    }
+  ]
+}

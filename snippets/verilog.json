@@ -1,0 +1,135 @@
+{
+  "Module with parameters": {
+    "prefix": [
+      "paramod",
+      "module #"
+    ],
+    "body": [
+      "module ${1:module_name} #(",
+      "\tparameter ${2:WIDTH} = ${3:8}",
+      ") (",
+      "\t${4:ports}",
+      ");",
+      "\t$0",
+      "endmodule"
+    ],
+    "description": "Insert a Verilog module with one parameter."
+  },
+  "Module": {
+    "prefix": [
+      "module",
+      "mod"
+    ],
+    "body": [
+      "module ${1:module_name} (",
+      "\t${2:ports}",
+      ");",
+      "\t$0",
+      "endmodule"
+    ],
+    "description": "Insert a Verilog module."
+  },
+  "Module instantiation": {
+    "prefix": [
+      "instantiate module",
+      "set module"
+    ],
+    "body": [
+      "${1:module_name} ${2:instance_name} (",
+      "\t.${3:port_name}(${4:signal_name})$0",
+      ");"
+    ],
+    "description": "Instantiate a module."
+  },
+  "Always block": {
+    "prefix": [
+      "always",
+      "al"
+    ],
+    "body": [
+      "always @(${1:sensitivity}) begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert an always block."
+  },
+  "Always at positive clock edge": {
+    "prefix": [
+      "alwaysposclk",
+      "alclk"
+    ],
+    "body": [
+      "always @(posedge ${1:clk}) begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert a positive-edge always block."
+  },
+  "Initial block": {
+    "prefix": "initial",
+    "body": [
+      "initial begin",
+      "\t$0",
+      "end"
+    ],
+    "description": "Insert an initial block."
+  },
+  "Case block": {
+    "prefix": "case",
+    "body": [
+      "case (${1:expression})",
+      "\t${2:value}: ${3:statement};",
+      "\tdefault: ${4:statement};",
+      "endcase"
+    ],
+    "description": "Insert a case statement."
+  },
+  "Continuous assignment": {
+    "prefix": "assign",
+    "body": "assign ${1:lhs} = ${2:rhs};$0",
+    "description": "Insert a continuous assignment."
+  },
+  "Wire": {
+    "prefix": "wire",
+    "body": "wire ${1:name};$0",
+    "description": "Insert a wire declaration."
+  },
+  "Register": {
+    "prefix": "reg",
+    "body": "reg ${1:name};$0",
+    "description": "Insert a reg declaration."
+  },
+  "Parameter": {
+    "prefix": "parameter",
+    "body": "parameter ${1:name} = ${2:value};$0",
+    "description": "Insert a parameter declaration."
+  },
+  "Include directive": {
+    "prefix": [
+      "include",
+      "`include"
+    ],
+    "body": "`include \"${1:header.vh}\"",
+    "description": "Insert an include directive."
+  },
+  "Define directive": {
+    "prefix": [
+      "define",
+      "`define"
+    ],
+    "body": "`define ${1:MACRO} ${2:value}",
+    "description": "Insert a define directive."
+  },
+  "Ifdef block": {
+    "prefix": [
+      "ifdef",
+      "`ifdef"
+    ],
+    "body": [
+      "`ifdef ${1:MACRO}",
+      "\t$0",
+      "`endif"
+    ],
+    "description": "Insert a conditional compilation block."
+  }
+}

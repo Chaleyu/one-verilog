@@ -1,0 +1,622 @@
+# one-verilog User Guide
+
+This guide describes the behavior of `one-verilog` 0.6.0 in VS Code. Use the
+commands and settings that appear in the installed extension, and keep the
+workspace under source control while you try preview, generation, and export
+features.
+
+## Requirements and tested environments
+
+The extension declares VS Code 1.90.0 or newer. The recorded full-host
+acceptance uses VS Code 1.144.0 on Windows x64. Linux x64 has core and install
+probes for Verible formatting and VHDL-LS, but it does not have the same full
+VS Code, Remote SSH, or Dev Container acceptance. macOS, Windows arm64, and
+Linux arm64 are not yet verified as full hosts.
+
+Native tools run only in a trusted local workspace or native remote workspace.
+In a restricted workspace, syntax editing, snippets, and the bundled VHDL
+formatter remain available. Native formatters, language servers, project
+indexing, and validation are blocked. Fixed-tool installation is a separate
+explicit global operation; review the listed source and hash before invoking
+it because installation runs version probes. Virtual workspaces keep basic
+editing and the bundled VHDL formatter; native language servers are not started.
+
+The bundled fixed-tool manifest has assets for several platforms. The presence
+of an asset is not a support promise. Treat a platform as verified only when
+that host and the relevant workflow have been tested.
+
+## Install the extension
+
+1. Obtain the VSIX for the version you want to test.
+2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
+   VSIX...**, and select the file.
+3. Reload the window if VS Code asks you to do so.
+4. Open a local or remote HDL workspace and trust it before using native tools.
+5. Run **one-verilog: Doctor** and **one-verilog: Show Log**. The Doctor report
+   shows the host, workspace trust, Verible status, language-service reports,
+   project reports, and tool-cache preview.
+
+From a terminal, the equivalent installation form is:
+
+```powershell
+code --install-extension .\one-verilog-0.6.0.vsix
+```
+
+Replace the path with the VSIX actually built for the installed release. The
+extension does not require an account, API key, or background cloud service.
+
+## File types and basic editing
+
+| Files | VS Code language ID | Main behavior |
+|---|---|---|
+| `.v`, `.vh`, `.vl` | `verilog` | Syntax highlighting, comment and bracket editing, folding, snippets |
+| `.sv`, `.svh` | `systemverilog` | Syntax highlighting, comment and bracket editing, folding, snippets |
+| `.vhd`, `.vhdl` | `vhdl` | Syntax highlighting, `--` comments, brackets, folding, snippets |
+| `.jwave` | `json` | Strict WaveJSON-style JSON editing, schema help, diagnostics, built-in JSON formatting, waveform preview |
+| `.tcl`, `.xdc`, `.sdc` | `tcl`, `xdc`, `sdc` | Vivado command and option completion plus hover when the Vivado feature is enabled |
+
+Verilog and SystemVerilog use `//` and `/* ... */` comments. VHDL uses `--`.
+The language configurations include common bracket pairs, auto-closing pairs,
+surrounding pairs, and region folding.
+
+Snippets appear through normal IntelliSense. Useful prefixes include `module`,
+`paramod`, `interface`, `package`, `class`, `always_ff`, `always_comb`,
+`assert`, `entity`, `architecture`, `vhdl-design`, `process`, `generate`, and
+`port map`.
+
+Ordinary `.json` and `.json5` documents are not treated as waveform files.
+Rename a waveform source to `.jwave`. The
+**Create SPI Wave Template** command creates an editable untitled JSON example;
+save it with a `.jwave` suffix before using waveform preview or SVA generation.
+
+## Configure external tools
+
+Native integration uses Verible for Verilog and SystemVerilog and VHDL-LS for
+VHDL. No tool is downloaded when the extension activates.
+
+The most direct setup is:
+
+1. Install the fixed tools with **one-verilog: Install Fixed Tools**.
+2. Select the tools you want in the multi-select list.
+3. Review the displayed platform, source URL, and SHA-256 digest, then confirm.
+4. Wait for the explicit installation, archive validation, extraction, and
+   version probe to finish.
+5. Run **one-verilog: Show Tool Cache Status** and **one-verilog: Doctor**.
+
+Alternatively, install compatible tools yourself:
+
+```json
+{
+  "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin",
+  "hdlToolkit.vhdlLs.path": "C:\\Tools\\vhdl-ls\\bin\\vhdl_ls.exe"
+}
+```
+
+`hdlToolkit.verible.path` is a directory. `hdlToolkit.vhdlLs.path` is the
+executable itself. When the Verible directory is empty, lookup checks the
+verified extension cache and then `PATH`. When `hdlToolkit.vhdlLs.path` is
+empty, the managed cache and `PATH` are also considered. An explicit invalid
+path is reported and does not silently fall back to another version or start a
+download.
+
+## Format HDL documents
+
+Use the standard **Format Document** command. The three HDL languages have one
+formatter provider owned by this extension, so the command does not need a
+custom shortcut.
+
+- Verilog and SystemVerilog use `verible-verilog-format`.
+- VHDL uses the bundled g2384 VHDLFormatter worker and does not need a network
+  connection.
+- **Format Selection** is available for Verilog and SystemVerilog. Select
+  whole lines. A selection ending at column 0 of the next line does not include
+  that line.
+- If Verible changes text outside the selected lines, the edit is rejected.
+  Use **Format Document** instead.
+
+The formatter reads the current editor buffer, including unsaved content, and
+does not write the source file to disk. It preserves the document encoding's
+BOM metadata and its line-ending style. Empty input, empty tool output, a tool
+failure, a syntax failure, timeout, cancellation, or a newer document version
+causes no edit.
+
+Verible uses an indentation width derived from VS Code's formatting options.
+It still emits spaces even when `insertSpaces` is false. This conservative
+behavior avoids rewriting whitespace inside strings or comments.
+
+`hdlToolkit.verible.formatArgs` accepts string-array arguments and safely
+expanded Verible style flagfiles. It rejects shell text, source-file injection,
+in-place editing, line selection, diagnostic dump flags, meta flags, nested
+flagfiles, unknown flags, and oversized files. The source and line range stay
+under the extension's control.
+
+You can enable the normal VS Code **Editor: Format On Save** setting. The
+extension does not have a separate format-on-save setting.
+
+## Language services and navigation
+
+Language services start lazily, once per workspace root and language family.
+Verilog and SystemVerilog share Verible LS; VHDL uses VHDL-LS. Multiple roots
+keep separate clients and diagnostics. The extension removes the language
+servers' formatting features so the formatter behavior above stays
+authoritative.
+
+Open an HDL document in the target root, then use the normal VS Code actions:
+Go to Definition, Find References, Outline, completion, hover, and Rename where
+the backend advertises that capability.
+
+- Verible supplies definitions, references, Document Symbols, and diagnostics
+  according to its own support. Advanced UVM semantics, hover, and
+  SystemVerilog rename are not guaranteed.
+- VHDL-LS supplies definitions, references, completion, Document Symbols,
+  hover, and rename when `prepareRename` succeeds.
+- A rename is refused as a whole if the server returns edits outside the owning
+  workspace root or includes file resource operations. Navigation into an
+  external shared library remains available; rename that shared source
+  manually.
+
+Run **one-verilog: Restart Language Services** after changing a tool path,
+server arguments, or an unrecovered server failure. With an active editor, the
+command restarts that editor's root. Without a root binding it restarts the
+open-document services.
+
+Disable `hdlToolkit.languageServices.enabled` for a workspace root to stop its
+language clients. Project editing and the bundled VHDL formatter remain
+available where their own restrictions allow them.
+
+## Configure and browse a project
+
+The extension contributes two views inside Explorer:
+
+- **HDL Project Files** displays the discovered source files as a directory
+  tree. Each file shows whether it came from a scan, a compiler filelist,
+  `verible.filelist`, or a VHDL library.
+- **HDL Static Hierarchy** displays source-level declarations and explicit
+  instance relationships. Select the refresh icon to reindex both views.
+
+Project discovery uses native configuration when it exists:
+
+- `verible.filelist` selects Verilog and SystemVerilog sources.
+- `.f` compiler filelists preserve at most eight nested `-f` or `-F` levels and
+  read `+incdir+` or `-I` include directories and `+define+` or `-D` defines.
+- `vhdl_ls.toml` supplies VHDL library file sets, dependencies, and library
+  settings.
+- With no explicit filelist or library selection, the extension scans the root
+  for supported HDL files.
+
+The scan skips `.git`, `.hg`, `.svn`, `node_modules`, `build`, `dist`, `out`,
+`coverage`, `.cache`, configured exclusions, and symbolic links. It stops at
+10,000 discovered source files and reports that the result is truncated.
+
+Run **one-verilog: Initialize Project Configuration** to generate preview
+content for `verible.filelist` and `vhdl_ls.toml`. A preview opens as an
+untitled document. Existing files are never overwritten, and the command does
+not save files. Review the preview and use VS Code's normal save operation if
+you want to create it.
+
+Use **Set Hierarchy Top** to choose a stored top declaration for a root.
+**Clear Hierarchy Top** removes that selection. Reusing a name is safe only
+when it identifies one declaration; otherwise choose by the Quick Pick entry
+or use the declaration ID through the API.
+
+The hierarchy is a static source model. It does not preprocess macros, expand
+generate branches, select a VHDL configuration, run elaboration, or promise
+cross-language binding. Those states are labeled as unresolved, ambiguous,
+conditional, or cyclic instead of being guessed.
+
+## Generate HDL text
+
+Open a source file in the target root. The editor context menu provides
+**Generate Instantiation** and **Copy Instantiation**. If the root contains
+more than one module or entity, choose the declaration in the Quick Pick.
+
+**Generate Instantiation** opens an untitled preview beside the source and
+captures the original editor, selection, document version, and declaration
+source hash. To modify the source:
+
+1. Review the untitled preview.
+2. Return to the original editor and select the insertion point again if it
+   changed.
+3. Use **one-verilog: Insert Instantiation Preview** or the **Insert Preview**
+   notification action before the captured selection or either source changes.
+4. Press Undo once to revert the insertion.
+
+The insertion changes only the editor buffer and leaves it unsaved. It is
+refused if the target editor closes, the target version changes, the selection
+moves, the declaration source changes, the preview closes, or the root changes.
+
+**Copy Instantiation** writes the generated text to the VS Code client
+clipboard and does not edit a file. **Generate Testbench** opens an untitled,
+editable skeleton. **Generate Simulation Task** opens an untitled
+`.vscode/tasks.json` preview that uses Icarus with `vvp` for Verilog or
+SystemVerilog, and GHDL analysis, elaboration, and run tasks for VHDL.
+
+Simulation task generation reuses the project's ordered source list and native
+include, define, and VHDL library information. It rejects truncated or
+ambiguous context rather than omitting required files. The generated task is
+only a template: the extension does not start compilation, simulation, or the
+task runner.
+
+Generated previews stay untitled until you choose **Save Generated File** and
+complete the save dialog. Saving uses exclusive creation, so an existing file
+is not replaced. Generation uses the indexed source and refuses a selected
+declaration whose source editor is dirty.
+
+All generated declarations depend on parsed source information. Missing widths,
+unsupported SystemVerilog interface or modport relationships, macro-derived
+ports, unconstrained VHDL types, and unresolved associations are reported
+instead of invented.
+
+The optional **Migrate Configuration Preview** command reads explicitly set
+legacy keys only when invoked. It creates an untitled JSON report and does not
+change global, workspace, or workspace-folder settings.
+
+## Edit and preview JWave
+
+Waveform support is limited to files ending in `.jwave`. The document must be
+strict JSON with a WaveJSON-style `signal`, `assign`, or `reg` root. The bundled
+schema provides editor help, and this extension supplies model validation and
+diagnostics. It reuses VS Code's JSON formatter rather than registering another
+JSON formatter.
+
+The diagnostic quick fix handles only deterministic syntax damage:
+
+- remove a leading byte-order mark;
+- remove redundant trailing commas; and
+- append unambiguous missing closing delimiters at end of file.
+
+Unsupported WaveJSON members and semantic errors remain diagnostics. The quick
+fix does not invent missing signals, values, or timing relationships.
+
+To open the normal preview:
+
+1. Open and, preferably, save the `.jwave` document.
+2. Run **one-verilog: Open Waveform Panel**, use the editor-title `pulse` icon,
+   or open the bottom **Waveform** Panel view.
+3. Keep the source editor above the Panel. The preview is docked in the bottom
+   Panel by default.
+4. Use the refresh control after manual edits, or enable **Live** to regenerate
+   after changes. `hdlToolkit.waveform.livePreviewDelayMs` controls the delay.
+
+The preview follows the active `.jwave` editor. Switching to another `.jwave`
+rebinds the Panel. Switching to a non-JWave file keeps the last waveform binding.
+Closing the Panel hides it and retains the session; open the command again to
+restore it.
+
+The `pulse` waveform icon identifies the command, Panel container, and tab
+entry. Common controls use VS Code icons and short `PNG`, `SVG`, and `SVA`
+labels where the format or action needs distinction. Controls expose tooltips,
+accessible names, keyboard focus, busy state, pressed state for Live, and
+theme-aware disabled states.
+
+### Appearance and export
+
+Colors follow the active VS Code light, dark, or high-contrast color theme and
+update when the theme changes. There is no separate color-theme selector.
+`hdlToolkit.waveform.skin` changes the WaveDrom layout width only; it does not
+override theme colors.
+
+Rendered and exported SVG removes the WaveDrom white background rectangle, so
+the SVG is transparent. The Panel preview uses transparent composition over the
+VS Code surface with theme-derived line and text colors. PNG is produced by the
+Webview canvas and uses the current editor background, so the PNG is an opaque
+raster image.
+
+Use **Export Waveform as SVG** for a transparent vector artifact or **Export
+Waveform as PNG** for a raster image. The image copy button uses the Webview's
+clipboard API after a real user click. Export writes only after a save dialog
+and refuses to replace an existing target.
+
+**Open Waveform in Editor Tab** is available when an editor tab is needed. It
+is an explicit alternative; the normal command stays in the bottom Panel.
+
+## Generate SVA from JWave
+
+Waveform rendering and SVA generation are separate. A successful render does
+not prove that a protocol relationship is valid, and successful SystemVerilog
+compilation does not prove the property expresses the intended protocol.
+
+To generate a reviewable fragment:
+
+1. Save and open a `.jwave` file with a `signal` root.
+2. Run **one-verilog: Generate SVA from Waveform** or use the Waveform Panel's
+   SVA control.
+3. Enter a clock signal, edge, positive integer visual-tick period, and integer
+   phase when prompted. Complete waveform metadata or settings can supply the
+   clock and edge values, but the command never invents them.
+4. If the waveform uses a flexible timing operator, enter an explicit finite
+   min..max cycle range. The visual range may be shown as a suggestion, but it
+   must be confirmed.
+5. Enable and configure reset only when the reset signal and active-high or
+   active-low polarity are known.
+6. Review the untitled SystemVerilog preview and its diagnostics, source
+   mappings, and protocol suggestions.
+7. Run **Export SVA from Waveform** and choose a new `.sv` path if desired.
+
+Only complete `clock: {signal, edge}` and `reset: {signal, active}` metadata is
+adopted. Missing values are not inferred. WaveRenderSVA executable metadata
+such as conditions, properties, custom properties, and extended configuration
+is preserved for diagnosis or rejected; it is not silently converted into a
+tautology.
+
+The default output is an embeddable properties fragment. Module wrapping and
+unknown signal widths are API behaviors and require explicit declarations;
+the interactive command does not guess a module interface. Source-version
+checks, cancellation, and exclusive-file creation prevent a stale or cancelled
+generation from creating output.
+
+## Run multiple validation backends
+
+Every backend has its own enable flag, executable path, and argv array. Enabling
+one does not disable another. The default external backends are off. The
+Verible language service publishes diagnostics by default unless
+`hdlToolkit.validation.verible.enabled` is false.
+
+Enable the tools for the current workspace root in Settings, for example:
+
+```json
+{
+  "hdlToolkit.validation.verible-syntax.enabled": true,
+  "hdlToolkit.validation.xvlog.enabled": true,
+  "hdlToolkit.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
+  "hdlToolkit.validation.iverilog.enabled": true,
+  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin"
+}
+```
+
+Each backend also accepts a string array in its `.args` setting. Arguments are
+passed as an argv array without a shell. Source files, filelists, include
+paths, defines, and work libraries come from the shared project compilation
+plan. A backend rejects custom arguments that would select those inputs a
+second way.
+
+The available adapters are:
+
+| Backend id | Display name | Languages | Purpose | Current evidence |
+|---|---|---|---|---|
+| `verible-syntax` | Verible Syntax | Verilog, SystemVerilog | Syntax check | Windows x64 real concurrency evidence |
+| `verible-lint` | Verible Lint | Verilog, SystemVerilog | Lint | Windows x64 real diagnostic evidence |
+| `xvlog` | Vivado xvlog | Verilog, SystemVerilog | Compile only | Windows x64 Vivado 2026.1 and 2021.2 evidence |
+| `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Not verified; Questa/ModelSim is absent from the test environment |
+| `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
+| `verilator` | Verilator | Verilog, SystemVerilog | Lint | Adapter and parser tests only; runtime unverified |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | Adapter and parser tests only; runtime unverified |
+| `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
+| `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Not verified; Questa/ModelSim is absent from the test environment |
+| `ghdl` | GHDL | VHDL | Compile only | Adapter tests only; runtime unverified |
+
+Use these commands:
+
+- **Run Validation for Active Document** validates the saved active HDL file
+  against its root's complete indexed compilation order.
+- **Run Validation for Workspace Roots** runs the enabled language-appropriate
+  backends for all native roots.
+- **Stop Validation** cancels the active root runs and clears their validation
+  results.
+- **Show Validation Backend Availability** returns structured availability
+  information to command/API callers. This build does not provide a dedicated
+  status panel for that report.
+
+Save edited HDL before validation. The backend reads the saved snapshot and
+skips a dirty document. Validation requires a trusted native root and a
+complete project context. If the index is missing, truncated, contains
+blocking filelist or library diagnostics, or does not contain the target, the
+run is blocked instead of using a guessed source order.
+
+Disabling or reconfiguring one backend clears only that backend's results for
+the affected root. A newer project generation or request cancels old work and
+clears stale diagnostics. Compile-only and lint results are not synthesis
+results; this version has no synthesis backend.
+
+## UCF to XDC availability
+
+This VSIX does not expose UCF-to-XDC conversion as a user command. The source
+tree contains a converter and a VS Code controller, but the controller is not
+registered in `extension.ts`, and `package.json` does not contribute a
+conversion command. Do not depend on this workflow until both wiring points
+exist in the installed build.
+
+The source converter is deliberately narrow. When connected, it is designed to
+preview XDC and a per-statement report for exact top-port `LOC`, `IOSTANDARD`,
+`DRIVE`, `SLEW`, `PULLUP`, `PULLDOWN`, a uniquely resolved simple primary
+`PERIOD`, and selected `OFFSET` forms. Other constraints must remain visible as
+manual items. That is source behavior, not an available user feature in this
+package.
+
+No conversion path should execute Vivado, run a task, discard an unconverted
+statement, or overwrite an existing XDC file.
+
+## Vivado Tcl, XDC, and SDC assistance
+
+When a document has language ID `tcl`, `xdc`, or `sdc`, **one-verilog** provides
+offline command and option completion, hover, and a bottom **Vivado Help**
+Panel. The bundled catalog identifies Vivado 2024.2 and contains 730 commands
+and 3,886 option entries. It does not claim to describe every locally installed
+Vivado release.
+
+Use the features as follows:
+
+1. Make sure the file is recognized as Tcl, XDC, or SDC.
+2. Type a command name or an option after a recognized command and invoke
+   normal VS Code completion.
+3. Hover a recognized command or option for a short description, then follow
+   the help link if you want the full offline entry.
+4. Run **one-verilog: Show Vivado Help** with the cursor on a command to open or
+   focus the bottom help Panel.
+5. Use the Back, Forward, and language-toggle icons in the help view.
+
+The default `hdlToolkit.vivado.help.autoOpen` mode `onCompletion` opens help
+after selecting a completion. `always` follows a recognized command as the
+cursor enters it; `never` waits for the explicit help command or link.
+
+`hdlToolkit.vivado.language` selects `auto`, English, or Simplified Chinese help.
+Auto follows the VS Code display language. Chinese text is shown only where a
+validated upstream translation exists; otherwise the English source is used.
+
+Completion and hover are suppressed in string, braced-literal, and comment
+contexts. The feature is static reference data. It does not parse full Tcl
+semantics, execute commands, contact AMD, call an MCP service, or silently
+create source files.
+
+## Install, verify, cache, and roll back tools
+
+The fixed installer manages Verible `v0.0-4298-g085eef05`, VHDL-LS `0.88.0`,
+and the rollback-compatible VHDL-LS `0.87.0` entry. Installation is per VS Code
+extension host under the extension's global storage. A Remote SSH or Dev
+Container host therefore has its own cache.
+
+The installer:
+
+1. resolves the current platform and fixed asset;
+2. checks a usable verified cache;
+3. downloads only after explicit selection and confirmation;
+4. verifies the expected SHA-256 digest and bounded archive contents;
+5. extracts into a temporary directory;
+6. checks the required executables and version string;
+7. switches the active version only after those checks pass.
+
+Cancel, network failure, a bad digest, an unsafe archive, or a failed version
+probe leaves the previous active version unchanged. A successful install or
+rollback refreshes project indexing and restarts affected language services.
+
+Related commands are:
+
+- **Install Fixed Tools** selects and installs fixed native tools.
+- **Show Tool Cache Status** writes the latest, active, verified, and platform
+  state for each managed tool to the output channel.
+- **Verify Cached Tool** rechecks the cached files, executable payload, and
+  version.
+- **Roll Back Cached Tool** offers a previous verified compatible version and
+  asks for confirmation.
+- **Cancel Tool Operation** requests cancellation of the active install,
+  verify, or rollback operation.
+
+The normal UI has no arbitrary offline-archive installer. You can reuse a valid
+managed cache without network access, or configure an existing local executable
+with the path settings. A failed explicit path does not fall back.
+
+## Command reference
+
+Open the Command Palette and search for `one-verilog` unless the command is
+already exposed by an editor menu or view toolbar.
+
+| Command ID | Title |
+|---|---|
+| `hdlToolkit.restartLanguageServices` | Restart Language Services |
+| `hdlToolkit.showLog` | Show Log |
+| `hdlToolkit.doctor` | Doctor |
+| `hdlToolkit.refreshHierarchy` | Refresh Static Hierarchy |
+| `hdlToolkit.setTop` | Set Hierarchy Top |
+| `hdlToolkit.clearTop` | Clear Hierarchy Top |
+| `hdlToolkit.initializeProject` | Initialize Project Configuration |
+| `hdlToolkit.generateInstantiation` | Generate Instantiation |
+| `hdlToolkit.copyInstantiation` | Copy Instantiation |
+| `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
+| `hdlToolkit.generateTestbench` | Generate Testbench |
+| `hdlToolkit.generateSimulationTask` | Generate Simulation Task |
+| `hdlToolkit.previewConfigurationMigration` | Migrate Configuration Preview |
+| `hdlToolkit.openWaveformPreview` | Open Waveform Panel |
+| `hdlToolkit.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
+| `hdlToolkit.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
+| `hdlToolkit.generateSvaFromWaveform` | Generate SVA from Waveform |
+| `hdlToolkit.exportSvaFromWaveform` | Export SVA from Waveform |
+| `hdlToolkit.createSpiWaveTemplate` | Create SPI Wave Template |
+| `hdlToolkit.validation.runDocument` | Run Validation for Active Document |
+| `hdlToolkit.validation.runAll` | Run Validation for Workspace Roots |
+| `hdlToolkit.validation.stop` | Stop Validation |
+| `hdlToolkit.validation.availability` | Show Validation Backend Availability |
+| `hdlToolkit.installTools` | Install Fixed Tools |
+| `hdlToolkit.toolStatus` | Show Tool Cache Status |
+| `hdlToolkit.verifyTools` | Verify Cached Tool |
+| `hdlToolkit.rollbackTool` | Roll Back Cached Tool |
+| `hdlToolkit.cancelToolOperation` | Cancel Tool Operation |
+| `hdlToolkit.showVivadoHelp` | Show Vivado Help |
+| `hdlToolkit.vivadoHelp.goBack` | Vivado Help: Back |
+| `hdlToolkit.vivadoHelp.goForward` | Vivado Help: Forward |
+| `hdlToolkit.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
+
+## Settings reference
+
+General tool, formatting, service, and project settings:
+
+| Setting | Default | Scope or meaning |
+|---|---:|---|
+| `hdlToolkit.verible.path` | empty | Verible executable directory; empty uses verified cache and `PATH` |
+| `hdlToolkit.verible.formatArgs` | `[]` | Additional accepted Verible style arguments |
+| `hdlToolkit.verible.serverArgs` | `[]` | Verible LS arguments; a change restarts the affected root |
+| `hdlToolkit.vhdlLs.path` | empty | VHDL-LS executable path; empty uses verified cache and `PATH` |
+| `hdlToolkit.languageServices.enabled` | `true` | Resource-scoped lazy language-service switch |
+| `hdlToolkit.tools.timeoutMs` | `10000` | Short formatter and tool-process timeout |
+| `hdlToolkit.project.exclude` | `[]` | Additional root-relative paths or globs excluded from discovery |
+| `hdlToolkit.waveform.livePreviewDelayMs` | `180` | Delay before a changed `.jwave` is rendered |
+| `hdlToolkit.waveform.skin` | `"auto"` | Layout skin: `auto`, `narrow`, `narrower`, or `narrowerer` |
+
+SVA settings:
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `hdlToolkit.sva.sampling.clock` | empty | Explicit clock signal |
+| `hdlToolkit.sva.sampling.edge` | empty | Empty, `posedge`, or `negedge` |
+| `hdlToolkit.sva.sampling.period` | unset | Positive visual-tick period |
+| `hdlToolkit.sva.sampling.phase` | unset | Integer visual-tick phase |
+| `hdlToolkit.sva.reset.enabled` | `false` | Add a reset guard |
+| `hdlToolkit.sva.reset.signal` | empty | Explicit reset signal |
+| `hdlToolkit.sva.reset.active` | empty | Empty, `high`, or `low` |
+| `hdlToolkit.sva.moduleName` | empty | Explicit module name for API module wrapping |
+| `hdlToolkit.sva.flexibleBounds.minCycles` | unset | Minimum cycle bound |
+| `hdlToolkit.sva.flexibleBounds.maxCycles` | unset | Maximum cycle bound |
+
+Vivado settings:
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `hdlToolkit.vivado.enabled` | `true` | Enable offline completion, hover, and help |
+| `hdlToolkit.vivado.language` | `"auto"` | `auto`, `en`, or `zh-cn` help source |
+| `hdlToolkit.vivado.version` | `"2024.2"` | Bundled data baseline |
+| `hdlToolkit.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`, `always`, or `never` |
+
+Validation settings:
+
+`hdlToolkit.validation.verible.enabled` defaults to `true` and controls only the
+presentation of diagnostics from the existing Verible language service.
+
+Each backend listed in the validation table has the following three resource
+settings:
+
+```text
+hdlToolkit.validation.<backend>.enabled   default: false
+hdlToolkit.validation.<backend>.path      default: empty
+hdlToolkit.validation.<backend>.args      default: []
+```
+
+The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
+`iverilog`, `verilator`, `slang`, `xvhdl`, `vcom`, and `ghdl`.
+
+## Known limitations
+
+- The static hierarchy is source analysis, not compiled elaboration.
+- Verilog and SystemVerilog depend on a compatible external Verible installation
+  for formatting, language services, syntax indexing, and the related
+  validation paths.
+- VHDL selection formatting is not provided. VHDL rename depends on VHDL-LS.
+- Generated testbenches are skeletons. Clock, reset, protocol stimulus, and
+  timing intent are not inferred.
+- Waveform only accepts `.jwave`. It is not a VCD viewer, a general JSON
+  renderer, or a complete protocol interpreter.
+- SVA generation needs explicit sampling information and finite bounds where
+  required. It does not fill unknown properties with tautologies and does not
+  certify protocol correctness.
+- Multi-tool validation reports syntax, lint, or compile checks. It does not
+  report synthesis or implementation success.
+- Questa/ModelSim `vlog` and `vcom` are not runtime-verified in this build. The
+  adapters exist, but installing Questa does not create test evidence by itself.
+- Verilator, Slang, and GHDL adapters are also runtime-unverified.
+- UCF-to-XDC is not exposed by this VSIX as described above.
+- macOS and the full Remote SSH, WSL, and Dev Container VS Code workflows are
+  not independently verified. Linux x64 core probes do not replace those host
+  checks.
+
+For a difficult setup, run **Doctor**, inspect **Show Log**, verify the project
+filelist or `vhdl_ls.toml`, and check the explicit tool path before enabling
+additional backends. The extension preserves the previous active tool and
+leaves source files unchanged when its safety checks fail.

@@ -1,0 +1,29 @@
+{
+  "repository": "VHDL-LS/rust_hdl",
+  "tag": "v0.87.0",
+  "releasePage": "https://github.com/VHDL-LS/rust_hdl/releases/tag/v0.87.0",
+  "assetsPage": "https://github.com/VHDL-LS/rust_hdl/releases/expanded_assets/v0.87.0",
+  "assets": [
+    {
+      "name": "vhdl_ls-aarch64-apple-darwin.zip",
+      "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-aarch64-apple-darwin.zip",
+      "sha256": "8e2b810a05e91393e3e845d52c4aa06290cf320d42beb7b2d29175ce74833493"
+    },
+    {
+      "name": "vhdl_ls-x86_64-pc-windows-msvc.zip",
+      "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-pc-windows-msvc.zip",
+      "sha256": "f1b9ecb9977289d2823ac4db153440f21b3ce0efd1dcd85d21f9efed4caa9fd6",
+      "sizeBytes": 2698468
+    },
+    {
+      "name": "vhdl_ls-x86_64-unknown-linux-gnu.zip",
+      "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-gnu.zip",
+      "sha256": "271289e48db945f9a1dba2421d806cb726792092d4cdb4aec483bb0248a6c9e3"
+    },
+    {
+      "name": "vhdl_ls-x86_64-unknown-linux-musl.zip",
+      "url": "https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-musl.zip",
+      "sha256": "062aebb375a17e3ed18710af19a8adeb654ff13d4673917f3175a5dbbc3d33fa"
+    }
+  ]
+}

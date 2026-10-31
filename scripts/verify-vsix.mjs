@@ -1,0 +1,297 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { inflateRawSync } from "node:zlib";
+import { builtinModules } from "node:module";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const vsixPath = join(root, `${manifest.name}-${manifest.version}.vsix`);
+assert.ok(existsSync(vsixPath), `VSIX not found: ${vsixPath}`);
+
+const archive = readFileSync(vsixPath);
+let endOfCentralDirectory = -1;
+const earliestPossibleEnd = Math.max(0, archive.length - 65_557);
+for (let offset = archive.length - 22; offset >= earliestPossibleEnd; offset -= 1) {
+  if (archive.readUInt32LE(offset) === 0x06054b50) {
+    endOfCentralDirectory = offset;
+    break;
+  }
+}
+assert.notEqual(endOfCentralDirectory, -1, "ZIP end-of-central-directory record missing");
+
+const entryCount = archive.readUInt16LE(endOfCentralDirectory + 10);
+let centralOffset = archive.readUInt32LE(endOfCentralDirectory + 16);
+const entries = new Map();
+for (let index = 0; index < entryCount; index += 1) {
+  assert.equal(archive.readUInt32LE(centralOffset), 0x02014b50, "Invalid ZIP directory entry");
+  const flags = archive.readUInt16LE(centralOffset + 8);
+  const method = archive.readUInt16LE(centralOffset + 10);
+  const compressedSize = archive.readUInt32LE(centralOffset + 20);
+  const nameLength = archive.readUInt16LE(centralOffset + 28);
+  const extraLength = archive.readUInt16LE(centralOffset + 30);
+  const commentLength = archive.readUInt16LE(centralOffset + 32);
+  const localOffset = archive.readUInt32LE(centralOffset + 42);
+  const name = archive
+    .subarray(centralOffset + 46, centralOffset + 46 + nameLength)
+    .toString(flags & 0x0800 ? "utf8" : "latin1");
+  entries.set(name, { compressedSize, localOffset, method });
+  centralOffset += 46 + nameLength + extraLength + commentLength;
+}
+
+const requiredEntries = [
+  "extension/dist/extension.js",
+  "extension/dist/lsp/LanguageClientManager.js",
+  "extension/dist/lsp/THIRD_PARTY_LICENSES.txt",
+  "extension/dist/lsp/bundle-inputs.json",
+  "extension/dist/lsp/bundle-externals.json",
+  "extension/dist/lsp/bundle-provenance.json",
+  "extension/package.json",
+  "extension/LICENSE.txt",
+  "extension/readme.md",
+  "extension/THIRD_PARTY_NOTICES.md",
+  "extension/third_party/PROVENANCE.json",
+  "extension/language-configurations/verilog.json",
+  "extension/language-configurations/systemverilog.json",
+  "extension/language-configurations/vhdl.json",
+  "extension/syntaxes/verilog.tmLanguage.json",
+  "extension/syntaxes/systemverilog.tmLanguage.json",
+  "extension/syntaxes/vhdl.tmLanguage.json",
+  "extension/snippets/verilog.json",
+  "extension/snippets/systemverilog.json",
+  "extension/snippets/vhdl.json",
+  "extension/dist/format/VhdlFormatter.js",
+  "extension/dist/format/vhdlWorker.js",
+  "extension/dist/features/ProjectTreeProvider.js",
+  "extension/dist/features/ProjectWorkspaceController.js",
+  "extension/dist/features/GenerationController.js",
+  "extension/dist/features/SvaController.js",
+  "extension/dist/features/ToolInstallationController.js",
+  "extension/dist/features/ValidationController.js",
+  "extension/dist/features/VivadoCompletionController.js",
+  "extension/dist/features/ConstraintConversionController.js",
+  "extension/dist/generation/GenerationTypes.js",
+  "extension/dist/generation/Identifiers.js",
+  "extension/dist/generation/Instantiation.js",
+  "extension/dist/generation/Testbench.js",
+  "extension/dist/generation/SimulationTask.js",
+  "extension/dist/generation/MigrationPreview.js",
+  "extension/dist/generation/index.js",
+  "extension/dist/waveform/host/protocol.js",
+  "extension/dist/waveform/host/WaveformController.js",
+  "extension/dist/waveform/host/WaveformDiagnostics.js",
+  "extension/dist/waveform/host/WaveformPanel.js",
+  "extension/dist/waveform/host/WebviewHtml.js",
+  "extension/dist/waveform/webview.js",
+  "extension/dist/waveform/webview.css",
+  "extension/dist/waveform/THIRD_PARTY_LICENSES.txt",
+  "extension/dist/waveform/bundle-provenance.json",
+  "extension/resources/schemas/jwave.schema.json",
+  "extension/resources/waveform/THIRD_PARTY_NOTICES.md",
+  "extension/resources/waveform/pulse.svg",
+  "extension/resources/vivado/book.svg",
+  "extension/resources/vivado/catalog-2024.2.json",
+  "extension/resources/vivado/help-en-2024.2.json",
+  "extension/resources/vivado/help-zh-cn-2024.2.json",
+  "extension/resources/vivado/LICENSE.Gladtbam-MIT",
+  "extension/resources/vivado/NOTICE.md",
+  "extension/resources/vivado/provenance.json",
+  "extension/dist/vivado/catalog.js",
+  "extension/dist/vivado/completion.js",
+  "extension/dist/vivado/help.js",
+  "extension/dist/vivado/hover.js",
+  "extension/dist/vivado/index.js",
+  "extension/dist/vivado/markdown.js",
+  "extension/dist/vivado/tclLexer.js",
+  "extension/dist/vivado/types.js",
+  "extension/dist/constraints/converter.js",
+  "extension/dist/constraints/index.js",
+  "extension/dist/constraints/parser.js",
+  "extension/dist/constraints/types.js",
+  "extension/dist/project/FileDiscovery.js",
+  "extension/dist/project/NativeProjectConfiguration.js",
+  "extension/dist/project/ProjectInitialization.js",
+  "extension/dist/project/ProjectManager.js",
+  "extension/dist/project/ProjectTypes.js",
+  "extension/dist/project/PathUtils.js",
+  "extension/dist/project/StaticProjectIndex.js",
+  "extension/dist/project/VeribleCst.js",
+  "extension/dist/project/VeribleStaticIndexer.js",
+  "extension/dist/project/VhdlProjectModel.js",
+  "extension/dist/project/VhdlSource.js",
+  "extension/dist/tools/archive.js",
+  "extension/dist/tools/executable.js",
+  "extension/dist/tools/index.js",
+  "extension/dist/tools/installer.js",
+  "extension/dist/tools/manifest.js",
+  "extension/dist/tools/types.js",
+  "extension/resources/tools/manifest.json",
+  "extension/dist/validation/backends.js",
+  "extension/dist/validation/index.js",
+  "extension/dist/validation/launcher.js",
+  "extension/dist/validation/manager.js",
+  "extension/dist/validation/parsers.js",
+  "extension/dist/validation/plan.js",
+  "extension/dist/validation/semaphore.js",
+  "extension/dist/validation/types.js",
+  "extension/dist/validation/workspace.js",
+  "extension/third_party/vhdl-formatter/PROVENANCE.json",
+  "extension/third_party/vhdl-formatter/README.md",
+  "extension/third_party/vhdl-formatter/SHA256SUMS",
+  "extension/third_party/vhdl-formatter/upstream/LICENSE",
+  "extension/third_party/vhdl-formatter/upstream/VHDLFormatter.js",
+  "extension/third_party/vhdl-formatter/upstream/VHDLFormatter.ts",
+];
+for (const entry of requiredEntries) {
+  assert.ok(entries.has(entry), `Required VSIX entry missing: ${entry}`);
+}
+assert.ok(
+  [...entries.keys()].some((entry) =>
+    /^extension\/dist\/waveform\/assets\/codicon-[A-Za-z0-9_-]+\.ttf$/.test(entry)),
+  "Bundled Waveform Codicon font missing",
+);
+
+const forbiddenPatterns = [
+  /(^|\/)\.research(\/|$)/i,
+  /(^|\/)node_modules(\/|$)/i,
+  /(^|\/)\.git(\/|$)/i,
+  /(^|\/)\.github(\/|$)/i,
+  /(^|\/)\.gitattributes$/i,
+  /(^|\/)src(\/|$)/i,
+  /(^|\/)test(\/|$)/i,
+  /(^|\/)scripts(\/|$)/i,
+  /(^|\/)docs(\/|$)/i,
+  /(^|\/)pnpm-lock\.yaml$/i,
+  /(^|\/)pnpm-workspace\.yaml$/i,
+  /(^|\/)tsconfig\.json$/i,
+  /\.vsix$/i,
+];
+for (const name of entries.keys()) {
+  assert.equal(
+    /(?:^|\/)ImageClipboard\.(?:js|ts)$/i.test(name),
+    false,
+    `Host OS clipboard helper must not be packaged: ${name}`,
+  );
+  for (const pattern of forbiddenPatterns) {
+    assert.equal(pattern.test(name), false, `Forbidden VSIX entry: ${name}`);
+  }
+}
+
+const readEntry = (entry) => {
+  assert.equal(archive.readUInt32LE(entry.localOffset), 0x04034b50, "Invalid local ZIP header");
+  const nameLength = archive.readUInt16LE(entry.localOffset + 26);
+  const extraLength = archive.readUInt16LE(entry.localOffset + 28);
+  const start = entry.localOffset + 30 + nameLength + extraLength;
+  const compressed = archive.subarray(start, start + entry.compressedSize);
+  if (entry.method === 0) {
+    return compressed;
+  }
+  if (entry.method === 8) {
+    return inflateRawSync(compressed);
+  }
+  throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
+};
+
+const textExtensions = /\.(?:js|json|md|txt|ya?ml)$/i;
+const bundleImports = JSON.parse(readEntry(entries.get("extension/dist/lsp/bundle-externals.json")).toString("utf8"));
+for (const imported of bundleImports) {
+  assert.ok(imported === "vscode" || builtinModules.includes(imported) || builtinModules.includes(imported.replace(/^node:/, "")), `Unbundled runtime import: ${imported}`);
+}
+const licenses = readEntry(entries.get("extension/dist/lsp/THIRD_PARTY_LICENSES.txt")).toString("utf8");
+for (const dependency of ["vscode-languageclient 9.0.1", "vscode-jsonrpc", "vscode-languageserver-protocol", "vscode-languageserver-types", "semver", "minimatch", "brace-expansion", "balanced-match"]) {
+  assert.ok(licenses.includes(dependency), `Bundled dependency notice missing: ${dependency}`);
+}
+const lspProvenance = JSON.parse(
+  readEntry(entries.get("extension/dist/lsp/bundle-provenance.json")).toString("utf8"),
+);
+assert.equal(lspProvenance.generator, "scripts/bundle-lsp.mjs");
+assert.equal(lspProvenance.schemaVersion, 1);
+assert.equal(lspProvenance.pathKind, "portable");
+assert.equal(lspProvenance.inputCount, lspProvenance.inputs.length);
+assert.equal(lspProvenance.bundledPackages.length, 8);
+const expectedLspPackages = new Map([
+  ["balanced-match", "1.0.2"],
+  ["brace-expansion", "2.1.7"],
+  ["minimatch", "5.1.9"],
+  ["semver", "7.8.5"],
+  ["vscode-jsonrpc", "8.2.0"],
+  ["vscode-languageclient", "9.0.1"],
+  ["vscode-languageserver-protocol", "3.17.5"],
+  ["vscode-languageserver-types", "3.17.5"],
+]);
+const actualLspPackages = new Map();
+for (const item of lspProvenance.bundledPackages) {
+  assert.equal(typeof item.name, "string");
+  assert.ok(item.name.length > 0);
+  assert.equal(item.version, expectedLspPackages.get(item.name));
+  assert.ok(item.license.length > 0, `${item.name} license missing`);
+  assert.match(item.repository, /^(?:git|git\+https|https?):/u);
+  assert.match(item.integrity, /^sha(?:256|384|512)-/u);
+  assert.match(item.packageDirectory, /^node_modules\/[^/]+$/u);
+  assert.equal(item.pathKind, "logical");
+  assert.ok(item.inputs.length > 0, `${item.name} inputs missing`);
+  assert.equal(item.inputCount, item.inputs.length);
+  assert.ok(item.licenseSources.length > 0, `${item.name} license sources missing`);
+  for (const input of item.inputs) {
+    assert.equal(typeof input, "string");
+    assert.ok(input.length > 0);
+    assert.equal(/^(?:[A-Za-z]:[\\/]|\/)/u.test(input), false);
+    assert.equal(input.includes(".."), false);
+  }
+  for (const source of item.licenseSources) {
+    assert.equal(typeof source, "string");
+    assert.ok(source.length > 0);
+    assert.equal(source.startsWith("/"), false);
+    assert.equal(source.includes(".."), false);
+  }
+  assert.ok(
+    licenses.includes(`${item.name} ${item.version}`),
+    `Bundled provenance package missing from license text: ${item.name}`,
+  );
+  actualLspPackages.set(item.name, item.version);
+}
+assert.deepEqual(actualLspPackages, expectedLspPackages);
+assert.ok(lspProvenance.inputs.length > 0);
+for (const input of lspProvenance.inputs) {
+  assert.equal(typeof input, "string");
+  assert.ok(input.length > 0);
+  assert.equal(/^(?:[A-Za-z]:[\\/]|\/)/u.test(input), false);
+  assert.equal(input.includes(".."), false);
+}
+assert.ok(lspProvenance.externalImports.includes("vscode"));
+const packagedManifest = JSON.parse(
+  readEntry(entries.get("extension/package.json")).toString("utf8"),
+);
+assert.equal(packagedManifest.name, "one-verilog");
+assert.equal(packagedManifest.displayName, "one-verilog");
+assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "local.one-verilog");
+for (const [name, entry] of entries) {
+  if (!textExtensions.test(name)) {
+    continue;
+  }
+  const text = readEntry(entry).toString("utf8");
+  assert.equal(
+    /(?:[A-Z]:\\Users\\|[A-Z]:\\Code\\|\.research[\\/])/i.test(text),
+    false,
+    `Local or research path found in VSIX entry: ${name}`,
+  );
+}
+
+const provenance = JSON.parse(
+  readEntry(entries.get("extension/third_party/PROVENANCE.json")).toString("utf8"),
+);
+for (const resource of provenance.resources) {
+  assert.ok(
+    entries.has(`extension/${resource.licenseFile}`),
+    `Provenance license file missing from VSIX: ${resource.licenseFile}`,
+  );
+  for (const file of resource.files) {
+    assert.ok(
+      entries.has(`extension/${file.shippedPath}`),
+      `Provenance shipped path missing from VSIX: ${file.shippedPath}`,
+    );
+  }
+}
+
+console.log(`VSIX content verified: ${entryCount} entries; no development paths included.`);

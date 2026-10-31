@@ -1,0 +1,212 @@
+{
+  "comments": {
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ]
+  },
+  "brackets": [
+    [
+      "{",
+      "}"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ],
+    [
+      "begin",
+      "end"
+    ],
+    [
+      "case",
+      "endcase"
+    ],
+    [
+      "casex",
+      "endcase"
+    ],
+    [
+      "casez",
+      "endcase"
+    ],
+    [
+      "checker",
+      "endchecker"
+    ],
+    [
+      "class",
+      "endclass"
+    ],
+    [
+      "clocking",
+      "endclocking"
+    ],
+    [
+      "config",
+      "endconfig"
+    ],
+    [
+      "covergroup",
+      "endgroup"
+    ],
+    [
+      "fork",
+      "join"
+    ],
+    [
+      "fork",
+      "join_any"
+    ],
+    [
+      "fork",
+      "join_none"
+    ],
+    [
+      "function",
+      "endfunction"
+    ],
+    [
+      "generate",
+      "endgenerate"
+    ],
+    [
+      "interface",
+      "endinterface"
+    ],
+    [
+      "module",
+      "endmodule"
+    ],
+    [
+      "package",
+      "endpackage"
+    ],
+    [
+      "primitive",
+      "endprimitive"
+    ],
+    [
+      "program",
+      "endprogram"
+    ],
+    [
+      "property",
+      "endproperty"
+    ],
+    [
+      "randcase",
+      "endcase"
+    ],
+    [
+      "sequence",
+      "endsequence"
+    ],
+    [
+      "task",
+      "endtask"
+    ]
+  ],
+  "colorizedBracketPairs": [
+    [
+      "{",
+      "}"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "(",
+      ")"
+    ],
+    [
+      "begin",
+      "end"
+    ],
+    [
+      "case",
+      "endcase"
+    ],
+    [
+      "class",
+      "endclass"
+    ],
+    [
+      "covergroup",
+      "endgroup"
+    ],
+    [
+      "interface",
+      "endinterface"
+    ],
+    [
+      "module",
+      "endmodule"
+    ],
+    [
+      "package",
+      "endpackage"
+    ],
+    [
+      "property",
+      "endproperty"
+    ],
+    [
+      "sequence",
+      "endsequence"
+    ]
+  ],
+  "autoClosingPairs": [
+    {
+      "open": "(",
+      "close": ")"
+    },
+    {
+      "open": "[",
+      "close": "]"
+    },
+    {
+      "open": "{",
+      "close": "}"
+    },
+    {
+      "open": "\"",
+      "close": "\"",
+      "notIn": [
+        "string"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    [
+      "(",
+      ")"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "{",
+      "}"
+    ],
+    [
+      "\"",
+      "\""
+    ]
+  ],
+  "folding": {
+    "offSide": true,
+    "markers": {
+      "start": "^\\s*//\\s*#?region\\b",
+      "end": "^\\s*//\\s*#?endregion\\b"
+    }
+  },
+  "wordPattern": "([_a-zA-Z$][_a-zA-Z0-9$]*)|(?<!\\S)(\\\\\\S+(?=\\s|$))"
+}

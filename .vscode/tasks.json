@@ -1,0 +1,19 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "one-verilog: Test",
+      "type": "shell",
+      "command": "pnpm run test",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "one-verilog: Package",
+      "type": "shell",
+      "command": "pnpm run package",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

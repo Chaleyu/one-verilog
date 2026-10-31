@@ -1,0 +1,23 @@
+node_modules/
+dist/
+*.vsix
+.research/
+coverage/
+*.log
+*.tsbuildinfo
+.tmp/
+
+# Native-tool and editor output; fixed test fixtures remain tracked.
+xvlog.pb
+xvhdl.pb
+vivado.jou
+vivado*.log
+.Xil/
+xsim.dir/
+*.wdb
+*.vcd
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example

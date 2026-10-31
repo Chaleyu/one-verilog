@@ -1,0 +1,476 @@
+import * as path from "node:path";
+import * as vscode from "vscode";
+
+import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
+import {
+  type ValidationBackendId,
+  type ValidationDiagnostic,
+  VALIDATION_BACKENDS,
+} from "../validation";
+import {
+  ValidationHost,
+} from "../validation-host/ValidationHost";
+import {
+  validationBackendSettingKey,
+  type ValidationAvailabilityReport,
+  type ValidationBackendUserConfiguration,
+  type ValidationDiagnosticSink,
+  type ValidationHostCommandHandlers,
+  type ValidationHostDocument,
+  type ValidationHostRoot,
+  type ValidationHostRunOutcome,
+  type ValidationHostRunner,
+  type ValidationProjectInputProvider,
+} from "../validation-host/types";
+
+export const VALIDATION_COMMAND_IDS = {
+  runDocument: "hdlToolkit.validation.runDocument",
+  runAll: "hdlToolkit.validation.runAll",
+  stop: "hdlToolkit.validation.stop",
+  availability: "hdlToolkit.validation.availability",
+} as const;
+
+export interface ValidationControllerCommandHandlers {
+  readonly runDocument: ValidationHostCommandHandlers["hdlToolkit.validation.runDocument"];
+  readonly runAll: ValidationHostCommandHandlers["hdlToolkit.validation.runAll"];
+  readonly stop: ValidationHostCommandHandlers["hdlToolkit.validation.stop"];
+  readonly availability: ValidationHostCommandHandlers["hdlToolkit.validation.availability"];
+}
+
+export interface ValidationControllerOptions {
+  readonly projectInputProvider: ValidationProjectInputProvider;
+  readonly projectWorkspace?: Pick<ProjectWorkspaceController, "sources">;
+  readonly runner?: ValidationHostRunner;
+  readonly ownsRunner?: boolean;
+  readonly maxConcurrency?: number;
+  readonly backendTimeoutMs?: number;
+  readonly veribleDiagnosticsEnabled?: (resource?: vscode.Uri) => boolean;
+  readonly currentProjectGeneration?: (
+    resource?: vscode.Uri,
+  ) => number | undefined;
+  readonly onVeribleDiagnosticsChanged?: (
+    enabled: boolean,
+    resource?: vscode.Uri,
+  ) => void;
+  readonly log?: (message: string) => void;
+}
+
+export class ValidationController implements vscode.Disposable {
+  private readonly host: ValidationHost;
+  private readonly subscriptions: vscode.Disposable[] = [];
+  private disposed = false;
+
+  public constructor(private readonly options: ValidationControllerOptions) {
+    this.host = new ValidationHost({
+      roots: this.workspaceRoots(),
+      runner: options.runner,
+      ownsRunner: options.ownsRunner,
+      maxConcurrency: options.maxConcurrency,
+      backendTimeoutMs: options.backendTimeoutMs,
+      isTrusted: () => vscode.workspace.isTrusted,
+      readBackendConfiguration: (root, backendId) =>
+        this.readBackendConfiguration(root, backendId),
+      readProjectContext: options.projectInputProvider,
+      documentVersion: (uri) =>
+        vscode.workspace.textDocuments.find((document) =>
+          document.uri.toString() === uri)?.version,
+      currentProjectGeneration: options.currentProjectGeneration
+        ? (root) => options.currentProjectGeneration?.(
+          vscode.Uri.parse(root.uri),
+        )
+        : undefined,
+      createDiagnosticSink: (root, backendId) =>
+        this.createDiagnosticSink(root, backendId),
+      log: options.log,
+      veribleDiagnosticsEnabled: (root) =>
+        options.veribleDiagnosticsEnabled?.(vscode.Uri.parse(root.uri)) ?? false,
+    });
+    this.registerListeners();
+  }
+
+  public commandHandlers(): ValidationControllerCommandHandlers {
+    const handlers = this.host.commandHandlers();
+    return {
+      runDocument: async (document) =>
+        document
+          ? handlers["hdlToolkit.validation.runDocument"](document)
+          : this.validateDocument(),
+      runAll: (rootKey) => handlers["hdlToolkit.validation.runAll"](rootKey),
+      stop: (rootKey, backendId) =>
+        handlers["hdlToolkit.validation.stop"](rootKey, backendId),
+      availability: (rootKey) =>
+        handlers["hdlToolkit.validation.availability"](rootKey),
+    };
+  }
+
+  public async validateDocument(
+    resource?: vscode.Uri,
+  ): Promise<readonly ValidationHostRunOutcome[]> {
+    this.assertActive();
+    const document = resource
+      ? vscode.workspace.textDocuments.find((candidate) =>
+        candidate.uri.toString() === resource.toString())
+        ?? await vscode.workspace.openTextDocument(resource)
+      : vscode.window.activeTextEditor?.document;
+    if (!document) return [];
+    const hostDocument = this.hostDocument(document);
+    if (!hostDocument) return [];
+    return await this.host.validateDocument(hostDocument);
+  }
+
+  public async validateRoot(
+    resource?: vscode.Uri,
+  ): Promise<readonly ValidationHostRunOutcome[]> {
+    this.assertActive();
+    const root = this.rootFor(resource);
+    return await this.host.validateRoot(root?.key);
+  }
+
+  public async handleSavedDocument(
+    document: vscode.TextDocument,
+  ): Promise<readonly ValidationHostRunOutcome[]> {
+    this.assertActive();
+    const hostDocument = this.hostDocument(document);
+    return hostDocument ? this.host.validateDocument(hostDocument) : [];
+  }
+
+  public stop(
+    resource?: vscode.Uri,
+    backendId?: ValidationBackendId,
+  ): void {
+    if (this.disposed) return;
+    this.host.stop(this.rootFor(resource)?.key, backendId);
+  }
+
+  public clearBackend(
+    resource: vscode.Uri | undefined,
+    backendId: ValidationBackendId,
+  ): void {
+    if (this.disposed) return;
+    const root = this.rootFor(resource);
+    if (root) this.host.clearBackend(root.key, backendId);
+  }
+
+  public availability(
+    resource?: vscode.Uri,
+  ): readonly ValidationAvailabilityReport[] {
+    if (this.disposed) return [];
+    const root = resource ? this.rootFor(resource) : undefined;
+    return this.host.availability(root?.key);
+  }
+
+  public async setBackendEnabled(
+    backendId: ValidationBackendId,
+    enabled: boolean,
+    resource?: vscode.Uri,
+  ): Promise<void> {
+    this.assertActive();
+    const root = this.rootFor(resource);
+    if (!root) throw new Error("Validation settings require a native workspace root.");
+    const configuration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      vscode.Uri.parse(root.uri),
+    );
+    await configuration.update(
+      validationBackendSettingKey(backendId, "enabled"),
+      enabled,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    this.host.handleConfigurationChange(root.key, backendId);
+  }
+
+  public setVeribleDiagnosticsEnabled(
+    enabled: boolean,
+    resource?: vscode.Uri,
+  ): void {
+    this.assertActive();
+    const root = this.rootFor(resource);
+    this.host.setVeribleDiagnosticsEnabled(enabled, root?.key);
+    this.options.onVeribleDiagnosticsChanged?.(enabled, resource);
+  }
+
+  public isVeribleDiagnosticsEnabled(resource?: vscode.Uri): boolean {
+    return this.host.isVeribleDiagnosticsEnabled(this.rootFor(resource)?.key);
+  }
+
+  public projectGenerationDidChange(
+    generation: number,
+    resource?: vscode.Uri,
+  ): void {
+    if (this.disposed) return;
+    const root = this.rootFor(resource);
+    if (root) this.host.projectGenerationDidChange(root.key, generation);
+  }
+
+  public projectSources(
+    resource?: vscode.Uri,
+  ): ReturnType<ProjectWorkspaceController["sources"]> {
+    return this.options.projectWorkspace?.sources(resource) ?? [];
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const subscription of this.subscriptions.splice(0).reverse()) {
+      subscription.dispose();
+    }
+    this.host.dispose();
+  }
+
+  private registerListeners(): void {
+    this.subscriptions.push(
+      vscode.workspace.onDidSaveTextDocument((document) => {
+        if (!isHdlDocument(document) || !this.hostDocument(document)) return;
+        void this.handleSavedDocument(document).catch((error) => {
+          this.options.log?.(
+            `Validation-on-save failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+      }),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        for (const backend of backendDescriptorIds()) {
+          for (const root of this.workspaceRoots()) {
+            if (event.affectsConfiguration(
+              `hdlToolkit.validation.${backend}`,
+              vscode.Uri.parse(root.uri),
+            )) {
+              this.host.handleConfigurationChange(root.key, backend);
+            }
+          }
+        }
+      }),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        this.host.handleRootsChanged(this.workspaceRoots());
+      }),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => {
+        this.host.handleEnvironmentChange();
+      }),
+    );
+  }
+
+  private hostDocument(
+    document: vscode.TextDocument,
+  ): ValidationHostDocument | undefined {
+    if (!isHdlDocument(document)) return undefined;
+    const root = this.rootFor(document.uri);
+    if (!root) return undefined;
+    return {
+      uri: document.uri.toString(),
+      fsPath: document.uri.fsPath,
+      rootKey: root.key,
+      languageId: document.languageId,
+      version: document.version,
+      isDirty: document.isDirty,
+    };
+  }
+
+  private readBackendConfiguration(
+    root: ValidationHostRoot,
+    backendId: ValidationBackendId,
+  ): ValidationBackendUserConfiguration {
+    const configuration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      vscode.Uri.parse(root.uri),
+    );
+    const problems: string[] = [];
+    const rawEnabled = configuration.get<unknown>(
+      validationBackendSettingKey(backendId, "enabled"),
+      false,
+    );
+    const rawPath = configuration.get<unknown>(
+      validationBackendSettingKey(backendId, "path"),
+      "",
+    );
+    const rawArgs = configuration.get<unknown>(
+      validationBackendSettingKey(backendId, "args"),
+      [],
+    );
+    if (typeof rawEnabled !== "boolean") {
+      problems.push(
+        `${validationBackendSettingKey(backendId, "enabled")} must be boolean.`,
+      );
+    }
+    if (typeof rawPath !== "string") {
+      problems.push(
+        `${validationBackendSettingKey(backendId, "path")} must be a string.`,
+      );
+    }
+    let args: readonly string[] = [];
+    if (
+      !Array.isArray(rawArgs)
+      || rawArgs.some((argument) => typeof argument !== "string")
+    ) {
+      problems.push(
+        `${validationBackendSettingKey(backendId, "args")} must be an array of strings.`,
+      );
+    } else {
+      args = rawArgs;
+    }
+    return {
+      enabled: rawEnabled === true,
+      path: typeof rawPath === "string" ? rawPath : "",
+      args,
+      problems,
+    };
+  }
+
+  private createDiagnosticSink(
+    root: ValidationHostRoot,
+    backendId: ValidationBackendId,
+  ): ValidationDiagnosticSink {
+    return new VsCodeDiagnosticSink(
+      vscode.Uri.parse(root.uri),
+      root.fsPath,
+      backendId,
+    );
+  }
+
+  private workspaceRoots(): readonly ValidationHostRoot[] {
+    return (vscode.workspace.workspaceFolders ?? [])
+      .filter((folder) =>
+        folder.uri.scheme === "file" || folder.uri.scheme === "vscode-remote")
+      .map((folder) => ({
+        key: folder.uri.toString(),
+        uri: folder.uri.toString(),
+        fsPath: folder.uri.fsPath,
+        name: folder.name,
+        scheme: folder.uri.scheme,
+      }));
+  }
+
+  private rootFor(resource?: vscode.Uri): ValidationHostRoot | undefined {
+    const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
+    const folder = uri
+      ? vscode.workspace.getWorkspaceFolder(uri)
+      : this.workspaceRoots().length === 1
+        ? vscode.workspace.workspaceFolders?.[0]
+        : undefined;
+    if (!folder) return undefined;
+    if (folder.uri.scheme !== "file" && folder.uri.scheme !== "vscode-remote") {
+      return undefined;
+    }
+    return {
+      key: folder.uri.toString(),
+      uri: folder.uri.toString(),
+      fsPath: folder.uri.fsPath,
+      name: folder.name,
+      scheme: folder.uri.scheme,
+    };
+  }
+
+  private assertActive(): void {
+    if (this.disposed) throw new Error("ValidationController has been disposed.");
+  }
+}
+
+class VsCodeDiagnosticSink implements ValidationDiagnosticSink {
+  private readonly collection: vscode.DiagnosticCollection;
+  private readonly activeUris = new Set<string>();
+
+  public constructor(
+    private readonly rootUri: vscode.Uri,
+    private readonly rootPath: string,
+    backendId: ValidationBackendId,
+  ) {
+    this.collection = vscode.languages.createDiagnosticCollection(
+      `hdlToolkit.validation.${backendId}.${rootUri.toString()}`,
+    );
+  }
+
+  public clear(): void {
+    for (const uriString of this.activeUris) {
+      this.collection.delete(vscode.Uri.parse(uriString));
+    }
+    this.activeUris.clear();
+  }
+
+  public replace(diagnostics: readonly ValidationDiagnostic[]): void {
+    this.clear();
+    const byUri = new Map<string, vscode.Diagnostic[]>();
+    for (const item of diagnostics) {
+      const uri = this.diagnosticUri(item.path);
+      const list = byUri.get(uri.toString()) ?? [];
+      list.push(toVsCodeDiagnostic(item));
+      byUri.set(uri.toString(), list);
+    }
+    for (const [uriString, list] of byUri) {
+      const uri = vscode.Uri.parse(uriString);
+      this.collection.set(uri, list);
+      this.activeUris.add(uriString);
+    }
+  }
+
+  public dispose(): void {
+    this.collection.dispose();
+    this.activeUris.clear();
+  }
+
+  private diagnosticUri(reportedPath: string): vscode.Uri {
+    if (/^<[^>]+>$/.test(reportedPath)) return this.rootUri;
+    const relative = path.relative(this.rootPath, reportedPath);
+    if (
+      relative
+      && !relative.startsWith(`..${path.sep}`)
+      && relative !== ".."
+      && !path.isAbsolute(relative)
+    ) {
+      return vscode.Uri.joinPath(
+        this.rootUri,
+        ...relative.split(path.sep).filter(Boolean),
+      );
+    }
+    const local = vscode.Uri.file(reportedPath);
+    return this.rootUri.scheme === "vscode-remote"
+      ? local.with({
+        scheme: this.rootUri.scheme,
+        authority: this.rootUri.authority,
+      })
+      : local;
+  }
+}
+
+function toVsCodeDiagnostic(item: ValidationDiagnostic): vscode.Diagnostic {
+  const line = Math.max(0, item.line - 1);
+  const column = Math.max(0, item.column - 1);
+  const endColumn = Math.max(
+    column + 1,
+    (item.endColumn ?? item.column) - 1,
+  );
+  const diagnostic = new vscode.Diagnostic(
+    new vscode.Range(line, column, line, endColumn),
+    item.message,
+    toVsCodeSeverity(item.severity),
+  );
+  diagnostic.source = item.source;
+  if (item.code !== null) diagnostic.code = item.code;
+  return diagnostic;
+}
+
+function toVsCodeSeverity(
+  severity: ValidationDiagnostic["severity"],
+): vscode.DiagnosticSeverity {
+  switch (severity) {
+    case "error":
+      return vscode.DiagnosticSeverity.Error;
+    case "warning":
+      return vscode.DiagnosticSeverity.Warning;
+    case "information":
+      return vscode.DiagnosticSeverity.Information;
+    case "hint":
+      return vscode.DiagnosticSeverity.Hint;
+  }
+}
+
+function isHdlDocument(
+  document: vscode.TextDocument,
+): document is vscode.TextDocument & {
+  readonly languageId: "verilog" | "systemverilog" | "vhdl";
+} {
+  return document.languageId === "verilog"
+    || document.languageId === "systemverilog"
+    || document.languageId === "vhdl";
+}
+
+function backendDescriptorIds(): readonly ValidationBackendId[] {
+  return VALIDATION_BACKENDS.map((descriptor) => descriptor.id);
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "archive": "rust_hdl.zip",
+    "commit": "dc8c090f7aeb9a95149eadc5e8b48f170382a8d4",
+    "sha256": "e26bc3e9659dd49c1d22c4c5960de182c750b2d2f6c25d02060fd358535e71de"
+  },
+  {
+    "archive": "verible.zip",
+    "commit": "085eef056c31aacd7e16545051f8047b69c2d45b",
+    "sha256": "252c3458bb9fcaac348d70f87df042df15956e5e48854b5f345d662dbdede967"
+  },
+  {
+    "archive": "vscode-better-systemverilog-syntax.zip",
+    "commit": "451db4b2968ed8ac80ad83b6d869b7734897f479",
+    "sha256": "612876ec989555bf92253c68c1c76fa9af336902536cbafd6029f113b90e4761"
+  },
+  {
+    "archive": "vscode-verilog-hdl-support.zip",
+    "commit": "4c656acdcf2d7e05842bff2bc63ca69c0630fe37",
+    "sha256": "9ede9f01d1d7277deba9fbb4b1bc859629c80113c088d23362d004d8928a79c1"
+  }
+]

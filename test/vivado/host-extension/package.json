@@ -1,0 +1,95 @@
+{
+  "name": "one-verilog-vivado-host-fixture",
+  "displayName": "one-verilog Vivado host fixture",
+  "version": "0.0.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "tcl",
+        "aliases": [
+          "Tcl"
+        ],
+        "extensions": [
+          ".tcl"
+        ]
+      },
+      {
+        "id": "xdc",
+        "aliases": [
+          "XDC"
+        ],
+        "extensions": [
+          ".xdc"
+        ]
+      },
+      {
+        "id": "sdc",
+        "aliases": [
+          "SDC"
+        ],
+        "extensions": [
+          ".sdc"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "one-verilog Vivado host fixture",
+      "properties": {
+        "hdlToolkit.vivado.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource"
+        },
+        "hdlToolkit.vivado.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn"
+          ],
+          "default": "auto",
+          "scope": "window"
+        },
+        "hdlToolkit.vivado.version": {
+          "type": "string",
+          "enum": [
+            "2024.2"
+          ],
+          "default": "2024.2",
+          "scope": "window"
+        },
+        "hdlToolkit.vivado.help.autoOpen": {
+          "type": "string",
+          "enum": [
+            "onCompletion",
+            "always",
+            "never"
+          ],
+          "default": "onCompletion",
+          "scope": "window"
+        }
+      }
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "hdlToolkit-vivado-help-fixture",
+          "title": "Vivado Help"
+        }
+      ]
+    },
+    "views": {
+      "hdlToolkit-vivado-help-fixture": [
+        {
+          "type": "webview",
+          "id": "hdlToolkit.vivadoHelpView",
+          "name": "Command Reference"
+        }
+      ]
+    }
+  }
+}

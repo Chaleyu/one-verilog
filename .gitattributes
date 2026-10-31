@@ -1,0 +1,18 @@
+* text=auto eol=lf
+*.ts text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
+*.zip binary
+*.png binary
+*.vsix binary
+# Preserve intentional BOM, CRLF, and missing-final-newline fixture bytes.
+**/fixtures/** -text
+# Upstream checksums and archived history refer to exact original bytes.
+third_party/** -text -whitespace
+docs/history/** -text

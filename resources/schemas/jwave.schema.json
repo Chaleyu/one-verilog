@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "one.verilog JWave WaveJSON",
+  "description": "Strict JSON schema for .jwave files. Renderable WaveDrom signal, assign, and reg roots are supported. Objects remain open so WaveRenderSVA and future renderer extensions can be validated by their own backends.",
+  "type": "object",
+  "minProperties": 1,
+  "anyOf": [
+    {
+      "required": [
+        "signal"
+      ],
+      "properties": {
+        "signal": {
+          "$ref": "#/$defs/signal"
+        }
+      }
+    },
+    {
+      "required": [
+        "assign"
+      ],
+      "properties": {
+        "assign": {
+          "$ref": "#/$defs/assign"
+        }
+      }
+    },
+    {
+      "required": [
+        "reg"
+      ],
+      "properties": {
+        "reg": {
+          "$ref": "#/$defs/reg"
+        }
+      }
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "signal": {
+      "$ref": "#/$defs/signal"
+    },
+    "assign": {
+      "$ref": "#/$defs/assign"
+    },
+    "reg": {
+      "$ref": "#/$defs/reg"
+    },
+    "edge": {
+      "$ref": "#/$defs/edges"
+    },
+    "gaps": {
+      "type": "string",
+      "maxLength": 65536
+    },
+    "head": {
+      "$ref": "#/$defs/textBlock"
+    },
+    "foot": {
+      "$ref": "#/$defs/textBlock"
+    },
+    "config": {
+      "type": "object",
+      "description": "Timing, circuit, register, and backend extension options. Unknown keys are intentionally allowed.",
+      "additionalProperties": true
+    },
+    "clock": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "reset": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "condition": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "conditions": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "properties": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "custom_properties": {
+      "$ref": "#/$defs/jsonValue"
+    },
+    "extended_config": {
+      "type": "object",
+      "description": "WaveRenderSVA extended configuration, including reset_behavior, timing_relationships, sequence_chains, edge_detection, and custom_properties. The SVA backend validates semantics.",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "jsonPrimitive": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "jsonValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/jsonPrimitive"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        }
+      ]
+    },
+    "text": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        }
+      ]
+    },
+    "textBlock": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "tick": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "tock": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "every": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "analogWave": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "pw"
+        },
+        {
+          "type": "object",
+          "required": [
+            "d"
+          ],
+          "properties": {
+            "d": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/jsonValue"
+                  }
+                }
+              ]
+            }
+          },
+          "additionalProperties": true
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "lane": {
+      "type": "object",
+      "description": "Empty object is a blank row. A lane without name/wave can hold invisible edge nodes.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "wave": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "pattern": "^[pPnNhHlL01xzud=2-9.|<>]*$"
+            },
+            {
+              "$ref": "#/$defs/analogWave"
+            }
+          ]
+        },
+        "data": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 65536
+            },
+            {
+              "type": "array",
+              "maxItems": 65536,
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          ]
+        },
+        "node": {
+          "type": "string",
+          "maxLength": 65536
+        },
+        "period": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000
+        },
+        "phase": {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "over": {
+          "type": "string"
+        },
+        "under": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "signalEntry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/lane"
+        },
+        {
+          "$ref": "#/$defs/group"
+        }
+      ]
+    },
+    "group": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4097,
+      "description": "The first item is the group label. WaveDrom ignores non-lane, non-group entries after the label, so the schema leaves them JSON-valid for forward compatibility while the model emits a warning.",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/text"
+        }
+      ],
+      "items": {
+        "$ref": "#/$defs/jsonValue"
+      }
+    },
+    "signal": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/signalEntry"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "assignRow": {
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/jsonValue"
+        }
+      ],
+      "items": {
+        "$ref": "#/$defs/jsonValue"
+      }
+    },
+    "assign": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/assignRow"
+      }
+    },
+    "registerAttribute": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "registerField": {
+      "type": "object",
+      "required": [
+        "bits"
+      ],
+      "properties": {
+        "bits": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "attr": {
+          "$ref": "#/$defs/registerAttribute"
+        },
+        "type": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "rect": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "reg": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/registerField"
+      }
+    }
+  }
+}

@@ -1,0 +1,478 @@
+import * as path from "node:path";
+
+import {
+  filesForLanguages,
+  librariesForVhdl,
+  targetLanguage,
+} from "./plan";
+import type {
+  ValidationBackendConfiguration,
+  ValidationBackendDescriptor,
+  ValidationBackendId,
+  ValidationCommand,
+  ValidationProjectPlan,
+} from "./types";
+
+export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
+  {
+    id: "verible-syntax",
+    displayName: "Verible Syntax",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["verible-verilog-syntax"],
+    purpose: "syntax",
+    commercial: false,
+    runtimeVerification: {
+      status: "verified",
+      evidence:
+        "Windows x64, Verible v0.0-4298-g085eef05, concurrent real-process test",
+    },
+  },
+  {
+    id: "verible-lint",
+    displayName: "Verible Lint",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["verible-verilog-lint"],
+    purpose: "lint",
+    commercial: false,
+    runtimeVerification: {
+      status: "verified",
+      evidence:
+        "Windows x64, Verible v0.0-4298-g085eef05, real syntax-error diagnostic",
+    },
+  },
+  {
+    id: "xvlog",
+    displayName: "Vivado xvlog",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["xvlog"],
+    purpose: "compile-only",
+    commercial: true,
+    runtimeVerification: {
+      status: "verified",
+      evidence:
+        "Windows x64, Vivado Simulator 2026.1 and 2021.2 xvlog.bat",
+    },
+  },
+  {
+    id: "vlog",
+    displayName: "Questa/ModelSim vlog",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["vlog"],
+    purpose: "compile-only",
+    commercial: true,
+    runtimeVerification: {
+      status: "unverified",
+      evidence: "Questa/ModelSim is not installed in the verification environment.",
+    },
+  },
+  {
+    id: "iverilog",
+    displayName: "Icarus Verilog",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["iverilog"],
+    purpose: "compile-only",
+    commercial: false,
+    runtimeVerification: {
+      status: "verified",
+      evidence: "Fedora Linux WSL, Icarus Verilog 13.0 stable",
+    },
+  },
+  {
+    id: "verilator",
+    displayName: "Verilator",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["verilator", "verilator_bin"],
+    purpose: "lint",
+    commercial: false,
+    runtimeVerification: {
+      status: "unverified",
+      evidence: "Command contract and parser tests only.",
+    },
+  },
+  {
+    id: "slang",
+    displayName: "Slang",
+    languages: ["verilog", "systemverilog"],
+    executableNames: ["slang"],
+    purpose: "compile-only",
+    commercial: false,
+    runtimeVerification: {
+      status: "unverified",
+      evidence: "Command contract and parser tests only.",
+    },
+  },
+  {
+    id: "xvhdl",
+    displayName: "Vivado xvhdl",
+    languages: ["vhdl"],
+    executableNames: ["xvhdl"],
+    purpose: "compile-only",
+    commercial: true,
+    runtimeVerification: {
+      status: "verified",
+      evidence: "Windows x64, Vivado Simulator 2026.1 xvhdl.bat",
+    },
+  },
+  {
+    id: "vcom",
+    displayName: "Questa/ModelSim vcom",
+    languages: ["vhdl"],
+    executableNames: ["vcom"],
+    purpose: "compile-only",
+    commercial: true,
+    runtimeVerification: {
+      status: "unverified",
+      evidence: "Questa/ModelSim is not installed in the verification environment.",
+    },
+  },
+  {
+    id: "ghdl",
+    displayName: "GHDL",
+    languages: ["vhdl"],
+    executableNames: ["ghdl"],
+    purpose: "compile-only",
+    commercial: false,
+    runtimeVerification: {
+      status: "unverified",
+      evidence: "GHDL is not installed in the verification environment.",
+    },
+  },
+];
+
+const INDEX = new Map(
+  VALIDATION_BACKENDS.map((descriptor) => [descriptor.id, descriptor]),
+);
+
+export class ValidationArgumentError extends Error {
+  public override readonly name = "ValidationArgumentError";
+
+  public constructor(message: string) {
+    super(message);
+  }
+}
+
+export function backendDescriptor(
+  id: ValidationBackendId,
+): ValidationBackendDescriptor {
+  const descriptor = INDEX.get(id);
+  if (!descriptor) {
+    throw new TypeError(`Unknown validation backend: ${id}`);
+  }
+  return descriptor;
+}
+
+export function enabledValidationBackendIds(
+  backends: Partial<
+    Record<ValidationBackendId, ValidationBackendConfiguration>
+  >,
+): readonly ValidationBackendId[] {
+  return VALIDATION_BACKENDS
+    .filter((descriptor) => backends[descriptor.id]?.enabled === true)
+    .map((descriptor) => descriptor.id);
+}
+
+function optionMatches(
+  argument: string,
+  option: string,
+  separator: "=" | ":" | "both" = "=",
+): boolean {
+  if (argument === option) {
+    return true;
+  }
+  if (separator === "=") {
+    return argument.startsWith(`${option}=`);
+  }
+  if (separator === ":") {
+    return argument.startsWith(`${option}:`);
+  }
+  return argument.startsWith(`${option}=`)
+    || argument.startsWith(`${option}:`);
+}
+
+function rejectSourceSelectionArgs(
+  id: ValidationBackendId,
+  args: readonly string[],
+): void {
+  if (
+    id === "xvlog"
+    && (
+      args.some((argument) =>
+        [
+          "-f",
+          "--file",
+          "-prj",
+          "--prj",
+          "-work",
+          "--work",
+          "-L",
+          "--lib",
+        ].some(
+          (option) => optionMatches(argument, option),
+        ))
+      || args.some((argument) =>
+        optionMatches(argument, "-i")
+        || optionMatches(argument, "-d"))
+    )
+  ) {
+    throw new ValidationArgumentError(
+      "xvlog custom args may not select filelists, includes, defines, or work libraries; use the unified validation plan instead.",
+    );
+  }
+  if (
+    id === "vlog"
+    && (
+      args.some((argument) =>
+        ["-f", "-F", "-work", "-L"].some(
+          (option) => optionMatches(argument, option),
+        )
+        || argument.startsWith("+incdir+")
+        || argument.startsWith("+define+"))
+    )
+  ) {
+    throw new ValidationArgumentError(
+      "vlog custom args may not select filelists, includes, defines, or work libraries; use the unified validation plan instead.",
+    );
+  }
+  if (
+    id === "iverilog"
+    && (
+      args.some((argument) =>
+        ["-c", "-f", "-y", "-Y", "-l"].some(
+          (option) => optionMatches(argument, option),
+        )
+        || argument.startsWith("-I")
+        || argument.startsWith("-D"))
+    )
+  ) {
+    throw new ValidationArgumentError(
+      "iverilog custom args may not select filelists, libraries, includes, or defines; use the unified validation plan instead.",
+    );
+  }
+  if (
+    (id === "verilator" || id === "slang")
+    && (
+      args.some((argument) =>
+        [
+          "-f",
+          "-F",
+          "--filelist",
+          "--file-list",
+          "-y",
+          "--library",
+          "--libdir",
+        ].some(
+          (option) => optionMatches(argument, option),
+        )
+        || argument.startsWith("-I")
+        || argument.startsWith("-D"))
+    )
+  ) {
+    throw new ValidationArgumentError(
+      `${id} custom args may not select filelists, includes, or defines; use the unified validation plan instead.`,
+    );
+  }
+  if (
+    (id === "xvhdl" || id === "vcom")
+    && args.some((argument) =>
+      ["-f", "-F", "-work", "--work", "-L", "--lib", "--libdir"].some((option) =>
+        optionMatches(argument, option)))
+  ) {
+    throw new ValidationArgumentError(
+      `${id} custom args may not select filelists or work libraries; use the unified validation plan instead.`,
+    );
+  }
+  if (
+    id === "ghdl"
+    && args.some((argument) =>
+      optionMatches(argument, "--work", "both")
+      || optionMatches(argument, "--workdir", "both")
+      || argument.startsWith("-P"))
+  ) {
+    throw new ValidationArgumentError(
+      "ghdl custom args may not select work libraries or search paths; use the unified validation plan instead.",
+    );
+  }
+}
+
+function customArgs(
+  id: ValidationBackendId,
+  config: ValidationBackendConfiguration,
+): readonly string[] {
+  const args = config.args ?? [];
+  if (args.some((argument) => typeof argument !== "string")) {
+    throw new ValidationArgumentError(
+      `${id} custom args must be an argv array of strings.`,
+    );
+  }
+  rejectSourceSelectionArgs(id, args);
+  return args;
+}
+
+function validWorkLibrary(value: string | undefined, fallback = "work"): string {
+  const result = value?.trim() || fallback;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(result)) {
+    throw new ValidationArgumentError(
+      `Work library must be a simple logical name inside the temporary directory: ${result}`,
+    );
+  }
+  return result;
+}
+
+function includesAsPairs(
+  plan: ValidationProjectPlan,
+  flag: string,
+): readonly string[] {
+  return plan.includeDirectories.flatMap((directory) => [
+    flag,
+    directory,
+  ]);
+}
+
+function includesAsAttached(
+  plan: ValidationProjectPlan,
+  flag: string,
+): readonly string[] {
+  return plan.includeDirectories.map((directory) =>
+    `${flag}${directory}`);
+}
+
+function definesAsPairs(
+  plan: ValidationProjectPlan,
+  flag: string,
+): readonly string[] {
+  return plan.defines.flatMap((definition) => [flag, definition]);
+}
+
+function definesAsAttached(
+  plan: ValidationProjectPlan,
+  flag: string,
+): readonly string[] {
+  return plan.defines.map((definition) => `${flag}${definition}`);
+}
+
+function command(
+  args: readonly string[],
+  requiredDirectories?: readonly string[],
+): ValidationCommand {
+  return { args, requiredDirectories };
+}
+
+export function buildValidationCommands(
+  id: ValidationBackendId,
+  plan: ValidationProjectPlan,
+  config: ValidationBackendConfiguration,
+  workDirectory: string,
+): readonly ValidationCommand[] {
+  const descriptor = backendDescriptor(id);
+  if (!descriptor.languages.includes(targetLanguage(plan))) {
+    return [];
+  }
+  const custom = customArgs(id, config);
+  const verilogFiles = filesForLanguages(
+    plan,
+    ["verilog", "systemverilog"],
+  );
+  const hasSystemVerilog = plan.orderedFiles.some((file) =>
+    file.language === "systemverilog");
+
+  switch (id) {
+    case "verible-syntax":
+    case "verible-lint":
+      return [command([...custom, ...verilogFiles])];
+    case "xvlog": {
+      const args = ["--nolog"];
+      if (hasSystemVerilog) args.push("-sv");
+      args.push(...includesAsPairs(plan, "-i"));
+      args.push(...definesAsPairs(plan, "-d"));
+      args.push(...custom, ...verilogFiles);
+      return [command(args)];
+    }
+    case "vlog": {
+      const args = [
+        "-nologo",
+        "-work",
+        validWorkLibrary(config.workLibrary),
+      ];
+      if (hasSystemVerilog) args.push("-sv");
+      args.push(
+        ...plan.includeDirectories.map((directory) =>
+          `+incdir+${directory}`),
+        ...plan.defines.map((definition) => `+define+${definition}`),
+        ...custom,
+        ...verilogFiles,
+      );
+      return [command(args)];
+    }
+    case "iverilog": {
+      const args = [
+        "-t",
+        "null",
+        hasSystemVerilog ? "-g2012" : "-g2005",
+      ];
+      args.push(
+        ...includesAsPairs(plan, "-I"),
+        ...definesAsPairs(plan, "-D"),
+        ...custom,
+        ...verilogFiles,
+      );
+      return [command(args)];
+    }
+    case "verilator": {
+      const args = hasSystemVerilog
+        ? ["-sv", "--lint-only"]
+        : ["--lint-only"];
+      args.push(
+        ...includesAsAttached(plan, "-I"),
+        ...definesAsAttached(plan, "-D"),
+        ...custom,
+        ...verilogFiles,
+      );
+      return [command(args)];
+    }
+    case "slang": {
+      const args = [
+        ...includesAsPairs(plan, "-I"),
+        ...definesAsPairs(plan, "-D"),
+        ...custom,
+        ...verilogFiles,
+      ];
+      return [command(args)];
+    }
+    case "xvhdl":
+      return librariesForVhdl(plan).map((library) =>
+        command([
+          "--nolog",
+          "--2008",
+          "--work",
+          validWorkLibrary(library.name),
+          ...custom,
+          ...library.files,
+        ]));
+    case "vcom":
+      return librariesForVhdl(plan).map((library) =>
+        command([
+          "-nologo",
+          "-2008",
+          "-work",
+          validWorkLibrary(library.name),
+          ...custom,
+          ...library.files,
+        ]));
+    case "ghdl": {
+      const ghdlDirectory = path.join(workDirectory, "ghdl");
+      return librariesForVhdl(plan).map((library) =>
+        command(
+          [
+            "-a",
+            "--std=08",
+            `--work=${validWorkLibrary(library.name)}`,
+            `--workdir=${ghdlDirectory}`,
+            `-P${ghdlDirectory}`,
+            ...custom,
+            ...library.files,
+          ],
+          [ghdlDirectory],
+        ));
+    }
+  }
+}

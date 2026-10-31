@@ -1,0 +1,17 @@
+{
+  "signal": [
+    {
+      "name": "req",
+      "wave": "01..0",
+      "node": ".a..."
+    },
+    {
+      "name": "ack",
+      "wave": "00010",
+      "node": "...b."
+    }
+  ],
+  "edge": [
+    "a~>b bounded_request_ack"
+  ]
+}
