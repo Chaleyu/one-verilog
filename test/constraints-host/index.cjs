@@ -30,6 +30,8 @@ function pathsFromEnvironment() {
     "HDL_CONSTRAINTS_EXTENSION_ROOT",
     "HDL_CONSTRAINTS_SOURCE",
     "HDL_CONSTRAINTS_VHDL_SOURCE",
+    "HDL_CONSTRAINTS_VECTOR_SOURCE",
+    "HDL_CONSTRAINTS_VHDL_VECTOR_SOURCE",
     "HDL_CONSTRAINTS_DIRECTION_SOURCE",
     "HDL_CONSTRAINTS_NEUTRAL_SOURCE",
     "HDL_CONSTRAINTS_EXISTING",
@@ -42,6 +44,10 @@ function pathsFromEnvironment() {
     extensionRoot: path.resolve(process.env.HDL_CONSTRAINTS_EXTENSION_ROOT),
     source: path.resolve(process.env.HDL_CONSTRAINTS_SOURCE),
     vhdlSource: path.resolve(process.env.HDL_CONSTRAINTS_VHDL_SOURCE),
+    vectorSource: path.resolve(process.env.HDL_CONSTRAINTS_VECTOR_SOURCE),
+    vhdlVectorSource: path.resolve(
+      process.env.HDL_CONSTRAINTS_VHDL_VECTOR_SOURCE,
+    ),
     directionSource: path.resolve(process.env.HDL_CONSTRAINTS_DIRECTION_SOURCE),
     neutralSource: path.resolve(process.env.HDL_CONSTRAINTS_NEUTRAL_SOURCE),
     existing: path.resolve(process.env.HDL_CONSTRAINTS_EXISTING),
@@ -96,6 +102,8 @@ exports.run = async function run() {
   );
   const sourceUri = vscode.Uri.file(paths.source);
   const vhdlSourceUri = vscode.Uri.file(paths.vhdlSource);
+  const vectorSourceUri = vscode.Uri.file(paths.vectorSource);
+  const vhdlVectorSourceUri = vscode.Uri.file(paths.vhdlVectorSource);
   const directionSourceUri = vscode.Uri.file(paths.directionSource);
   const neutralSourceUri = vscode.Uri.file(paths.neutralSource);
   const newTarget = path.join(path.dirname(paths.source), "converted.xdc");
@@ -312,6 +320,32 @@ exports.run = async function run() {
     assert.match(vhdlXdc, /set_output_delay/);
     assert.match(vhdlXdc, /get_ports "buffered"/u);
 
+    const vhdlVectorPreview = await previewUcf(
+      undefined,
+      vhdlVectorSourceUri,
+    );
+    assert.equal(vhdlVectorPreview.state, "preview");
+    assert.equal(vhdlVectorPreview.preview.conversion.report.status, "partial");
+    const vhdlVectorXdc = vhdlVectorPreview.preview.conversion.xdc;
+    assert.match(
+      vhdlVectorXdc,
+      /PACKAGE_PIN "K12" \[get_ports "bus\\\[0\\\]"\]/u,
+    );
+    assert.match(
+      vhdlVectorXdc,
+      /PACKAGE_PIN "L13" \[get_ports "bus\\\[1\\\]"\]/u,
+    );
+    assert.doesNotMatch(vhdlVectorXdc, /PACKAGE_PIN "M14"/u);
+    assert.match(
+      vhdlVectorXdc,
+      /set_property IOSTANDARD "LVCMOS18" \[get_ports "bus"\]/u,
+    );
+    assert.doesNotMatch(vhdlVectorXdc, /IOSTANDARD "LVCMOS12"/u);
+    assert.equal(
+      vhdlVectorPreview.preview.conversion.report.items[4].conflicts[0].kind,
+      "property-reuse",
+    );
+
     await api.projects.setTop(folder.uri, "top");
     const topPath = path.join(folder.uri.fsPath, "top.sv");
     const topSource = fs.readFileSync(topPath, "utf8");
@@ -328,6 +362,99 @@ exports.run = async function run() {
         );
       }), true);
     };
+    const vectorPreview = await previewUcf(undefined, vectorSourceUri);
+    assert.equal(vectorPreview.state, "preview");
+    assert.equal(vectorPreview.preview.conversion.report.status, "partial");
+    const vectorXdc = vectorPreview.preview.conversion.xdc;
+    assert.match(
+      vectorXdc,
+      /PACKAGE_PIN "K16" \[get_ports "led\\\[0\\\]"\]/u,
+    );
+    assert.match(
+      vectorXdc,
+      /PACKAGE_PIN "L17" \[get_ports "led\\\[1\\\]"\]/u,
+    );
+    assert.match(
+      vectorXdc,
+      /PACKAGE_PIN "M17" \[get_ports "led\\\[2\\\]"\]/u,
+    );
+    assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "N17"/u);
+    assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "P17"/u);
+    assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "R17"/u);
+    assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "T17"/u);
+    assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "U17"/u);
+    assert.match(
+      vectorXdc,
+      /set_property IOSTANDARD "LVCMOS18" \[get_ports "led"\]/u,
+    );
+    assert.doesNotMatch(vectorXdc, /IOSTANDARD "LVCMOS12"/u);
+    assert.equal(
+      vectorPreview.preview.conversion.report.items[3].conflicts[0].kind,
+      "property-reuse",
+    );
+    assert.match(
+      vectorPreview.preview.conversion.report.items[3]
+        .conflicts[0].otherRaw,
+      /NET "led\[2\]"/u,
+    );
+    assert.equal(
+      vectorPreview.preview.conversion.report.items[7].conflicts[0].kind,
+      "property-reuse",
+    );
+
+    const vectorPreviewDocument = vscode.workspace.textDocuments.find(
+      (document) =>
+        document.uri.toString()
+          === vectorPreview.preview.xdcDocumentUri,
+    );
+    assert.ok(vectorPreviewDocument);
+    const rangeChangeGeneration = api.projects.reports().find((item) =>
+      item.root === folder.uri.toString()).generation;
+    await replaceTopSource(topSource.replace(
+      "output logic [3:0] led",
+      "output logic [7:0] led",
+    ));
+    assert.equal(await topDocument.save(), true);
+    await waitFor(() => {
+      const report = api.projects.reports().find((item) =>
+        item.root === folder.uri.toString());
+      const declaration = api.generation
+        .declarations(folder.uri)
+        .find((item) => item.name === "top" && item.kind === "module");
+      return report?.status === "ready"
+        && report.generation > rangeChangeGeneration
+        && declaration?.ports.find((port) => port.name === "led")
+          ?.typeText === "logic [7:0]"
+        ? report
+        : undefined;
+    }, "top vector range update");
+    const rangeTarget = path.join(
+      path.dirname(paths.source),
+      "range-stale.xdc",
+    );
+    const rangeSave = await saveUcfPreview(
+      vscode.Uri.parse(vectorPreview.preview.xdcDocumentUri),
+      vscode.Uri.file(rangeTarget),
+    );
+    assert.equal(rangeSave.state, "stale");
+    assert.equal(fs.existsSync(rangeTarget), false);
+    await replaceTopSource(topSource);
+    assert.equal(await topDocument.save(), true);
+    await waitFor(() => {
+      const report = api.projects.reports().find((item) =>
+        item.root === folder.uri.toString());
+      const declaration = api.generation
+        .declarations(folder.uri)
+        .find((item) => item.name === "top" && item.kind === "module");
+      return report?.status === "ready"
+        && declaration?.ports.find((port) => port.name === "led")
+          ?.typeText === "logic [3:0]"
+        ? report
+        : undefined;
+    }, "top vector range restore");
+    await api.projects.setTop(folder.uri, "top");
+    await vscode.window.showTextDocument(vectorPreviewDocument);
+
     const generationBeforeDirty = api.projects.reports().find((item) =>
       item.root === folder.uri.toString()).generation;
     await replaceTopSource(topSource.replace(
@@ -933,8 +1060,18 @@ exports.run = async function run() {
       topPorts: async () => {
         await blockedPorts;
         return [
-          { name: "clk", direction: "input" },
-          { name: "data_i", direction: "input" },
+          {
+            name: "clk",
+            direction: "input",
+            shape: { kind: "scalar" },
+            dimensions: [],
+          },
+          {
+            name: "data_i",
+            direction: "input",
+            shape: { kind: "scalar" },
+            dimensions: [],
+          },
         ];
       },
       openPreviewDocument: async (content, language) =>
@@ -978,7 +1115,23 @@ exports.run = async function run() {
         dirtyTopRejected: true,
         changedRtlPreviewSaveRejected: true,
         dialogEditorSwitchAndRtlChangeRejected: true,
+        rangeShapeChangeRejected: true,
         noTopManualSavePreserved: true,
+      },
+      literalVectorPorts: {
+        bracketAndAngleAliasesCanonicalized: true,
+        wholeVectorLocManual: true,
+        outOfRangeAndUnknownManual: true,
+        parameterRangeManual: true,
+        wholeVectorPropertiesConverted: true,
+        aliasConflictsCanonical: true,
+        wholeBitOverlapRejected: true,
+      },
+      vhdlLiteralVectorPorts: {
+        canonicalBitAliasesConverted: true,
+        wholeVectorLocManual: true,
+        wholeVectorPropertiesConverted: true,
+        wholeBitOverlapRejected: true,
       },
       previewSaveContextCleanup: true,
       concurrentPreviewContexts: {

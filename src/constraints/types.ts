@@ -91,9 +91,26 @@ export type ConstraintPortDirection =
   | "inout"
   | "unknown";
 
+export type ConstraintPortShape =
+  | { readonly kind: "scalar" }
+  | {
+    readonly kind: "vector";
+    readonly range: {
+      readonly left: number;
+      readonly right: number;
+    };
+  }
+  | {
+    readonly kind: "ambiguous";
+    readonly reason: string;
+  };
+
 export interface ConstraintTopPort {
   readonly name: string;
   readonly direction: ConstraintPortDirection;
+  readonly shape: ConstraintPortShape;
+  readonly typeText?: string;
+  readonly dimensions: readonly string[];
 }
 
 export interface ConstraintConversionOptions {

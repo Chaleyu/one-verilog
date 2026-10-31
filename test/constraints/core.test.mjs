@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  classifyConstraintPortShape,
+  constraintPortSignature,
   convertUcfToXdc,
   parseUcf,
   tclQuote,
@@ -15,7 +17,34 @@ function convert(source, knownTopPorts = []) {
 }
 
 function port(name, direction) {
-  return { name, direction };
+  return {
+    name,
+    direction,
+    shape: { kind: "scalar" },
+    dimensions: [],
+  };
+}
+
+function vector(name, direction, left, right) {
+  return {
+    name,
+    direction,
+    shape: {
+      kind: "vector",
+      range: { left, right },
+    },
+    typeText: `logic [${String(left)}:${String(right)}]`,
+    dimensions: [`[${String(left)}:${String(right)}]`],
+  };
+}
+
+function ambiguous(name, direction, reason) {
+  return {
+    name,
+    direction,
+    shape: { kind: "ambiguous", reason },
+    dimensions: [],
+  };
 }
 
 test("parses comments, quoted punctuation, UTF-16 locations, and pipes", () => {
@@ -97,6 +126,269 @@ test("never invents an IOSTANDARD and preserves statement order", () => {
     [1, 2],
   );
   assert.ok(result.xdc.indexOf("C3") < result.xdc.indexOf("D4"));
+});
+
+test("classifies only known scalar and literal vector port shapes", () => {
+  assert.deepEqual(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "logic [3:0]",
+      packedDimensions: [{ text: "[3:0]", expressions: ["3", "0"] }],
+      unpackedDimensions: [],
+    }),
+    { kind: "vector", range: { left: 3, right: 0 } },
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "integer",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "pkg::word_t",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "\\logic\\",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "pkg::logic",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  for (const customType of ["LOGIC", "Logic", "WIRE", "Wire"]) {
+    assert.equal(
+      classifyConstraintPortShape("systemverilog", {
+        typeText: customType,
+        packedDimensions: [],
+        unpackedDimensions: [],
+      }).kind,
+      "ambiguous",
+      `${customType} must remain an unknown SystemVerilog typedef`,
+    );
+  }
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "logic [3:0][1:0]",
+      packedDimensions: [{ text: "[3:0]", expressions: ["3", "0"] }],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.deepEqual(
+    classifyConstraintPortShape("verilog", {
+      hasDeclaredDirection: true,
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }),
+    { kind: "scalar" },
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("systemverilog", {
+      typeText: "logic [WIDTH-1:0]",
+      packedDimensions: [{
+        text: "[WIDTH-1:0]",
+        expressions: ["WIDTH-1", "0"],
+      }],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.deepEqual(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "std_logic",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }),
+    { kind: "scalar" },
+  );
+  assert.deepEqual(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "std_logic_vector(3 downto 0)",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }),
+    { kind: "vector", range: { left: 3, right: 0 } },
+  );
+  assert.equal(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "std_logic_vector(0 downto 3)",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "std_logic_vector(3 to 0)",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "integer",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+  assert.equal(
+    classifyConstraintPortShape("vhdl", {
+      typeText: "bus_record",
+      packedDimensions: [],
+      unpackedDimensions: [],
+    }).kind,
+    "ambiguous",
+  );
+
+  const narrow = [vector("bus", "output", 3, 0)];
+  const widened = [vector("bus", "output", 7, 0)];
+  assert.notEqual(
+    constraintPortSignature(narrow),
+    constraintPortSignature(widened),
+  );
+  assert.notEqual(
+    constraintPortSignature(narrow),
+    constraintPortSignature([{
+      ...narrow[0],
+      typeText: "logic [3:0] signed",
+    }]),
+  );
+});
+
+test("converts literal bus bits and whole-vector non-LOC properties", () => {
+  const result = convert([
+    "NET \"led[0]\" LOC = \"A1\";",
+    "NET \"led<1>\" LOC = \"B2\";",
+    "NET \"led\" LOC = \"C3\";",
+    "NET \"led\" IOSTANDARD = LVCMOS18 | DRIVE = 8 | SLEW = FAST | PULLUP;",
+  ].join("\n"), [vector("led", "output", 3, 0)]);
+
+  assert.equal(result.report.status, "partial");
+  assert.equal(result.report.items[0].disposition, "converted");
+  assert.equal(result.report.items[1].disposition, "converted");
+  assert.equal(result.report.items[2].disposition, "manual");
+  assert.equal(result.report.items[3].disposition, "converted");
+  assert.match(
+    result.xdc,
+    /set_property PACKAGE_PIN "A1" \[get_ports "led\\\[0\\\]"\]/u,
+  );
+  assert.match(
+    result.xdc,
+    /set_property PACKAGE_PIN "B2" \[get_ports "led\\\[1\\\]"\]/u,
+  );
+  assert.doesNotMatch(result.xdc, /PACKAGE_PIN "C3"/u);
+  assert.match(
+    result.xdc,
+    /set_property IOSTANDARD "LVCMOS18" \[get_ports "led"\]/u,
+  );
+  assert.match(
+    result.xdc,
+    /set_property DRIVE "8" \[get_ports "led"\]/u,
+  );
+  assert.match(
+    result.xdc,
+    /set_property PULLUP "true" \[get_ports "led"\]/u,
+  );
+  assert.match(result.report.items[2].reason, /whole vector cannot receive one pin/u);
+});
+
+test("keeps invalid, parameterized, and unresolved bus shapes manual", () => {
+  const result = convert([
+    "NET \"bus[4]\" LOC = \"A1\";",
+    "NET \"bus[-1]\" LOC = \"A2\";",
+    "NET \"bus[WIDTH-1]\" LOC = \"A3\";",
+    "NET \"paramBus[0]\" LOC = \"A4\";",
+    "NET \"recordBus\" LOC = \"A5\";",
+    "NET \"scalar[0]\" LOC = \"A6\";",
+  ].join("\n"), [
+    vector("bus", "output", 3, 0),
+    ambiguous("paramBus", "output", "Packed range uses a parameter."),
+    ambiguous("recordBus", "output", "Record type is not a bit vector."),
+    port("scalar", "output"),
+  ]);
+
+  assert.equal(result.report.status, "manual");
+  assert.equal(result.report.manualCount, 6);
+  assert.equal(result.xdc, "");
+  assert.match(result.report.items[0].reason, /outside the declared literal range/u);
+  assert.match(
+    result.report.items[1].reason,
+    /non-negative literal bit selector/u,
+  );
+  assert.match(result.report.items[3].reason, /unresolved port shape/u);
+  assert.match(result.report.items[5].reason, /bit from a scalar/u);
+});
+
+test("uses canonical literal-bit identity for conflicts and provenance", () => {
+  const result = convert([
+    "NET \"bus<0>\" LOC = \"A1\";",
+    "NET \"bus[0]\" LOC = \"B2\";",
+    "NET \"bus<1>\" PULLUP;",
+    "NET \"bus[1]\" PULLDOWN;",
+    "NET \"other\" LOC = \"A1\";",
+  ].join("\n"), [
+    vector("bus", "output", 3, 0),
+    port("other", "output"),
+  ]);
+
+  assert.equal(result.report.status, "partial");
+  assert.equal(result.report.items[1].conflicts[0].kind, "property-reuse");
+  assert.equal(result.report.items[3].conflicts[0].kind, "pull-mode");
+  assert.equal(result.report.items[4].conflicts[0].kind, "pin-reuse");
+  assert.match(result.report.items[1].conflicts[0].otherRaw, /bus<0>/u);
+  assert.match(result.report.items[3].conflicts[0].otherRaw, /bus<1>/u);
+  assert.match(result.reportMarkdown, /NET "bus<0>"/u);
+  assert.equal(result.xdc.includes('get_ports "bus\\[0\\]"'), true);
+  assert.equal(result.xdc.includes('get_ports "bus\\[1\\]"'), true);
+  assert.equal(result.xdc.includes('get_ports "other"'), false);
+});
+
+test("detects whole-vector and bit property overlap in both directions", () => {
+  const wholeThenBit = convert([
+    "NET \"bus\" IOSTANDARD = LVCMOS18;",
+    "NET \"bus<0>\" IOSTANDARD = LVCMOS33;",
+  ].join("\n"), [vector("bus", "output", 3, 0)]);
+  assert.equal(wholeThenBit.report.status, "partial");
+  assert.equal(wholeThenBit.report.items[1].disposition, "manual");
+  assert.equal(
+    wholeThenBit.report.items[1].conflicts[0].kind,
+    "property-reuse",
+  );
+  assert.match(wholeThenBit.report.items[1].conflicts[0].otherRaw, /NET "bus"/u);
+  assert.equal(wholeThenBit.xdc.includes("LVCMOS33"), false);
+
+  const bitThenWhole = convert([
+    "NET \"bus<1>\" PULLUP;",
+    "NET \"bus\" PULLDOWN;",
+  ].join("\n"), [vector("bus", "output", 3, 0)]);
+  assert.equal(bitThenWhole.report.status, "partial");
+  assert.equal(bitThenWhole.report.items[1].disposition, "manual");
+  assert.equal(bitThenWhole.report.items[1].conflicts[0].kind, "pull-mode");
+  assert.match(bitThenWhole.report.items[1].conflicts[0].otherRaw, /bus<1>/u);
+  assert.equal(bitThenWhole.xdc.includes("PULLDOWN"), false);
 });
 
 test("reports every manual and partially converted statement without dropping source", () => {
@@ -236,7 +528,7 @@ test("requires explicit matching port directions for clocks and IO timing", () =
 
   assert.throws(
     () => convert(clock, ["clk"]),
-    /explicit input\/output\/inout\/unknown direction/,
+    /name, direction, typed shape, and dimensions array/,
   );
 });
 

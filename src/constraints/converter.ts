@@ -4,13 +4,19 @@ import type {
   ConstraintConversionOptions,
   ConstraintConversionResult,
   ConstraintConversionStatus,
-  ConstraintPortDirection,
   UcfAttribute,
   UcfDocument,
   UcfParseIssue,
   UcfTimespecStatement,
   UcfToken,
 } from "./types";
+import {
+  createConstraintTopPortMap,
+  isWholeScalarTarget,
+  isWholeVectorTarget,
+  resolveConstraintNetTarget,
+  type ConstraintNetTarget,
+} from "./portShape";
 
 /**
  * Deterministic subset of AMD UG911 "UCF to XDC Mapping" plus the primary
@@ -21,7 +27,7 @@ interface TnmAlias {
   readonly name: string;
   readonly net: string;
   readonly statementIndex: number;
-  readonly exact: boolean;
+  readonly target?: ConstraintNetTarget;
 }
 
 interface ParsedPeriod {
@@ -43,6 +49,9 @@ interface PeriodAttribute {
 
 interface AssignedProperty {
   readonly value: string;
+  readonly basePort: string;
+  readonly canonicalName: string;
+  readonly bitIndex?: number;
   readonly statementIndex: number;
   readonly statementRaw: string;
   readonly statementSpan: UcfAttribute["span"];
@@ -55,7 +64,6 @@ interface PinOwner {
   readonly statementSpan: UcfAttribute["span"];
 }
 
-const SIMPLE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_$]*$/u;
 const NUMERIC_VALUE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)([a-z]+)?$/iu;
 const TIME_UNIT_NS: Readonly<Record<string, number>> = {
   ps: 0.001,
@@ -74,32 +82,14 @@ function tokenValue(token: UcfToken | undefined): string | undefined {
     : undefined;
 }
 
-function exactSimpleIdentifier(value: string): boolean {
-  return SIMPLE_IDENTIFIER.test(value);
-}
-
-function knownTopPortDirections(
-  ports: ConstraintConversionOptions["knownTopPorts"],
-): ReadonlyMap<string, ConstraintPortDirection> {
-  const result = new Map<string, ConstraintPortDirection>();
-  for (const port of ports ?? []) {
-    if (
-      typeof port !== "object"
-      || port === null
-      || typeof port.name !== "string"
-      || port.name.trim() === ""
-      || !["input", "output", "inout", "unknown"].includes(port.direction)
-    ) {
-      throw new TypeError(
-        "knownTopPorts entries must contain a non-empty name and an explicit input/output/inout/unknown direction.",
-      );
-    }
-    if (result.has(port.name)) {
-      throw new TypeError(`Duplicate known top port: ${port.name}`);
-    }
-    result.set(port.name, port.direction);
-  }
-  return result;
+function overlappingAssignment(
+  assignments: readonly AssignedProperty[] | undefined,
+  target: ConstraintNetTarget,
+): AssignedProperty | undefined {
+  return assignments?.find((assignment) =>
+    assignment.bitIndex === undefined
+    || target.bitIndex === undefined
+    || assignment.bitIndex === target.bitIndex);
 }
 
 export function tclQuote(value: string): string {
@@ -426,7 +416,7 @@ export function convertUcfToXdc(
   document: UcfDocument,
   options: ConstraintConversionOptions = {},
 ): ConstraintConversionResult {
-  const knownTopPorts = knownTopPortDirections(options.knownTopPorts);
+  const knownTopPorts = createConstraintTopPortMap(options.knownTopPorts);
   const aliases = new Map<string, TnmAlias[]>();
   const periodCandidates: Array<{
     readonly statement: UcfTimespecStatement;
@@ -441,12 +431,16 @@ export function convertUcfToXdc(
         if (attribute.normalizedName !== "TNM_NET") continue;
         const alias = attributeValue(attribute);
         if (alias === undefined) continue;
+        const target = resolveConstraintNetTarget(
+          statement.net.value,
+          knownTopPorts,
+        );
         const records = aliases.get(alias) ?? [];
         records.push({
           name: alias,
-          net: statement.net.value,
+          net: target.ok ? target.target.canonicalName : statement.net.value,
           statementIndex: statement.index,
-          exact: exactSimpleIdentifier(statement.net.value),
+          ...(target.ok ? { target: target.target } : {}),
         });
         aliases.set(alias, records);
       }
@@ -480,12 +474,14 @@ export function convertUcfToXdc(
   const convertedPeriods = new Map<number, ParsedPeriod>();
   for (const candidate of periodCandidates) {
     const records = aliases.get(candidate.parsed.alias);
+    const target = records?.[0]?.target;
     if (
       periodCounts.get(candidate.parsed.alias) !== 1
       || clockNameCounts.get(candidate.parsed.name) !== 1
       || records?.length !== 1
-      || !records[0]?.exact
-      || knownTopPorts.get(records[0].net) !== "input"
+      || target === undefined
+      || !isWholeScalarTarget(target)
+      || target.port.direction !== "input"
     ) {
       continue;
     }
@@ -499,7 +495,8 @@ export function convertUcfToXdc(
   }
 
   const items: ConstraintConversionItem[] = [];
-  const assignedProperties = new Map<string, Map<string, AssignedProperty>>();
+  const assignedProperties =
+    new Map<string, Map<string, AssignedProperty[]>>();
   const pinOwners = new Map<string, PinOwner>();
   for (const statement of document.statements) {
     const reasons: string[] = [];
@@ -507,10 +504,11 @@ export function convertUcfToXdc(
     const xdc: string[] = [];
     let supported = 0;
     if (statement.kind === "net") {
-      const portDirection = exactSimpleIdentifier(statement.net.value)
-        ? knownTopPorts.get(statement.net.value)
-        : undefined;
-      const topPort = portDirection !== undefined;
+      const targetResolution = resolveConstraintNetTarget(
+        statement.net.value,
+        knownTopPorts,
+      );
+      const target = targetResolution.ok ? targetResolution.target : undefined;
       for (const attribute of statement.attributes) {
         if (attribute.normalizedName === "TNM_NET") {
           const alias = attributeValue(attribute);
@@ -530,12 +528,23 @@ export function convertUcfToXdc(
             : parseSimpleIoOffset(attribute);
           const clock = offset ? clocksByAlias.get(offset.clockAlias) : undefined;
           const expectedDirection = offset?.direction;
-          if (!topPort || !offset || portDirection !== expectedDirection) {
+          if (!target || !isWholeScalarTarget(target)) {
+            reasons.push(
+              attribute.raw
+              + (
+                targetResolution.ok
+                  ? ": OFFSET requires a selected scalar top-level port; whole vectors and bit selects remain manual."
+                  : `: ${targetResolution.reason}`
+              ),
+            );
+            continue;
+          }
+          if (!offset || target.port.direction !== expectedDirection) {
             reasons.push(
               attribute.raw
               + (
                 offset
-                  ? `: OFFSET ${offset.direction === "input" ? "IN" : "OUT"} requires a known ${offset.direction} top port; received ${portDirection ?? "unlisted or non-exact"}.`
+                  ? `: OFFSET ${offset.direction === "input" ? "IN" : "OUT"} requires a known ${offset.direction} top port; received ${target.port.direction}.`
                   : ": only OFFSET IN ... BEFORE or OFFSET OUT ... AFTER with a previously declared converted primary period clock is supported."
               ),
             );
@@ -551,21 +560,37 @@ export function convertUcfToXdc(
             ? "set_input_delay"
             : "set_output_delay";
           xdc.push(
-            `${clockPort} -clock [get_clocks ${tclQuote(clock.clockName)}] ${tclQuote(formatNumber(offset.delayNs))} [get_ports ${tclQuote(statement.net.value)}]`,
+            `${clockPort} -clock [get_clocks ${tclQuote(clock.clockName)}] ${tclQuote(formatNumber(offset.delayNs))} [get_ports ${tclQuote(target.canonicalName)}]`,
           );
           supported += 1;
           continue;
         }
         const property = propertyForAttribute(attribute);
-        if (!topPort || !property) {
+        if (!target || !property) {
           reasons.push(
             attribute.raw
-            + ": attribute requires an exact known top-level port and a supported property mapping.",
+            + (
+              targetResolution.ok
+                ? ": attribute requires an exact known top-level port and a supported property mapping."
+                : `: ${targetResolution.reason}`
+            ),
           );
           continue;
         }
-        const existing = assignedProperties.get(statement.net.value);
-        const previous = existing?.get(property.property);
+        if (
+          property.property === "PACKAGE_PIN"
+          && isWholeVectorTarget(target)
+        ) {
+          reasons.push(
+            `${attribute.raw}: PACKAGE_PIN requires a scalar port or an exact literal bus bit; a whole vector cannot receive one pin.`,
+          );
+          continue;
+        }
+        const existing = assignedProperties.get(target.port.name);
+        const previous = overlappingAssignment(
+          existing?.get(property.property),
+          target,
+        );
         if (previous !== undefined) {
           const message =
             `${property.property} conflicts with or repeats an earlier value from statement ${String(previous.statementIndex + 1)} line ${String(previous.statementSpan.start.line)}.`;
@@ -587,7 +612,7 @@ export function convertUcfToXdc(
             ? "PULLUP"
             : undefined;
         const opposite = oppositeProperty
-          ? existing?.get(oppositeProperty)
+          ? overlappingAssignment(existing?.get(oppositeProperty), target)
           : undefined;
         if (
           property.value === "true"
@@ -607,7 +632,10 @@ export function convertUcfToXdc(
         }
         if (property.property === "PACKAGE_PIN") {
           const pinOwner = pinOwners.get(property.value.toUpperCase());
-          if (pinOwner !== undefined && pinOwner.port !== statement.net.value) {
+          if (
+            pinOwner !== undefined
+            && pinOwner.port !== target.canonicalName
+          ) {
             const message =
               `PACKAGE_PIN ${property.value} is already assigned to ${pinOwner.port} at statement ${String(pinOwner.statementIndex + 1)} line ${String(pinOwner.statementSpan.start.line)}.`;
             conflicts.push({
@@ -621,24 +649,32 @@ export function convertUcfToXdc(
             continue;
           }
         }
-        const next = existing ?? new Map<string, AssignedProperty>();
-        next.set(property.property, {
+        const next = existing
+          ?? new Map<string, AssignedProperty[]>();
+        const assignments = next.get(property.property) ?? [];
+        assignments.push({
           value: property.value,
+          basePort: target.port.name,
+          canonicalName: target.canonicalName,
+          ...(target.bitIndex === undefined
+            ? {}
+            : { bitIndex: target.bitIndex }),
           statementIndex: statement.index,
           statementRaw: statement.raw,
           statementSpan: statement.span,
         });
-        assignedProperties.set(statement.net.value, next);
+        next.set(property.property, assignments);
+        assignedProperties.set(target.port.name, next);
         if (property.property === "PACKAGE_PIN") {
           pinOwners.set(property.value.toUpperCase(), {
-            port: statement.net.value,
+            port: target.canonicalName,
             statementIndex: statement.index,
             statementRaw: statement.raw,
             statementSpan: statement.span,
           });
         }
         xdc.push(
-          `set_property ${property.property} ${tclQuote(property.value)} [get_ports ${tclQuote(statement.net.value)}]`,
+          `set_property ${property.property} ${tclQuote(property.value)} [get_ports ${tclQuote(target.canonicalName)}]`,
         );
         supported += 1;
       }
@@ -655,15 +691,18 @@ export function convertUcfToXdc(
         const records = candidate
           ? aliases.get(candidate.parsed.alias)
           : undefined;
-        const clockDirection = records?.[0]
-          ? knownTopPorts.get(records[0].net)
-          : undefined;
+        const target = records?.[0]?.target;
+        const clockDirection = target?.port.direction;
         reasons.push(
           candidate
             ? records?.length === 1
-              && records[0]?.exact
-              && clockDirection !== "input"
-              ? `${statement.raw}: primary PERIOD clock source ${records[0].net} has direction ${clockDirection ?? "unlisted"}; only an input top port may become a primary clock.`
+              ? target === undefined
+                ? `${statement.raw}: primary PERIOD clock source ${records[0].net} has direction unlisted; only an input top port may become a primary clock.`
+                : !isWholeScalarTarget(target)
+                  ? `${statement.raw}: primary PERIOD clock source ${target.canonicalName} must be a scalar top port; vector and bit selections remain manual.`
+                  : clockDirection !== "input"
+                    ? `${statement.raw}: primary PERIOD clock source ${records[0].net} has direction ${clockDirection}; only an input top port may become a primary clock.`
+                    : `${statement.raw}: PERIOD requires one complete primary period specification and a unique alias.`
               : `${statement.raw}: PERIOD requires one exact known input-top-port TNM_NET alias and one complete primary period specification.`
             : `${statement.raw}: only a complete primary TIMESPEC PERIOD with explicit time unit and HIGH/LOW duty or duration is supported; FROM:TO is manual.`,
         );

@@ -26,6 +26,8 @@ const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-constraints-host-"));
 const workspace = join(tempRoot, "workspace");
 const source = join(workspace, "top.ucf");
 const vhdlSource = join(workspace, "vhdl_top.ucf");
+const vectorSource = join(workspace, "vector.ucf");
+const vhdlVectorSource = join(workspace, "vhdl_vector.ucf");
 const directionSource = join(workspace, "direction.ucf");
 const neutralSource = join(workspace, "neutral.ucf");
 const veribleDirectory = process.env.HDL_CONSTRAINTS_VERIBLE_DIR
@@ -62,6 +64,27 @@ writeFileSync(vhdlSource, [
   "NET \"buffered\" LOC = \"P3\";",
   "",
 ].join("\n"));
+writeFileSync(vectorSource, [
+  "NET \"led[0]\" LOC = \"K16\";",
+  "NET \"led<1>\" LOC = \"L17\";",
+  "NET \"led[2]\" LOC = \"M17\";",
+  "NET \"led<2>\" LOC = \"N17\";",
+  "NET \"led[4]\" LOC = \"P17\";",
+  "NET \"led\" LOC = \"R17\";",
+  "NET \"led\" IOSTANDARD = LVCMOS18 | DRIVE = 8 | SLEW = FAST | PULLUP;",
+  "NET \"led[3]\" IOSTANDARD = LVCMOS12;",
+  "NET \"unknown[0]\" LOC = \"T17\";",
+  "NET \"parameter_bus[0]\" LOC = \"U17\";",
+  "",
+].join("\n"));
+writeFileSync(vhdlVectorSource, [
+  "NET \"bus<0>\" LOC = \"K12\";",
+  "NET \"bus[1]\" LOC = \"L13\";",
+  "NET \"bus\" LOC = \"M14\";",
+  "NET \"bus\" IOSTANDARD = LVCMOS18;",
+  "NET \"bus<3>\" IOSTANDARD = LVCMOS12;",
+  "",
+].join("\n"));
 writeFileSync(directionSource, [
   "NET \"clk\" LOC = \"M1\" | TNM_NET = \"dclk_group\";",
   "TIMESPEC \"TS_dclk\" = PERIOD \"dclk_group\" 10 ns HIGH 50 %;",
@@ -74,22 +97,27 @@ writeFileSync(neutralSource, [
 ].join("\n"));
 writeFileSync(existingTarget, "DO NOT OVERWRITE\n");
 writeFileSync(join(workspace, "top.sv"), [
-  "module top (",
+  "module top #(parameter WIDTH = 4) (",
   "  input logic clk,",
   "  input logic data_i,",
-  "  output logic data_o",
+  "  output logic data_o,",
+  "  output logic [3:0] led,",
+  "  input logic [WIDTH-1:0] parameter_bus",
   ");",
   "endmodule",
   "",
 ].join("\n"));
 writeFileSync(join(workspace, "vhdl_top.vhd"), [
+  "library ieee;",
+  "use ieee.std_logic_1164.all;",
   "entity vhdl_top is",
   "  port (",
   "    clk : in bit;",
   "    data_i : in bit;",
   "    data_o : out bit;",
   "    bidir : inout bit;",
-  "    buffered : buffer bit",
+  "    buffered : buffer bit;",
+  "    bus : out std_logic_vector(3 downto 0)",
   "  );",
   "end entity;",
   "architecture rtl of vhdl_top is",
@@ -131,6 +159,8 @@ try {
       HDL_CONSTRAINTS_EXTENSION_ROOT: root,
       HDL_CONSTRAINTS_SOURCE: source,
       HDL_CONSTRAINTS_VHDL_SOURCE: vhdlSource,
+      HDL_CONSTRAINTS_VECTOR_SOURCE: vectorSource,
+      HDL_CONSTRAINTS_VHDL_VECTOR_SOURCE: vhdlVectorSource,
       HDL_CONSTRAINTS_DIRECTION_SOURCE: directionSource,
       HDL_CONSTRAINTS_NEUTRAL_SOURCE: neutralSource,
       HDL_CONSTRAINTS_EXISTING: existingTarget,

@@ -5,6 +5,10 @@ import type {
   ConstraintPreviewOutcome,
   ConstraintTopPort,
 } from "../constraints";
+import {
+  classifyConstraintPortShape,
+  constraintPortSignature,
+} from "../constraints/portShape";
 import type { StaticDeclaration } from "../project/ProjectTypes";
 import {
   ConstraintConversionController,
@@ -288,7 +292,7 @@ export class UcfConversionFeature implements vscode.Disposable {
       return {
         kind: "unavailable",
         message:
-          "The selected top port directions changed after this preview was generated. Reconvert before saving XDC output.",
+          "The selected top port directions, types, ranges, or dimensions changed after this preview was generated. Reconvert before saving XDC output.",
       };
     }
     return snapshot;
@@ -361,21 +365,38 @@ export class UcfConversionFeature implements vscode.Disposable {
 function topPorts(
   declaration: StaticDeclaration,
 ): readonly ConstraintTopPort[] {
-  return declaration.ports.map((port) => ({
-    name: port.name,
-    direction: port.direction === "input"
-      || port.direction === "output"
-      || port.direction === "inout"
-      ? port.direction
-      : "unknown",
-  }));
+  return declaration.ports.map((port) => {
+    const packedDimensions = port.packedDimensions.map((dimension) => ({
+      text: dimension.text,
+      expressions: dimension.expressions.map((expression) => expression.text),
+    }));
+    const unpackedDimensions = port.unpackedDimensions.map((dimension) => ({
+      text: dimension.text,
+      expressions: dimension.expressions.map((expression) => expression.text),
+    }));
+    const typeText = port.typeText;
+    return {
+      name: port.name,
+      direction: port.direction === "input"
+        || port.direction === "output"
+        || port.direction === "inout"
+        ? port.direction
+        : "unknown",
+      shape: classifyConstraintPortShape(declaration.language, {
+        ...(typeText === undefined ? {} : { typeText }),
+        hasDeclaredDirection: port.direction !== undefined,
+        packedDimensions,
+        unpackedDimensions,
+      }),
+      ...(typeText === undefined ? {} : { typeText }),
+      dimensions: [...packedDimensions, ...unpackedDimensions]
+        .map((dimension) => dimension.text),
+    };
+  });
 }
 
 function portSignature(declaration: StaticDeclaration): string {
-  return JSON.stringify(topPorts(declaration)
-    .map((port) => [port.name, port.direction])
-    .sort((left, right) =>
-      left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
+  return constraintPortSignature(topPorts(declaration));
 }
 
 function sameFsPath(left: string, right: string): boolean {
