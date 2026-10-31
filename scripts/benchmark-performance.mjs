@@ -803,9 +803,9 @@ async function runMeasuredSamples({
     const targetIndex = index < warmups ? index : index - warmups;
     const sample = await runTimedSample(operation, validate, timeoutMs, targetIndex);
     target.push(sample);
-    if (!quiet && (targetIndex === 0 || targetIndex === target.length)) {
+    if (!quiet) {
       process.stderr.write(
-        `[benchmark] ${progressLabel}: ${String(target.length)}/${String(index < warmups ? warmups : samples)} ${index < warmups ? "warm-up" : "measured"}; ${sample.status}\n`,
+        `[benchmark] ${new Date().toISOString()} ${progressLabel}: ${String(target.length)}/${String(index < warmups ? warmups : samples)} ${index < warmups ? "warm-up" : "measured"}; ${sample.status}; ${String(sample.durationMs)} ms\n`,
       );
     }
   }

@@ -8,6 +8,8 @@ import {
   generateHdlTestbench,
   generateSimulationTaskForDeclaration,
   instantiateHdl,
+  renderInstantiationWithSignals,
+  targetFromStaticDeclaration,
   generationError,
   type GenerationDiagnostic,
   type GenerationLanguage,
@@ -44,6 +46,8 @@ export interface GenerationInvocation {
   readonly declarationId?: string;
   /** A convenience for command/API callers when the declaration name is unique in the root. */
   readonly declarationName?: string;
+  /** Explicitly includes target-port signal declarations before the instantiation. */
+  readonly includeCompanionSignals?: boolean;
   readonly instantiation?: InstantiationOptions;
   readonly testbench?: HdlTestbenchOptions;
 }
@@ -299,7 +303,17 @@ export class GenerationController implements vscode.Disposable {
   public async previewInstantiation(
     invocation: GenerationInvocation = {},
   ): Promise<GeneratedPreview | undefined> {
-    const generated = await this.generateInstantiation(invocation);
+    return await this.previewInstantiationInternal(invocation, false);
+  }
+
+  private async previewInstantiationInternal(
+    invocation: GenerationInvocation,
+    promptForCompanionSignals: boolean,
+  ): Promise<GeneratedPreview | undefined> {
+    const generated = await this.generateInstantiation(
+      invocation,
+      promptForCompanionSignals,
+    );
     if (!generated) return undefined;
     const insertion = await this.captureInsertionTarget(generated.selection);
     const preview = await this.openPreview({
@@ -325,7 +339,17 @@ export class GenerationController implements vscode.Disposable {
   public async copyInstantiation(
     invocation: GenerationInvocation = {},
   ): Promise<boolean> {
-    const generated = await this.generateInstantiation(invocation);
+    return await this.copyInstantiationInternal(invocation, false);
+  }
+
+  private async copyInstantiationInternal(
+    invocation: GenerationInvocation,
+    promptForCompanionSignals: boolean,
+  ): Promise<boolean> {
+    const generated = await this.generateInstantiation(
+      invocation,
+      promptForCompanionSignals,
+    );
     if (!generated) return false;
     try {
       await vscode.env.clipboard.writeText(generated.content);
@@ -802,11 +826,11 @@ export class GenerationController implements vscode.Disposable {
     this.commandSubscriptions.push(
       vscode.commands.registerCommand(
         "hdlToolkit.generateInstantiation",
-        () => this.previewInstantiation(),
+        () => this.previewInstantiationInternal({}, true),
       ),
       vscode.commands.registerCommand(
         "hdlToolkit.copyInstantiation",
-        () => this.copyInstantiation(),
+        () => this.copyInstantiationInternal({}, true),
       ),
       vscode.commands.registerCommand(
         "hdlToolkit.insertInstantiationPreview",
@@ -829,14 +853,16 @@ export class GenerationController implements vscode.Disposable {
 
   private async generateInstantiation(
     invocation: GenerationInvocation,
+    promptForCompanionSignals: boolean,
   ): Promise<GeneratedInstantiation | undefined> {
     const selection = await this.selectDeclaration(invocation);
     if (!selection) return undefined;
+    const lineEnding =
+      invocation.instantiation?.lineEnding
+      ?? this.preferredLineEnding(selection.folder);
     const generated = instantiateHdl(selection.declaration, {
       ...invocation.instantiation,
-      lineEnding:
-        invocation.instantiation?.lineEnding
-        ?? this.preferredLineEnding(selection.folder),
+      lineEnding,
     });
     if (!generated.ok) {
       await this.reportGenerationFailure(
@@ -845,11 +871,72 @@ export class GenerationController implements vscode.Disposable {
       );
       return undefined;
     }
+    const includeCompanionSignals = await this.resolveCompanionSignals(
+      invocation,
+      selection,
+      promptForCompanionSignals,
+    );
+    if (includeCompanionSignals === undefined) return undefined;
+    let content = generated.content;
+    const diagnostics = [...generated.diagnostics];
+    if (includeCompanionSignals) {
+      const target = targetFromStaticDeclaration(selection.declaration);
+      if (!target.ok) {
+        await this.reportGenerationFailure(
+          "Generate Instantiation with companion signals",
+          target.diagnostics,
+        );
+        return undefined;
+      }
+      const signals = renderInstantiationWithSignals(target.content, {
+        ...invocation.instantiation,
+        lineEnding,
+      });
+      if (!signals.ok) {
+        await this.reportGenerationFailure(
+          "Generate Instantiation with companion signals",
+          signals.diagnostics,
+        );
+        return undefined;
+      }
+      diagnostics.push(...signals.diagnostics);
+      content = signals.content;
+    }
     return {
       selection,
-      content: generated.content,
-      diagnostics: generated.diagnostics,
+      content,
+      diagnostics,
     };
+  }
+
+  private async resolveCompanionSignals(
+    invocation: GenerationInvocation,
+    selection: DeclarationSelection,
+    promptForCompanionSignals: boolean,
+  ): Promise<boolean | undefined> {
+    if (invocation.includeCompanionSignals !== undefined) {
+      return invocation.includeCompanionSignals;
+    }
+    if (!promptForCompanionSignals) return false;
+    const picked = await vscode.window.showQuickPick(
+      [
+        {
+          label: "$(symbol-variable) Include companion signal declarations",
+          description: "Add target-port declarations before the instance",
+          includeCompanionSignals: true,
+        },
+        {
+          label: "$(code) Instantiation only",
+          description: "Generate only the named target instantiation",
+          includeCompanionSignals: false,
+        },
+      ],
+      {
+        title: `Instantiate ${selection.declaration.name}`,
+        placeHolder: "Choose whether to include companion signal declarations",
+      },
+    );
+    return picked?.includeCompanionSignals;
   }
 
   private async captureInsertionTarget(

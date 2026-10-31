@@ -9,6 +9,7 @@ export type GenerationDiagnosticCode =
   | "duplicate-member"
   | "unknown-member"
   | "missing-value"
+  | "complex-connection"
   | "unsupported-type"
   | "unsupported-language"
   | "incomplete-compilation-context";

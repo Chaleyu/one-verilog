@@ -123,6 +123,8 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 在目标根中打开源文件，编辑器右键菜单提供 **Generate Instantiation** 和 **Copy Instantiation**。根内存在多个 module 或 entity 时，在 Quick Pick 中选择声明。
 
+命令随后让你选择是否附带连接信号声明。附带时会生成信号类型需要的参数声明，采用显式连接的实际名称；切片、拼接等表达式不会被猜成变量。Verilog 实例输出使用可驱动的父级 net；VHDL 使用带声明区和 `begin` 的局部 block，便于整体插入并发语句区。Generate、Copy 和 Insert 使用相同的生成结果；API 未指定 `includeCompanionSignals` 时仍只生成例化。
+
 **Generate Instantiation** 在源文件旁打开未命名预览，同时记录原编辑器、选区、文档版本和声明源文件哈希。修改源文件时按下面操作：
 
 1. 审阅未命名预览。

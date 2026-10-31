@@ -18,13 +18,16 @@ import {
   escapeVerilogIdentifier,
   escapeVhdlIdentifier,
   isSafeVerilogIdentifier,
+  isSafeVhdlBasicIdentifier,
   verilogIdentifierIssue,
+  vhdlIdentifierBase,
   vhdlIdentifierIssue,
 } from "./Identifiers";
 import {
   generationError,
   generationFailure,
   generationSuccess,
+  generationWarning,
   type GenerationDiagnostic,
   type GenerationResult,
   type InstantiationOptions,
@@ -62,6 +65,14 @@ export interface InstantiationSignalOptions {
   readonly indent?: string;
   /** Only needed when the source type text lacks an explicit storage/type. */
   readonly verilogStorage?: Readonly<Record<string, VerilogSignalStorage>>;
+  /** Parameter values associated by name on the target instantiation. */
+  readonly parameterOverrides?: Readonly<Record<string, string>>;
+  /** Actual expressions associated by name on the target instantiation. */
+  readonly portConnections?: Readonly<Record<string, string>>;
+  /** Emit local parameter declarations required by signal type expressions. */
+  readonly includeParameterDeclarations?: boolean;
+  /** Convert known Verilog output/inout reg storage to a drivable net. */
+  readonly normalizeVerilogOutputStorage?: boolean;
 }
 
 export interface RenderedInstantiationSignals {
@@ -626,14 +637,173 @@ function verilogTypeHasExplicitStorageOrType(typeText: string): boolean {
   return remainder.length > 0;
 }
 
+function companionSignalType(
+  target: TargetDeclaration,
+  direction: string | undefined,
+  typeText: string,
+): string {
+  if (
+    target.language === "verilog"
+    && (direction === "output" || direction === "inout")
+  ) {
+    return typeText.replace(/^reg\b\s*/i, "wire ").trim();
+  }
+  return typeText;
+}
+
+function simpleConnectionIdentifier(
+  language: GenerationLanguage,
+  connection: string,
+): string | undefined {
+  const trimmed = connection.trim();
+  if (!trimmed) return undefined;
+  if (language === "vhdl") {
+    if (vhdlIdentifierIssue(trimmed)) return undefined;
+    if (trimmed.startsWith("\\") && trimmed.endsWith("\\")) return trimmed;
+    return isSafeVhdlBasicIdentifier(trimmed) ? trimmed : undefined;
+  }
+  if (verilogIdentifierIssue(trimmed)) return undefined;
+  if (trimmed.startsWith("\\")) return trimmed;
+  return isSafeVerilogIdentifier(trimmed) ? trimmed : undefined;
+}
+
+function referencedParameterKeys(
+  target: TargetDeclaration,
+  text: string,
+): ReadonlySet<string> {
+  const parametersByKey = new Map(target.parameters.map((parameter) => [
+    memberKey(target.language, parameter.name),
+    parameter,
+  ]));
+  const tokens = text.match(
+    /\\[^\\]+\\|\\[^\s]+|[\p{L}_][\p{L}\p{N}_$]*/gu,
+  ) ?? [];
+  return new Set(tokens
+    .map((token) => memberKey(target.language, token))
+    .filter((key) => parametersByKey.has(key)));
+}
+
+function parameterOverride(
+  target: TargetDeclaration,
+  overrides: Readonly<Record<string, string>>,
+  parameter: TargetParameter,
+): string | undefined {
+  return Object.entries(overrides).find(([name]) =>
+    memberKey(target.language, name)
+    === memberKey(target.language, parameter.name))?.[1].trim();
+}
+
+function renderSignalParameterDeclarations(
+  target: TargetDeclaration,
+  ports: readonly TargetPort[],
+  overrides: Readonly<Record<string, string>>,
+  indent: string,
+): {
+  readonly lines: readonly string[];
+  readonly diagnostics: readonly GenerationDiagnostic[];
+} {
+  const parametersByKey = new Map(target.parameters.map((parameter) => [
+    memberKey(target.language, parameter.name),
+    parameter,
+  ]));
+  const required = new Set<string>();
+  for (const port of ports) {
+    const references = referencedParameterKeys(
+      target,
+      `${port.typeText ?? ""} ${port.dimensions.join(" ")}`,
+    );
+    for (const key of references) required.add(key);
+  }
+
+  const diagnostics: GenerationDiagnostic[] = [];
+  const state = new Map<string, "visiting" | "done">();
+  const ordered: TargetParameter[] = [];
+  const reportMissing = (parameter: TargetParameter): void => {
+    diagnostics.push(generationError(
+      "missing-value",
+      `Parameter/generic ${parameter.name} is required by companion signal types but has no default or explicit override.`,
+      parameter.name,
+    ));
+  };
+  const visit = (key: string): void => {
+    const currentState = state.get(key);
+    if (currentState === "done") return;
+    if (currentState === "visiting") {
+      const parameter = parametersByKey.get(key);
+      diagnostics.push(generationError(
+        "invalid-option",
+        `Parameter/generic ${parameter?.name ?? key} has a recursive companion declaration dependency.`,
+        parameter?.name,
+      ));
+      return;
+    }
+    const parameter = parametersByKey.get(key);
+    if (!parameter) return;
+    state.set(key, "visiting");
+    const override = parameterOverride(target, overrides, parameter);
+    const value = (override ?? parameter.defaultValue)?.trim();
+    if (!value) reportMissing(parameter);
+    const dependencies = referencedParameterKeys(
+      target,
+      [
+        parameter.typeText ?? "",
+        parameter.dimensions.join(" "),
+        value ?? "",
+      ].join(" "),
+    );
+    for (const dependency of dependencies) {
+      if (dependency === key) {
+        diagnostics.push(generationError(
+          "invalid-option",
+          `Parameter/generic ${parameter.name} cannot declare itself from the same identifier; provide a distinct parent-scope expression.`,
+          parameter.name,
+        ));
+      } else {
+        visit(dependency);
+      }
+    }
+    state.set(key, "done");
+    ordered.push(parameter);
+  };
+  for (const key of required) visit(key);
+
+  const lines = ordered.map((parameter) => {
+    const value = (
+      parameterOverride(target, overrides, parameter)
+      ?? parameter.defaultValue
+      ?? ""
+    ).trim();
+    if (target.language === "vhdl") {
+      const type = parameter.typeText?.trim();
+      if (!type) {
+        diagnostics.push(generationError(
+          "incomplete-interface",
+          `Generic ${parameter.name} has no complete subtype indication for a companion declaration.`,
+          parameter.name,
+        ));
+      }
+      return `${indent}constant ${escapeVhdlIdentifier(parameter.name)} : ${type ?? ""} := ${value};`;
+    }
+    const prefix = parameter.kind === "type"
+      ? "type "
+      : verilogParameterPrefix(parameter);
+    return `${indent}localparam ${prefix}${escapeVerilogIdentifier(parameter.name)}${parameter.dimensions.join("")} = ${value};`;
+  });
+  return { lines, diagnostics };
+}
+
 export function renderInstantiationSignals(
   target: TargetDeclaration,
   options: InstantiationSignalOptions = {},
 ): GenerationResult<RenderedInstantiationSignals> {
   const indent = options.indent ?? "  ";
+  const parameterOverrides = options.parameterOverrides ?? {};
+  const portConnections = options.portConnections ?? {};
   const diagnostics: GenerationDiagnostic[] = [
     ...validateFormatting({ indent }),
     ...validateTarget(target),
+    ...validateNamedOverrides(target, parameterOverrides, "parameter"),
+    ...validateNamedOverrides(target, portConnections, "port"),
   ];
   if (target.language === "vhdl" && target.kind !== "entity") {
     diagnostics.push(generationError(
@@ -678,6 +848,10 @@ export function renderInstantiationSignals(
   }
 
   const declarations: RenderedInstantiationSignals["declarations"][number][] = [];
+  const declarationsByConnection = new Map<
+    string,
+    RenderedInstantiationSignals["declarations"][number]
+  >();
   const renderedPorts: TargetPort[] = [];
   for (const port of target.ports) {
     if (!port.direction?.trim()) {
@@ -721,28 +895,139 @@ export function renderInstantiationSignals(
         resolvedTypeText = `${requestedStorage} ${sourceTypeText}`;
       }
     }
+    if (options.normalizeVerilogOutputStorage) {
+      resolvedTypeText = companionSignalType(
+        target,
+        port.direction,
+        resolvedTypeText,
+      );
+    }
+    const connectionOverride = Object.entries(portConnections).find(([name]) =>
+      memberKey(target.language, name) === memberKey(target.language, port.name));
+    const connection = connectionOverride
+      ? connectionOverride[1].trim()
+      : port.name;
+    if (
+      connection.length === 0
+      || (target.language === "vhdl"
+        && connection.toLowerCase() === "open")
+    ) {
+      continue;
+    }
+    const connectionIdentifier = simpleConnectionIdentifier(
+      target.language,
+      connection,
+    );
+    if (!connectionIdentifier) {
+      diagnostics.push(generationWarning(
+        "complex-connection",
+        `Port ${port.name} is connected to ${connection}; no companion signal declaration was inferred for this expression.`,
+        port.name,
+      ));
+      continue;
+    }
     const resolvedPort: TargetPort = {
       ...port,
+      name: connectionIdentifier,
       direction: port.direction?.trim(),
       typeText: resolvedTypeText,
       dimensions: [...port.dimensions],
     };
+    const connectionKey = memberKey(target.language, resolvedPort.name);
+    const existing = declarationsByConnection.get(connectionKey);
+    if (existing) {
+      if (
+        existing.typeText !== resolvedPort.typeText
+        || existing.dimensions.join("\0") !== resolvedPort.dimensions.join("\0")
+      ) {
+        diagnostics.push(generationError(
+          "duplicate-member",
+          `Connection ${resolvedPort.name} is used by ports with incompatible signal types.`,
+          resolvedPort.name,
+        ));
+      }
+      continue;
+    }
     renderedPorts.push(resolvedPort);
-    declarations.push({
-      name: port.name,
+    const declaration = {
+      name: resolvedPort.name,
       language: target.language,
       direction: resolvedPort.direction,
       typeText: resolvedTypeText,
       dimensions: [...port.dimensions],
-    });
+    };
+    declarationsByConnection.set(connectionKey, declaration);
+    declarations.push(declaration);
   }
 
-  if (diagnostics.length > 0) return generationFailure(diagnostics);
+  const parameterDeclarations = options.includeParameterDeclarations
+    ? renderSignalParameterDeclarations(
+      target,
+      renderedPorts,
+      parameterOverrides,
+      indent,
+    )
+    : { lines: [], diagnostics: [] };
+  diagnostics.push(...parameterDeclarations.diagnostics);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+    return generationFailure(diagnostics);
+  }
   return generationSuccess({
-    lines: renderedPorts.map((port) =>
-      `${indent}${formatPortDeclaration(port, target.language)}`),
+    lines: [
+      ...parameterDeclarations.lines,
+      ...renderedPorts.map((port) =>
+        `${indent}${formatPortDeclaration(port, target.language)}`),
+    ],
     declarations,
+  }, diagnostics);
+}
+
+export function renderInstantiationWithSignals(
+  target: TargetDeclaration,
+  options: InstantiationOptions,
+): GenerationResult<string> {
+  const instantiation = renderInstantiation(target, options);
+  if (!instantiation.ok) return instantiation;
+  const signals = renderInstantiationSignals(target, {
+    indent: options.indent,
+    parameterOverrides: options.parameterOverrides,
+    portConnections: options.portConnections,
+    includeParameterDeclarations: true,
+    normalizeVerilogOutputStorage: true,
   });
+  if (!signals.ok) return signals;
+  const lineEnding = options.lineEnding ?? "\n";
+  const indent = options.indent ?? "  ";
+  if (target.language !== "vhdl") {
+    return generationSuccess(
+      `${
+        signals.content.lines.join(lineEnding)
+      }${lineEnding}${lineEnding}${
+        instantiation.content.lines.join(lineEnding)
+      }${lineEnding}`,
+      [...signals.diagnostics, ...instantiation.diagnostics],
+    );
+  }
+  const instanceName = escapeVhdlIdentifier(
+    options.instanceName ?? defaultInstanceName(target.name, target.language),
+  );
+  const blockLabel = escapeVhdlIdentifier(
+    `${vhdlIdentifierBase(instanceName)}_signals`,
+  );
+  const instantiationLines = instantiation.content.lines
+    .map((line) => `${indent}${line}`);
+  const content = [
+    `${indent}${blockLabel} : block`,
+    ...signals.content.lines.map((line) => `${indent}${line}`),
+    `${indent}begin`,
+    ...instantiationLines,
+    `${indent}end block ${blockLabel};`,
+    "",
+  ].join(lineEnding);
+  return generationSuccess(
+    content,
+    [...signals.diagnostics, ...instantiation.diagnostics],
+  );
 }
 
 export function localParameterLines(

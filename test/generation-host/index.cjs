@@ -40,6 +40,38 @@ function toWslPath(value) {
   return drive ? `/mnt/${drive[1].toLowerCase()}/${drive[2]}` : normalized;
 }
 
+function nativePath(value) {
+  return process.platform === "win32" ? toWslPath(value) : value;
+}
+
+function executeNativeTool(command, args, cwd, label) {
+  const windowsGhdl = process.platform === "win32"
+    && command === "ghdl"
+    && process.env.HDL_GENERATION_GHDL_EXECUTABLE;
+  const result = process.platform === "win32" && !windowsGhdl
+    ? spawnSync("wsl.exe", ["-e", command, ...args], {
+      cwd,
+      encoding: "utf8",
+      timeout: 30_000,
+    })
+    : spawnSync(
+      windowsGhdl
+        ? process.env.HDL_GENERATION_GHDL_EXECUTABLE
+        : command,
+      args,
+      {
+      cwd,
+      encoding: "utf8",
+      timeout: 30_000,
+      },
+    );
+  assert.equal(
+    result.status,
+    0,
+    `${label} failed: ${result.stderr ?? result.stdout ?? result.error}`,
+  );
+}
+
 function executeTaskCommand(workspacePath, task) {
   assert.ok(task, "Simulation task is missing");
   const expandedArgs = task.args.map((argument) =>
@@ -162,6 +194,7 @@ exports.run = async function run() {
     const rootBPreview = await api.generation.previewInstantiation({
       resource: rootBSourceDocument.uri,
       declarationName: "same_name",
+      includeCompanionSignals: false,
       instantiation: {
         parameterOverrides: { DEPTH: "DEPTH" },
       },
@@ -173,23 +206,335 @@ exports.run = async function run() {
     assert.match(rootBPreview.document.getText(), /\.DEPTH\(DEPTH\)/);
     assert.match(rootBPreview.document.getText(), /\.value\(value\)/);
     assert.doesNotMatch(rootBPreview.document.getText(), /\.data\(data\)/);
+    assert.doesNotMatch(rootBPreview.document.getText(), /^\s+logic clk;/m);
     assert.equal(fs.readFileSync(rootBSourcePath, "utf8"), rootBSourceBefore);
     assert.equal(rootBSourceDocument.getText(), rootBBufferBefore);
     checks.push("second-root untitled preview");
 
     const rootBDeclaration = declarationsB.find((item) => item.name === "same_name");
     assert.ok(rootBDeclaration, "Second-root declaration ID missing");
+    const signalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
+    });
+    assert.ok(signalPreview, "Companion-signal preview was not generated");
+    assert.match(signalPreview.document.getText(), /^\s+logic clk;/m);
+    assert.match(
+      signalPreview.document.getText(),
+      /^\s+logic \[DEPTH-1:0\] value;/m,
+    );
+    assert.match(signalPreview.document.getText(), /same_name u_same_name/);
+    checks.push("SystemVerilog companion signals include/exclude branches");
 
+    const vhdlDeclaration = declarationsB.find((item) =>
+      item.name === "mixed_signal");
+    assert.ok(vhdlDeclaration, "VHDL declaration ID missing");
+    const vhdlSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: vhdlDeclaration.id,
+      includeCompanionSignals: true,
+    });
+    assert.ok(vhdlSignalPreview, "VHDL companion-signal preview failed");
+    assert.match(
+      vhdlSignalPreview.document.getText(),
+      /u_mixed_signal_signals : block/,
+    );
+    assert.match(
+      vhdlSignalPreview.document.getText(),
+      /constant WIDTH : natural := 4;/,
+    );
+    assert.match(vhdlSignalPreview.document.getText(), /signal clk : std_logic;/);
+    assert.match(
+      vhdlSignalPreview.document.getText(),
+      /signal data_o : std_logic_vector\(WIDTH - 1 downto 0\);/,
+    );
+    const secondVhdlSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: vhdlDeclaration.id,
+      includeCompanionSignals: true,
+      instantiation: {
+        instanceName: "data_path",
+      },
+    });
+    assert.ok(secondVhdlSignalPreview, "Second VHDL signal preview failed");
+    assert.match(
+      secondVhdlSignalPreview.document.getText(),
+      /data_path_signals : block/,
+    );
+
+    const verilogDeclaration = declarationsB.find((item) =>
+      item.name === "legacy_helper");
+    assert.ok(verilogDeclaration, "Verilog declaration ID missing");
+    const verilogSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: verilogDeclaration.id,
+      includeCompanionSignals: true,
+    });
+    assert.ok(verilogSignalPreview, "Verilog companion-signal preview failed");
+    assert.match(verilogSignalPreview.document.getText(), /^\s+wire clk;/m);
+    assert.match(
+      verilogSignalPreview.document.getText(),
+      /^\s+wire \[3:0\] data;/m,
+    );
+    const regOutputDeclaration = declarationsB.find((item) =>
+      item.name === "reg_output");
+    assert.ok(regOutputDeclaration, "Verilog reg output declaration missing");
+    const regOutputSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: regOutputDeclaration.id,
+      includeCompanionSignals: true,
+    });
+    assert.ok(regOutputSignalPreview, "Verilog reg-output preview failed");
+    assert.match(
+      regOutputSignalPreview.document.getText(),
+      /^\s+localparam WIDTH = 4;/m,
+    );
+    assert.match(
+      regOutputSignalPreview.document.getText(),
+      /^\s+wire \[WIDTH-1:0\] count;/m,
+    );
+    assert.doesNotMatch(
+      regOutputSignalPreview.document.getText(),
+      /^\s+reg \[WIDTH-1:0\] count;/m,
+    );
+    checks.push("VHDL and ANSI Verilog companion signals");
+
+    const overriddenSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
+      instantiation: {
+        parameterOverrides: { DEPTH: "16" },
+      },
+    });
+    assert.ok(overriddenSignalPreview, "Overridden signal preview failed");
+    assert.match(
+      overriddenSignalPreview.document.getText(),
+      /^\s+localparam int DEPTH = 16;/m,
+    );
+    assert.match(
+      overriddenSignalPreview.document.getText(),
+      /\.DEPTH\(16\)/,
+    );
+
+    const connectedSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
+      instantiation: {
+        portConnections: { value: "parent_bus" },
+      },
+    });
+    assert.ok(connectedSignalPreview, "Custom-connection signal preview failed");
+    assert.match(
+      connectedSignalPreview.document.getText(),
+      /^\s+logic \[DEPTH-1:0\] parent_bus;/m,
+    );
+    assert.doesNotMatch(
+      connectedSignalPreview.document.getText(),
+      /^\s+logic \[DEPTH-1:0\] value;/m,
+    );
+    assert.match(
+      connectedSignalPreview.document.getText(),
+      /\.value\(parent_bus\)/,
+    );
+
+    const expressionSignalPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
+      instantiation: {
+        portConnections: {
+          value: "parent_bus[EXPR_DEPTH-1:0]",
+        },
+      },
+    });
+    assert.ok(expressionSignalPreview, "Expression-connection preview failed");
+    assert.ok(expressionSignalPreview.diagnostics.some((diagnostic) =>
+      diagnostic.code === "complex-connection"
+      && diagnostic.member === "value"));
+    assert.doesNotMatch(
+      expressionSignalPreview.document.getText(),
+      /^\s+logic \[DEPTH-1:0\] parent_bus;/m,
+    );
+    assert.match(
+      expressionSignalPreview.document.getText(),
+      /\.value\(parent_bus\[EXPR_DEPTH-1:0\]\)/,
+    );
+
+    const writeVerilogWrapper = (name, top, content, declarations = []) => {
+      const wrapperPath = path.join(rootBPath, name);
+      fs.writeFileSync(wrapperPath, [
+        `module ${top};`,
+        ...declarations.map((line) => `  ${line}`),
+        "",
+        content.trimEnd(),
+        "",
+        "endmodule",
+        "",
+      ].join("\n"));
+      return wrapperPath;
+    };
+    const systemVerilogWrappers = [
+      {
+        top: "signal_default_wrapper",
+        path: writeVerilogWrapper(
+          "signal_default_wrapper.sv",
+          "signal_default_wrapper",
+          signalPreview.document.getText(),
+        ),
+      },
+      {
+        top: "signal_override_wrapper",
+        path: writeVerilogWrapper(
+          "signal_override_wrapper.sv",
+          "signal_override_wrapper",
+          overriddenSignalPreview.document.getText(),
+        ),
+      },
+      {
+        top: "signal_connection_wrapper",
+        path: writeVerilogWrapper(
+          "signal_connection_wrapper.sv",
+          "signal_connection_wrapper",
+          connectedSignalPreview.document.getText(),
+        ),
+      },
+      {
+        top: "signal_expression_wrapper",
+        path: writeVerilogWrapper(
+          "signal_expression_wrapper.sv",
+          "signal_expression_wrapper",
+          expressionSignalPreview.document.getText(),
+          [
+            "localparam int EXPR_DEPTH = 8;",
+            "logic [EXPR_DEPTH-1:0] parent_bus;",
+          ],
+        ),
+      },
+    ];
+    for (const wrapper of systemVerilogWrappers) {
+      executeNativeTool(
+        "iverilog",
+        [
+          "-g2012",
+          "-s",
+          wrapper.top,
+          "-o",
+          nativePath(path.join(rootBPath, `${wrapper.top}.vvp`)),
+          nativePath(rootBSourcePath),
+          nativePath(wrapper.path),
+        ],
+        rootBPath,
+        `Icarus ${wrapper.top}`,
+      );
+    }
+    const verilogWrappers = [
+      {
+        top: "legacy_signal_wrapper",
+        dut: path.join(rootBPath, "rtl", "legacy_helper.v"),
+        path: writeVerilogWrapper(
+          "legacy_signal_wrapper.v",
+          "legacy_signal_wrapper",
+          verilogSignalPreview.document.getText(),
+        ),
+      },
+      {
+        top: "reg_output_wrapper",
+        dut: path.join(rootBPath, "reg_output.v"),
+        path: writeVerilogWrapper(
+          "reg_output_wrapper.v",
+          "reg_output_wrapper",
+          regOutputSignalPreview.document.getText(),
+        ),
+      },
+    ];
+    for (const wrapper of verilogWrappers) {
+      executeNativeTool(
+        "iverilog",
+        [
+          "-g2005",
+          "-s",
+          wrapper.top,
+          "-o",
+          nativePath(path.join(rootBPath, `${wrapper.top}.vvp`)),
+          nativePath(wrapper.dut),
+          nativePath(wrapper.path),
+        ],
+        rootBPath,
+        `Icarus Verilog-2005 ${wrapper.top}`,
+      );
+    }
+
+    const vhdlWrapperPath = path.join(
+      rootBPath,
+      "mixed_signal_wrapper.vhd",
+    );
+    fs.writeFileSync(vhdlWrapperPath, [
+      "library ieee;",
+      "use ieee.std_logic_1164.all;",
+      "",
+      "entity mixed_signal_wrapper is",
+      "end entity;",
+      "architecture rtl of mixed_signal_wrapper is",
+      "begin",
+      vhdlSignalPreview.document.getText().trimEnd(),
+      secondVhdlSignalPreview.document.getText().trimEnd(),
+      "end architecture;",
+      "",
+    ].join("\n"));
+    const ghdlWork = path.join(rootBPath, "ghdl-work");
+    fs.mkdirSync(ghdlWork, { recursive: true });
+    const ghdlPath = process.platform === "win32"
+      && process.env.HDL_GENERATION_GHDL_EXECUTABLE
+      ? (value) => value
+      : nativePath;
+    executeNativeTool(
+      "ghdl",
+      [
+        "-a",
+        "--std=08",
+        `--workdir=${ghdlPath(ghdlWork)}`,
+        ghdlPath(path.join(rootBPath, "rtl", "mixed.vhd")),
+        ghdlPath(vhdlWrapperPath),
+      ],
+      rootBPath,
+      "GHDL analyze companion signals",
+    );
+    executeNativeTool(
+      "ghdl",
+      [
+        "-e",
+        "--std=08",
+        `--workdir=${ghdlPath(ghdlWork)}`,
+        "mixed_signal_wrapper",
+      ],
+      rootBPath,
+      "GHDL elaborate companion signals",
+    );
+    checks.push(
+      "real Icarus/GHDL companion-signal compile for default, override, connection, and expression",
+    );
+
+    const copiedContentPreview = await api.generation.previewInstantiation({
+      resource: rootBSourceDocument.uri,
+      declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
+    });
+    assert.ok(copiedContentPreview, "Copy-content preview failed");
+    const copiedInstantiation = copiedContentPreview.document.getText();
     const documentsBeforeCopy = vscode.workspace.textDocuments.length;
     assert.equal(
       await api.generation.copyInstantiation({
         resource: rootBSourceDocument.uri,
         declarationId: rootBDeclaration.id,
+        includeCompanionSignals: true,
       }),
       true,
       "Copy Instantiation failed",
     );
-    const copiedInstantiation = await vscode.env.clipboard.readText();
+    assert.match(copiedInstantiation, /^\s+logic clk;/m);
     assert.match(copiedInstantiation, /same_name/);
     assert.match(copiedInstantiation, /\.value\(value\)/);
     assert.equal(
@@ -206,7 +551,30 @@ exports.run = async function run() {
       "endmodule",
       "",
     ].join("\n");
-    fs.writeFileSync(insertionPath, insertionOriginal);
+    const generationBeforeInsertionTarget = api.projects.reports().find(
+      (report) => report.root === rootB.uri.toString(),
+    ).generation;
+    await vscode.workspace.fs.writeFile(
+      vscode.Uri.file(insertionPath),
+      Buffer.from(insertionOriginal),
+    );
+    await waitFor(() => {
+      const report = api.projects.reports().find((candidate) =>
+        candidate.root === rootB.uri.toString());
+      const declaration = api.generation
+        .declarations(rootB.uri)
+        .find((candidate) => candidate.id === rootBDeclaration.id);
+      const context = api.projects.compilationContext(rootB.uri);
+      return report?.status === "ready"
+        && report.generation > generationBeforeInsertionTarget
+        && declaration !== undefined
+        && samePath(declaration.filePath, rootBSourcePath)
+        && context !== undefined
+        && !context.diagnostics.some((diagnostic) =>
+          diagnostic.severity === "error")
+        ? report
+        : undefined;
+    }, "insertion target file index convergence");
     const insertionDocument = await vscode.workspace.openTextDocument(insertionPath);
     let insertionEditor = await vscode.window.showTextDocument(
       insertionDocument,
@@ -219,8 +587,10 @@ exports.run = async function run() {
     const insertPreview = await api.generation.previewInstantiation({
       resource: rootBSourceDocument.uri,
       declarationId: rootBDeclaration.id,
+      includeCompanionSignals: true,
     });
     assert.ok(insertPreview, "Reviewed insertion preview was not generated");
+    assert.match(insertPreview.document.getText(), /^\s+logic clk;/m);
     assert.ok(
       vscode.window.visibleTextEditors.some((editor) =>
         editor.document.uri.toString() === insertionDocument.uri.toString()),
@@ -234,6 +604,7 @@ exports.run = async function run() {
       true,
       "Reviewed instantiation was not inserted",
     );
+    assert.match(insertionDocument.getText(), /^\s+logic clk;/m);
     assert.match(insertionDocument.getText(), /same_name/);
     assert.match(insertionDocument.getText(), /\.value\(value\)/);
     assert.equal(insertionDocument.isDirty, true);
@@ -335,13 +706,26 @@ exports.run = async function run() {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     checks.push("changed declaration source rejects insertion");
 
-    const executeGenerationCommand = async (command) => {
+    const executeGenerationCommand = async (
+      command,
+      includeCompanionSignals = true,
+    ) => {
       await vscode.window.showTextDocument(rootBSourceDocument);
       const originalQuickPick = vscode.window.showQuickPick;
       try {
-        vscode.window.showQuickPick = async (items) => items.find(
-          (item) => item?.declaration?.id === rootBDeclaration.id,
-        );
+        vscode.window.showQuickPick = async (items) => {
+          const declaration = items.find(
+            (item) => item?.declaration?.id === rootBDeclaration.id,
+          );
+          if (declaration) return declaration;
+          const companionChoice = items.find((item) =>
+            item?.includeCompanionSignals === includeCompanionSignals);
+          assert.ok(
+            companionChoice,
+            `Companion signal choice missing for ${command}`,
+          );
+          return companionChoice;
+        };
         return await vscode.commands.executeCommand(command);
       } finally {
         vscode.window.showQuickPick = originalQuickPick;
@@ -350,16 +734,32 @@ exports.run = async function run() {
     const commandInstantiation = await executeGenerationCommand(
       "hdlToolkit.generateInstantiation",
     );
+    const commandInstantiationOnly = await executeGenerationCommand(
+      "hdlToolkit.generateInstantiation",
+      false,
+    );
+    const commandCopy = await executeGenerationCommand(
+      "hdlToolkit.copyInstantiation",
+      true,
+    );
     const commandTestbench = await executeGenerationCommand(
       "hdlToolkit.generateTestbench",
     );
     const commandSimulationTask = await executeGenerationCommand(
       "hdlToolkit.generateSimulationTask",
     );
-    assert.ok(commandInstantiation?.document.getText()?.length > 0);
+    assert.match(
+      commandInstantiation?.document.getText(),
+      /^\s+logic clk;/m,
+    );
+    assert.doesNotMatch(
+      commandInstantiationOnly?.document.getText(),
+      /^\s+logic clk;/m,
+    );
+    assert.equal(commandCopy, true);
     assert.match(commandTestbench?.document.getText(), /same_name_tb/);
     assert.ok(JSON.parse(commandSimulationTask?.document.getText()).tasks.length > 0);
-    checks.push("command handlers");
+    checks.push("command handlers with explicit companion-signal choices");
 
     const rootAPreview = await api.generation.previewInstantiation({
       resource: vscode.Uri.file(rootASourcePath),
@@ -412,7 +812,12 @@ exports.run = async function run() {
     );
     assert.deepEqual(
       compileSources.map((source) => path.posix.basename(source)),
-      ["filelist_dependency.sv", "legacy_helper.v", "beta.sv"],
+      [
+        "filelist_dependency.sv",
+        "legacy_helper.v",
+        "reg_output.v",
+        "beta.sv",
+      ],
       "The task must preserve Verilog-family order and omit VHDL from Icarus",
     );
     assert.equal(

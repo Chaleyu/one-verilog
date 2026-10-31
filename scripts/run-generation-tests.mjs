@@ -15,6 +15,11 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hostMode = process.argv.includes("--host");
+const bundledGhdl = process.platform === "win32"
+  ? join(root, ".research", "tools", "ghdl-6.0.0-mingw64", "bin", "ghdl.exe")
+  : undefined;
+const ghdlExecutable = process.env.GHDL_EXECUTABLE
+  ?? (bundledGhdl && existsSync(bundledGhdl) ? bundledGhdl : undefined);
 
 if (!hostMode) runGenerationCoreTests();
 else runGenerationHostTests();
@@ -28,7 +33,10 @@ function runGenerationCoreTests() {
   const result = spawnSync(process.execPath, ["--test", ...files], {
     cwd: root,
     encoding: "utf8",
-    env: process.env,
+    env: {
+      ...process.env,
+      ...(ghdlExecutable ? { GHDL_EXECUTABLE: ghdlExecutable } : {}),
+    },
     stdio: "inherit",
     timeout: 180_000,
   });
@@ -123,7 +131,17 @@ function runGenerationHostTests() {
   writeFileSync(
     join(rootB, "rtl", "mixed.vhd"),
     [
+      "library ieee;",
+      "use ieee.std_logic_1164.all;",
+      "",
       "entity mixed_signal is",
+      "  generic (",
+      "    WIDTH : natural := 4",
+      "  );",
+      "  port (",
+      "    clk : in std_logic;",
+      "    data_o : out std_logic_vector(WIDTH - 1 downto 0)",
+      "  );",
       "end entity;",
       "architecture rtl of mixed_signal is",
       "begin",
@@ -134,7 +152,24 @@ function runGenerationHostTests() {
   writeFileSync(
     join(rootB, "rtl", "legacy_helper.v"),
     [
-      "module legacy_helper;",
+      "module legacy_helper (",
+      "  input wire clk,",
+      "  output wire [3:0] data",
+      ");",
+      "endmodule",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(
+    join(rootB, "reg_output.v"),
+    [
+      "module reg_output #(",
+      "  parameter WIDTH = 4",
+      ") (",
+      "  input wire clk,",
+      "  output reg [WIDTH-1:0] count",
+      ");",
+      "  always @(posedge clk) count <= count + 1;",
       "endmodule",
       "",
     ].join("\n"),
@@ -147,6 +182,7 @@ function runGenerationHostTests() {
       "rtl/filelist_dependency.sv",
       "rtl/mixed.vhd",
       "rtl/legacy_helper.v",
+      "reg_output.v",
       "beta.sv",
       "",
     ].join("\n"),
@@ -205,6 +241,9 @@ function runGenerationHostTests() {
         HDL_GENERATION_ROOT_B: rootB,
         HDL_GENERATION_VERIBLE_DIR: veribleDirectory,
         HDL_GENERATION_OUTPUT: output,
+        ...(ghdlExecutable
+          ? { HDL_GENERATION_GHDL_EXECUTABLE: ghdlExecutable }
+          : {}),
       },
       timeout: 180_000,
     });

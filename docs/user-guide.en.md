@@ -210,6 +210,15 @@ conditional, or cyclic instead of being guessed.
 
 ## Generate HDL text
 
+Generate Instantiation and Copy Instantiation offer an explicit choice to
+include companion signal declarations. Required parameter declarations follow
+the selected defaults or overrides, and simple connections use their actual
+signal names. Slices and concatenations produce a diagnostic instead of an
+invented declaration. Verilog instance outputs use driveable parent nets;
+VHDL uses a local block with its own declaration section and `begin`. Generate,
+Copy and Insert share the generated content. API calls keep instantiation-only
+behavior unless `includeCompanionSignals` is explicitly enabled.
+
 Open a source file in the target root. The editor context menu provides
 **Generate Instantiation** and **Copy Instantiation**. If the root contains
 more than one module or entity, choose the declaration in the Quick Pick.
