@@ -263,8 +263,12 @@ export class LanguageClientManager implements vscode.Disposable {
         && vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() === folder.uri.toString();
       const fromProtocol = (value: string): vscode.Uri => {
         const uri = vscode.Uri.parse(value);
-        return folder.uri.scheme === "vscode-remote" && uri.scheme === "file"
-          ? folder.uri.with({ path: uri.path, query: "", fragment: "" }) : uri;
+        const normalized = uri.scheme === "file"
+          ? uri.with({ path: path.posix.normalize(uri.path) })
+          : uri;
+        return folder.uri.scheme === "vscode-remote" && normalized.scheme === "file"
+          ? folder.uri.with({ path: normalized.path, query: "", fragment: "" })
+          : normalized;
       };
       const toProtocol = (uri: vscode.Uri): string => uri.scheme === "vscode-remote"
         ? vscode.Uri.file(uri.fsPath).toString() : uri.toString();

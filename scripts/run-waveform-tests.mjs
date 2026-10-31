@@ -209,14 +209,19 @@ async function runHold() {
       process.env.HDL_WAVEFORM_HOLD_AUTOSTOP_MS ?? "0",
     );
     if (Number.isFinite(autoStopMs) && autoStopMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, autoStopMs));
-      writeOwnerJsonAtomic(stop, {
-        token: holdToken,
-        runnerPid,
-        reason: "automated hold lifecycle check",
-      });
+      childTerminal = await waitForChildCompletion(
+        childCompletion,
+        autoStopMs,
+      );
+      if (!childTerminal) {
+        writeOwnerJsonAtomic(stop, {
+          token: holdToken,
+          runnerPid,
+          reason: "automated hold lifecycle check",
+        });
+      }
     }
-    childTerminal = await waitForChildCompletion(
+    childTerminal ??= await waitForChildCompletion(
       childCompletion,
       Math.max(0, deadline - Date.now()),
     );

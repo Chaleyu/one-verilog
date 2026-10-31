@@ -20,7 +20,12 @@ async function waitFor(probe, label, timeout = 20000) {
 }
 function targetUri(item) { return item.targetUri ?? item.uri; }
 function targetRange(item) { return item.targetSelectionRange ?? item.range; }
-function belongs(uri, folder) { return vscode.workspace.getWorkspaceFolder(uri)?.name === folder; }
+function belongs(uri, folder) {
+  const normalized = uri.scheme === "file"
+    ? uri.with({ path: path.posix.normalize(uri.path) })
+    : uri;
+  return vscode.workspace.getWorkspaceFolder(normalized)?.name === folder;
+}
 exports.run = async () => {
   const root = process.env.HDL_LSP_ROOT;
   const workspace = process.env.HDL_LSP_WORKSPACE;

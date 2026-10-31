@@ -61,6 +61,7 @@ writeFileSync(workspace, JSON.stringify({
     "hdlToolkit.verible.path": verible,
     "hdlToolkit.vhdlLs.path": vhdl,
     "hdlToolkit.languageServices.enabled": true,
+    "files.enableTrash": false,
   },
 }));
 
