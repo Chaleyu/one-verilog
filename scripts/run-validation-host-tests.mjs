@@ -17,6 +17,33 @@ import {
   parseVsixOption,
 } from "./vscode-host-vsix.mjs";
 
+function probeGhdlVersion(executable) {
+  const probeRoot = mkdtempSync(join(tmpdir(), "one-verilog-ghdl-probe-"));
+  try {
+    const result = spawnSync(executable, ["--version"], {
+      cwd: probeRoot,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 10_000,
+    });
+    if (result.error) throw result.error;
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    assert.equal(
+      result.status,
+      0,
+      `GHDL version probe failed:\n${output}`,
+    );
+    const match = /\bGHDL\s+(\d+\.\d+\.\d+)\b[\s\S]*\bmcode\b/iu.exec(output);
+    assert.ok(match, `Unexpected GHDL version output:\n${output}`);
+    return {
+      version: match[1],
+      versionOutput: output.trim().split(/\r?\n/u, 1)[0],
+    };
+  } finally {
+    rmSync(probeRoot, { recursive: true, force: true });
+  }
+}
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR
   ?? join(
@@ -31,7 +58,16 @@ const vivadoBin = process.env.VIVADO_BIN
 const xvlog = join(vivadoBin, "xvlog.bat");
 const xvhdl = join(vivadoBin, "xvhdl.bat");
 const veribleSyntax = join(veribleDirectory, "verible-verilog-syntax.exe");
-for (const file of [veribleSyntax, xvlog, xvhdl]) {
+const ghdl = process.env.GHDL_EXECUTABLE
+  ?? join(
+    root,
+    ".research",
+    "tools",
+    "ghdl-6.0.0-mingw64",
+    "bin",
+    "ghdl.exe",
+  );
+for (const file of [veribleSyntax, xvlog, xvhdl, ghdl]) {
   assert.ok(existsSync(file), `Real validation tool not found: ${file}`);
 }
 
@@ -41,10 +77,15 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 
+const ghdlProbe = probeGhdlVersion(ghdl);
+const ghdlVersion = ghdlProbe.version;
+const ghdlVersionOutput = ghdlProbe.versionOutput;
 const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-validation-host-"));
 const workspace = join(tempRoot, "workspace");
 const svRoot = join(workspace, "sv-a");
 const vhdlRoot = join(workspace, "vhdl-a");
+const vhdlBrokenRoot = join(workspace, "vhdl-broken");
+const vhdlUnicodeRoot = join(workspace, "vhdl-unicode");
 const svFile = join(svRoot, "rtl", "valid 中文.sv");
 const svBroken = join(svRoot, "rtl", "broken.sv");
 const svLargeDirectory = join(svRoot, "rtl", "large-set");
@@ -53,7 +94,21 @@ const svLargeFiles = Array.from(
   (_, index) => join(svLargeDirectory, `piece_${String(index).padStart(4, "0")}.sv`),
 );
 const svLarge = svLargeFiles[0];
-const vhdlFile = join(vhdlRoot, "rtl", "valid 中文.vhd");
+const vhdlPackageFile = join(vhdlRoot, "pkg", "math_pkg.vhd");
+const vhdlFile = join(vhdlRoot, "rtl", "rtl_top.vhd");
+const vhdlBrokenFile = join(vhdlBrokenRoot, "rtl", "broken.vhd");
+const vhdlUnicodePackageFile = join(
+  vhdlUnicodeRoot,
+  "源码",
+  "pkg",
+  "数学包.vhd",
+);
+const vhdlUnicodeFile = join(
+  vhdlUnicodeRoot,
+  "源码",
+  "rtl",
+  "顶层.vhd",
+);
 const output = join(tempRoot, "result.json");
 const userData = join(tempRoot, "user-data");
 const extensions = join(tempRoot, "extensions");
@@ -64,7 +119,11 @@ let vsixHost;
 mkdirSync(join(svRoot, "rtl"), { recursive: true });
 mkdirSync(join(svRoot, "include"), { recursive: true });
 mkdirSync(svLargeDirectory, { recursive: true });
+mkdirSync(join(vhdlRoot, "pkg"), { recursive: true });
 mkdirSync(join(vhdlRoot, "rtl"), { recursive: true });
+mkdirSync(join(vhdlBrokenRoot, "rtl"), { recursive: true });
+mkdirSync(join(vhdlUnicodeRoot, "源码", "pkg"), { recursive: true });
+mkdirSync(join(vhdlUnicodeRoot, "源码", "rtl"), { recursive: true });
 writeFileSync(svFile, [
   "module top (",
   "  input  logic clk,",
@@ -88,25 +147,100 @@ writeFileSync(svBroken, [
 for (const [index, file] of svLargeFiles.entries()) {
   writeFileSync(file, `module generated_${index}; endmodule\n`);
 }
+writeFileSync(vhdlPackageFile, [
+  "library ieee;",
+  "use ieee.std_logic_1164.all;",
+  "",
+  "package math_pkg is",
+  "  function invert(value : std_logic) return std_logic;",
+  "end package math_pkg;",
+  "",
+  "package body math_pkg is",
+  "  function invert(value : std_logic) return std_logic is",
+  "  begin",
+  "    return not value;",
+  "  end function;",
+  "end package body math_pkg;",
+  "",
+].join("\n"));
 writeFileSync(vhdlFile, [
   "library ieee;",
   "use ieee.std_logic_1164.all;",
-  "entity top is",
+  "library pkg;",
+  "use pkg.math_pkg.all;",
+  "",
+  "entity vhdl_top is",
   "  port (",
   "    data_i : in std_logic;",
   "    data_o : out std_logic",
   "  );",
-  "end entity top;",
-  "architecture rtl of top is",
+  "end entity vhdl_top;",
+  "architecture rtl of vhdl_top is",
   "begin",
-  "  data_o <= data_i;",
+  "  data_o <= invert(data_i);",
   "end architecture rtl;",
+  "",
+].join("\n"));
+writeFileSync(vhdlBrokenFile, [
+  "entity vhdl_broken is",
+  "end entity vhdl_broken;",
+  "",
+  "architecture rtl of vhdl_broken is",
+  "begin",
+  "  broken_output <= '0';",
+  "end architecture rtl;",
+  "",
+].join("\n"));
+writeFileSync(join(vhdlRoot, "vhdl_ls.toml"), [
+  "[libraries]",
+  'pkg.files = ["pkg/math_pkg.vhd"]',
+  'rtl.files = ["rtl/rtl_top.vhd"]',
+  'rtl.depend = ["pkg"]',
+  "",
+].join("\n"));
+writeFileSync(join(vhdlBrokenRoot, "vhdl_ls.toml"), [
+  "[libraries]",
+  'rtl.files = ["rtl/broken.vhd"]',
+  "",
+].join("\n"));
+writeFileSync(vhdlUnicodePackageFile, [
+  "package math_pkg is",
+  "  function invert(value : boolean) return boolean;",
+  "end package math_pkg;",
+  "",
+  "package body math_pkg is",
+  "  function invert(value : boolean) return boolean is",
+  "  begin",
+  "    return not value;",
+  "  end function;",
+  "end package body math_pkg;",
+  "",
+].join("\n"));
+writeFileSync(vhdlUnicodeFile, [
+  "library pkg;",
+  "use pkg.math_pkg.all;",
+  "entity unicode_top is",
+  "  port (i : in boolean; o : out boolean);",
+  "end entity unicode_top;",
+  "architecture rtl of unicode_top is",
+  "begin",
+  "  o <= invert(i);",
+  "end architecture rtl;",
+  "",
+].join("\n"));
+writeFileSync(join(vhdlUnicodeRoot, "vhdl_ls.toml"), [
+  "[libraries]",
+  'pkg.files = ["源码/pkg/数学包.vhd"]',
+  'rtl.files = ["源码/rtl/顶层.vhd"]',
+  'rtl.depend = ["pkg"]',
   "",
 ].join("\n"));
 writeFileSync(workspaceFile, JSON.stringify({
   folders: [
     { path: "sv-a" },
     { path: "vhdl-a" },
+    { path: "vhdl-broken" },
+    { path: "vhdl-unicode" },
   ],
   settings: {
     "hdlToolkit.languageServices.enabled": false,
@@ -121,6 +255,9 @@ writeFileSync(workspaceFile, JSON.stringify({
     "hdlToolkit.validation.xvhdl.enabled": true,
     "hdlToolkit.validation.xvhdl.path": xvhdl,
     "hdlToolkit.validation.xvhdl.args": [],
+    "hdlToolkit.validation.ghdl.enabled": true,
+    "hdlToolkit.validation.ghdl.path": ghdl,
+    "hdlToolkit.validation.ghdl.args": [],
   },
 }, null, 2));
 
@@ -174,7 +311,16 @@ try {
       HDL_VALIDATION_SV_LARGE: svLarge,
       HDL_VALIDATION_SV_LARGE_FILES: JSON.stringify(svLargeFiles),
       HDL_VALIDATION_VHDL_ROOT: vhdlRoot,
+      HDL_VALIDATION_VHDL_PACKAGE: vhdlPackageFile,
       HDL_VALIDATION_VHDL_FILE: vhdlFile,
+      HDL_VALIDATION_VHDL_BROKEN_ROOT: vhdlBrokenRoot,
+      HDL_VALIDATION_VHDL_BROKEN: vhdlBrokenFile,
+      HDL_VALIDATION_VHDL_UNICODE_ROOT: vhdlUnicodeRoot,
+      HDL_VALIDATION_VHDL_UNICODE_PACKAGE_FILE: vhdlUnicodePackageFile,
+      HDL_VALIDATION_VHDL_UNICODE_FILE: vhdlUnicodeFile,
+      HDL_VALIDATION_GHDL: ghdl,
+      HDL_VALIDATION_GHDL_VERSION: ghdlVersion,
+      HDL_VALIDATION_GHDL_VERSION_OUTPUT: ghdlVersionOutput,
       HDL_VALIDATION_OUTPUT: output,
     },
     timeout: 180_000,

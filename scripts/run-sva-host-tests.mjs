@@ -70,8 +70,15 @@ writeFileSync(workspaceFile, JSON.stringify({
   ],
   settings: {
     "hdlToolkit.languageServices.enabled": false,
+    "hdlToolkit.sva.sampling.clock": "clk",
+    "hdlToolkit.sva.sampling.edge": "posedge",
     "hdlToolkit.sva.sampling.period": 1,
     "hdlToolkit.sva.sampling.phase": 0,
+    "hdlToolkit.sva.reset.enabled": true,
+    "hdlToolkit.sva.reset.signal": "rst_n",
+    "hdlToolkit.sva.reset.active": "low",
+    "hdlToolkit.sva.flexibleBounds.minCycles": 0,
+    "hdlToolkit.sva.flexibleBounds.maxCycles": 1,
   },
 }, null, 2));
 
@@ -113,6 +120,8 @@ try {
       ...process.env,
       HDL_SVA_EXTENSION_ROOT: extensionRoot,
       HDL_SVA_REPO_ROOT: root,
+      HDL_SVA_USER_DATA_DIR: vsixHost?.userDataDir ?? userData,
+      HDL_SVA_EXTENSIONS_DIR: vsixHost?.extensionsDir ?? extensions,
       ...(vsixHost
         ? { HDL_SVA_EXPECTED_EXTENSION_ROOT: extensionRoot }
         : {}),

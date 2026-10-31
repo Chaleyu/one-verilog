@@ -2,9 +2,39 @@ const vscode = require("vscode");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {
+  SAVE_DIALOG_TITLES,
+  cancelOwnedWindowsSaveDialog,
+} = require("../host/windows-native-save-dialog.cjs");
 
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+function trackCommand(command) {
+  const state = { settled: false, result: undefined, error: undefined };
+  state.promise = Promise.resolve(command()).then(
+    (value) => {
+      state.settled = true;
+      state.result = value;
+    },
+    (error) => {
+      state.settled = true;
+      state.error = error;
+    },
+  );
+  return state;
+}
+
+async function awaitTrackedCommand(state, label) {
+  const deadline = Date.now() + 20_000;
+  while (!state.settled && Date.now() < deadline) {
+    await delay(50);
+  }
+  if (!state.settled) throw new Error(`Timed out waiting for ${label}`);
+  await state.promise;
+  if (state.error) throw state.error;
+  return state.result;
+}
 
 async function waitFor(probe, label, timeout = 20_000) {
   const deadline = Date.now() + timeout;
@@ -37,6 +67,8 @@ function pathsFromEnvironment() {
     "HDL_CONSTRAINTS_NEUTRAL_SOURCE",
     "HDL_CONSTRAINTS_EXISTING",
     "HDL_CONSTRAINTS_OUTPUT",
+    "HDL_CONSTRAINTS_USER_DATA_DIR",
+    "HDL_CONSTRAINTS_EXTENSIONS_DIR",
   ];
   for (const name of names) {
     assert.ok(process.env[name], `Missing environment variable ${name}`);
@@ -54,6 +86,8 @@ function pathsFromEnvironment() {
     neutralSource: path.resolve(process.env.HDL_CONSTRAINTS_NEUTRAL_SOURCE),
     existing: path.resolve(process.env.HDL_CONSTRAINTS_EXISTING),
     output: path.resolve(process.env.HDL_CONSTRAINTS_OUTPUT),
+    userDataDir: path.resolve(process.env.HDL_CONSTRAINTS_USER_DATA_DIR),
+    extensionsDir: path.resolve(process.env.HDL_CONSTRAINTS_EXTENSIONS_DIR),
   };
 }
 
@@ -68,6 +102,27 @@ function writeResult(outputPath, result) {
     outputPath,
     `${JSON.stringify(result, null, 2)}\n`,
   );
+}
+
+function writeUcfRefreshTrace(repoRoot, trace, status, error) {
+  if (trace.length === 0) return undefined;
+  const tracePath = path.join(
+    repoRoot,
+    ".research",
+    `constraints-host-ucf-refresh-trace-${process.pid}-${Date.now()}.json`,
+  );
+  try {
+    fs.mkdirSync(path.dirname(tracePath), { recursive: true });
+    fs.writeFileSync(tracePath, `${JSON.stringify({
+      schemaVersion: 1,
+      status,
+      error: error === undefined ? undefined : String(error),
+      trace,
+    }, null, 2)}\n`);
+    return { path: tracePath, error: undefined };
+  } catch (writeError) {
+    return { path: tracePath, error: String(writeError) };
+  }
 }
 
 function scalarPort(name, direction) {
@@ -140,6 +195,8 @@ exports.run = async function run() {
   const neutralSourceUri = vscode.Uri.file(paths.neutralSource);
   const newTarget = path.join(path.dirname(paths.source), "converted.xdc");
   const cancelledTarget = path.join(path.dirname(paths.source), "cancelled.xdc");
+  const ucfRefreshTrace = [];
+  let ucfRefreshSummary;
   let conflictController;
   try {
     const sourceDocument = await vscode.workspace.openTextDocument(sourceUri);
@@ -175,6 +232,124 @@ exports.run = async function run() {
         vscode.window.showSaveDialog = originalSaveDialog;
       }
     };
+    const runUcfRefreshIndexingCase = async ({
+      sourceDocument,
+      folder,
+      sourceUri,
+      trace,
+    }) => {
+      await vscode.window.showTextDocument(sourceDocument);
+      await api.projects.setTop(folder.uri, "top");
+      const traceReport = (label) => {
+        const report = api.projects.reports().find((candidate) =>
+          candidate.root === folder.uri.toString());
+        trace.push({
+          sequence: trace.length,
+          label,
+          status: report?.status,
+          generation: report?.generation,
+          topDeclarationId: report?.topDeclarationId,
+          declarations: report?.declarations,
+        });
+        return report;
+      };
+      const before = traceReport("refresh-before");
+      assert.equal(before?.status, "ready");
+      const refreshPromise = api.projects.refresh(folder.uri);
+      await Promise.resolve();
+      const indexing = traceReport("refresh-after-enqueue");
+      assert.equal(indexing?.status, "indexing");
+      assert.ok(indexing.generation > before.generation);
+      const stalePreview = await previewUcf(undefined, sourceUri);
+      trace.push({
+        sequence: trace.length,
+        label: "preview-during-refresh",
+        state: stalePreview.state,
+        conversionReportStatus: stalePreview.state === "preview"
+          ? stalePreview.preview.conversion.report.status
+          : undefined,
+        xdcLength: stalePreview.state === "preview"
+          ? stalePreview.preview.conversion.xdc.length
+          : undefined,
+      });
+      assert.equal(stalePreview.state, "preview");
+      assert.equal(stalePreview.preview.conversion.report.status, "manual");
+      assert.equal(stalePreview.preview.conversion.xdc, "");
+      const refreshedReports = await refreshPromise;
+      const ready = refreshedReports.find((candidate) =>
+        candidate.root === folder.uri.toString());
+      trace.push({
+        sequence: trace.length,
+        label: "refresh-ready",
+        status: ready?.status,
+        generation: ready?.generation,
+        topDeclarationId: ready?.topDeclarationId,
+        declarations: ready?.declarations,
+        durationMs: ready?.durationMs,
+      });
+      assert.equal(ready?.status, "ready");
+      assert.equal(ready.generation, indexing.generation);
+      const staleTarget = path.join(
+        path.dirname(sourceUri.fsPath),
+        "refresh-during-indexing-stale.xdc",
+      );
+      const staleSave = await api.constraints.savePreview(
+        vscode.Uri.parse(stalePreview.preview.xdcDocumentUri),
+        vscode.Uri.file(staleTarget),
+      );
+      trace.push({
+        sequence: trace.length,
+        label: "stale-preview-save",
+        state: staleSave.state,
+        message: staleSave.message,
+      });
+      assert.equal(staleSave.state, "stale");
+      assert.match(staleSave.message, /project index is indexing/iu);
+      assert.equal(fs.existsSync(staleTarget), false);
+      const readyPreview = await previewUcf(undefined, sourceUri);
+      assert.equal(readyPreview.state, "preview");
+      const readyTarget = path.join(
+        path.dirname(sourceUri.fsPath),
+        "refresh-after-ready.xdc",
+      );
+      const readySave = await api.constraints.savePreview(
+        vscode.Uri.parse(readyPreview.preview.xdcDocumentUri),
+        vscode.Uri.file(readyTarget),
+      );
+      trace.push({
+        sequence: trace.length,
+        label: "reconverted-preview-save",
+        state: readySave.state,
+        message: readySave.message,
+        xdcLength: readySave.state === "saved"
+          ? readySave.conversion.xdc.length
+          : undefined,
+      });
+      assert.equal(readySave.state, "saved");
+      assert.equal(
+        fs.readFileSync(readyTarget, "utf8"),
+        readyPreview.preview.conversion.xdc,
+      );
+      return {
+        before,
+        indexing,
+        ready,
+        stalePreview: {
+          state: stalePreview.state,
+          conversionReportStatus:
+            stalePreview.preview.conversion.report.status,
+          xdcLength: stalePreview.preview.conversion.xdc.length,
+        },
+        staleSave: {
+          state: staleSave.state,
+          message: staleSave.message,
+        },
+        readySave: {
+          state: readySave.state,
+          xdcLength: readySave.conversion.xdc.length,
+        },
+      };
+    };
     if (expectedExtensionRoot) {
       const commands = await vscode.commands.getCommands(true);
       const registeredCommands = [
@@ -196,6 +371,48 @@ exports.run = async function run() {
         commandPreview.preview.conversion.xdc,
         /set_input_delay -clock \[get_clocks "TS_clk"\] -max "11\.33"/u,
       );
+      let nativeSaveDialogCancellation = {
+        executed: false,
+        reason: "Native Save Dialog cancellation is Windows-only.",
+      };
+      if (process.platform === "win32") {
+        const previewDocument = vscode.workspace.textDocuments.find(
+          (document) =>
+            document.uri.toString() === commandPreview.preview.xdcDocumentUri,
+        );
+        assert.ok(previewDocument, "Global UCF preview document is not open");
+        await vscode.window.showTextDocument(previewDocument);
+        const defaultTarget = path.join(
+          path.dirname(paths.source),
+          "top.xdc",
+        );
+        assert.equal(fs.existsSync(defaultTarget), false);
+        const cancelledGlobalSave = trackCommand(() =>
+          vscode.commands.executeCommand("hdlToolkit.saveConvertedXdc"));
+        assert.equal(
+          cancelledGlobalSave.settled,
+          false,
+          "Global UCF save returned before opening its Save Dialog",
+        );
+        const dialogResult = await cancelOwnedWindowsSaveDialog({
+          title: SAVE_DIALOG_TITLES.ucfDefault,
+          userDataDir: paths.userDataDir,
+          extensionsDir: paths.extensionsDir,
+        });
+        const saveOutcome = await awaitTrackedCommand(
+          cancelledGlobalSave,
+          "global UCF save cancellation",
+        );
+        assert.equal(saveOutcome.state, "cancelled");
+        assert.equal(fs.existsSync(defaultTarget), false);
+        nativeSaveDialogCancellation = {
+          executed: true,
+          command: "hdlToolkit.saveConvertedXdc",
+          cancelled: true,
+          title: dialogResult.title,
+          className: dialogResult.className,
+        };
+      }
       const installedApiTarget = path.join(
         path.dirname(paths.source),
         "installed-api.xdc",
@@ -264,6 +481,17 @@ exports.run = async function run() {
         classController.dispose();
       }
 
+      ucfRefreshSummary = await runUcfRefreshIndexingCase({
+        sourceDocument,
+        folder,
+        sourceUri,
+        trace: ucfRefreshTrace,
+      });
+      const traceWrite = writeUcfRefreshTrace(
+        paths.repoRoot,
+        ucfRefreshTrace,
+        "completed",
+      );
       writeResult(paths.output, {
         passed: true,
         testMode: "installed-vsix",
@@ -281,17 +509,27 @@ exports.run = async function run() {
           "api.constraints.savePreview exclusive create",
           "api.constraints.savePreview existing-file rejection",
           "global hdlToolkit.convertUcfToXdc preview",
+          "api.projects.refresh indexing preview rejection and reconvert",
+          ...(nativeSaveDialogCancellation.executed
+            ? ["global hdlToolkit.saveConvertedXdc native dialog cancellation"]
+            : []),
         ],
         installedRootClassProbes: [
           "ConstraintConversionController.preview",
           "ConstraintConversionController.savePreview",
         ],
         unexecutedInteractiveChecks: [
-          {
-            command: "hdlToolkit.saveConvertedXdc",
-            reason:
-              "The save dialog cannot be stubbed across the installed extension API boundary; explicit-target API and class saves ran instead.",
-          },
+          ...(nativeSaveDialogCancellation.executed
+            ? [{
+              command: "hdlToolkit.saveConvertedXdc",
+              operation: "successful native save",
+              reason:
+                "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",
+            }]
+            : [{
+              command: "hdlToolkit.saveConvertedXdc",
+              reason: nativeSaveDialogCancellation.reason,
+            }]),
           {
             area: "dialog/lifecycle monkeypatch checks",
             reason:
@@ -299,6 +537,9 @@ exports.run = async function run() {
           },
         ],
         globalCommand: "hdlToolkit.convertUcfToXdc",
+        nativeSaveDialogCancellation,
+        ucfRefreshCase: ucfRefreshSummary,
+        ucfRefreshTrace: traceWrite,
       });
       return;
     }
@@ -840,6 +1081,13 @@ exports.run = async function run() {
       await api.projects.setTop(folder.uri, "top");
     }
 
+    ucfRefreshSummary = await runUcfRefreshIndexingCase({
+      sourceDocument,
+      folder,
+      sourceUri,
+      trace: ucfRefreshTrace,
+    });
+
     await api.projects.clearTop(folder.uri);
     const neutralPreview = await previewUcf(undefined, neutralSourceUri);
     assert.equal(neutralPreview.state, "preview");
@@ -1268,6 +1516,11 @@ exports.run = async function run() {
     const stale = await stalePending;
     assert.equal(stale.state, "stale");
 
+    const traceWrite = writeUcfRefreshTrace(
+      paths.repoRoot,
+      ucfRefreshTrace,
+      "completed",
+    );
     writeResult(paths.output, {
       passed: true,
       testMode: "repository-development",
@@ -1332,13 +1585,23 @@ exports.run = async function run() {
       },
       maliciousTclQuoted: true,
       globalCommand: "hdlToolkit.convertUcfToXdc",
+      ucfRefreshCase: ucfRefreshSummary,
+      ucfRefreshTrace: traceWrite,
     });
   } catch (error) {
+    const traceWrite = writeUcfRefreshTrace(
+      paths.repoRoot,
+      ucfRefreshTrace,
+      "failed",
+      error,
+    );
     writeResult(paths.output, {
       passed: false,
       vscodeVersion: vscode.version,
       error: String(error),
       stack: error.stack,
+      ucfRefreshCase: ucfRefreshSummary,
+      ucfRefreshTrace: traceWrite,
     });
     throw error;
   } finally {

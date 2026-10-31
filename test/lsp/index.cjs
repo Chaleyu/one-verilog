@@ -2,6 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
+const {
+  activateExtensionFromRoot,
+  normalizedPath,
+} = require("../host/assert-extension-root.cjs");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(probe, label, timeout = 20000) {
@@ -24,10 +28,29 @@ exports.run = async () => {
   let api;
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json")));
-    const extension = vscode.extensions.getExtension(`${manifest.publisher}.${manifest.name}`);
-    api = await extension.activate();
+    const extensionId = `${manifest.publisher}.${manifest.name}`;
+    const extension = vscode.extensions.getExtension(extensionId);
+    assert.ok(extension, `Development extension not found: ${extensionId}`);
     assert.equal(extension.id, "local.one-verilog");
-    assert.equal(extension.extensionUri.fsPath.toLowerCase(), process.env.HDL_LSP_EXTENSION_ROOT.toLowerCase());
+    const extensionRoot = process.env.HDL_LSP_EXTENSION_ROOT;
+    assert.ok(extensionRoot, "HDL_LSP_EXTENSION_ROOT is required");
+    assert.equal(
+      normalizedPath(extension.extensionPath),
+      normalizedPath(extensionRoot),
+      "Extension path must match HDL_LSP_EXTENSION_ROOT before activation",
+    );
+    assert.equal(
+      normalizedPath(extension.extensionUri.fsPath),
+      normalizedPath(extensionRoot),
+      "Extension URI must match HDL_LSP_EXTENSION_ROOT before activation",
+    );
+    const installedRoot = process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT;
+    api = installedRoot
+      ? (await activateExtensionFromRoot({
+        extensionId,
+        extensionRoot: installedRoot,
+      })).api
+      : await extension.activate();
     const document = async (folder, file) => {
       const doc = await vscode.workspace.openTextDocument(path.join(workspace, folder, file));
       await api.languageServices.ensureDocument(doc);

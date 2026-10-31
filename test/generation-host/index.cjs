@@ -6,6 +6,10 @@ const { spawnSync } = require("node:child_process");
 const {
   activateExtensionFromRoot,
 } = require("../host/assert-extension-root.cjs");
+const {
+  SAVE_DIALOG_TITLES,
+  cancelOwnedWindowsSaveDialog,
+} = require("../host/windows-native-save-dialog.cjs");
 
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -1075,159 +1079,17 @@ exports.run = async function run() {
     assert.equal(fs.readFileSync(existingPath, "utf8"), existingContent);
     checks.push("existing file unchanged");
 
-    const cancelScript = String.raw`
-Add-Type @"
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class OneVerilogDialog {
-  public sealed class WindowMatch {
-    public IntPtr Handle;
-    public uint ProcessId;
-    public string Title;
-    public string ClassName;
-  }
-  private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
-  [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
-  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder text, int count);
-  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-  [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
-  [DllImport("shell32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
-  private static extern IntPtr CommandLineToArgvW(string commandLine, out int argumentCount);
-  [DllImport("kernel32.dll")]
-  private static extern IntPtr LocalFree(IntPtr memory);
-  public static string[] ArgumentValues(string commandLine, string option) {
-    if (String.IsNullOrWhiteSpace(commandLine)) return Array.Empty<string>();
-    var values = new List<string>();
-    int count;
-    IntPtr argv = CommandLineToArgvW(commandLine, out count);
-    if (argv == IntPtr.Zero) return Array.Empty<string>();
-    try {
-      string prefix = option + "=";
-      for (int index = 0; index < count; index++) {
-        IntPtr argument = Marshal.ReadIntPtr(argv, index * IntPtr.Size);
-        string value = Marshal.PtrToStringUni(argument);
-        if (value != null && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
-          values.Add(value.Substring(prefix.Length));
-        }
-      }
-      return values.ToArray();
-    } finally {
-      LocalFree(argv);
-    }
-  }
-  public static WindowMatch[] FindOwned(string title, uint[] processIds) {
-    var allowed = new HashSet<uint>(processIds);
-    var matches = new List<WindowMatch>();
-    EnumWindows((hWnd, _) => {
-      if (!IsWindowVisible(hWnd)) return true;
-      var titleBuffer = new StringBuilder(512);
-      var classBuffer = new StringBuilder(256);
-      GetWindowText(hWnd, titleBuffer, titleBuffer.Capacity);
-      GetClassName(hWnd, classBuffer, classBuffer.Capacity);
-      uint processId;
-      GetWindowThreadProcessId(hWnd, out processId);
-      if (allowed.Contains(processId)
-          && classBuffer.ToString() == "#32770"
-          && titleBuffer.ToString().Contains(title)) {
-        matches.Add(new WindowMatch {
-          Handle = hWnd,
-          ProcessId = processId,
-          Title = titleBuffer.ToString(),
-          ClassName = classBuffer.ToString()
-        });
-      }
-      return true;
-    }, IntPtr.Zero);
-    return matches.ToArray();
-  }
-  public static bool Close(IntPtr hWnd) {
-    return PostMessage(hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
-  }
-}
-"@
-$ErrorActionPreference = 'Stop'
-$userData = $env:HDL_GENERATION_USER_DATA_DIR.Replace('\', '/').TrimEnd('/')
-$extensions = $env:HDL_GENERATION_EXTENSIONS_DIR.Replace('\', '/').TrimEnd('/')
-function Get-OwnedCodeProcesses {
-  @(Get-CimInstance Win32_Process -Filter "Name = 'Code.exe'" | Where-Object {
-    if ([string]::IsNullOrWhiteSpace($_.CommandLine)) { return $false }
-    $userDataValues = @([OneVerilogDialog]::ArgumentValues($_.CommandLine, '--user-data-dir'))
-    $extensionsValues = @([OneVerilogDialog]::ArgumentValues($_.CommandLine, '--extensions-dir'))
-    $userDataValues.Count -eq 1 -and
-    $extensionsValues.Count -eq 1 -and
-    -not [string]::IsNullOrWhiteSpace($userDataValues[0]) -and
-    -not [string]::IsNullOrWhiteSpace($extensionsValues[0]) -and
-    [string]::Equals(
-      $userDataValues[0].Replace('\', '/').TrimEnd('/'),
-      $userData,
-      [StringComparison]::OrdinalIgnoreCase
-    ) -and
-    [string]::Equals(
-      $extensionsValues[0].Replace('\', '/').TrimEnd('/'),
-      $extensions,
-      [StringComparison]::OrdinalIgnoreCase
-    )
-  })
-}
-for ($i = 0; $i -lt 40; $i++) {
-  $ownedProcesses = @(Get-OwnedCodeProcesses)
-  if ($ownedProcesses.Count -eq 0) {
-    Start-Sleep -Milliseconds 100
-    continue
-  }
-  $processIds = [UInt32[]]@($ownedProcesses | ForEach-Object { [uint32]$_.ProcessId })
-  $matches = @([OneVerilogDialog]::FindOwned('Save generated file', $processIds))
-  if ($matches.Count -gt 1) {
-    Write-Output ('Multiple owned save dialogs found: ' + (($matches | ForEach-Object { "$($_.Handle):$($_.ProcessId):$($_.Title)" }) -join '; '))
-    exit 4
-  }
-  if ($matches.Count -eq 1) {
-    $match = $matches[0]
-    $expectedCreation = ($ownedProcesses | Where-Object {
-      [uint32]$_.ProcessId -eq $match.ProcessId
-    } | Select-Object -First 1).CreationDate
-    $owned = @(Get-OwnedCodeProcesses | Where-Object { [uint32]$_.ProcessId -eq $match.ProcessId })
-    if ($owned.Count -ne 1 -or $owned[0].CreationDate -ne $expectedCreation) {
-      Write-Output "Save dialog process ownership changed before close."
-      exit 5
-    }
-    $rechecked = @([OneVerilogDialog]::FindOwned('Save generated file', [UInt32[]]@($match.ProcessId)))
-    if ($rechecked.Count -ne 1 -or $rechecked[0].Handle -ne $match.Handle) {
-      Write-Output "Owned save dialog identity changed before close."
-      exit 6
-    }
-    if ([OneVerilogDialog]::Close($match.Handle)) { exit 0 }
-    Write-Output 'Found save dialog but WM_CLOSE failed.'
-    exit 3
-  }
-  Start-Sleep -Milliseconds 100
-}
-Write-Output 'Owned save dialog was not found before timeout.'
-exit 2
-`;
     if (process.platform === "win32") {
       stage = "save cancellation: open owned native dialog";
       const cancelledSave = trackCommand(() =>
         api.generation.savePreview(previewAfterExplicitSave));
-      const cancelResult = spawnSync("powershell.exe", [
-        "-NoProfile",
-        "-STA",
-        "-Command",
-        cancelScript,
-      ], {
-        encoding: "utf8",
-        timeout: 10_000,
-        windowsHide: true,
+      const cancelResult = await cancelOwnedWindowsSaveDialog({
+        title: SAVE_DIALOG_TITLES.generation,
+        userDataDir: ownedUserDataDir,
+        extensionsDir: ownedExtensionsDir,
       });
-      assert.equal(
-        cancelResult.status,
-        0,
-        `Unable to cancel native save dialog:\n${cancelResult.stdout}\n${cancelResult.stderr}`,
-      );
+      assert.equal(cancelResult.status, "closed");
+      assert.equal(cancelResult.className, "#32770");
       stage = "save cancellation: await dialog result";
       assert.equal(
         await awaitTrackedCommand(cancelledSave, "native save dialog cancellation"),

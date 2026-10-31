@@ -185,6 +185,8 @@ try {
       ...process.env,
       HDL_CONSTRAINTS_EXTENSION_ROOT: extensionRoot,
       HDL_CONSTRAINTS_REPO_ROOT: root,
+      HDL_CONSTRAINTS_USER_DATA_DIR: vsixHost?.userDataDir ?? userData,
+      HDL_CONSTRAINTS_EXTENSIONS_DIR: vsixHost?.extensionsDir ?? extensions,
       ...(vsixHost
         ? { HDL_CONSTRAINTS_EXPECTED_EXTENSION_ROOT: extensionRoot }
         : {}),

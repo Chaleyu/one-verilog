@@ -21,8 +21,8 @@ import {
   type VeribleCstExport,
 } from "./VeribleCst";
 
-export const VERIBLE_INDEX_BATCH_SIZE = 32;
-export const VERIBLE_INDEX_MAX_CONCURRENT_BATCHES = 2;
+export const VERIBLE_INDEX_BATCH_SIZE = 24;
+export const VERIBLE_INDEX_MAX_CONCURRENT_BATCHES = 3;
 export const VERIBLE_INDEX_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 export interface StaticIndexContext {
@@ -101,6 +101,15 @@ function observe(
   context.onPhase?.(observation);
 }
 
+function observeAndCheck(
+  context: StaticIndexContext,
+  observation: StaticIndexPhaseObservation,
+  signal: AbortSignal | undefined,
+): void {
+  observe(context, observation);
+  cancelled(signal);
+}
+
 function elapsedMilliseconds(startedAt: number): number {
   return Math.round((performance.now() - startedAt) * 1_000) / 1_000;
 }
@@ -134,61 +143,63 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       if (file.language !== "vhdl") continue;
       cancelled(context.signal);
       const readStartedAt = performance.now();
-      let source: string;
+      let source = "";
+      let readError: unknown;
+      let readFailed = false;
       try {
         source = await readFile(file.path, "utf8");
-        observe(context, {
-          phase: "file-read",
-          durationMs: elapsedMilliseconds(readStartedAt),
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: true,
-        });
       } catch (error) {
-        observe(context, {
-          phase: "file-read",
-          durationMs: elapsedMilliseconds(readStartedAt),
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: false,
-        });
+        readError = error;
+        readFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "file-read",
+        durationMs: elapsedMilliseconds(readStartedAt),
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !readFailed,
+      }, context.signal);
+      if (readFailed) {
         diagnostics.push(diagnostic(
           "parse-error",
-          `${file.path}: ${error instanceof Error ? error.message : String(error)}`,
+          `${file.path}: ${readError instanceof Error ? readError.message : String(readError)}`,
           file.path,
         ));
         continue;
       }
       const parseStartedAt = performance.now();
+      let parsedFile: ParsedDesignFile | undefined;
+      let parseError: unknown;
+      let parseFailed = false;
       try {
         const parsed = parseVhdlDesignFile(source, file.path);
-        parsedFilesByInputIndex[inputIndex] = {
+        parsedFile = {
           ...parsed,
           libraryNames: file.libraryNames ?? [],
         };
-        observe(context, {
-          phase: "vhdl-parse",
-          durationMs: elapsedMilliseconds(parseStartedAt),
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: true,
-        });
       } catch (error) {
-        observe(context, {
-          phase: "vhdl-parse",
-          durationMs: elapsedMilliseconds(parseStartedAt),
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: false,
-        });
+        parseError = error;
+        parseFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "vhdl-parse",
+        durationMs: elapsedMilliseconds(parseStartedAt),
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !parseFailed,
+      }, context.signal);
+      if (parseFailed) {
         diagnostics.push(diagnostic(
           "parse-error",
-          `${file.path}: ${error instanceof Error ? error.message : String(error)}`,
+          `${file.path}: ${parseError instanceof Error ? parseError.message : String(parseError)}`,
           file.path,
         ));
+        continue;
       }
+      parsedFilesByInputIndex[inputIndex] = parsedFile;
     }
     if (verilogFiles.length === 0) {
+      cancelled(context.signal);
       return {
         files: linkVhdlArchitectures(orderedParsedFiles()),
         diagnostics,
@@ -308,6 +319,7 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
     if (hasFirstFailure) {
       throw firstFailure;
     }
+    cancelled(processingController.signal);
     let truncated = false;
     for (const outcome of outcomes) {
       if (outcome === undefined) {
@@ -332,11 +344,13 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
   ): Promise<VerilogBatchOutcome> {
     cancelled(signal);
     const diagnostics: ProjectDiagnostic[] = [];
-    let stdout: string;
+    let stdout = "";
     let stderr = "";
     let stdoutBytes = 0;
     let stderrBytes = 0;
     let nativeSucceeded = false;
+    let nativeFailure: unknown;
+    let nativeFailed = false;
     const nativeStartedAt = performance.now();
     try {
       const result = await this.runner.run({
@@ -357,6 +371,8 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       stderrBytes = Buffer.byteLength(stderr, "utf8");
       nativeSucceeded = true;
     } catch (error) {
+      nativeFailure = error;
+      nativeFailed = true;
       stdoutBytes = Buffer.byteLength(
         error instanceof ToolRunError ? error.details.stdout ?? "" : "",
         "utf8",
@@ -372,32 +388,39 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       ) {
         stdout = error.details.stdout;
         stderr = error.details.stderr ?? "";
-        diagnostics.push(diagnostic(
-          "parse-error",
-          `Verible reported syntax errors while exporting CST JSON. Available source positions are retained.${stderr ? ` ${stderr.trim()}` : ""}`,
-        ));
-      } else if (
-        error instanceof ToolRunError
-        && error.code === "output-limit"
-      ) {
-        diagnostics.push(diagnostic(
-          "limit",
-          "Verible CST output exceeded 64 MiB for this batch; remaining declarations in the batch were not indexed.",
-        ));
-        return { diagnostics, truncated: true };
-      } else {
-        throw error;
       }
-    } finally {
-      observe(context, {
-        phase: "verible-command",
-        durationMs: elapsedMilliseconds(nativeStartedAt),
-        batchIndex: batch.batchIndex,
-        fileCount: batch.entries.length,
-        succeeded: nativeSucceeded,
-        stdoutBytes,
-        stderrBytes,
-      });
+    }
+    observeAndCheck(context, {
+      phase: "verible-command",
+      durationMs: elapsedMilliseconds(nativeStartedAt),
+      batchIndex: batch.batchIndex,
+      fileCount: batch.entries.length,
+      succeeded: nativeSucceeded,
+      stdoutBytes,
+      stderrBytes,
+    }, signal);
+    if (
+      nativeFailed
+      && nativeFailure instanceof ToolRunError
+      && nativeFailure.code === "exit"
+      && nativeFailure.details.stdout?.trim()
+    ) {
+      diagnostics.push(diagnostic(
+        "parse-error",
+        `Verible reported syntax errors while exporting CST JSON. Available source positions are retained.${stderr ? ` ${stderr.trim()}` : ""}`,
+      ));
+    } else if (
+      nativeFailed
+      && nativeFailure instanceof ToolRunError
+      && nativeFailure.code === "output-limit"
+    ) {
+      diagnostics.push(diagnostic(
+        "limit",
+        "Verible CST output exceeded 64 MiB for this batch; remaining declarations in the batch were not indexed.",
+      ));
+      return { diagnostics, truncated: true };
+    } else if (nativeFailed) {
+      throw nativeFailure;
     }
     if (!stdout.trim()) {
       diagnostics.push(diagnostic(
@@ -407,30 +430,28 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       return { diagnostics, truncated: false };
     }
 
-    let exported: VeribleCstExport;
+    let exported!: VeribleCstExport;
+    let jsonError: unknown;
+    let jsonFailed = false;
     const jsonStartedAt = performance.now();
     try {
       exported = JSON.parse(stdout) as VeribleCstExport;
-      observe(context, {
-        phase: "json-decode",
-        durationMs: elapsedMilliseconds(jsonStartedAt),
-        batchIndex: batch.batchIndex,
-        fileCount: batch.entries.length,
-        succeeded: true,
-        stdoutBytes,
-      });
     } catch (error) {
-      observe(context, {
-        phase: "json-decode",
-        durationMs: elapsedMilliseconds(jsonStartedAt),
-        batchIndex: batch.batchIndex,
-        fileCount: batch.entries.length,
-        succeeded: false,
-        stdoutBytes,
-      });
+      jsonError = error;
+      jsonFailed = true;
+    }
+    observeAndCheck(context, {
+      phase: "json-decode",
+      durationMs: elapsedMilliseconds(jsonStartedAt),
+      batchIndex: batch.batchIndex,
+      fileCount: batch.entries.length,
+      succeeded: !jsonFailed,
+      stdoutBytes,
+    }, signal);
+    if (jsonFailed) {
       diagnostics.push(diagnostic(
         "parse-error",
-        `Verible CST JSON could not be decoded: ${error instanceof Error ? error.message : String(error)}`,
+        `Verible CST JSON could not be decoded: ${jsonError instanceof Error ? jsonError.message : String(jsonError)}`,
       ));
       return { diagnostics, truncated: false };
     }
@@ -438,37 +459,38 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
     for (const { file, inputIndex } of batch.entries) {
       cancelled(signal);
       const readStartedAt = performance.now();
-      let source: string;
+      let source = "";
+      let readError: unknown;
+      let readFailed = false;
       try {
         source = await readFile(file.path, "utf8");
-        observe(context, {
-          phase: "file-read",
-          durationMs: elapsedMilliseconds(readStartedAt),
-          batchIndex: batch.batchIndex,
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: true,
-        });
       } catch (error) {
-        observe(context, {
-          phase: "file-read",
-          durationMs: elapsedMilliseconds(readStartedAt),
-          batchIndex: batch.batchIndex,
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: false,
-        });
+        readError = error;
+        readFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "file-read",
+        durationMs: elapsedMilliseconds(readStartedAt),
+        batchIndex: batch.batchIndex,
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !readFailed,
+      }, signal);
+      if (readFailed) {
         diagnostics.push(diagnostic(
           "parse-error",
-          `${file.path}: ${error instanceof Error ? error.message : String(error)}`,
+          `${file.path}: ${readError instanceof Error ? readError.message : String(readError)}`,
           file.path,
         ));
         continue;
       }
       const extractStartedAt = performance.now();
+      let parsedFile: ParsedDesignFile | undefined;
+      let extractError: unknown;
+      let extractFailed = false;
       try {
         const parsed = parseVeribleCst(exported, source, file.path);
-        parsedFilesByInputIndex[inputIndex] = {
+        parsedFile = {
           filePath: file.path,
           language: file.language,
           declarations: declarationsFromModules(
@@ -489,29 +511,27 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
             span: item.span,
           })),
         };
-        observe(context, {
-          phase: "cst-extract",
-          durationMs: elapsedMilliseconds(extractStartedAt),
-          batchIndex: batch.batchIndex,
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: true,
-        });
       } catch (error) {
-        observe(context, {
-          phase: "cst-extract",
-          durationMs: elapsedMilliseconds(extractStartedAt),
-          batchIndex: batch.batchIndex,
-          fileCount: 1,
-          filePath: file.path,
-          succeeded: false,
-        });
+        extractError = error;
+        extractFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "cst-extract",
+        durationMs: elapsedMilliseconds(extractStartedAt),
+        batchIndex: batch.batchIndex,
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !extractFailed,
+      }, signal);
+      if (extractFailed) {
         diagnostics.push(diagnostic(
           "parse-error",
-          `${file.path}: ${error instanceof Error ? error.message : String(error)}`,
+          `${file.path}: ${extractError instanceof Error ? extractError.message : String(extractError)}`,
           file.path,
         ));
+        continue;
       }
+      parsedFilesByInputIndex[inputIndex] = parsedFile;
     }
     return { diagnostics, truncated: false };
   }

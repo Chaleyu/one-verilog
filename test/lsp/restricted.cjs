@@ -2,14 +2,37 @@ const vscode = require("vscode");
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
+const {
+  activateExtensionFromRoot,
+  normalizedPath,
+} = require("../host/assert-extension-root.cjs");
 
 exports.run = async () => {
   try {
     assert.equal(vscode.workspace.isTrusted, false, "This test requires an actually restricted VS Code workspace");
     const manifest = JSON.parse(fs.readFileSync(path.join(process.env.HDL_LSP_ROOT, "package.json")));
-    const extension = vscode.extensions.getExtension(`${manifest.publisher}.${manifest.name}`);
+    const extensionId = `${manifest.publisher}.${manifest.name}`;
+    const extension = vscode.extensions.getExtension(extensionId);
     assert.equal(extension?.id, "local.one-verilog");
-    const api = await extension.activate();
+    const extensionRoot = process.env.HDL_LSP_EXTENSION_ROOT;
+    assert.ok(extensionRoot, "HDL_LSP_EXTENSION_ROOT is required");
+    assert.equal(
+      normalizedPath(extension.extensionPath),
+      normalizedPath(extensionRoot),
+      "Extension path must match HDL_LSP_EXTENSION_ROOT before activation",
+    );
+    assert.equal(
+      normalizedPath(extension.extensionUri.fsPath),
+      normalizedPath(extensionRoot),
+      "Extension URI must match HDL_LSP_EXTENSION_ROOT before activation",
+    );
+    const installedRoot = process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT;
+    const api = installedRoot
+      ? (await activateExtensionFromRoot({
+        extensionId,
+        extensionRoot: installedRoot,
+      })).api
+      : await extension.activate();
     for (const [folder, file] of [["sv-a", "top.sv"], ["vhdl-a", "top.vhd"]]) {
       const doc = await vscode.workspace.openTextDocument(path.join(process.env.HDL_LSP_WORKSPACE, folder, file));
       await api.languageServices.ensureDocument(doc);

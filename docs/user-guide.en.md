@@ -256,8 +256,11 @@ SystemVerilog, and GHDL analysis, elaboration, and run tasks for VHDL.
 Windows GHDL 6.0.0 has been tested through named-library analysis, elaboration,
 and execution with spaces in source paths. Chinese source paths expose a tool
 limitation: analysis succeeds, but later stages reject the UTF-8 path in GHDL's
-own library index. That case cannot yet complete simulation. These task tests
-do not establish acceptance of the separate GHDL validator host adapter.
+own library index. That case cannot yet complete simulation. The separate GHDL
+validator was additionally verified on Windows x64 with GHDL 6.0.0 named
+libraries in development and isolated-installed VS Code hosts using the fixed
+`8ed` candidate (`a3e491…69589`). Other platforms remain unverified, and this
+evidence does not establish acceptance of later packages.
 
 Simulation task generation reuses the project's ordered source list and native
 include, define, and VHDL library information. It rejects truncated or
@@ -423,7 +426,7 @@ The available adapters are:
 | `slang` | Slang | Verilog, SystemVerilog | Compile only | Adapter and parser tests only; runtime unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
-| `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0 core adapter: real named libraries and source diagnostics; VS Code host and other platforms unverified |
+| `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
 
 Use these commands:
 
@@ -696,7 +699,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 - Questa/ModelSim `vlog` and `vcom` runtime acceptance is deferred by the user
   because Questa is not installed. The adapters exist, but installing Questa
   later does not create test evidence by itself.
-- Verilator and Slang adapters remain runtime-unverified. GHDL 6.0.0 has real Windows core adapter evidence; its VS Code host flow and other platforms remain unverified, and Chinese source paths hit the upstream library-index limitation described above.
+- Verilator and Slang adapters remain runtime-unverified. Windows x64 GHDL 6.0.0 has real named-library core and development/isolated-installed VS Code host evidence for the fixed `8ed/a3e491…69589` candidate. Chinese source paths remain the upstream expected-failure boundary described above; other platforms and future packages are unverified.
 - UCF conversion is limited to the deterministic subset described above.
   Partial and manual items require review, and a selected static top with
   typed directions is required for port-level mappings.

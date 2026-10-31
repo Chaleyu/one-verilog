@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { unlinkSync } from "node:fs";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -214,7 +215,7 @@ test("preserves caller file order across mixed VHDL and Verilog inputs", async (
 
 test("preserves order while indexing multiple native batches concurrently", async () => {
   const files = [];
-  for (let index = 32; index >= 0; index -= 1) {
+  for (let index = 48; index >= 0; index -= 1) {
     const filePath = path.join(
       tempRoot,
       `batched_${String(index).padStart(2, "0")}.sv`,
@@ -247,14 +248,22 @@ test("preserves order while indexing multiple native batches concurrently", asyn
     const nativePhases = phases.filter(
       (observation) => observation.phase === "verible-command",
     );
-    assert.equal(nativePhases.length, 2);
+    assert.equal(nativePhases.length, 3);
     assert.deepEqual(
-      nativePhases.map((observation) => observation.fileCount).sort(),
-      [1, 32],
+      nativePhases
+        .map((observation) => observation.fileCount)
+        .sort((left, right) => left - right),
+      [1, 24, 24],
+    );
+    assert.deepEqual(
+      nativePhases
+        .map((observation) => observation.batchIndex)
+        .sort((left, right) => left - right),
+      [0, 1, 2],
     );
     assert.equal(
       phases.filter((observation) => observation.phase === "cst-extract").length,
-      33,
+      49,
     );
   } finally {
     indexer.dispose();
@@ -264,14 +273,14 @@ test("preserves order while indexing multiple native batches concurrently", asyn
 test("retains the real 64 MiB output-limit boundary", async () => {
   const marker = `limit_${randomUUID().replaceAll("-", "")}`;
   const files = [];
-  for (let index = 0; index < 32; index += 1) {
+  for (let index = 0; index < 24; index += 1) {
     const filePath = path.join(
       tempRoot,
       `${marker}_${String(index).padStart(2, "0")}.v`,
     );
     await writeFile(filePath, largeProjectModule(
       `${marker}_${String(index)}`,
-      230,
+      330,
     ));
     files.push({
       path: filePath,
@@ -290,13 +299,15 @@ test("retains the real 64 MiB output-limit boundary", async () => {
       nativeToolsAllowed: true,
       onPhase: (observation) => phases.push(observation),
     });
+    const nativePhases = phases.filter(
+      (observation) => observation.phase === "verible-command",
+    );
     assert.equal(result.truncated, true);
     assert.equal(result.files.length, 0);
     assert.ok(result.diagnostics.some((item) => item.code === "limit"));
-    assert.ok(phases.some((observation) => (
-      observation.phase === "verible-command"
-      && !observation.succeeded
-    )));
+    assert.equal(nativePhases.length, 1);
+    assert.equal(nativePhases[0].fileCount, 24);
+    assert.equal(nativePhases[0].succeeded, false);
     assert.deepEqual(liveSyntaxProcessIds(marker), []);
   } finally {
     indexer.dispose();
@@ -306,7 +317,7 @@ test("retains the real 64 MiB output-limit boundary", async () => {
 test("joins every worker after a real mid-index cancellation", async () => {
   const marker = `cancel_${randomUUID().replaceAll("-", "")}`;
   const files = [];
-  for (let index = 0; index < 32; index += 1) {
+  for (let index = 0; index < 72; index += 1) {
     const filePath = path.join(
       tempRoot,
       `${marker}_${String(index).padStart(2, "0")}.v`,
@@ -359,17 +370,188 @@ test("joins every worker after a real mid-index cancellation", async () => {
     );
     settled = true;
     assert.equal(abortTriggered, true);
-    assert.ok(phases.some((observation) => (
-      observation.phase === "verible-command"
-      && observation.batchIndex === 0
-      && !observation.succeeded
-    )));
+    const nativePhases = phases.filter(
+      (observation) => observation.phase === "verible-command",
+    );
+    assert.deepEqual(
+      nativePhases
+        .map((observation) => observation.batchIndex)
+        .sort((left, right) => left - right),
+      [0, 1, 2],
+    );
+    assert.deepEqual(
+      nativePhases.map((observation) => observation.fileCount),
+      [24, 24, 24],
+    );
     assert.deepEqual(liveSyntaxProcessIds(marker), []);
     const phaseCountAtReturn = phases.length;
     await wait(200);
     assert.equal(phases.length, phaseCountAtReturn);
     assert.equal(callbacksAfterRejection, 0);
     assert.deepEqual(liveSyntaxProcessIds(marker), []);
+  } finally {
+    indexer.dispose();
+  }
+});
+
+test("rejects when abort arrives at the final Verilog CST observation", async () => {
+  const filePath = path.join(tempRoot, "last_cst_cancel.sv");
+  await writeFile(filePath, "module last_cst_cancel; endmodule\n");
+  const controller = new AbortController();
+  const indexer = new VeribleStaticIndexer();
+  try {
+    await assert.rejects(
+      indexer.indexFiles([{
+        path: filePath,
+        language: "systemverilog",
+        origin: "scan",
+      }], {
+        root: tempRoot,
+        explicitVeribleDirectory: executableDirectory,
+        timeoutMs: 10_000,
+        nativeToolsAllowed: true,
+        signal: controller.signal,
+        onPhase: (observation) => {
+          if (observation.phase === "cst-extract" && observation.succeeded) {
+            controller.abort("cancel after final CST observation");
+          }
+        },
+      }),
+      /cancel/i,
+    );
+  } finally {
+    indexer.dispose();
+  }
+});
+
+test("rejects when abort arrives at the final VHDL parse observation", async () => {
+  const filePath = path.join(tempRoot, "last_vhdl_cancel.vhd");
+  await writeFile(filePath, "entity last_vhdl_cancel is end entity;\n");
+  const controller = new AbortController();
+  const indexer = new VeribleStaticIndexer();
+  try {
+    await assert.rejects(
+      indexer.indexFiles([{
+        path: filePath,
+        language: "vhdl",
+        origin: "scan",
+      }], {
+        root: tempRoot,
+        explicitVeribleDirectory: executableDirectory,
+        timeoutMs: 10_000,
+        nativeToolsAllowed: true,
+        signal: controller.signal,
+        onPhase: (observation) => {
+          if (observation.phase === "vhdl-parse" && observation.succeeded) {
+            controller.abort("cancel after final VHDL observation");
+          }
+        },
+      }),
+      /cancel/i,
+    );
+  } finally {
+    indexer.dispose();
+  }
+});
+
+test("preserves successful observation callback error identity", async () => {
+  const verilogPath = path.join(tempRoot, "observer_error_verilog.sv");
+  const vhdlPath = path.join(tempRoot, "observer_error_vhdl.vhd");
+  await writeFile(verilogPath, "module observer_error_verilog; endmodule\n");
+  await writeFile(vhdlPath, "entity observer_error_vhdl is end entity;\n");
+  const errors = [
+    new Error("observer failed on successful JSON observation"),
+    new Error("observer failed on successful VHDL observation"),
+  ];
+  const indexer = new VeribleStaticIndexer();
+  try {
+    await assert.rejects(
+      indexer.indexFiles([{
+        path: verilogPath,
+        language: "systemverilog",
+        origin: "scan",
+      }], {
+        root: tempRoot,
+        explicitVeribleDirectory: executableDirectory,
+        timeoutMs: 10_000,
+        nativeToolsAllowed: true,
+        onPhase: (observation) => {
+          if (observation.phase === "json-decode" && observation.succeeded) {
+            throw errors[0];
+          }
+        },
+      }),
+      (error) => error === errors[0],
+    );
+    await assert.rejects(
+      indexer.indexFiles([{
+        path: vhdlPath,
+        language: "vhdl",
+        origin: "scan",
+      }], {
+        root: tempRoot,
+        explicitVeribleDirectory: executableDirectory,
+        timeoutMs: 10_000,
+        nativeToolsAllowed: true,
+        onPhase: (observation) => {
+          if (observation.phase === "vhdl-parse" && observation.succeeded) {
+            throw errors[1];
+          }
+        },
+      }),
+      (error) => error === errors[1],
+    );
+  } finally {
+    indexer.dispose();
+  }
+});
+
+test("preserves failed observation callback error identity", async () => {
+  const firstPath = path.join(tempRoot, "observer_read_first.sv");
+  const missingPath = path.join(tempRoot, "observer_read_missing.sv");
+  await writeFile(firstPath, "module observer_read_first; endmodule\n");
+  await writeFile(missingPath, "module observer_read_missing; endmodule\n");
+  const observerError = new Error("observer failed on failed read observation");
+  let fileRemoved = false;
+  const indexer = new VeribleStaticIndexer();
+  try {
+    await assert.rejects(
+      indexer.indexFiles([
+        {
+          path: firstPath,
+          language: "systemverilog",
+          origin: "scan",
+        },
+        {
+          path: missingPath,
+          language: "systemverilog",
+          origin: "scan",
+        },
+      ], {
+        root: tempRoot,
+        explicitVeribleDirectory: executableDirectory,
+        timeoutMs: 10_000,
+        nativeToolsAllowed: true,
+        onPhase: (observation) => {
+          if (
+            !fileRemoved
+            && observation.phase === "verible-command"
+            && observation.succeeded
+          ) {
+            fileRemoved = true;
+            unlinkSync(missingPath);
+          }
+          if (
+            observation.phase === "file-read"
+            && !observation.succeeded
+            && observation.filePath === missingPath
+          ) {
+            throw observerError;
+          }
+        },
+      }),
+      (error) => error === observerError,
+    );
   } finally {
     indexer.dispose();
   }

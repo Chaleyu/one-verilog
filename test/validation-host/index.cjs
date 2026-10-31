@@ -30,7 +30,16 @@ function pathsFromEnvironment() {
     "HDL_VALIDATION_SV_LARGE",
     "HDL_VALIDATION_SV_LARGE_FILES",
     "HDL_VALIDATION_VHDL_ROOT",
+    "HDL_VALIDATION_VHDL_PACKAGE",
     "HDL_VALIDATION_VHDL_FILE",
+    "HDL_VALIDATION_VHDL_BROKEN_ROOT",
+    "HDL_VALIDATION_VHDL_BROKEN",
+    "HDL_VALIDATION_VHDL_UNICODE_ROOT",
+    "HDL_VALIDATION_VHDL_UNICODE_PACKAGE_FILE",
+    "HDL_VALIDATION_VHDL_UNICODE_FILE",
+    "HDL_VALIDATION_GHDL",
+    "HDL_VALIDATION_GHDL_VERSION",
+    "HDL_VALIDATION_GHDL_VERSION_OUTPUT",
     "HDL_VALIDATION_OUTPUT",
   ];
   for (const name of names) {
@@ -44,7 +53,24 @@ function pathsFromEnvironment() {
     svLarge: path.resolve(process.env.HDL_VALIDATION_SV_LARGE),
     svLargeFiles: JSON.parse(process.env.HDL_VALIDATION_SV_LARGE_FILES),
     vhdlRoot: path.resolve(process.env.HDL_VALIDATION_VHDL_ROOT),
+    vhdlPackage: path.resolve(process.env.HDL_VALIDATION_VHDL_PACKAGE),
     vhdlFile: path.resolve(process.env.HDL_VALIDATION_VHDL_FILE),
+    vhdlBrokenRoot: path.resolve(
+      process.env.HDL_VALIDATION_VHDL_BROKEN_ROOT,
+    ),
+    vhdlBroken: path.resolve(process.env.HDL_VALIDATION_VHDL_BROKEN),
+    vhdlUnicodeRoot: path.resolve(
+      process.env.HDL_VALIDATION_VHDL_UNICODE_ROOT,
+    ),
+    vhdlUnicodePackage: path.resolve(
+      process.env.HDL_VALIDATION_VHDL_UNICODE_PACKAGE_FILE,
+    ),
+    vhdlUnicodeFile: path.resolve(
+      process.env.HDL_VALIDATION_VHDL_UNICODE_FILE,
+    ),
+    ghdl: path.resolve(process.env.HDL_VALIDATION_GHDL),
+    ghdlVersion: process.env.HDL_VALIDATION_GHDL_VERSION,
+    ghdlVersionOutput: process.env.HDL_VALIDATION_GHDL_VERSION_OUTPUT,
     output: path.resolve(process.env.HDL_VALIDATION_OUTPUT),
   };
 }
@@ -55,6 +81,17 @@ function rootByFolder(folderName) {
   );
   assert.ok(folder, `Workspace folder ${folderName} not found`);
   return folder;
+}
+
+function normalizedFsPath(value) {
+  const normalized = path.normalize(path.resolve(value));
+  return process.platform === "win32"
+    ? normalized.toLowerCase()
+    : normalized;
+}
+
+function sameFsPath(left, right) {
+  return normalizedFsPath(left) === normalizedFsPath(right);
 }
 
 function compilationContext(root, files, generation) {
@@ -103,10 +140,54 @@ function listArtifacts(root) {
   return artifacts;
 }
 
+function validationHostDocument(document, folder) {
+  assert.ok(
+    ["verilog", "systemverilog", "vhdl"].includes(document.languageId),
+    `Unsupported host document language: ${document.languageId}`,
+  );
+  return {
+    uri: document.uri.toString(),
+    fsPath: document.uri.fsPath,
+    rootKey: folder.uri.toString(),
+    languageId: document.languageId,
+    version: document.version,
+    isDirty: document.isDirty,
+  };
+}
+
+function availabilityFor(api, folder, backendId) {
+  return api.validation
+    .availability(folder.uri.toString())
+    .find((item) => item.backendId === backendId);
+}
+
+function commandValue(args, option) {
+  const index = args.indexOf(option);
+  return index >= 0 ? args[index + 1] : undefined;
+}
+
+function ghdlWorkLibrary(args) {
+  return args.find((argument) => argument.startsWith("--work="))
+    ?.slice("--work=".length);
+}
+
+function ghdlWorkDirectory(args) {
+  return args.find((argument) => argument.startsWith("--workdir="))
+    ?.slice("--workdir=".length);
+}
+
+function assertTransientWorkDirectory(result) {
+  assert.ok(result.workDirectory, "Validation result has no work directory");
+  assert.equal(result.workDirectoryRemoved, true);
+  assert.equal(fs.existsSync(result.workDirectory), false);
+}
+
 exports.run = async function run() {
   const paths = pathsFromEnvironment();
   const svFolder = rootByFolder("sv-a");
   const vhdlFolder = rootByFolder("vhdl-a");
+  const vhdlBrokenFolder = rootByFolder("vhdl-broken");
+  const vhdlUnicodeFolder = rootByFolder("vhdl-unicode");
   const manifest = JSON.parse(
     fs.readFileSync(path.join(paths.extensionRoot, "package.json"), "utf8"),
   );
@@ -142,13 +223,99 @@ exports.run = async function run() {
   try {
     assert.equal(svFolder.uri.fsPath.toLowerCase(), paths.svRoot.toLowerCase());
     assert.equal(vhdlFolder.uri.fsPath.toLowerCase(), paths.vhdlRoot.toLowerCase());
+    assert.equal(
+      vhdlBrokenFolder.uri.fsPath.toLowerCase(),
+      paths.vhdlBrokenRoot.toLowerCase(),
+    );
+    assert.equal(
+      vhdlUnicodeFolder.uri.fsPath.toLowerCase(),
+      paths.vhdlUnicodeRoot.toLowerCase(),
+    );
+
+    const sharedVhdlContext = await waitFor(() => {
+      const report = api.projects.reports().find((item) =>
+        item.root === vhdlFolder.uri.toString());
+      const context = report?.status === "ready"
+        ? api.projects.compilationContext(vhdlFolder.uri)
+        : undefined;
+      return context?.vhdlLibraries.length === 2 ? context : undefined;
+    }, "shared VHDL package-to-rtl project context");
+    assert.equal(sharedVhdlContext.truncated, false);
+    assert.equal(
+      sharedVhdlContext.diagnostics.some((diagnostic) =>
+        diagnostic.severity === "error"),
+      false,
+    );
+    assert.deepEqual(
+      sharedVhdlContext.vhdlLibraries.map((library) => library.name),
+      ["pkg", "rtl"],
+    );
+    assert.deepEqual(
+      sharedVhdlContext.vhdlLibraries[0].files.map(normalizedFsPath),
+      [paths.vhdlPackage].map(normalizedFsPath),
+    );
+    assert.deepEqual(
+      sharedVhdlContext.vhdlLibraries[1].dependencies,
+      ["pkg"],
+    );
+    assert.deepEqual(
+      sharedVhdlContext.vhdlLibraries[1].files.map(normalizedFsPath),
+      [paths.vhdlFile].map(normalizedFsPath),
+    );
+
+    const sharedBrokenContext = await waitFor(() => {
+      const report = api.projects.reports().find((item) =>
+        item.root === vhdlBrokenFolder.uri.toString());
+      const context = report?.status === "ready"
+        ? api.projects.compilationContext(vhdlBrokenFolder.uri)
+        : undefined;
+      return context?.vhdlLibraries.length === 1 ? context : undefined;
+    }, "shared broken VHDL project context");
+    assert.equal(sharedBrokenContext.truncated, false);
+    assert.equal(
+      sharedBrokenContext.diagnostics.some((diagnostic) =>
+        diagnostic.severity === "error"),
+      false,
+    );
+    assert.deepEqual(
+      sharedBrokenContext.vhdlLibraries.map((library) => library.name),
+      ["rtl"],
+    );
+    assert.deepEqual(
+      sharedBrokenContext.vhdlLibraries[0].files.map(normalizedFsPath),
+      [paths.vhdlBroken].map(normalizedFsPath),
+    );
+
+    const sharedUnicodeContext = await waitFor(() => {
+      const report = api.projects.reports().find((item) =>
+        item.root === vhdlUnicodeFolder.uri.toString());
+      const context = report?.status === "ready"
+        ? api.projects.compilationContext(vhdlUnicodeFolder.uri)
+        : undefined;
+      return context?.vhdlLibraries.length === 2 ? context : undefined;
+    }, "shared Unicode VHDL project context");
+    assert.equal(sharedUnicodeContext.truncated, false);
+    assert.equal(
+      sharedUnicodeContext.diagnostics.some((diagnostic) =>
+        diagnostic.severity === "error"),
+      false,
+    );
+    assert.deepEqual(
+      sharedUnicodeContext.vhdlLibraries.map((library) => library.name),
+      ["pkg", "rtl"],
+    );
+    assert.deepEqual(
+      sharedUnicodeContext.vhdlLibraries[0].files.map(normalizedFsPath),
+      [paths.vhdlUnicodePackage].map(normalizedFsPath),
+    );
+    assert.deepEqual(
+      sharedUnicodeContext.vhdlLibraries[1].files.map(normalizedFsPath),
+      [paths.vhdlUnicodeFile].map(normalizedFsPath),
+    );
 
     const contexts = new Map([
       [svFolder.uri.toString(), compilationContext(svFolder, [
         { path: paths.svFile, language: "systemverilog" },
-      ], 1)],
-      [vhdlFolder.uri.toString(), compilationContext(vhdlFolder, [
-        { path: paths.vhdlFile, language: "vhdl" },
       ], 1)],
     ]);
     const veribleFilterChanges = [];
@@ -182,6 +349,9 @@ exports.run = async function run() {
     assert.equal(availabilityById.get("vlog").descriptor.commercial, true);
     assert.equal(availabilityById.get("vlog").descriptor.runtimeVerification.status, "unverified");
     assert.equal(vhdlById.get("xvhdl").state, "available");
+    assert.equal(vhdlById.get("ghdl").state, "available");
+    assert.equal(paths.ghdlVersion, "6.0.0");
+    assert.match(paths.ghdlVersionOutput, /^GHDL 6\.0\.0\b/u);
 
     const validUri = vscode.Uri.file(paths.svFile);
     const validDocument = await vscode.workspace.openTextDocument(validUri);
@@ -198,6 +368,14 @@ exports.run = async function run() {
     const vhdlConfiguration = vscode.workspace.getConfiguration(
       "hdlToolkit",
       vhdlFolder.uri,
+    );
+    const vhdlBrokenConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      vhdlBrokenFolder.uri,
+    );
+    const vhdlUnicodeConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      vhdlUnicodeFolder.uri,
     );
     await svConfiguration.update(
       "validation.verible-syntax.enabled",
@@ -420,14 +598,218 @@ exports.run = async function run() {
     const vhdlUri = vscode.Uri.file(paths.vhdlFile);
     const vhdlDocument = await vscode.workspace.openTextDocument(vhdlUri);
     await vscode.window.showTextDocument(vhdlDocument);
-    const vhdlOutcomes = await controller.validateDocument(vhdlUri);
-    const xvhdl = vhdlOutcomes.find((item) => item.backendId === "xvhdl");
-    assert.equal(xvhdl?.state, "completed", JSON.stringify(xvhdl));
-    assert.equal(xvhdl.result.workDirectoryRemoved, true);
-    assert.ok(
-      xvhdl.result.invocations[0].forwardedArgs.includes(paths.vhdlFile),
+    await vhdlConfiguration.update(
+      "validation.ghdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
     );
+    await waitFor(() => {
+      const ghdl = availabilityFor(api, vhdlFolder, "ghdl");
+      const xvhdl = availabilityFor(api, vhdlFolder, "xvhdl");
+      return ghdl?.enabled === true
+        && ghdl.state === "available"
+        && xvhdl?.enabled === true
+        && xvhdl.state === "available";
+    }, "simultaneous xvhdl and GHDL availability");
+
+    const vhdlOutcomes = await api.validation.runDocument(
+      validationHostDocument(vhdlDocument, vhdlFolder),
+    );
+    const xvhdl = vhdlOutcomes.find((item) => item.backendId === "xvhdl");
+    const ghdl = vhdlOutcomes.find((item) => item.backendId === "ghdl");
+    assert.equal(xvhdl?.state, "completed", JSON.stringify(xvhdl));
+    assert.equal(ghdl?.state, "completed", JSON.stringify(ghdl));
+    assert.deepEqual(
+      xvhdl.result.invocations.map((invocation) =>
+        commandValue(invocation.forwardedArgs, "--work")),
+      ["pkg", "rtl"],
+    );
+    assert.deepEqual(
+      ghdl.result.invocations.map((invocation) =>
+        ghdlWorkLibrary(invocation.args)),
+      ["pkg", "rtl"],
+    );
+    const ghdlDirectories = ghdl.result.invocations.map((invocation) =>
+      ghdlWorkDirectory(invocation.args));
+    assert.ok(
+      ghdlDirectories.every((directory) =>
+        typeof directory === "string" && directory.length > 0),
+      `GHDL invocations must expose a work directory: ${JSON.stringify(ghdlDirectories)}`,
+    );
+    assert.equal(new Set(ghdlDirectories).size, 1);
+    for (const invocation of ghdl.result.invocations) {
+      assert.ok(
+        invocation.args.includes(`-P${ghdlDirectories[0]}`),
+        `GHDL invocation is missing its named-library search path: ${JSON.stringify(invocation.args)}`,
+      );
+    }
+    assertTransientWorkDirectory(xvhdl.result);
+    assertTransientWorkDirectory(ghdl.result);
     assert.deepEqual(listArtifacts(paths.vhdlRoot), []);
+
+    const vhdlBrokenUri = vscode.Uri.file(paths.vhdlBroken);
+    const vhdlBrokenDocument = await vscode.workspace.openTextDocument(
+      vhdlBrokenUri,
+    );
+    await vscode.window.showTextDocument(vhdlBrokenDocument);
+    const brokenVhdlOutcomes = await api.validation.runDocument(
+      validationHostDocument(vhdlBrokenDocument, vhdlBrokenFolder),
+    );
+    const brokenXvhdl = brokenVhdlOutcomes.find((item) =>
+      item.backendId === "xvhdl");
+    const brokenGhdl = brokenVhdlOutcomes.find((item) =>
+      item.backendId === "ghdl");
+    assert.equal(brokenXvhdl?.state, "failed", JSON.stringify(brokenXvhdl));
+    assert.equal(brokenGhdl?.state, "failed", JSON.stringify(brokenGhdl));
+    assert.ok(brokenXvhdl && brokenXvhdl.diagnostics.length > 0);
+    assert.ok(brokenGhdl && brokenGhdl.diagnostics.length > 0);
+    assertTransientWorkDirectory(brokenXvhdl.result);
+    assertTransientWorkDirectory(brokenGhdl.result);
+    let vhdlPublished = vscode.languages.getDiagnostics(vhdlBrokenUri);
+    assert.ok(vhdlPublished.some((item) => item.source === "xvhdl"));
+    assert.ok(vhdlPublished.some((item) => item.source === "ghdl"));
+
+    await vhdlBrokenConfiguration.update(
+      "validation.ghdl.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await waitFor(() => {
+      const report = availabilityFor(api, vhdlBrokenFolder, "ghdl");
+      return report?.enabled === false && report.state === "disabled";
+    }, "GHDL toggle off");
+    await waitFor(() => {
+      const diagnostics = vscode.languages.getDiagnostics(vhdlBrokenUri);
+      return diagnostics.some((item) => item.source === "xvhdl")
+        && !diagnostics.some((item) => item.source === "ghdl");
+    }, "GHDL-only diagnostic clear");
+
+    await vhdlBrokenConfiguration.update(
+      "validation.ghdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await waitFor(() =>
+      availabilityFor(api, vhdlBrokenFolder, "ghdl")?.enabled === true,
+    "GHDL toggle on");
+    const repeatedBrokenOutcomes = await api.validation.runDocument(
+      validationHostDocument(vhdlBrokenDocument, vhdlBrokenFolder),
+    );
+    const repeatedBrokenGhdl = repeatedBrokenOutcomes.find((item) =>
+      item.backendId === "ghdl");
+    assert.equal(
+      repeatedBrokenGhdl?.state,
+      "failed",
+      JSON.stringify(repeatedBrokenGhdl),
+    );
+    assert.ok(repeatedBrokenGhdl.diagnostics.length > 0);
+    await vhdlBrokenConfiguration.update(
+      "validation.xvhdl.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await waitFor(() => {
+      const report = availabilityFor(api, vhdlBrokenFolder, "xvhdl");
+      return report?.enabled === false && report.state === "disabled";
+    }, "xvhdl toggle off");
+    vhdlPublished = vscode.languages.getDiagnostics(vhdlBrokenUri);
+    assert.ok(vhdlPublished.some((item) => item.source === "ghdl"));
+    assert.equal(vhdlPublished.some((item) => item.source === "xvhdl"), false);
+    await vhdlBrokenConfiguration.update(
+      "validation.xvhdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+
+    const unicodeUri = vscode.Uri.file(paths.vhdlUnicodeFile);
+    const unicodeDocument = await vscode.workspace.openTextDocument(unicodeUri);
+    await vscode.window.showTextDocument(unicodeDocument);
+
+    await vhdlUnicodeConfiguration.update(
+      "validation.ghdl.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await vhdlUnicodeConfiguration.update(
+      "validation.xvhdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await waitFor(() => {
+      const xvhdl = availabilityFor(api, vhdlUnicodeFolder, "xvhdl");
+      const ghdl = availabilityFor(api, vhdlUnicodeFolder, "ghdl");
+      return xvhdl?.enabled === true
+        && xvhdl.state === "available"
+        && ghdl?.enabled === false
+        && ghdl.state === "disabled";
+    }, "Unicode xvhdl-only availability");
+    const unicodeXvhdlOutcomes = await api.validation.runDocument(
+      validationHostDocument(unicodeDocument, vhdlUnicodeFolder),
+    );
+    const unicodeXvhdl = unicodeXvhdlOutcomes.find((item) =>
+      item.backendId === "xvhdl");
+    assert.equal(
+      unicodeXvhdl?.state,
+      "completed",
+      JSON.stringify(unicodeXvhdl),
+    );
+    assert.equal(
+      unicodeXvhdlOutcomes.some((item) => item.backendId === "ghdl"),
+      false,
+    );
+    assert.deepEqual(
+      unicodeXvhdl.result.invocations.map((invocation) =>
+        commandValue(invocation.forwardedArgs, "--work")),
+      ["pkg", "rtl"],
+    );
+    assertTransientWorkDirectory(unicodeXvhdl.result);
+    assert.deepEqual(listArtifacts(paths.vhdlUnicodeRoot), []);
+
+    await vhdlUnicodeConfiguration.update(
+      "validation.xvhdl.enabled",
+      false,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await vhdlUnicodeConfiguration.update(
+      "validation.ghdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    await waitFor(() => {
+      const xvhdl = availabilityFor(api, vhdlUnicodeFolder, "xvhdl");
+      const ghdl = availabilityFor(api, vhdlUnicodeFolder, "ghdl");
+      return xvhdl?.enabled === false
+        && xvhdl.state === "disabled"
+        && ghdl?.enabled === true
+        && ghdl.state === "available";
+    }, "Unicode GHDL-only availability");
+    assert.equal(paths.ghdlVersion, "6.0.0");
+    const unicodeOutcomes = await api.validation.runDocument(
+      validationHostDocument(unicodeDocument, vhdlUnicodeFolder),
+    );
+    const unicodeGhdl = unicodeOutcomes.find((item) =>
+      item.backendId === "ghdl");
+    assert.equal(
+      unicodeOutcomes.some((item) => item.backendId === "xvhdl"),
+      false,
+    );
+    assert.equal(unicodeGhdl?.state, "failed", JSON.stringify(unicodeGhdl));
+    assert.equal(unicodeGhdl.result.failure?.code, "exit");
+    assert.equal(unicodeGhdl.result.exitCode, 1);
+    assert.deepEqual(
+      unicodeGhdl.result.commandOutputs.map((output) => output.exitCode),
+      [0, 1],
+    );
+    assert.ok(unicodeGhdl.diagnostics.some((diagnostic) =>
+      diagnostic.source === "ghdl"
+      && typeof diagnostic.path === "string"
+      && sameFsPath(diagnostic.path, paths.vhdlUnicodeFile)));
+    assertTransientWorkDirectory(unicodeGhdl.result);
+    await vhdlUnicodeConfiguration.update(
+      "validation.xvhdl.enabled",
+      true,
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
 
     const largeUri = vscode.Uri.file(paths.svLarge);
     contexts.set(
@@ -483,7 +865,10 @@ exports.run = async function run() {
       passed: true,
       vscodeVersion: vscode.version,
       extensionPath: extension.extensionPath,
-      simultaneousBackends: ["verible-syntax", "xvlog"],
+      simultaneousBackends: {
+        verilog: ["verible-syntax", "xvlog"],
+        vhdl: ["xvhdl", "ghdl"],
+      },
       globalBackends: initialAvailability.map((item) => ({
         backendId: item.backendId,
         state: item.state,
@@ -505,7 +890,32 @@ exports.run = async function run() {
       backendToggle: "Per-root backend toggles and independent diagnostic cleanup verified",
       cancellation: stoppedXvlog.state,
       mixedRoots: true,
-      vhdl: "xvhdl",
+      vhdl: {
+        backends: ["xvhdl", "ghdl"],
+        sharedProjectPlan: "native vhdl_ls.toml package-to-rtl libraries",
+        libraryOrder: ["pkg", "rtl"],
+        independentDiagnosticClear: true,
+        independentToggles: ["ghdl", "xvhdl"],
+        workingDirectoriesRemoved: true,
+        unicodeXvhdl: {
+          state: unicodeXvhdl.state,
+          libraryOrder: ["pkg", "rtl"],
+          workDirectoryRemoved: unicodeXvhdl.result.workDirectoryRemoved,
+        },
+      },
+      ghdl: {
+        executable: paths.ghdl,
+        version: paths.ghdlVersion,
+        versionProbe: paths.ghdlVersionOutput,
+        hostOrchestration: "completed",
+        unicodeBoundary: {
+          testedVersion: paths.ghdlVersion,
+          state: unicodeGhdl.state,
+          failureCode: unicodeGhdl.result.failure?.code,
+          expectedFailureObserved: true,
+          countedAsSuccessfulValidation: false,
+        },
+      },
       sourcePath: paths.svFile,
       toolArtifacts: "work directories removed",
       questa: "not installed; descriptor remains unverified",

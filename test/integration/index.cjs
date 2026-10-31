@@ -2,6 +2,9 @@ const vscode = require("vscode");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {
+  activateExtensionFromRoot,
+} = require("../host/assert-extension-root.cjs");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(probe, label, timeout = 20_000) {
@@ -58,13 +61,26 @@ exports.run = async function run() {
     assert.equal(extension.id, "local.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
     assert.equal(extension.packageJSON.displayName, "one-verilog");
-    await extension.activate();
-    assert.equal(extension.isActive, true, "Extension did not activate");
     assert.equal(
       samePath(extension.extensionPath, root),
       true,
-      "Installed extension path must match HDL_INTEGRATION_ROOT",
+      "Extension path must match HDL_INTEGRATION_ROOT before activation",
     );
+    assert.equal(
+      samePath(extension.extensionUri.fsPath, root),
+      true,
+      "Extension URI must match HDL_INTEGRATION_ROOT before activation",
+    );
+    const installedRoot = process.env.HDL_INTEGRATION_EXPECTED_EXTENSION_ROOT;
+    if (installedRoot) {
+      await activateExtensionFromRoot({
+        extensionId,
+        extensionRoot: installedRoot,
+      });
+    } else {
+      await extension.activate();
+    }
+    assert.equal(extension.isActive, true, "Extension did not activate");
     const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR;
     assert.ok(veribleDirectory, "HDL_INTEGRATION_VERIBLE_DIR is required");
     const hdlConfiguration = vscode.workspace.getConfiguration("hdlToolkit");

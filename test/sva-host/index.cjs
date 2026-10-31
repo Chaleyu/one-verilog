@@ -4,6 +4,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const {
+  SAVE_DIALOG_TITLES,
+  cancelOwnedWindowsSaveDialog,
+} = require("../host/windows-native-save-dialog.cjs");
 
 function requiredEnvironment(name) {
   const value = process.env[name];
@@ -19,6 +23,68 @@ function rootByName(name) {
   const folder = vscode.workspace.workspaceFolders?.find((item) => item.name === name);
   assert.ok(folder, `Workspace folder ${name} not found`);
   return folder;
+}
+
+const delay = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+function trackCommand(command) {
+  const state = { settled: false, result: undefined, error: undefined };
+  state.promise = Promise.resolve(command()).then(
+    (value) => {
+      state.settled = true;
+      state.result = value;
+    },
+    (error) => {
+      state.settled = true;
+      state.error = error;
+    },
+  );
+  return state;
+}
+
+async function awaitTrackedCommand(state, label) {
+  const deadline = Date.now() + 20_000;
+  while (!state.settled && Date.now() < deadline) {
+    await delay(50);
+  }
+  if (!state.settled) throw new Error(`Timed out waiting for ${label}`);
+  await state.promise;
+  if (state.error) throw state.error;
+  return state.result;
+}
+
+async function primeQuickPick() {
+  for (let index = 0; index < 12; index += 1) {
+    await vscode.commands.executeCommand("workbench.action.focusQuickOpen");
+    await delay(50);
+  }
+}
+
+async function executeGlobalGenerateWithNativeAction(
+  document,
+  nativeAction,
+  label,
+) {
+  await vscode.window.showTextDocument(document);
+  const tracked = trackCommand(() => vscode.commands.executeCommand(
+    "hdlToolkit.generateSvaFromWaveform",
+    document.uri,
+  ));
+  await primeQuickPick();
+  assert.equal(
+    tracked.settled,
+    false,
+    `${label} returned before its optional protocol-template Quick Pick`,
+  );
+  await vscode.commands.executeCommand(nativeAction);
+  return await awaitTrackedCommand(tracked, label);
+}
+
+async function closePreview(preview) {
+  assert.ok(preview.document, "Successful global generation must open a preview");
+  await vscode.window.showTextDocument(preview.document);
+  await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
 }
 
 async function openFile(filePath) {
@@ -84,6 +150,8 @@ exports.run = async function run() {
   const jsonPath = requiredEnvironment("HDL_SVA_JSON");
   const destinationDirectory = requiredEnvironment("HDL_SVA_DESTINATION");
   const output = requiredEnvironment("HDL_SVA_OUTPUT");
+  const ownedUserDataDir = requiredEnvironment("HDL_SVA_USER_DATA_DIR");
+  const ownedExtensionsDir = requiredEnvironment("HDL_SVA_EXTENSIONS_DIR");
   const xvlog = process.env.HDL_SVA_XVLOG;
   assert.ok(xvlog && fs.existsSync(xvlog), `Vivado xvlog not found: ${xvlog}`);
   const manifest = JSON.parse(
@@ -122,6 +190,16 @@ exports.run = async function run() {
   ];
   for (const command of registeredCommands) {
     assert.ok(commands.includes(command), `Global command missing: ${command}`);
+  }
+  for (const command of [
+    "workbench.action.acceptSelectedQuickOpenItem",
+    "workbench.action.closeQuickOpen",
+    "workbench.action.focusQuickOpen",
+  ]) {
+    assert.ok(
+      commands.includes(command),
+      `Native Quick Input command missing: ${command}`,
+    );
   }
 
   const { SvaController } = require(
@@ -368,27 +446,101 @@ exports.run = async function run() {
       metadataHandlerController.dispose();
     }
 
-    await vscode.window.showTextDocument(normalDocument);
-    let executedGenerateGlobal = false;
-    if (!expectedExtensionRoot) {
-      const originalQuickPick = vscode.window.showQuickPick;
-      let globalPreview;
-      try {
-        vscode.window.showQuickPick = async (items) =>
-          items.find((item) => item?.value === false);
-        globalPreview = await vscode.commands.executeCommand(
-          "hdlToolkit.generateSvaFromWaveform",
-          normalDocument.uri,
-        );
-        executedGenerateGlobal = true;
-      } finally {
-        vscode.window.showQuickPick = originalQuickPick;
-      }
-      assert.equal(globalPreview.ok, true, globalPreview.message);
-      assert.match(
-        globalPreview.preview,
-        /--- one-verilog SVA generation report ---/,
+    const globalMetadataPreview = await executeGlobalGenerateWithNativeAction(
+      normalDocument,
+      "workbench.action.acceptSelectedQuickOpenItem",
+      "global generation with waveform metadata",
+    );
+    assert.equal(globalMetadataPreview.ok, true, globalMetadataPreview.message);
+    assert.match(
+      globalMetadataPreview.preview,
+      /--- one-verilog SVA generation report ---/,
+    );
+    assert.match(
+      globalMetadataPreview.preview,
+      /Adopted clock metadata: clk \(posedge\)/,
+    );
+    assert.match(
+      globalMetadataPreview.preview,
+      /Adopted reset metadata: rst_n \(low\)/,
+    );
+    assert.equal(globalMetadataPreview.artifact.statistics.protocolTemplates, 0);
+    assert.ok(globalMetadataPreview.artifact.statistics.withReset > 0);
+    await closePreview(globalMetadataPreview);
+
+    const flexibleDocument = await vscode.workspace.openTextDocument(
+      vscode.Uri.file(flexiblePath),
+    );
+    const globalConfiguredPreview = await executeGlobalGenerateWithNativeAction(
+      flexibleDocument,
+      "workbench.action.acceptSelectedQuickOpenItem",
+      "global generation with explicit workspace settings",
+    );
+    assert.equal(globalConfiguredPreview.ok, true, globalConfiguredPreview.message);
+    assert.doesNotMatch(globalConfiguredPreview.preview, /Adopted clock metadata/);
+    assert.doesNotMatch(globalConfiguredPreview.preview, /Adopted reset metadata/);
+    assert.match(globalConfiguredPreview.preview, /@\(posedge clk\)/);
+    assert.match(globalConfiguredPreview.preview, /disable iff \(!rst_n\)/);
+    assert.equal(globalConfiguredPreview.artifact.statistics.protocolTemplates, 0);
+    assert.ok(globalConfiguredPreview.artifact.statistics.withReset > 0);
+    assert.ok(globalConfiguredPreview.artifact.statistics.flexible > 0);
+    await closePreview(globalConfiguredPreview);
+
+    const documentsBeforeInteractiveCancel = vscode.workspace.textDocuments.length;
+    const globalInteractiveCancel = await executeGlobalGenerateWithNativeAction(
+      normalDocument,
+      "workbench.action.closeQuickOpen",
+      "global generation cancellation",
+    );
+    assert.equal(globalInteractiveCancel.ok, false);
+    assert.equal(globalInteractiveCancel.cancelled, true);
+    assert.match(globalInteractiveCancel.message, /cancelled/i);
+    assert.equal(
+      vscode.workspace.textDocuments.length,
+      documentsBeforeInteractiveCancel,
+      "Cancelling the protocol-template Quick Pick must not create a preview",
+    );
+
+    let nativeSaveDialogCancellation = {
+      executed: false,
+      reason: "Native Save Dialog cancellation is installed-Windows only.",
+    };
+    if (expectedExtensionRoot && process.platform === "win32") {
+      const defaultSaveTarget = path.join(
+        path.dirname(normalPath),
+        "normal.sva.sv",
       );
+      assert.equal(fs.existsSync(defaultSaveTarget), false);
+      const cancelledExport = trackCommand(() =>
+        vscode.commands.executeCommand(
+          "hdlToolkit.exportSvaFromWaveform",
+          normalDocument.uri,
+        ));
+      assert.equal(
+        cancelledExport.settled,
+        false,
+        "Global SVA export returned before opening its Save Dialog",
+      );
+      const dialogResult = await cancelOwnedWindowsSaveDialog({
+        title: SAVE_DIALOG_TITLES.sva,
+        userDataDir: ownedUserDataDir,
+        extensionsDir: ownedExtensionsDir,
+      });
+      const exportResult = await awaitTrackedCommand(
+        cancelledExport,
+        "global SVA export cancellation",
+      );
+      assert.equal(exportResult.ok, false);
+      assert.equal(exportResult.cancelled, true);
+      assert.match(exportResult.message, /cancelled/i);
+      assert.equal(fs.existsSync(defaultSaveTarget), false);
+      nativeSaveDialogCancellation = {
+        executed: true,
+        command: "hdlToolkit.exportSvaFromWaveform",
+        cancelled: true,
+        title: dialogResult.title,
+        className: dialogResult.className,
+      };
     }
     const globalSpi = await vscode.commands.executeCommand(
       "hdlToolkit.createSpiWaveTemplate",
@@ -401,25 +553,29 @@ exports.run = async function run() {
       ? "installed-vsix"
       : "repository-development";
     const executedGlobalCommands = [
-      ...(executedGenerateGlobal
-        ? ["hdlToolkit.generateSvaFromWaveform"]
+      "hdlToolkit.generateSvaFromWaveform",
+      ...(nativeSaveDialogCancellation.executed
+        ? ["hdlToolkit.exportSvaFromWaveform"]
         : []),
       "hdlToolkit.createSpiWaveTemplate",
     ];
     const unexecutedGlobalCommands = [
-      ...(!executedGenerateGlobal
+      ...(!nativeSaveDialogCancellation.executed
         ? [{
-          command: "hdlToolkit.generateSvaFromWaveform",
-          reason:
-            "Interactive QuickPick cannot be stubbed across the installed extension API boundary.",
+          command: "hdlToolkit.exportSvaFromWaveform",
+          reason: nativeSaveDialogCancellation.reason,
         }]
         : []),
-      {
-        command: "hdlToolkit.exportSvaFromWaveform",
-        reason:
-          "The host exercises exclusive export through the real SvaController with an explicit destination; it does not open a global save dialog.",
-      },
     ];
+    const unexecutedNativeOperations =
+      nativeSaveDialogCancellation.executed
+        ? [{
+          command: "hdlToolkit.exportSvaFromWaveform",
+          operation: "successful native save",
+          reason:
+            "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",
+        }]
+        : [];
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
       testMode,
@@ -427,6 +583,7 @@ exports.run = async function run() {
       registeredCommands,
       executedGlobalCommands,
       unexecutedGlobalCommands,
+      unexecutedNativeOperations,
       extensionPath: extension.extensionPath,
       extensionVersion: extension.packageJSON.version,
       sourceBinding: "explicit URI while another root was active",
@@ -438,6 +595,15 @@ exports.run = async function run() {
       xvlogCompile: compile.command,
       flexibleBounds: "0..1 explicit",
       metadata: "valid clock/reset adopted; executable metadata rejected",
+      interactiveGlobalGenerate: {
+        invocations: 3,
+        metadataAccepted: true,
+        workspaceSamplingResetAccepted: true,
+        nativeAcceptCount: 2,
+        nativeCancelCount: 1,
+        cancelled: globalInteractiveCancel.cancelled,
+      },
+      nativeSaveDialogCancellation,
       unknownDataWidth: "properties only by default; explicit width required for wrapper",
       dirtySourceUnchanged: true,
       staleVersionRejected: true,
@@ -450,6 +616,7 @@ exports.run = async function run() {
         registeredCommands,
         executedGlobalCommands,
         unexecutedGlobalCommands,
+        unexecutedNativeOperations,
         installedRootClassProbes:
           testMode === "installed-vsix"
             ? [

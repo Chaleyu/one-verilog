@@ -135,11 +135,14 @@ export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
     runtimeVerification: {
       status: "verified",
       evidence:
-        "Windows x64, GHDL 6.0.0 mcode: real pkg/rtl named-library core "
-        + "adapter compile, original source 7:1 diagnostic, archive hash, "
-        + "and temporary-work cleanup. Unicode source paths remain an "
-        + "explicit non-pass boundary in GHDL's own cf parser; VS Code host "
-        + "and other platforms are unverified.",
+        "Windows x64, GHDL 6.0.0 mcode: real pkg/rtl named-library compilation "
+        + "verified in the core adapter and development plus isolated-installed "
+        + "VS Code hosts for the fixed 8ed candidate "
+        + "(a3e491c02dca9b11d26f56250c768a3e34a60e48cfc7f886ca38ac6d25669589), "
+        + "including source diagnostics and temporary-work cleanup. Unicode "
+        + "source paths remain an expected-failure boundary in GHDL's own cf "
+        + "parser for this version. Other platforms and future packages are "
+        + "unverified.",
     },
   },
 ];

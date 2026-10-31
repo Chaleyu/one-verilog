@@ -138,7 +138,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 仿真任务复用工程的源文件顺序、原生 include、define 和 VHDL library 信息。工程上下文被截断或库归属不明确时会拒绝生成，避免漏掉必要输入。生成结果只是模板，扩展不会启动编译、仿真或任务运行器。
 
-Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源文件路径实测。中文源文件路径存在工具限制：分析成功后，GHDL 在后续阶段拒绝自身库索引中的 UTF-8 路径。此情形尚不能完成仿真；这项任务测试也不等于 GHDL 校验器宿主适配已验收。
+Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源文件路径实测。中文源文件路径存在工具限制：分析成功后，GHDL 在后续阶段拒绝自身库索引中的 UTF-8 路径。此情形尚不能完成仿真。GHDL 校验器另已在 Windows x64、GHDL 6.0.0 的命名库场景下通过开发版与隔离安装版 VS Code 宿主验收，固定输入为 `8ed` 候选包的 `a3e491…69589`。其它平台仍未验收，该证据也不代表后续包自动通过。
 
 生成预览在选择 **Save Generated File** 并完成保存对话框之前一直保持未命名。保存采用排他创建，已有目标不会被替换。生成使用静态索引；如果所选声明对应的源编辑器有未保存修改，命令会拒绝生成。
 
@@ -230,7 +230,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `slang` | Slang | Verilog、SystemVerilog | 仅编译 | 只有适配器和解析测试，运行时未验证 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
-| `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0 核心适配已实测命名库与源码诊断；VS Code 宿主及其他平台未验收 |
+| `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
 
 相关命令：
 
@@ -413,7 +413,7 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
-- Verilator、Slang 适配器没有运行时验收。GHDL 6.0.0 的 Windows 核心适配已真实验证；VS Code 宿主及其他平台仍未验收，中文源路径存在上文记录的工具自身库索引限制。
+- Verilator、Slang 适配器没有运行时验收。Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
 - 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。固定 `f0c5bbcc` VSIX 已有上文 Fedora Linux 44 Remote-WSL 的 normal 与清理失败场景证据。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
 
