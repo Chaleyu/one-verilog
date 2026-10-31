@@ -48,6 +48,8 @@ const requiredEntries = [
   "extension/dist/lsp/bundle-externals.json",
   "extension/dist/lsp/bundle-provenance.json",
   "extension/package.json",
+  "extension/package.nls.json",
+  "extension/package.nls.zh-cn.json",
   "extension/LICENSE.txt",
   "extension/readme.md",
   "extension/THIRD_PARTY_NOTICES.md",

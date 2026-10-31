@@ -12,6 +12,69 @@ const hashFile = async (path) => createHash("sha256")
   .digest("hex");
 const manifest = await readJson("package.json");
 const contributes = manifest.contributes ?? {};
+const [englishNls, simplifiedChineseNls] = await Promise.all([
+  readJson("package.nls.json"),
+  readJson("package.nls.zh-cn.json"),
+]);
+
+const nlsKeyFromValue = (value, label) => {
+  assert.equal(typeof value, "string", `${label} must be a string`);
+  const match = /^%([^%]+)%$/u.exec(value);
+  assert.ok(match, `${label} must be a manifest NLS placeholder`);
+  return match[1];
+};
+const nlsReferences = [
+  ...(contributes.commands ?? []).map((command) =>
+    nlsKeyFromValue(command.title, `commands.${command.command}.title`)),
+  ...Object.values(contributes.viewsContainers ?? {}).flat().map((container) =>
+    nlsKeyFromValue(
+      container.title,
+      `viewsContainers.${container.id}.title`,
+    )),
+  ...Object.values(contributes.views ?? {}).flat().map((view) =>
+    nlsKeyFromValue(view.name, `views.${view.id}.name`)),
+  ...Object.entries(contributes.configuration?.properties ?? {}).map(
+    ([key, property]) =>
+      nlsKeyFromValue(
+        property.description,
+        `configuration.${key}.description`,
+      ),
+  ),
+];
+const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
+assert.equal(nlsReferences.length, 94, "Expected 94 localized manifest strings");
+assert.equal(
+  new Set(nlsReferences).size,
+  nlsReferences.length,
+  "Manifest NLS placeholders must be unique",
+);
+assert.deepEqual(
+  Object.keys(englishNls).sort(),
+  uniqueNlsReferences,
+  "English NLS keys must exactly cover manifest placeholders",
+);
+assert.deepEqual(
+  Object.keys(simplifiedChineseNls).sort(),
+  uniqueNlsReferences,
+  "Simplified Chinese NLS keys must exactly cover manifest placeholders",
+);
+for (const key of uniqueNlsReferences) {
+  assert.equal(
+    typeof englishNls[key],
+    "string",
+    `English NLS value must be a string: ${key}`,
+  );
+  assert.ok(englishNls[key].trim(), `English NLS value cannot be empty: ${key}`);
+  assert.equal(
+    typeof simplifiedChineseNls[key],
+    "string",
+    `Simplified Chinese NLS value must be a string: ${key}`,
+  );
+  assert.ok(
+    simplifiedChineseNls[key].trim(),
+    `Simplified Chinese NLS value cannot be empty: ${key}`,
+  );
+}
 
 const displayBrand = "one-verilog";
 assert.equal(manifest.name, "one-verilog");
@@ -359,14 +422,14 @@ assert.ok(
 assert.ok(
   contributes.views?.explorer?.some((view) =>
     view.id === "hdlToolkit.projectFiles"
-    && view.name === "HDL Project Files"
+    && view.name === "%view.hdlToolkit.projectFiles.name%"
     && view.when === "workspaceFolderCount > 0"),
   "missing independent HDL project files TreeView contribution",
 );
 assert.ok(
   contributes.viewsContainers?.panel?.some((container) =>
     container.id === "hdlToolkit-waveform"
-    && container.title === "Waveform"
+    && container.title === "%viewContainer.hdlToolkit-waveform.title%"
     && container.icon === "resources/waveform/pulse.svg"),
   "missing Waveform bottom panel container",
 );
@@ -382,14 +445,14 @@ assert.ok(
   contributes.views?.["hdlToolkit-waveform"]?.some((view) =>
     view.type === "webview"
     && view.id === "hdlToolkit.waveformView"
-    && view.name === "Waveform"
+    && view.name === "%view.hdlToolkit.waveformView.name%"
     && view.icon === "resources/waveform/pulse.svg"),
   "missing default Waveform WebviewView",
 );
 assert.ok(
   contributes.viewsContainers?.panel?.some((container) =>
     container.id === "hdlToolkit-vivado"
-    && container.title === "Vivado Help"
+    && container.title === "%viewContainer.hdlToolkit-vivado.title%"
     && container.icon === "resources/vivado/book.svg"),
   "missing Vivado help bottom panel container",
 );
@@ -397,7 +460,7 @@ assert.ok(
   contributes.views?.["hdlToolkit-vivado"]?.some((view) =>
     view.type === "webview"
     && view.id === "hdlToolkit.vivadoHelpView"
-    && view.name === "Command Reference"
+    && view.name === "%view.hdlToolkit.vivadoHelpView.name%"
     && view.icon === "resources/vivado/book.svg"),
   "missing Vivado help WebviewView",
 );
