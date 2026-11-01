@@ -92,6 +92,119 @@ export function assertOwnedSshLabPath(root, label = "SSH lab path") {
 }
 
 /**
+ * Resolves the CLI entrypoint from the installed Windows launcher instead of
+ * asking the Electron GUI executable for a version.
+ *
+ * @param {string} codeExecutable
+ */
+export async function resolveVsCodeCliPath(codeExecutable) {
+  const executable = path.resolve(codeExecutable);
+  const root = path.dirname(executable);
+  if (path.basename(executable).toLowerCase() !== "code.exe") {
+    throw new WslHostError(
+      `Controlled VS Code executable must be Code.exe: ${executable}`,
+    );
+  }
+  const standardCliCandidate = path.join(
+    root,
+    "resources",
+    "app",
+    "out",
+    "cli.js",
+  );
+  let cliCandidate;
+  try {
+    await access(standardCliCandidate);
+    cliCandidate = standardCliCandidate;
+  } catch (error) {
+    if (
+      !(error instanceof Error)
+      || !("code" in error)
+      || error.code !== "ENOENT"
+    ) {
+      throw error;
+    }
+    const commandPath = path.join(root, "bin", "code.cmd");
+    let commandText;
+    try {
+      commandText = await readFile(commandPath, "utf8");
+    } catch (commandError) {
+      throw new WslHostError(
+        `Unable to resolve the Electron CLI entry for ${executable}: ${commandError instanceof Error ? commandError.message : String(commandError)}`,
+      );
+    }
+    const match =
+      /"%~dp0\.\.\\Code\.exe"\s+"%~dp0\.\.\\([^"\r\n]*\\resources\\app\\out\\cli\.js)"\s+%\*/iu
+        .exec(commandText);
+    if (!match) {
+      throw new WslHostError(
+        `Unable to resolve the Electron CLI entry from ${commandPath}.`,
+      );
+    }
+    cliCandidate = path.resolve(
+      root,
+      match[1].replaceAll("\\", path.sep),
+    );
+  }
+  if (!isWithin(root, cliCandidate)) {
+    throw new WslHostError(
+      `VS Code CLI entry escapes the controlled installation: ${cliCandidate}`,
+    );
+  }
+  const [canonicalRoot, canonicalExecutable, canonicalCli] =
+    await Promise.all([
+      realpath(root),
+      realpath(executable),
+      realpath(cliCandidate),
+    ]);
+  if (
+    canonicalExecutable !== path.join(canonicalRoot, "Code.exe")
+    && canonicalExecutable.toLowerCase()
+      !== path.join(canonicalRoot, "Code.exe").toLowerCase()
+  ) {
+    throw new WslHostError(
+      `Controlled VS Code executable does not belong to ${canonicalRoot}.`,
+    );
+  }
+  if (!isWithin(canonicalRoot, canonicalCli)) {
+    throw new WslHostError(
+      `VS Code CLI resolves outside the controlled installation: ${canonicalCli}`,
+    );
+  }
+  return canonicalCli;
+}
+
+/**
+ * @param {string} codeExecutable
+ * @param {{timeoutMs?: number}} [options]
+ */
+export async function readVsCodeCliVersion(codeExecutable, options = {}) {
+  const cliPath = await resolveVsCodeCliPath(codeExecutable);
+  const result = await command(codeExecutable, [cliPath, "--version"], {
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      VSCODE_DEV: "",
+    },
+    timeoutMs: options.timeoutMs ?? 15_000,
+  });
+  const [version, commit, arch] = result.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (
+    !version
+    || !/^[0-9a-f]{40}$/u.test(commit ?? "")
+    || !arch
+  ) {
+    throw new WslHostError(
+      `Unable to parse the VS Code Electron CLI version: ${result.stdout}`,
+    );
+  }
+  return { version, commit, arch, cliPath, stdout: result.stdout };
+}
+
+/**
  * @param {string} root
  * @param {string} candidate
  * @param {string} label
@@ -973,18 +1086,13 @@ export async function inspectSshHostContext(options) {
   }
   requireOwnedLinuxRoot(sshHome, "Remote-SSH HOME");
 
-  const desktopVersion = await command(
-    options.codeExecutable,
-    ["--version"],
-    { timeoutMs: 15_000 },
-  );
-  const [desktopVersionText, desktopCommit, desktopArch] = desktopVersion.stdout
-    .split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!desktopVersionText || !desktopCommit || !desktopArch) {
-    throw new WslHostError(
-      `Unable to inspect the Windows Code version: ${desktopVersion.stdout}`,
-    );
-  }
+  const desktopVersion = await readVsCodeCliVersion(options.codeExecutable);
+  const {
+    version: desktopVersionText,
+    commit: desktopCommit,
+    arch: desktopArch,
+    cliPath: desktopCliPath,
+  } = desktopVersion;
 
   const canonicalServerInstallPath = await requireCanonicalRemotePath(
     options.distribution,
@@ -1073,6 +1181,7 @@ export async function inspectSshHostContext(options) {
     desktopVersion: desktopVersionText,
     desktopCommit,
     desktopArch,
+    desktopCliPath,
     serverVersion,
     serverCommit,
     serverArch,

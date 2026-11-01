@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   rename,
   rm,
   symlink,
@@ -35,9 +36,11 @@ import {
   findSshProfileProcesses,
   inspectSshHostContext,
   inspectSshRecoveryRun,
+  readVsCodeCliVersion,
   releaseSshProfileLock,
   recordSshActiveProfileProcessError,
   recordSshActiveProfileProcesses,
+  resolveVsCodeCliPath,
   sshRunProcessesStopped,
   sshRunMetadataFile,
 } from "../../scripts/wsl-host/ssh-context.mjs";
@@ -151,6 +154,90 @@ test("normal stdin is delivered completely", async () => {
   );
   assert.equal(result.stdout, "normal-stdin\n");
   assert.equal(result.stderr, "");
+});
+
+test("VS Code version uses the installed Electron CLI entry", async (t) => {
+  if (process.platform !== "win32") {
+    t.skip("Windows VS Code CLI is unavailable on this platform.");
+    return;
+  }
+  const codeExecutable = "D:\\Programs\\VS Code\\Code.exe";
+  try {
+    await access(codeExecutable);
+  } catch {
+    t.skip("Windows VS Code is unavailable.");
+    return;
+  }
+  const version = await readVsCodeCliVersion(codeExecutable);
+  assert.match(version.version, /^\d+\.\d+\.\d+$/u);
+  assert.match(version.commit, /^[0-9a-f]{40}$/u);
+  assert.ok(version.arch.length > 0);
+  assert.match(
+    version.cliPath.replaceAll("\\", "/"),
+    /\/resources\/app\/out\/cli\.js$/u,
+  );
+});
+
+test("VS Code CLI resolution supports standard root resources", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "one-verilog-vscode-root-cli-"),
+  );
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const executable = path.join(root, "Code.exe");
+  const cliPath = path.join(root, "resources", "app", "out", "cli.js");
+  await mkdir(path.dirname(cliPath), { recursive: true });
+  await Promise.all([
+    writeFile(executable, ""),
+    writeFile(cliPath, ""),
+  ]);
+  assert.equal(
+    await resolveVsCodeCliPath(executable),
+    await realpath(cliPath),
+  );
+});
+
+test("VS Code CLI resolution reads a versioned entry from code.cmd", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "one-verilog-vscode-versioned-cli-"),
+  );
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const executable = path.join(root, "Code.exe");
+  const versionDirectory = "0123456789";
+  const cliPath = path.join(
+    root,
+    versionDirectory,
+    "resources",
+    "app",
+    "out",
+    "cli.js",
+  );
+  const commandPath = path.join(root, "bin", "code.cmd");
+  await Promise.all([
+    mkdir(path.dirname(cliPath), { recursive: true }),
+    mkdir(path.dirname(commandPath), { recursive: true }),
+  ]);
+  await Promise.all([
+    writeFile(executable, ""),
+    writeFile(cliPath, ""),
+    writeFile(
+      commandPath,
+      [
+        "@echo off",
+        "set VSCODE_DEV=",
+        "set ELECTRON_RUN_AS_NODE=1",
+        `"%~dp0..\\Code.exe" "%~dp0..\\${versionDirectory}\\resources\\app\\out\\cli.js" %*`,
+        "",
+      ].join("\r\n"),
+    ),
+  ]);
+  assert.equal(
+    await resolveVsCodeCliPath(executable),
+    await realpath(cliPath),
+  );
 });
 
 test("product payload hash is derived from the inspected VSIX bytes", async (t) => {

@@ -18,6 +18,7 @@ import {
   createOwnedRunDirectory,
   disappearedProcesses,
   finalizeRunCleanup,
+  isDedicatedRunServer,
   newProcesses,
   planRemoteSignalTargets,
   processIdentityKey,
@@ -257,6 +258,88 @@ test("fresh signal plans reject mixed server, unclaimed, and baseline candidates
   assert.deepEqual(
     withBaseline.baselineConflicts.map((entry) => entry.pid),
     [201],
+  );
+});
+
+test("SSH default server-data layout is recognized without weakening WSL ownership", () => {
+  const runRoot =
+    "/mnt/c/workspace/one-verilog/.research/wsl-host-runs/2000-01-01T00-00-00-000Z-1000-12345678";
+  const serverDataRoot = `${runRoot}/remote-server-install/.vscode-server`;
+  const extensionRoot = `${serverDataRoot}/extensions`;
+  const commitRoot = `${serverDataRoot}/bin/2c33b50b16c472efe58357d1d2a8a5414bc23fbf`;
+  const codeServer =
+    `sh ${commitRoot}/bin/code-server --start-server ` +
+    `--server-data-dir ${serverDataRoot} --host=127.0.0.1 ` +
+    "--accept-server-license-terms --enable-remote-auto-shutdown " +
+    "--port=52400-52499 --telemetry-level off " +
+    `--connection-token-file ${serverDataRoot}/.2c33b50b16c472efe58357d1d2a8a5414bc23fbf.token`;
+  const serverMain =
+    `${commitRoot}/node ${commitRoot}/out/server-main.js --start-server ` +
+    `--server-data-dir ${serverDataRoot} --host=127.0.0.1 ` +
+    "--accept-server-license-terms --enable-remote-auto-shutdown " +
+    "--port=52400-52499 --telemetry-level off " +
+    `--connection-token-file ${serverDataRoot}/.2c33b50b16c472efe58357d1d2a8a5414bc23fbf.token`;
+  assert.equal(
+    isDedicatedRunServer(codeServer, serverDataRoot, extensionRoot),
+    true,
+  );
+  assert.equal(
+    isDedicatedRunServer(serverMain, serverDataRoot, extensionRoot),
+    true,
+  );
+  assert.equal(
+    isDedicatedRunServer(
+      codeServer.replace(
+        `--server-data-dir ${serverDataRoot}`,
+        "--server-data-dir /tmp/shared-server-data",
+      ) + ` --logsPath ${extensionRoot}`,
+      serverDataRoot,
+      extensionRoot,
+    ),
+    false,
+  );
+  assert.equal(
+    isDedicatedRunServer(
+      `${codeServer} --extensions-dir /tmp/shared-extensions`,
+      serverDataRoot,
+      extensionRoot,
+    ),
+    false,
+  );
+  assert.equal(
+    isDedicatedRunServer(
+      `${codeServer} --server-data-dir /tmp/shared-server-data`,
+      serverDataRoot,
+      extensionRoot,
+    ),
+    false,
+  );
+  assert.equal(
+    isDedicatedRunServer(
+      codeServer.replace(commitRoot, `${commitRoot}-sibling`),
+      serverDataRoot,
+      extensionRoot,
+    ),
+    false,
+  );
+  assert.equal(
+    isDedicatedRunServer(
+      "/usr/bin/code-server --start-server --server-data-dir /tmp/global",
+      serverDataRoot,
+      extensionRoot,
+    ),
+    false,
+  );
+
+  const wslExtensionRoot = `${runRoot}/extensions`;
+  const wslServerDataRoot = `${runRoot}/server-data`;
+  assert.equal(
+    isDedicatedRunServer(
+      `code-server --server-data-dir ${wslServerDataRoot} --extensions-dir ${wslExtensionRoot}`,
+      wslServerDataRoot,
+      wslExtensionRoot,
+    ),
+    true,
   );
 });
 

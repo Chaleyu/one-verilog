@@ -167,6 +167,169 @@ function relevantRemoteProcess(commandLine) {
   );
 }
 
+/**
+ * Tokenizes the already-captured process argv without invoking a shell.
+ *
+ * @param {string} commandLine
+ */
+function processArguments(commandLine) {
+  /** @type {string[]} */
+  const argumentsList = [];
+  let current = "";
+  let quote = "";
+  let tokenStarted = false;
+  for (let index = 0; index < commandLine.length; index += 1) {
+    const character = commandLine[index];
+    if (character === "\\" && quote !== "'") {
+      const next = commandLine[index + 1];
+      if (next !== undefined) {
+        current += next;
+        tokenStarted = true;
+        index += 1;
+      }
+      continue;
+    }
+    if (
+      (character === "'" || character === "\"")
+      && (quote === "" || quote === character)
+    ) {
+      quote = quote === "" ? character : "";
+      tokenStarted = true;
+      continue;
+    }
+    if (character === " " && quote === "") {
+      if (tokenStarted) {
+        argumentsList.push(current);
+        current = "";
+        tokenStarted = false;
+      }
+      continue;
+    }
+    current += character;
+    tokenStarted = true;
+  }
+  if (tokenStarted) argumentsList.push(current);
+  return argumentsList;
+}
+
+/**
+ * @param {RegExp} pattern
+ * @param {string} value
+ */
+function matchesPath(pattern, value) {
+  const match = pattern.exec(value);
+  return match === null ? undefined : match;
+}
+
+/**
+ * @param {readonly string[]} argumentsList
+ * @param {string} option
+ * @param {string} expectedValue
+ */
+function hasOnlyExactOptionValues(argumentsList, option, expectedValue) {
+  let found = false;
+  for (let index = 0; index < argumentsList.length; index += 1) {
+    const argument = argumentsList[index];
+    if (argument === option) {
+      found = true;
+      if (argumentsList[index + 1] !== expectedValue) return false;
+      index += 1;
+      continue;
+    }
+    const prefix = `${option}=`;
+    if (argument.startsWith(prefix)) {
+      found = true;
+      if (argument.slice(prefix.length) !== expectedValue) return false;
+    }
+  }
+  return found;
+}
+
+/**
+ * Allows either the original explicit WSL server-data/extension pair or the
+ * Remote-SSH default where extensions live at serverDataRoot/extensions.
+ *
+ * @param {string} commandLine
+ * @param {string | undefined} serverDataRoot
+ * @param {string | undefined} extensionRoot
+ */
+export function isDedicatedRunServer(
+  commandLine,
+  serverDataRoot,
+  extensionRoot,
+) {
+  if (
+    serverDataRoot === undefined
+    || extensionRoot === undefined
+    || !/server-main\.js|(?:^|\/)code-server(?:\s|$)/.test(commandLine)
+  ) {
+    return false;
+  }
+  const serverData = path.posix.normalize(serverDataRoot);
+  const extensions = path.posix.normalize(extensionRoot);
+  const defaultSshExtensions = path.posix.join(serverData, "extensions");
+  if (extensions !== defaultSshExtensions) {
+    if (
+      commandLine.includes(serverData)
+      && commandLine.includes(extensions)
+    ) {
+      return true;
+    }
+    return false;
+  }
+  const argumentsList = processArguments(commandLine);
+  if (
+    !argumentsList.includes("--start-server")
+    || !hasOnlyExactOptionValues(
+      argumentsList,
+      "--server-data-dir",
+      serverData,
+    )
+  ) {
+    return false;
+  }
+  for (let index = 0; index < argumentsList.length; index += 1) {
+    if (argumentsList[index] === "--extensions-dir") {
+      if (argumentsList[index + 1] !== extensions) return false;
+      index += 1;
+    } else if (argumentsList[index].startsWith("--extensions-dir=")) {
+      if (
+        argumentsList[index].slice("--extensions-dir=".length)
+        !== extensions
+      ) {
+        return false;
+      }
+    }
+  }
+  const escapedRoot = serverData.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const codeServerPattern = new RegExp(
+    `^(?:/bin/)?sh ${escapedRoot}/bin/[0-9a-f]{40}/bin/code-server$`,
+    "u",
+  );
+  if (
+    matchesPath(
+      codeServerPattern,
+      `${argumentsList[0]} ${argumentsList[1]}`,
+    ) !== undefined
+  ) {
+    return true;
+  }
+  const nodeMatch = matchesPath(
+    new RegExp(`^${escapedRoot}/bin/([0-9a-f]{40})/node$`, "u"),
+    argumentsList[0] ?? "",
+  );
+  const serverMatch = matchesPath(
+    new RegExp(
+      `^${escapedRoot}/bin/([0-9a-f]{40})/out/server-main\\.js$`,
+      "u",
+    ),
+    argumentsList[1] ?? "",
+  );
+  return nodeMatch !== undefined
+    && serverMatch !== undefined
+    && nodeMatch[1] === serverMatch[1];
+}
+
 /** @param {string} distribution */
 async function readRemoteProcessTable(distribution) {
   const result = await runWsl(distribution, [
@@ -281,14 +444,11 @@ export async function snapshotRemoteRunProcesses(
     ownership: ownedPids.has(entry.pid)
       ? "run-token-or-path"
       : "unknown",
-    dedicatedRunServer:
-      serverDataRootWsl !== undefined
-      && extensionRootWsl !== undefined
-      && entry.commandLine.includes(serverDataRootWsl)
-      && entry.commandLine.includes(extensionRootWsl)
-      && /server-main\.js|(?:^|\/)code-server(?:\s|$)/.test(
-        entry.commandLine,
-      ),
+    dedicatedRunServer: isDedicatedRunServer(
+      entry.commandLine,
+      serverDataRootWsl,
+      extensionRootWsl,
+    ),
   });
   return {
     relevant: table
