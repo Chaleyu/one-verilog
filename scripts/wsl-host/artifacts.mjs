@@ -192,9 +192,13 @@ export async function inspectVsix(vsixPath, expectedVersion) {
         "Packaged tool manifest has no Linux x64 Verible archive.",
       );
     }
+    const extensionPayload = await readFile(
+      path.join(extensionRoot, "dist", "extension.js"),
+    );
     return {
       bytes: pinned.bytes,
       sha256: pinned.sha256,
+      extensionPayloadSha256: sha256(extensionPayload),
       packageJson,
       manifest,
       verible,
@@ -211,7 +215,7 @@ export async function inspectVsix(vsixPath, expectedVersion) {
 }
 
 /**
- * @param {string} vsixPath
+ * @param {Buffer} bytes
  * @param {string} expectedId
  * @param {string} expectedVersion
  */

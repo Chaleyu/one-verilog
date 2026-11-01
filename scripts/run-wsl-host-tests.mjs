@@ -43,12 +43,25 @@ import {
   snapshotRemoteRunProcesses,
 } from "./wsl-host/ownership.mjs";
 import { recoverAbandonedRun } from "./wsl-host/recovery.mjs";
+import {
+  assertSshStagedStateCurrent,
+  createSshWorkspace,
+  finalizeSshHostContext,
+  findSshProfileProcesses,
+  installSshRemoteExtensions,
+  inspectSshHostContext,
+  inspectSshRecoveryRun,
+  recordSshActiveProfileProcessError,
+  recordSshActiveProfileProcesses,
+  sshRunProcessesStopped,
+  stageSshHostContext,
+} from "./wsl-host/ssh-context.mjs";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const resultPath = path.join(
+const defaultResultPath = path.join(
   repositoryRoot,
   ".research",
   "m6-wsl-host-result.json",
@@ -57,7 +70,7 @@ const harnessRoot = path.join(repositoryRoot, "test", "wsl-host");
 const harnessId = "local.one-verilog-wsl-host";
 const productId = "local.one-verilog";
 
-async function writeResult(value) {
+async function writeResult(value, resultPath) {
   await mkdir(path.dirname(resultPath), { recursive: true });
   const temporary = `${resultPath}.${String(process.pid)}.tmp`;
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
@@ -66,10 +79,13 @@ async function writeResult(value) {
 
 /** @param {import("./wsl-host/cli.mjs").CliOptions} options */
 async function main(options) {
+  const remoteMode = options.remoteMode ?? "wsl";
+  const resultPath = options.resultPath ?? defaultResultPath;
   const startedAt = new Date().toISOString();
   const started = Date.now();
   const result = {
     protocolVersion: 1,
+    remoteMode,
     startedAt,
     passed: false,
     blockers: [],
@@ -90,6 +106,22 @@ async function main(options) {
   let extensionRootWindows;
   /** @type {string | undefined} */
   let extensionRootWsl;
+  /** @type {string | undefined} */
+  let sourceRemoteExtensionsDir;
+  /** @type {string | undefined} */
+  let testRemoteExtensionsDir;
+  /** @type {string | undefined} */
+  let localUserDataDirectory;
+  /** @type {string | undefined} */
+  let localExtensionsDirectory;
+  /** @type {string | undefined} */
+  let remoteLogsRoot;
+  /** @type {string | undefined} */
+  let sshContext;
+  /** @type {{directory: string, name: string, version: string} | undefined} */
+  let remoteWslExtension;
+  /** @type {{path: string, sha256: string} | undefined} */
+  let remoteWslLauncher;
   /** @type {string | undefined} */
   let serverDataRootWindows;
   /** @type {string | undefined} */
@@ -158,12 +190,41 @@ async function main(options) {
     }
 
     distribution = process.env.WSL_DISTRO ?? "FedoraLinux-44";
-    const codeServer = process.env.WSL_CODE_SERVER;
-    if (!codeServer) {
+    let codeServer = process.env.WSL_CODE_SERVER;
+    if (!codeServer && remoteMode !== "ssh-remote") {
       throw new Error("Set WSL_CODE_SERVER to the installed VS Code Server executable in WSL.");
     }
     const codeExecutable = process.env.VSCODE_EXECUTABLE
       ?? "D:\\Programs\\VS Code\\Code.exe";
+    let sshInspection;
+    if (remoteMode === "ssh-remote") {
+      sshInspection = await inspectSshHostContext({
+        profileRoot: /** @type {string} */ (options.sshProfileRoot),
+        hostAlias: /** @type {string} */ (options.sshHost),
+        expectedPort: /** @type {number} */ (options.sshPort),
+        repositoryRoot,
+        codeExecutable,
+        distribution,
+      });
+      codeServer = sshInspection.sourceCodeServer;
+      remoteHome = sshInspection.sshHome;
+      sourceRemoteExtensionsDir = sshInspection.sourceExtensionsDir;
+      localUserDataDirectory = sshInspection.localUserDataDirectory;
+      result.environment = {
+        remoteMode: "ssh-remote",
+        sshHost: options.sshHost,
+        sshPort: options.sshPort,
+        sshProfileRoot: sshInspection.profileRoot,
+        sshConfigFile: sshInspection.connection.configFile,
+        sshExecutable: sshInspection.connection.sshExecutable,
+        sshEffective: sshInspection.effective,
+        sshHome: sshInspection.sshHome,
+        desktopVersion: sshInspection.desktopVersion,
+        desktopCommit: sshInspection.desktopCommit,
+        desktopArch: sshInspection.desktopArch,
+        sourceServerInstallPath: sshInspection.sourceServerInstallPath,
+      };
+    }
     const veribleWindowsDirectory = process.env.WSL_VERIBLE_DIR
       ? path.resolve(process.env.WSL_VERIBLE_DIR)
       : path.join(
@@ -224,12 +285,16 @@ async function main(options) {
         `WSL_CODE_SERVER commit does not match the running server (${serverCommit}): ${codeServer}`,
       );
     }
-    const remoteHomeResult = await runWsl(distribution, ["printenv", "HOME"]);
-    remoteHome = remoteHomeResult.stdout.trim();
-    if (!remoteHome.startsWith("/")) {
-      throw new Error(`Invalid WSL HOME: ${remoteHome}`);
+    if (remoteMode === "wsl") {
+      const remoteHomeResult = await runWsl(distribution, ["printenv", "HOME"]);
+      remoteHome = remoteHomeResult.stdout.trim();
     }
-    remoteExtensionsDir = `${remoteHome}/.vscode-server/extensions`;
+    if (!remoteHome.startsWith("/")) {
+      throw new Error(`Invalid remote HOME: ${remoteHome}`);
+    }
+    remoteExtensionsDir = remoteMode === "ssh-remote"
+      ? sourceRemoteExtensionsDir
+      : `${remoteHome}/.vscode-server/extensions`;
     const serverCommitRoot = path.posix.dirname(
       path.posix.dirname(codeServer),
     );
@@ -238,7 +303,7 @@ async function main(options) {
         `Unable to derive the code-server commit root from ${codeServer}.`,
       );
     }
-    const serverNode = path.posix.join(serverCommitRoot, "node");
+    let serverNode = path.posix.join(serverCommitRoot, "node");
     await runWsl(distribution, ["test", "-x", serverNode]);
     const distroRelease = await runWsl(distribution, ["cat", "/etc/os-release"]);
     const distroName =
@@ -264,6 +329,70 @@ async function main(options) {
     const globalVhdlLsCommand = vhdlLsProbe.code === 0
       ? vhdlLsProbe.stdout.trim() || undefined
       : undefined;
+    let realVhdlLsRuntime;
+    if (options.realVhdlLs === true) {
+      const executableWindows = path.join(
+        repositoryRoot,
+        ".research",
+        "tools",
+        "vhdl-ls-linux-x64-gnu",
+        "v0.88.0",
+        "vhdl_ls-x86_64-unknown-linux-gnu",
+        "bin",
+        "vhdl_ls",
+      );
+      const librariesWindows = path.resolve(
+        path.dirname(executableWindows),
+        "..",
+        "vhdl_libraries",
+      );
+      const executableWsl = await toWslPath(
+        distribution,
+        executableWindows,
+      );
+      const librariesWsl = await toWslPath(
+        distribution,
+        librariesWindows,
+      );
+      await Promise.all([
+        runWsl(distribution, ["test", "-x", executableWsl]),
+        runWsl(distribution, [
+          "test",
+          "-f",
+          path.posix.join(librariesWsl, "vhdl_ls.toml"),
+        ]),
+      ]);
+      const hashResult = await runWsl(
+        distribution,
+        ["sha256sum", executableWsl],
+      );
+      const executableSha256 = hashResult.stdout.trim().split(/\s+/u)[0];
+      const expectedSha256 =
+        "ac39d312a76728590c85da02ee654d0cd80da873c73376c6c8aaf7bac40043a6";
+      if (executableSha256 !== expectedSha256) {
+        throw new Error(
+          `VHDL-LS 0.88 SHA-256 mismatch: ${String(executableSha256)}`,
+        );
+      }
+      const version = await runWsl(
+        distribution,
+        [executableWsl, "--version"],
+        { timeoutMs: 30_000 },
+      );
+      if (version.stdout.trim() !== "vhdl_ls 0.88.0") {
+        throw new Error(
+          `Unexpected VHDL-LS version: ${version.stdout.trim()}`,
+        );
+      }
+      realVhdlLsRuntime = {
+        executableWindows,
+        executableWsl,
+        executableSha256,
+        librariesWindows,
+        librariesWsl,
+        version: version.stdout.trim(),
+      };
+    }
     const iverilogCandidate = process.env.WSL_IVERILOG_EXECUTABLE;
     if (
       iverilogCandidate !== undefined
@@ -453,7 +582,10 @@ async function main(options) {
       globalExtensionsBefore,
       harnessId,
     );
-    if (productDirectoriesBefore.length > 0) {
+    if (
+      remoteMode === "wsl"
+      && productDirectoriesBefore.length > 0
+    ) {
       throw new WslHostError(
         `Remote product extension ${productId} already exists in the user extension directory. Refusing to run or alter it; the user installation is unchanged.`,
         { directories: productDirectoriesBefore },
@@ -461,7 +593,7 @@ async function main(options) {
     }
     if (harnessDirectoriesBefore.length > 0) {
       throw new WslHostError(
-        `Remote harness extension ${harnessId} already exists in the user extension directory. Refusing to run or alter it; the user installation is unchanged.`,
+        `Remote harness extension ${harnessId} already exists in the selected remote extension directory. Refusing to share it across runs.`,
         { directories: harnessDirectoriesBefore },
       );
     }
@@ -506,14 +638,66 @@ async function main(options) {
     );
     const repositoryWsl = await toWslPath(distribution, repositoryRoot);
     runDirectoryWsl = await toWslPath(distribution, runDirectory);
+    if (remoteMode === "ssh-remote") {
+      sshContext = await stageSshHostContext(
+        /** @type {NonNullable<typeof sshInspection>} */ (sshInspection),
+        {
+          runDirectory,
+          runDirectoryWsl,
+          distribution,
+          hostAlias: /** @type {string} */ (options.sshHost),
+          runId,
+          runToken,
+          repositoryRoot,
+        },
+      );
+      serverDataRootWindows = sshContext.serverDataRootWindows;
+      serverDataRootWsl = sshContext.agentRoot;
+      codeServer = sshContext.codeServer;
+      serverNode = sshContext.serverNode;
+      remoteLogsRoot = sshContext.remoteLogsRoot;
+      testRemoteExtensionsDir = sshContext.remoteExtensionsDir;
+      extensionRootWsl = testRemoteExtensionsDir;
+      localUserDataDirectory = sshContext.localUserDataDirectory;
+      localExtensionsDirectory = sshContext.localExtensionsDirectory;
+      result.profileSettings = sshContext.profileSettingsEvidence;
+      result.extensionLoad = sshContext.extensionLoadEvidence;
+      result.recovery = {
+        mode: "ssh-remote",
+        wslRecoverySupported: false,
+        metadataPath: sshContext.metadataPath,
+        settingsBackupPath: sshContext.settingsBackupPath,
+        requiredEntrypoint:
+          "dedicated SSH recovery; generic --recover-run is refused",
+      };
+    }
     remoteProcessesBefore = await snapshotRemoteRunProcesses(
       distribution,
       runToken,
       runDirectoryWsl,
-      undefined,
-      undefined,
+      remoteMode === "ssh-remote"
+        ? serverDataRootWsl
+        : undefined,
+      remoteMode === "ssh-remote"
+        ? extensionRootWsl
+        : undefined,
     );
     windowsProcessesBefore = await readWindowsProcesses();
+    if (
+      remoteMode === "ssh-remote"
+      && localUserDataDirectory !== undefined
+    ) {
+      const activeProfileProcesses = findSshProfileProcesses(
+        windowsProcessesBefore,
+        localUserDataDirectory,
+      );
+      if (activeProfileProcesses.length > 0) {
+        throw new WslHostError(
+          "The isolated Remote-SSH profile is already in use by a Windows Code process.",
+          { activeProfileProcesses },
+        );
+      }
+    }
     result.processes = {
       before: {
         remoteRelevant: remoteProcessesBefore.relevant,
@@ -527,11 +711,13 @@ async function main(options) {
       /server-main\.js|(?:^|\/)code-server(?:\s|$)/.test(entry.commandLine));
     if (baselineServers.length > 0) {
       throw new WslHostError(
-        "A WSL code-server is already running. Refusing to share it because a run-local server data directory cannot be guaranteed for that process.",
+        "A code-server is already running. Refusing to share it because a run-local server data directory cannot be guaranteed for that process.",
         { baselineServers },
       );
     }
     result.environment = {
+      ...result.environment,
+      remoteMode,
       distro: distribution,
       distroName,
       codeServer,
@@ -540,11 +726,14 @@ async function main(options) {
       serverArch,
       serverNode,
       remoteExtensionsDir,
+      testRemoteExtensionsDir,
+      remoteLogsRoot,
       extensionRootWsl: undefined,
       codeExecutable,
       veribleDirectory: veribleDirectoryWsl,
       veribleVersion: inspected.verible.version,
       globalVhdlLsCommand,
+      realVhdlLs: realVhdlLsRuntime,
       iverilogExecutable: iverilogWsl,
       iverilogVersion: "13.0",
       slangExecutable: slangWsl,
@@ -556,45 +745,37 @@ async function main(options) {
       repository: repositoryWsl,
     };
 
-    serverDataRootWindows = path.join(runDirectory, "server-data");
-    await mkdir(serverDataRootWindows, { mode: 0o700 });
-    serverDataRootWsl = await toWslPath(
-      distribution,
-      serverDataRootWindows,
-    );
-    result.environment.serverDataRootWsl = serverDataRootWsl;
-    extensionRootWindows = path.join(runDirectory, "extensions");
-    await mkdir(extensionRootWindows, { mode: 0o700 });
-    const remoteWslExtension = await findLocalRemoteWslExtension(
-      process.env,
-      process.env.USERPROFILE,
-    );
-    const remoteWslExtensionDirectory = path.join(
-      extensionRootWindows,
-      remoteWslExtension.name,
-    );
-    await cp(
-      remoteWslExtension.directory,
-      remoteWslExtensionDirectory,
-      { recursive: true, dereference: true, errorOnExist: true },
-    );
-    const remoteWslLauncher = await isolateRemoteWslServerExtensionRoot(
-      remoteWslExtensionDirectory,
-    );
-    const productExtensionDirectory = path.join(
-      extensionRootWindows,
-      `${productId}-${String(inspected.packageJson.version)}`,
-    );
-    const productExtraction = await extractVsixExtension(
-      pinnedProduct.bytes,
-      productExtensionDirectory,
-      inspected.sha256,
-    );
-    if (productExtraction.sha256 !== inspected.sha256) {
-      throw new Error(
-        `Product extraction hash ${productExtraction.sha256} does not match inspection hash ${inspected.sha256}.`,
+    if (remoteMode === "wsl") {
+      serverDataRootWindows = path.join(runDirectory, "server-data");
+      await mkdir(serverDataRootWindows, { mode: 0o700 });
+      serverDataRootWsl = await toWslPath(
+        distribution,
+        serverDataRootWindows,
+      );
+      extensionRootWindows = path.join(runDirectory, "extensions");
+      await mkdir(extensionRootWindows, { mode: 0o700 });
+      remoteWslExtension = await findLocalRemoteWslExtension(
+        process.env,
+        process.env.USERPROFILE,
+      );
+      const remoteWslExtensionDirectory = path.join(
+        extensionRootWindows,
+        remoteWslExtension.name,
+      );
+      await cp(
+        remoteWslExtension.directory,
+        remoteWslExtensionDirectory,
+        { recursive: true, dereference: true, errorOnExist: true },
+      );
+      remoteWslLauncher = await isolateRemoteWslServerExtensionRoot(
+        remoteWslExtensionDirectory,
+      );
+    } else {
+      extensionRootWindows = /** @type {string} */ (
+        localExtensionsDirectory
       );
     }
+    result.environment.serverDataRootWsl = serverDataRootWsl;
     const harnessVsix = await packageHarness(runDirectory, {
       repositoryRoot,
       harnessRoot,
@@ -622,32 +803,77 @@ async function main(options) {
         `Harness inspection hash ${packagedHarness.sha256} does not match pinned harness hash ${pinnedHarness.sha256}.`,
       );
     }
-    const harnessExtensionDirectory = path.join(
-      extensionRootWindows,
-      `${harnessId}-${String(harnessPackage.version)}`,
-    );
-    const harnessExtraction = await extractVsixExtension(
-      pinnedHarness.bytes,
-      harnessExtensionDirectory,
-      pinnedHarness.sha256,
-    );
-    if (harnessExtraction.sha256 !== pinnedHarness.sha256) {
-      throw new Error(
-        `Harness extraction hash ${harnessExtraction.sha256} does not match pinned harness hash ${pinnedHarness.sha256}.`,
+    let productExtensionPathWsl;
+    let harnessExtensionPathWsl;
+    let productExtraction;
+    let harnessExtraction;
+    if (remoteMode === "wsl") {
+      const productExtensionDirectory = path.join(
+        extensionRootWindows,
+        `${productId}-${String(inspected.packageJson.version)}`,
       );
+      productExtraction = await extractVsixExtension(
+        pinnedProduct.bytes,
+        productExtensionDirectory,
+        inspected.sha256,
+      );
+      if (productExtraction.sha256 !== inspected.sha256) {
+        throw new Error(
+          `Product extraction hash ${productExtraction.sha256} does not match inspection hash ${inspected.sha256}.`,
+        );
+      }
+      const harnessExtensionDirectory = path.join(
+        extensionRootWindows,
+        `${harnessId}-${String(harnessPackage.version)}`,
+      );
+      harnessExtraction = await extractVsixExtension(
+        pinnedHarness.bytes,
+        harnessExtensionDirectory,
+        pinnedHarness.sha256,
+      );
+      if (harnessExtraction.sha256 !== pinnedHarness.sha256) {
+        throw new Error(
+          `Harness extraction hash ${harnessExtraction.sha256} does not match pinned harness hash ${pinnedHarness.sha256}.`,
+        );
+      }
+      productExtensionPathWsl = await toWslPath(
+        distribution,
+        productExtensionDirectory,
+      );
+      harnessExtensionPathWsl = await toWslPath(
+        distribution,
+        harnessExtensionDirectory,
+      );
+      extensionRootWsl = await toWslPath(
+        distribution,
+        extensionRootWindows,
+      );
+    } else {
+      const installed = await installSshRemoteExtensions(
+        /** @type {NonNullable<typeof sshContext>} */ (sshContext),
+        {
+          distribution,
+          productId,
+          productVersion: String(inspected.packageJson.version),
+          productVsix: pinnedProduct.path,
+          productPayloadSha256: inspected.extensionPayloadSha256,
+          harnessId,
+          harnessVersion: String(harnessPackage.version),
+          harnessVsix: pinnedHarness.path,
+        },
+      );
+      productExtensionPathWsl = installed.productExtensionPath;
+      harnessExtensionPathWsl = installed.harnessExtensionPath;
+      productExtraction = {
+        sha256: inspected.sha256,
+        mode: "installed-owned-remote-extensions",
+        payloadSha256: installed.productPayloadSha256,
+      };
+      harnessExtraction = {
+        sha256: pinnedHarness.sha256,
+        mode: "installed-owned-remote-extensions",
+      };
     }
-    const productExtensionPathWsl = await toWslPath(
-      distribution,
-      productExtensionDirectory,
-    );
-    const harnessExtensionPathWsl = await toWslPath(
-      distribution,
-      harnessExtensionDirectory,
-    );
-    extensionRootWsl = await toWslPath(
-      distribution,
-      extensionRootWindows,
-    );
     result.environment.extensionRootWsl = extensionRootWsl;
     claimRemoteProcesses = async () => {
       const snapshot = await snapshotRemoteRunProcesses(
@@ -685,49 +911,83 @@ async function main(options) {
       rootTwoWindows,
       { recursive: true },
     );
-    const rootOneWsl = await toWslPath(distribution, rootOneWindows);
-    const rootTwoWsl = await toWslPath(distribution, rootTwoWindows);
-    const authority = `wsl+${distribution}`;
-    const rootOneUri = remoteUri(authority, rootOneWsl);
-    const rootTwoUri = remoteUri(authority, rootTwoWsl);
-    const workspacePath = path.join(
+    const workspaceSettings = {
+      "hdlToolkit.verible.path": veribleDirectoryWsl,
+      "hdlToolkit.vhdlLs.path": realVhdlLsRuntime?.executableWsl
+        ?? isolatedVhdlLsWsl,
+      "hdlToolkit.languageServices.enabled": true,
+      "hdlToolkit.tools.timeoutMs": 30_000,
+      "hdlToolkit.validation.verible.enabled": false,
+      "hdlToolkit.validation.iverilog.enabled": false,
+      "hdlToolkit.validation.iverilog.path": iverilogWsl,
+      "hdlToolkit.validation.iverilog.args": [],
+      "hdlToolkit.validation.slang.enabled": false,
+      "hdlToolkit.validation.slang.path": slangWsl,
+      "hdlToolkit.validation.slang.args": [],
+      ...(verilatorRuntime === undefined
+        ? {}
+        : {
+            "hdlToolkit.validation.verilator.enabled": false,
+            "hdlToolkit.validation.verilator.path":
+              verilatorRuntime.executable,
+            "hdlToolkit.validation.verilator.args": [
+              "--top-module",
+              verilatorRuntime.topModule,
+            ],
+          }),
+    };
+    let rootOneWsl;
+    let rootTwoWsl;
+    let rootOneUri;
+    let rootTwoUri;
+    let workspacePath = path.join(
       workspaceRoot,
       "workspace.code-workspace",
     );
-    await writeFile(workspacePath, `${JSON.stringify({
-      folders: [
-        { name: rootOneName, uri: rootOneUri },
-        { name: rootTwoName, uri: rootTwoUri },
-      ],
-      settings: {
-        "hdlToolkit.verible.path": veribleDirectoryWsl,
-        "hdlToolkit.vhdlLs.path": isolatedVhdlLsWsl,
-        "hdlToolkit.languageServices.enabled": true,
-        "hdlToolkit.tools.timeoutMs": 30_000,
-        "hdlToolkit.validation.verible.enabled": false,
-        "hdlToolkit.validation.iverilog.enabled": false,
-        "hdlToolkit.validation.iverilog.path": iverilogWsl,
-        "hdlToolkit.validation.iverilog.args": [],
-        "hdlToolkit.validation.slang.enabled": false,
-        "hdlToolkit.validation.slang.path": slangWsl,
-        "hdlToolkit.validation.slang.args": [],
-        ...(verilatorRuntime === undefined
-          ? {}
-          : {
-              "hdlToolkit.validation.verilator.enabled": false,
-              "hdlToolkit.validation.verilator.path":
-                verilatorRuntime.executable,
-              "hdlToolkit.validation.verilator.args": [
-                "--top-module",
-                verilatorRuntime.topModule,
-              ],
-            }),
-      },
-    }, null, 2)}\n`, "utf8");
-    const workspaceWsl = await toWslPath(distribution, workspacePath);
+    let workspaceWsl;
+    let authority;
+    if (remoteMode === "ssh-remote") {
+      const sshWorkspace = await createSshWorkspace({
+        distribution,
+        hostAlias: /** @type {string} */ (options.sshHost),
+        workspaceRoot: /** @type {string} */ (options.sshWorkspaceRoot),
+        runId,
+        rootOneName,
+        rootTwoName,
+        fixtureOneWindows: rootOneWindows,
+        fixtureTwoWindows: rootTwoWindows,
+        workspaceFileWindows: workspacePath,
+        runDirectory,
+        runId,
+        settings: workspaceSettings,
+      });
+      rootOneWsl = sshWorkspace.rootOneWsl;
+      rootTwoWsl = sshWorkspace.rootTwoWsl;
+      rootOneUri = sshWorkspace.rootOneUri;
+      rootTwoUri = sshWorkspace.rootTwoUri;
+      workspaceWsl = sshWorkspace.workspaceWsl;
+      authority = sshWorkspace.authority;
+    } else {
+      rootOneWsl = await toWslPath(distribution, rootOneWindows);
+      rootTwoWsl = await toWslPath(distribution, rootTwoWindows);
+      authority = `wsl+${distribution}`;
+      workspaceWsl = await toWslPath(distribution, workspacePath);
+      rootOneUri = remoteUri(authority, rootOneWsl);
+      rootTwoUri = remoteUri(authority, rootTwoWsl);
+      await writeFile(workspacePath, `${JSON.stringify({
+        folders: [
+          { name: rootOneName, uri: rootOneUri },
+          { name: rootTwoName, uri: rootTwoUri },
+        ],
+        settings: workspaceSettings,
+      }, null, 2)}\n`, "utf8");
+    }
     const workspaceUri = remoteUri(authority, workspaceWsl);
     const hostResultPath = path.join(runDirectory, "host-result.json");
     const requestPath = path.join(rootOneWindows, "wsl-host-request.json");
+    const requestPathWsl = remoteMode === "ssh-remote"
+      ? path.posix.join(rootOneWsl, "wsl-host-request.json")
+      : await toWslPath(distribution, requestPath);
     const cleanupTestHooks = options.cleanupTest === "deadline"
       ? { beforeResultDelayMs: 60_000 }
       : options.cleanupTest === "host-result-hang"
@@ -756,7 +1016,15 @@ async function main(options) {
         productId,
         productVersion: inspected.packageJson.version,
         productVsixSha256: inspected.sha256,
-        extensionLoadMode: "isolatedExtensionsDir",
+        remoteHome,
+        expectedRemoteName: remoteMode,
+        expectedRemoteAuthority: authority,
+        workspaceTrusted: remoteMode === "ssh-remote"
+          ? true
+          : undefined,
+        extensionLoadMode: remoteMode === "ssh-remote"
+          ? "ownedRemoteExtensions"
+          : "isolatedExtensionsDir",
         extensionRoot: extensionRootWsl,
         productExtensionPath: productExtensionPathWsl,
         harnessId,
@@ -767,9 +1035,19 @@ async function main(options) {
         serverVersion,
         serverCommit,
         serverNode,
-        remoteExtensionsDir,
+        remoteExtensionsDir: remoteMode === "ssh-remote"
+          ? testRemoteExtensionsDir
+          : remoteExtensionsDir,
         globalVhdlLsCommand,
         vhdlLsIsolationPath: isolatedVhdlLsWsl,
+        realVhdlLs: realVhdlLsRuntime === undefined
+          ? undefined
+          : {
+              executable: realVhdlLsRuntime.executableWsl,
+              sha256: realVhdlLsRuntime.executableSha256,
+              libraries: realVhdlLsRuntime.librariesWsl,
+              version: realVhdlLsRuntime.version,
+            },
         veribleVersion: inspected.verible.version,
         veribleDirectory: veribleDirectoryWsl,
         veribleArchivePath: archiveWsl,
@@ -830,9 +1108,19 @@ async function main(options) {
         ],
       },
     }, null, 2)}\n`, "utf8");
+    if (remoteMode === "ssh-remote") {
+      await runWsl(distribution, [
+        "cp",
+        await toWslPath(distribution, requestPath),
+        requestPathWsl,
+      ]);
+    }
 
     result.extensionLoad = {
-      mode: "isolatedExtensionsDir",
+      ...(result.extensionLoad ?? {}),
+      mode: remoteMode === "ssh-remote"
+        ? "ownedRemoteExtensions"
+        : "isolatedExtensionsDir",
       extensionRootWindows,
       extensionRootWsl,
       serverDataRootWindows,
@@ -843,11 +1131,18 @@ async function main(options) {
         connectionToken: "unique-per-launch",
         sharedExistingServerRefused: true,
       },
-      remoteWslExtension: {
-        ...remoteWslExtension,
-        runDirectory: remoteWslExtensionDirectory,
-        launcher: remoteWslLauncher,
-      },
+      ...(remoteWslExtension === undefined || remoteWslLauncher === undefined
+        ? {}
+        : {
+            remoteWslExtension: {
+              ...remoteWslExtension,
+              runDirectory: path.join(
+                /** @type {string} */ (extensionRootWindows),
+                remoteWslExtension.name,
+              ),
+              launcher: remoteWslLauncher,
+            },
+          }),
       product: {
         id: productId,
         version: inspected.packageJson.version,
@@ -862,6 +1157,9 @@ async function main(options) {
       },
     };
 
+    if (sshContext !== undefined) {
+      await assertSshStagedStateCurrent(sshContext);
+    }
     launchAttempted = true;
     const previousEnvironment = new Map();
     let launch;
@@ -891,6 +1189,11 @@ async function main(options) {
         extensionRootWindows,
         serverDataRootWindows,
         distribution,
+        remoteMode,
+        sshHost: options.sshHost,
+        localUserDataDirectory,
+        localExtensionsDirectory,
+        remoteLogsRoot,
         workspaceUri,
         resultFile: hostResultPath,
         runDirectory,
@@ -990,8 +1293,39 @@ async function main(options) {
       windowsProcessesBefore,
       claimedRemoteProcesses,
       launchAttempted,
-      keepRunDirectory: options.keep,
+      keepRunDirectory: options.keep || sshContext !== undefined,
     }, result);
+    if (sshContext !== undefined) {
+      if (localUserDataDirectory === undefined) {
+        recordSshActiveProfileProcessError(
+          result,
+          new Error("The isolated SSH profile user-data path is unavailable."),
+        );
+      } else {
+        try {
+          recordSshActiveProfileProcesses(
+            result,
+            await readWindowsProcesses(),
+            localUserDataDirectory,
+          );
+        } catch (error) {
+          recordSshActiveProfileProcessError(result, error);
+        }
+      }
+      const processesStopped = sshRunProcessesStopped(
+        result,
+        launchAttempted,
+      );
+      await finalizeSshHostContext(sshContext, {
+        distribution,
+        repositoryRoot,
+        runOwnership: /** @type {NonNullable<typeof runOwnership>} */ (
+          runOwnership
+        ),
+        keepRunDirectory: options.keep,
+        processesStopped,
+      }, result);
+    }
     if (result.cleanupTest !== undefined) {
       const expectedFailureObserved =
         result.cleanupTest.name === "deadline"
@@ -1013,18 +1347,54 @@ async function main(options) {
     }
     result.completedAt = new Date().toISOString();
     result.durationMs = Date.now() - started;
-    await writeResult(result);
+    await writeResult(result, resultPath);
   }
   if (!result.passed) process.exitCode = 1;
 }
 
 const options = parseArguments(process.argv.slice(2));
+const resultPath = options.resultPath ?? defaultResultPath;
+if (options.resultPath !== undefined) {
+  const researchRoot = path.resolve(repositoryRoot, ".research");
+  const resolvedResult = path.resolve(options.resultPath);
+  if (path.dirname(resolvedResult) !== researchRoot) {
+    throw new Error("--result must be a file directly under repository .research.");
+  }
+  try {
+    await access(resolvedResult);
+    throw new Error(`Refusing to overwrite existing result file: ${resolvedResult}`);
+  } catch (error) {
+    if (
+      error instanceof Error
+      && error.message.startsWith("Refusing to overwrite existing result file:")
+    ) {
+      throw error;
+    }
+    if (
+      !(error instanceof Error)
+      || !("code" in error)
+      || error.code !== "ENOENT"
+    ) {
+      throw error;
+    }
+  }
+}
 if (options.recoverRun !== undefined) {
-  const recovery = await recoverAbandonedRun(options, {
+  const sshRecovery = await inspectSshRecoveryRun(
+    options.recoverRun,
     repositoryRoot,
-    resultPath,
-  });
-  if (!recovery.passed) process.exitCode = 1;
+  );
+  if (sshRecovery !== undefined) {
+    await writeResult(sshRecovery, resultPath);
+    process.stderr.write(`${sshRecovery.message}\n`);
+    process.exitCode = 1;
+  } else {
+    const recovery = await recoverAbandonedRun(options, {
+      repositoryRoot,
+      resultPath,
+    });
+    if (!recovery.passed) process.exitCode = 1;
+  }
 } else {
   await main(options);
 }

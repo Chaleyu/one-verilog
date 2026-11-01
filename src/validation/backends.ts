@@ -87,9 +87,13 @@ export const VALIDATION_BACKENDS: readonly ValidationBackendDescriptor[] = [
     runtimeVerification: {
       status: "verified",
       evidence:
-        "Fedora Linux 44 WSL, Verilator 5.052: 3/3 real core checks for "
-        + "version, ordered include/define planning, and source diagnostics. "
-        + "No VS Code host or other-platform runtime evidence.",
+        "Fedora Linux 44 Remote-WSL x64, external Verilator 5.052: "
+        + "3/3 real core checks plus a real VS Code backend host covering "
+        + "available, positive completion, source-located failure, disable "
+        + "cleanup, and workdir release; the parent 112/112 suite includes "
+        + "the original 98 checks. The external runtime is not managed. "
+        + "Linux desktop, Windows, macOS, and synthesis equivalence remain "
+        + "unverified.",
     },
   },
   {

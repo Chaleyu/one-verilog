@@ -17,6 +17,7 @@ import { WslHostError } from "./cli.mjs";
  * @typedef {{
  *   cwd?: string,
  *   env?: NodeJS.ProcessEnv,
+ *   stdin?: string,
  *   timeoutMs?: number,
  *   allowFailure?: boolean
  * }} CommandOptions
@@ -36,12 +37,14 @@ export async function command(commandPath, args, options = {}) {
         env: options.env ?? process.env,
         shell: false,
         windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [options.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       });
       let stdout = "";
       let stderr = "";
       let settled = false;
       let timedOut = false;
+      /** @type {Error | undefined} */
+      let stdinError;
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill();
@@ -60,13 +63,32 @@ export async function command(commandPath, args, options = {}) {
       child.stderr.on("data", (chunk) => {
         stderr = append(stderr, chunk);
       });
+      const stdinClosed = new Promise((resolve) => {
+        if (options.stdin === undefined || child.stdin === null) {
+          resolve(undefined);
+          return;
+        }
+        child.stdin.once("error", (error) => {
+          stdinError ??= error;
+        });
+        child.stdin.once("close", () => resolve(undefined));
+      });
+      if (options.stdin !== undefined) {
+        try {
+          child.stdin?.end(options.stdin);
+        } catch (error) {
+          stdinError ??= error instanceof Error ? error : new Error(String(error));
+        }
+      }
       child.once("error", (error) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         reject(error);
       });
-      child.once("close", (code, signal) => {
+      child.once("close", async (code, signal) => {
+        if (settled) return;
+        await stdinClosed;
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -74,6 +96,10 @@ export async function command(commandPath, args, options = {}) {
         if (timedOut) {
           reject(new Error(
             `Command timed out after ${String(timeoutMs)} ms: ${commandPath} ${args.join(" ")}`,
+          ));
+        } else if (stdinError !== undefined) {
+          reject(new Error(
+            `Unable to deliver command stdin (${commandPath} ${args.join(" ")}): ${stdinError.message}`,
           ));
         } else if (code !== 0 && options.allowFailure !== true) {
           reject(new Error(
@@ -168,8 +194,12 @@ export function withWslPathVariable(environment, variableName, windowsPath) {
  * @param {string} distribution
  * @param {string} remoteHome
  */
-export async function readRemoteExtensionHostLog(distribution, remoteHome) {
-  const logsRoot = `${remoteHome}/.vscode-server/data/logs`;
+export async function readRemoteExtensionHostLog(
+  distribution,
+  remoteHome,
+  remoteLogsRoot,
+) {
+  const logsRoot = remoteLogsRoot ?? `${remoteHome}/.vscode-server/data/logs`;
   const found = await runWsl(distribution, [
     "find",
     logsRoot,
@@ -435,6 +465,11 @@ export async function packageHarness(runDirectory, context) {
  *   extensionRootWindows: string,
  *   serverDataRootWindows: string,
  *   distribution: string,
+ *   remoteMode?: "wsl" | "ssh-remote",
+ *   sshHost?: string,
+ *   localUserDataDirectory?: string,
+ *   localExtensionsDirectory?: string,
+ *   remoteLogsRoot?: string,
  *   workspaceUri: string,
  *   resultFile: string,
  *   runDirectory: string,
@@ -458,25 +493,38 @@ export async function launchRemoteHost(options) {
     postResultExitTimeoutMs = 10_000,
     timeoutMs,
     remoteHome,
+    remoteMode = "wsl",
+    remoteLogsRoot,
+    sshHost,
     testPhase,
   } = options;
-  const localUserData = path.join(runDirectory, "local-user-data");
+  const localUserData = options.localUserDataDirectory
+    ?? path.join(runDirectory, "local-user-data");
+  const localExtensions = options.localExtensionsDirectory
+    ?? extensionRootWindows;
   await mkdir(localUserData, { recursive: true });
+  if (remoteMode === "ssh-remote"
+    && (typeof sshHost !== "string" || sshHost.length === 0)) {
+    throw new WslHostError("Remote-SSH launch requires an explicit host alias.");
+  }
+  const remoteArgument = remoteMode === "ssh-remote"
+    ? `--remote=ssh-remote+${sshHost}`
+    : `--remote=wsl+${options.distribution}`;
   const args = [
-    `--remote=wsl+${options.distribution}`,
+    remoteArgument,
     `--file-uri=${workspaceUri}`,
     `--user-data-dir=${localUserData}`,
-    `--extensions-dir=${extensionRootWindows}`,
-    "--disable-workspace-trust",
+    `--extensions-dir=${localExtensions}`,
+    ...(remoteMode === "wsl" ? ["--disable-workspace-trust"] : []),
     "--skip-welcome",
     "--skip-release-notes",
     "--disable-telemetry",
     "--new-window",
     "--wait",
   ];
-  const child = spawn(codeExecutable, args, {
-    cwd: runDirectory,
-    env: withWslEnvVariable(
+  const childEnvironment = remoteMode === "ssh-remote"
+    ? process.env
+    : withWslEnvVariable(
       withWslEnvVariable(
         withWslPathVariable(
           process.env,
@@ -489,7 +537,10 @@ export async function launchRemoteHost(options) {
       ),
       "ONE_VERILOG_WSL_RUN_TOKEN",
       runToken,
-    ),
+    );
+  const child = spawn(codeExecutable, args, {
+    cwd: runDirectory,
+    env: childEnvironment,
     shell: false,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -540,6 +591,7 @@ export async function launchRemoteHost(options) {
       const remoteLog = await readRemoteExtensionHostLog(
         options.distribution,
         remoteHome,
+        remoteLogsRoot,
       );
       if (remoteLog) {
         await writeRunLog(
@@ -548,7 +600,7 @@ export async function launchRemoteHost(options) {
         );
       }
       throw new WslHostError(
-        `Code exited before the WSL harness result was written (code ${String(exit.value.code)}, signal ${String(exit.value.signal)}).`,
+        `Code exited before the remote harness result was written (code ${String(exit.value.code)}, signal ${String(exit.value.signal)}).`,
         {
           phase: "launcher-exit",
           testPhase,
@@ -562,9 +614,10 @@ export async function launchRemoteHost(options) {
       const remoteLog = await readRemoteExtensionHostLog(
         options.distribution,
         remoteHome,
+        remoteLogsRoot,
       );
       throw new WslHostError(
-        `Unable to start Code for the WSL acceptance run: ${exit.error instanceof Error ? exit.error.message : String(exit.error)}`,
+        `Unable to start Code for the remote acceptance run: ${exit.error instanceof Error ? exit.error.message : String(exit.error)}`,
         {
           phase: "launcher-spawn",
           testPhase,
@@ -580,6 +633,7 @@ export async function launchRemoteHost(options) {
     const remoteLog = await readRemoteExtensionHostLog(
       options.distribution,
       remoteHome,
+      remoteLogsRoot,
     );
     if (remoteLog) {
       await writeRunLog(
@@ -607,9 +661,10 @@ export async function launchRemoteHost(options) {
     const remoteLog = await readRemoteExtensionHostLog(
       options.distribution,
       remoteHome,
+      remoteLogsRoot,
     );
     throw new WslHostError(
-      `The WSL harness wrote ${resultFile}, but the Windows Code launcher did not exit within ${String(postResultExitTimeoutMs)} ms. Final cleanup will verify and terminate only run-owned processes.`,
+      `The remote harness wrote ${resultFile}, but the Windows Code launcher did not exit within ${String(postResultExitTimeoutMs)} ms. Final cleanup will verify and terminate only run-owned processes.`,
       {
         phase: "host-result-but-hang",
         testPhase,

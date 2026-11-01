@@ -545,6 +545,28 @@ for (const key of [
 ]) {
   assert.equal(configuration?.[key]?.scope, "resource", `${key} scope`);
 }
+for (const key of [
+  "hdlToolkit.sva.sampling.period",
+  "hdlToolkit.sva.sampling.phase",
+  "hdlToolkit.sva.flexibleBounds.minCycles",
+  "hdlToolkit.sva.flexibleBounds.maxCycles",
+]) {
+  assert.deepEqual(
+    configuration?.[key]?.type,
+    ["integer", "null"],
+    `${key} nullable integer type`,
+  );
+  assert.equal(
+    configuration?.[key]?.default,
+    null,
+    `${key} must default to null`,
+  );
+}
+assert.equal(
+  configuration?.["hdlToolkit.sva.sampling.period"]?.minimum,
+  1,
+  "SVA sampling period must remain positive",
+);
 for (const backend of [
   "verible-syntax",
   "verible-lint",

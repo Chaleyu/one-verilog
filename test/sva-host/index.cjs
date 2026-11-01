@@ -229,6 +229,85 @@ exports.run = async function run() {
     const normalDocument = vscode.workspace.textDocuments.find((document) =>
       document.uri.fsPath === normalPath)
       ?? await vscode.workspace.openTextDocument(vscode.Uri.file(normalPath));
+    const optionalConfigurationKeys = [
+      "sva.sampling.period",
+      "sva.sampling.phase",
+      "sva.flexibleBounds.minCycles",
+      "sva.flexibleBounds.maxCycles",
+    ];
+    const normalConfiguration = vscode.workspace.getConfiguration(
+      "hdlToolkit",
+      normalDocument.uri,
+    );
+    for (const key of optionalConfigurationKeys) {
+      assert.equal(
+        normalConfiguration.inspect(key)?.defaultValue,
+        null,
+        `${key} defaultValue must represent an unset value`,
+      );
+    }
+    const originalWorkspaceValues = new Map(
+      optionalConfigurationKeys.map((key) => [
+        key,
+        normalConfiguration.inspect(key)?.workspaceValue,
+      ]),
+    );
+    const unsetProbeLogs = [];
+    const unsetProbe = new SvaController({
+      log: (message) => unsetProbeLogs.push(message),
+    });
+    let unsetSamplingFailure;
+    let unsetConfigurationSnapshot;
+    try {
+      for (const key of optionalConfigurationKeys) {
+        await normalConfiguration.update(
+          key,
+          null,
+          vscode.ConfigurationTarget.Workspace,
+        );
+      }
+      const freshUnsetConfiguration = vscode.workspace.getConfiguration(
+        "hdlToolkit",
+        normalDocument.uri,
+      );
+      unsetConfigurationSnapshot = optionalConfigurationKeys.map((key) => {
+        const inspection = freshUnsetConfiguration.inspect(key);
+        return {
+          key,
+          effective: freshUnsetConfiguration.get(key),
+          defaultValue: inspection?.defaultValue,
+          globalValue: inspection?.globalValue,
+          workspaceValue: inspection?.workspaceValue,
+          workspaceFolderValue: inspection?.workspaceFolderValue,
+        };
+      });
+      for (const snapshot of unsetConfigurationSnapshot) {
+        assert.equal(
+          snapshot.effective,
+          null,
+          `${snapshot.key} fresh unset configuration must read null`,
+        );
+      }
+      unsetSamplingFailure = await unsetProbe.generateSvaPreview({
+        resource: normalDocument.uri,
+      });
+    } finally {
+      for (const key of optionalConfigurationKeys) {
+        await normalConfiguration.update(
+          key,
+          originalWorkspaceValues.get(key),
+          vscode.ConfigurationTarget.Workspace,
+        );
+      }
+      unsetProbe.dispose();
+    }
+    assert.equal(unsetSamplingFailure.ok, false);
+    assert.notEqual(unsetSamplingFailure.cancelled, true);
+    assert.match(
+      unsetSamplingFailure.message,
+      /Clock, edge, period, and phase must be explicit/u,
+    );
+    assert.deepEqual(unsetProbeLogs, []);
     await vscode.window.showTextDocument(otherDocument);
 
     const preview = await controller.generateSvaPreview({
@@ -576,6 +655,29 @@ exports.run = async function run() {
             "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",
         }]
         : [];
+    const configurationDefaults = {
+      defaultValueByKey: Object.fromEntries(
+        optionalConfigurationKeys.map((key) => [
+          key,
+          normalConfiguration.inspect(key)?.defaultValue,
+        ]),
+      ),
+      unsetSnapshot: unsetConfigurationSnapshot,
+      unsetSamplingFailure: {
+        ok: unsetSamplingFailure.ok,
+        cancelled: unsetSamplingFailure.cancelled,
+        message: unsetSamplingFailure.message,
+        diagnostics: unsetSamplingFailure.diagnostics.map((diagnostic) => ({
+          code: diagnostic.code,
+          severity: diagnostic.severity,
+          message: diagnostic.message,
+          pointer: "source" in diagnostic
+            ? diagnostic.source?.pointer
+            : diagnostic.pointer,
+        })),
+        logs: unsetProbeLogs,
+      },
+    };
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
       testMode,
@@ -594,6 +696,7 @@ exports.run = async function run() {
       protocolTemplates: preview.artifact.statistics.protocolTemplates,
       xvlogCompile: compile.command,
       flexibleBounds: "0..1 explicit",
+      configurationDefaults,
       metadata: "valid clock/reset adopted; executable metadata rejected",
       interactiveGlobalGenerate: {
         invocations: 3,

@@ -157,6 +157,7 @@ export class SvaController implements vscode.Disposable {
       true,
       true,
     );
+    this.reportInteractiveGenerationFailure(prepared.preview);
     return prepared.preview;
   }
 
@@ -171,12 +172,16 @@ export class SvaController implements vscode.Disposable {
       );
       return undefined;
     }
-    return await this.exportPrepared(
+    const result = await this.exportPrepared(
       document,
       undefined,
       { resource: document.uri },
       true,
     );
+    if (result.preview !== undefined) {
+      this.reportInteractiveGenerationFailure(result.preview);
+    }
+    return result;
   }
 
   public async exportPreview(
@@ -821,6 +826,13 @@ export class SvaController implements vscode.Disposable {
   private assertActive(): void {
     if (this.disposed) throw new Error("SvaController has been disposed.");
   }
+
+  private reportInteractiveGenerationFailure(preview: SvaPreview): void {
+    if (preview.ok || preview.cancelled === true) return;
+    const message = preview.message || "SVA generation failed.";
+    this.options.log(`SVA generation failed: ${message}`);
+    void vscode.window.showWarningMessage(message);
+  }
 }
 
 function resolveMetadata(
@@ -948,7 +960,7 @@ function readVsCodeSettings(resource: vscode.Uri): SvaSettings {
   };
   const integerValue = (key: string): number | undefined => {
     const value = configuration.get<unknown>(key);
-    if (value === undefined) return undefined;
+    if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isSafeInteger(value)) {
       problems.push(`hdlToolkit.${key} must be an integer.`);
       return undefined;
