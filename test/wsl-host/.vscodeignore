@@ -1,2 +1,4 @@
 .vscodeignore
 fixtures/**
+!fixtures/remote-pincheck/pins.xlsx
+!fixtures/remote-pincheck/pins-cancel.xlsx

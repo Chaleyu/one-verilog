@@ -1,5 +1,19 @@
 # Third-Party Notices
 
+## Pincheck integration and spreadsheet reader
+
+The pincheck feature derives from the user's explicitly authorized local
+`pin_check` 0.2.0 source. That source did not declare a license; no MIT grant
+for that source is inferred. Its provenance is recorded in
+`dist/pincheck/provenance.js` and `docs/pincheck-acceptance.md`. The original
+source is not modified and this integration is for the authorized local build.
+
+The XLSX worker uses pinned ExcelJS and yauzl packages. Complete notices,
+actual bundled package versions, integrity values and portable input paths
+are generated into `dist/pincheck/xlsx/THIRD_PARTY_LICENSES.txt` and
+`dist/pincheck/xlsx/bundle-provenance.json`. The extension does not require
+Python or a separate spreadsheet application to read XLSX files.
+
 ## Bundled language client runtime
 
 `dist/lsp/LanguageClientManager.js` includes vscode-languageclient 9.0.1 and its

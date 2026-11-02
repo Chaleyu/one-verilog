@@ -1,4 +1,5 @@
 .research/**
+artifacts/**
 .git
 .git/**
 .github
@@ -7,6 +8,10 @@
 AGENTS.md
 .vscode/**
 docs/**
+!docs/user-guide.en.md
+!docs/user-guide.zh-CN.md
+!docs/pincheck.en.md
+!docs/pincheck.zh-CN.md
 node_modules/**
 scripts/**
 src/**

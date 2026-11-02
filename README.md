@@ -1,6 +1,21 @@
 # one-verilog
 
-源码中的 `docs/README.md` 提供文档导航；使用说明位于 `docs/user-guide.zh-CN.md` 与 `docs/user-guide.en.md`。完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
+## 文档
+
+- [中文用户指南][user-guide-zh]
+- [English user guide][user-guide-en]
+- 管脚检查：[中文][pincheck-zh] / [English][pincheck-en]
+
+完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
+
+离线实机测试包放在仓库的 `artifacts/offline/`，历史 VSIX 保留在
+`artifacts/archive/`。安装插件本身无需 Node.js、pnpm、Python 或网络连接；
+Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用户指南。
+
+[user-guide-zh]: docs/user-guide.zh-CN.md
+[user-guide-en]: docs/user-guide.en.md
+[pincheck-zh]: docs/pincheck.zh-CN.md
+[pincheck-en]: docs/pincheck.en.md
 
 one-verilog 1.0.0 本地验收候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
 之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、

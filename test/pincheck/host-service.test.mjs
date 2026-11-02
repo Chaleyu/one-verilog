@@ -19,6 +19,8 @@ import {
   savePreparedBundle,
 } from "../../dist/pincheck/host/PreparedBundleExport.js";
 
+const excelJs = await import("exceljs");
+
 const resourcesRoot = path.resolve("resources", "pincheck", "tcl");
 const part = "xc7a35tcpg236-1";
 const version = "2026.1";
@@ -65,6 +67,57 @@ function project(directory) {
   return { config, evidenceParent };
 }
 
+async function xlsxProject(directory) {
+  const pins = path.join(directory, "pins.xlsx");
+  const source = path.join(directory, "top.v");
+  const config = path.join(directory, "pincheck.json");
+  const evidenceParent = path.join(directory, "evidence");
+  const ExcelJS = excelJs.default ?? excelJs;
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Pins");
+  worksheet.addRow([
+    "Signal",
+    "Ball",
+    "Direction",
+    "Standard",
+    "Bank",
+    "Period",
+  ]);
+  worksheet.addRow(["clk", "W5", "input", "LVCMOS33", 34, 20]);
+  worksheet.addRow(["led", "U16", "output", "LVCMOS33", 14, null]);
+  await workbook.xlsx.writeFile(pins);
+  writeFileSync(
+    source,
+    [
+      "module top(input clk, output led);",
+      "  assign led = clk;",
+      "endmodule",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(config, JSON.stringify({
+    schema_version: 1,
+    part,
+    pins: "pins.xlsx",
+    sheet: "Pins",
+    columns: {
+      port: "Signal",
+      package_pin: "Ball",
+      direction: "Direction",
+      iostandard: "Standard",
+      bank: "Bank",
+      period_ns: "Period",
+    },
+    banks: { "34": 3.3, "14": 3.3 },
+    vivado_version: version,
+    implementation: {
+      top: "top",
+      sources: ["top.v"],
+    },
+  }, null, 2));
+  return { config, evidenceParent, pinsPath: pins };
+}
+
 function tokenSequence() {
   let index = 0;
   return () => {
@@ -83,10 +136,38 @@ function tclArguments(options) {
   return index < 0 ? [] : options.args.slice(index + 1);
 }
 
-function writeImplementationEvidence(directory) {
+const twoPinEvidence = [
+  {
+    port: "clk",
+    packagePin: "W5",
+    direction: "input",
+    bank: "34",
+    pinFunc: "IO_L12P_T1_MRCC_34",
+  },
+  {
+    port: "led",
+    packagePin: "U16",
+    direction: "output",
+    bank: "14",
+    pinFunc: "IO_L23N_T3_14",
+  },
+];
+
+function writeImplementationEvidence(
+  directory,
+  pins = [{
+    port: "led",
+    packagePin: "U16",
+    direction: "output",
+    bank: "35",
+    pinFunc: "IO_L23N_35",
+  }],
+) {
   const files = {
     "implementation.ok": `Vivado=${version};Part=${part};Stage=route_design\n`,
-    "ports.tsv": "led\tU16\toutput\tLVCMOS33\n",
+    "ports.tsv": pins.map((pin) =>
+      `${pin.port}\t${pin.packagePin}\t${pin.direction}\tLVCMOS33`
+    ).join("\n") + "\n",
     "bindings.tsv": "",
     "resources.tsv": "",
     "endpoints.tsv": "",
@@ -119,6 +200,14 @@ function fakeRunner(options = {}) {
   return {
     async run(runOptions) {
       const script = sourceScript(runOptions);
+      options.onRunOptions?.(script, runOptions);
+      if (options.expectedTimeouts?.[script] !== undefined) {
+        assert.equal(
+          runOptions.timeoutMs,
+          options.expectedTimeouts[script],
+          unexpectedTimeoutMessage(script),
+        );
+      }
       writeFileSync(
         path.join(runOptions.cwd, "vivado.log"),
         `native Vivado log for ${script}\n`,
@@ -152,11 +241,18 @@ function fakeRunner(options = {}) {
           path.join(output, "device_meta.tsv"),
           `part\t${part}\nversion\t${version}\n`,
         );
+        const packagePins = options.devicePins ?? [{
+          packagePin: "U16",
+          bank: options.queryBank ?? "35",
+          pinFunc: "IO_L23N_35",
+        }];
         writeFileSync(
           path.join(output, "package_properties.tsv"),
-          `U16\tBANK\t${options.queryBank ?? "35"}\n`
-            + "U16\tPIN_FUNC\tIO_L23N_35\n"
-            + "U16\tPC_SITES\tIOB_X0Y1\n",
+          packagePins.flatMap((pin) => [
+            `${pin.packagePin}\tBANK\t${pin.bank}`,
+            `${pin.packagePin}\tPIN_FUNC\t${pin.pinFunc}`,
+            `${pin.packagePin}\tPC_SITES\tIOB_X0Y1`,
+          ]).join("\n") + "\n",
         );
         if (options.queryOutputLimit === true) {
           throw new ToolRunError(
@@ -188,7 +284,10 @@ function fakeRunner(options = {}) {
           );
         }
         if (options.blockImplement === true) {
-          writeImplementationEvidence(runOptions.cwd);
+          writeImplementationEvidence(
+            runOptions.cwd,
+            options.implementationPins,
+          );
           options.onImplementBlocked?.();
           if (runOptions.signal.aborted) {
             throw new ToolRunError(
@@ -214,7 +313,10 @@ function fakeRunner(options = {}) {
           );
           return { stdout: "impl failed\n", stderr: "", exitCode: 1 };
         }
-        writeImplementationEvidence(runOptions.cwd);
+        writeImplementationEvidence(
+          runOptions.cwd,
+          options.implementationPins,
+        );
         if (options.implementationOutputLimit === true) {
           throw new ToolRunError(
             "output-limit",
@@ -230,6 +332,10 @@ function fakeRunner(options = {}) {
       throw new Error(`Unexpected script: ${script}`);
     },
   };
+}
+
+function unexpectedTimeoutMessage(script) {
+  return `Unexpected timeout for ${script}`;
 }
 
 function request(projectFiles, rootKey = "root-a") {
@@ -281,15 +387,15 @@ test("Windows batch invocation keeps user values in controlled environment argv"
   );
 });
 
-test("check and prepare remain in-memory previews", (t) => {
+test("check and prepare remain in-memory previews", async (t) => {
   const directory = sandbox(t);
   const files = project(directory);
   const service = new PinCheckService({
     resourcesRoot,
     createToken: tokenSequence(),
   });
-  const checked = service.check(files.config);
-  const prepared = service.prepare(files.config);
+  const checked = await service.check(files.config);
+  const prepared = await service.prepare(files.config);
   assert.equal(checked.state, "checked");
   assert.equal(prepared.state, "prepared");
   assert.ok(prepared.result.bundle);
@@ -297,14 +403,75 @@ test("check and prepare remain in-memory previews", (t) => {
   service.dispose();
 });
 
-test("prepared bundle save is explicit and supports cancel, stale, and existing states", (t) => {
+test("real XLSX preload feeds check, prepare, query, and run inside root leases", async (t) => {
+  const directory = sandbox(t);
+  const files = await xlsxProject(directory);
+  const service = new PinCheckService({
+    resourcesRoot,
+    runner: fakeRunner({
+      devicePins: twoPinEvidence,
+      implementationPins: twoPinEvidence,
+    }),
+    createToken: tokenSequence(),
+  });
+  const checked = await service.check(files.config, { rootKey: "xlsx-check" });
+  assert.equal(checked.result.pins.length, 2);
+  assert.equal(checked.result.pins[0].port, "clk");
+  assert.equal(checked.result.pins[0].periodNs, "20");
+
+  const prepared = await service.prepare(
+    files.config,
+    10,
+    { rootKey: "xlsx-prepare" },
+  );
+  assert.equal(prepared.state, "prepared");
+  assert.match(
+    prepared.result.bundle.files["assertions.tcl"],
+    /pc_clock "pc_clk" "20" "clk"/u,
+  );
+
+  const queried = await service.query({
+    ...request(files, "xlsx-query"),
+    timeoutMs: 10_000,
+  });
+  assert.equal(queried.state, "completed");
+  assert.equal(queried.report.pin_count, 2);
+
+  const ran = await service.run({
+    ...request(files, "xlsx-run"),
+    stageTimeoutSeconds: 10,
+    timeoutMs: 10_000,
+  });
+  assert.equal(ran.state, "completed");
+  assert.equal(ran.report.pin_count, 2);
+  assert.equal(ran.report.status, "passed");
+  assert.deepEqual(service.activeRootKeys(), []);
+  service.dispose();
+});
+
+test("stopping an XLSX preload terminates its worker and releases the root", async (t) => {
+  const directory = sandbox(t);
+  const files = await xlsxProject(directory);
+  const service = new PinCheckService({
+    resourcesRoot,
+    createToken: tokenSequence(),
+  });
+  const running = service.check(files.config, { rootKey: "xlsx-cancel" });
+  assert.deepEqual(service.activeRootKeys(), ["xlsx-cancel"]);
+  assert.equal(service.stop("xlsx-cancel"), true);
+  await assert.rejects(running, (error) => error?.code === "XLSX_CANCELLED");
+  assert.deepEqual(service.activeRootKeys(), []);
+  service.dispose();
+});
+
+test("prepared bundle save is explicit and supports cancel, stale, and existing states", async (t) => {
   const directory = sandbox(t);
   const files = project(directory);
   const service = new PinCheckService({
     resourcesRoot,
     createToken: tokenSequence(),
   });
-  const prepared = service.prepare(files.config);
+  const prepared = await service.prepare(files.config);
   const cancelled = savePreparedBundle({ prepared });
   assert.equal(cancelled.state, "cancelled");
   assert.equal(existsSync(files.evidenceParent), false);
@@ -334,7 +501,7 @@ test("prepared bundle save is explicit and supports cancel, stale, and existing 
   });
   assert.equal(existing.state, "existing");
 
-  const freshPrepared = service.prepare(files.config);
+  const freshPrepared = await service.prepare(files.config);
   writeFileSync(
     path.join(directory, "top.v"),
     "module top(output led); assign led = 1'b0; endmodule\n",
@@ -352,7 +519,7 @@ test("prepared bundle save is explicit and supports cancel, stale, and existing 
     path.join(directory, "top.v"),
     "module top(output led); assign led = 1'b1; endmodule\n",
   );
-  const configPrepared = service.prepare(files.config);
+  const configPrepared = await service.prepare(files.config);
   writeFileSync(
     files.config,
     `${readFileSync(files.config, "utf8")}\n`,
@@ -568,6 +735,38 @@ test("run success writes implementation, device, and final reports", async (t) =
     /implementation complete/u,
   );
   assert.equal(reportFormats(result).length, 5);
+  service.dispose();
+});
+
+test("run caps version/query at 300 seconds and preserves implementation and Tcl stage budgets", async (t) => {
+  const directory = sandbox(t);
+  const files = project(directory);
+  let implementationDirectory;
+  const service = new PinCheckService({
+    resourcesRoot,
+    runner: fakeRunner({
+      expectedTimeouts: {
+        "version.tcl": 300_000,
+        "query.tcl": 300_000,
+        "implement.tcl": 3_600_000,
+      },
+      onRunOptions: (script, runOptions) => {
+        if (script === "implement.tcl") implementationDirectory = runOptions.cwd;
+      },
+    }),
+    createToken: tokenSequence(),
+  });
+  const result = await service.run({
+    ...request(files),
+    stageTimeoutSeconds: 1_800,
+    timeoutMs: 3_600_000,
+  });
+  assert.equal(result.state, "completed");
+  assert.ok(implementationDirectory);
+  assert.match(
+    readFileSync(path.join(implementationDirectory, "settings.tcl"), "utf8"),
+    /set stage_timeout_seconds 1800/u,
+  );
   service.dispose();
 });
 

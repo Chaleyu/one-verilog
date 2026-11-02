@@ -2,13 +2,17 @@
 
 这份指南说明 `one-verilog` 1.0.0 本地验收候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
+新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
+
+本测试候选保留三项已知问题：CSV/TSV 的 Check／Prepare 可能忽略预先取消；XLSX 大小检查发生在完整读取之后；预览后输入变成不可读文件时，保存可能直接报错。请使用体积较小、来源可信的表格，预览至保存期间保持输入不变。这三项尚未修复，本包用于本地实机测试。
+
 ## 环境要求与验证范围
 
-扩展声明支持 VS Code 1.90.0 或更新版本。已有完整宿主验收使用 Windows x64 和 VS Code 1.144.0。Linux x64 已有 Verible 格式化、VHDL-LS 和安装相关的核心探测，但尚未完成同等范围的 VS Code、Remote SSH 或 Dev Container 验收。
+扩展声明支持 VS Code 1.90.0 或更新版本。Windows x64 / VS Code 1.144.0 已有真实宿主证据；1.90 有独立的集成、语言服务和受限模式验证。包含管脚检查的固定候选包已通过 Fedora Linux 44 x64 的 Remote-WSL 139 项和 Remote-SSH 142 项检查，Windows 1.90 的已安装包也通过了管脚检查受限宿主测试。最终实机测试包与这些证据的内容对应关系在源码仓库的验收账本中记录。
 
-升版前的固定候选已有 Windows x64 / VS Code 1.90 的 scoped integration 和 LSP normal/restricted 证据，以及 Fedora Linux 44 Remote-WSL 的 98 项 Icarus/Slang 双后端宿主证据。详见 [M5 验收账本](./m5-acceptance.md) 和 [Remote-WSL 验收记录](./m6-wsl-acceptance.md)。新 1.0.0 包仍需通过同一矩阵验证；这些范围证据不代表 M5/M6 已完成。
+Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待验，界面验收按用户要求稍后进行。Dev Container、macOS arm64 与 Questa/ModelSim 按用户要求暂缓；Windows arm64 和 Linux arm64 尚未作为完整宿主验证。这些范围证据不代表 M5/M6 已完成。
 
-以下固定 0.6.0 VSIX（SHA-256 前缀 `f0c5bbcc`）的 71 项结果是保留的历史 Remote-WSL 证据：normal 通过 71 项检查；deadline、host-result-hang 和 failure 场景按预期失败且清理 verified，owned、unknown、unclaimed 或本次 Windows 残留均为 0，未向基线进程发信号，全局扩展登记未变化。不带 `--keep` 的 normal 运行删除了自有 run 目录，recovery dry-run 未发送信号。Remote SSH、Dev Container 和 M6 整体完成仍未验收。用户已暂缓 macOS arm64 与 Questa/ModelSim 的真实环境验收，等对应测试环境可用后再继续；这不阻塞 Windows/WSL 和其它工作，也不把这两个环境写成已支持。Windows arm64 和 Linux arm64 同样尚未作为完整宿主验证。
+源码仓库的 `docs/m5-acceptance.md`、`docs/m6-acceptance.md` 和 `docs/pincheck-acceptance.md` 保存详细记录。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
 
@@ -29,6 +33,10 @@ code --install-extension .\one-verilog-1.0.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
+
+离线安装时，将 VSIX 复制到测试机后执行上述步骤即可。插件内含界面资源、WaveDrom、内置 VHDL 格式化器、语言客户端和 XLSX 解析依赖，无需另外安装 Node.js、pnpm 或 Python。
+
+Verible、VHDL-LS、Vivado 和各编译器不包含在 VSIX 中。完全离线使用时，先在测试机安装所需工具，再通过插件设置指定路径，并运行 Doctor 检查。只有显式执行工具安装命令才会下载工具；激活插件不会自动下载。管脚检查的 Check／Prepare 不运行 Vivado，Query／Run 需要已安装的 Vivado 和可信工作区。
 
 ## 文件类型与基础编辑
 

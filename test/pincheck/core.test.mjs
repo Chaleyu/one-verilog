@@ -172,7 +172,7 @@ test("delimiter parser supports quoted values and maps localized headers", () =>
   assert.equal(mapped[0].port, "clock");
 });
 
-test("XLSX remains an explicit future optional adapter", () => {
+test("synchronous XLSX loading requires an explicitly preloaded adapter", () => {
   assert.throws(
     () => loadPinCheckPins("pins.xlsx"),
     (error) =>

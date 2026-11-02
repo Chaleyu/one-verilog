@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import type { ToolRunner } from "../core/ToolRunner";
 import {
   PIN_CHECK_COMMAND_IDS,
+  PinCheckHostError,
   PinCheckService,
   resolveVivadoExecutable,
   savePreparedBundle,
@@ -15,6 +16,7 @@ import {
   type VivadoExecutableResolution,
 } from "../pincheck/host";
 import { serializePinCheckReport } from "../pincheck/report";
+import { PinCheckInputError } from "../pincheck/types";
 
 const PIN_CHECK_PREVIEW_SCHEME = "one-verilog-pincheck-preview";
 
@@ -103,8 +105,10 @@ export class PinCheckController implements vscode.Disposable {
     this.subscriptions.push(
       vscode.commands.registerCommand(
         PIN_CHECK_COMMAND_IDS.check,
-        (invocation?: PinCheckCommandInvocation | vscode.Uri) =>
-          this.check(invocation),
+        (
+          invocation?: PinCheckCommandInvocation | vscode.Uri,
+          token?: vscode.CancellationToken,
+        ) => this.check(invocation, token),
       ),
       vscode.commands.registerCommand(
         PIN_CHECK_COMMAND_IDS.query,
@@ -115,8 +119,10 @@ export class PinCheckController implements vscode.Disposable {
       ),
       vscode.commands.registerCommand(
         PIN_CHECK_COMMAND_IDS.prepare,
-        (invocation?: PinCheckCommandInvocation | vscode.Uri) =>
-          this.prepare(invocation),
+        (
+          invocation?: PinCheckCommandInvocation | vscode.Uri,
+          token?: vscode.CancellationToken,
+        ) => this.prepare(invocation, token),
       ),
       vscode.commands.registerCommand(
         PIN_CHECK_COMMAND_IDS.run,
@@ -140,6 +146,7 @@ export class PinCheckController implements vscode.Disposable {
 
   private async check(
     invocation?: PinCheckCommandInvocation | vscode.Uri,
+    token?: vscode.CancellationToken,
   ): Promise<
     PinCheckStaticHostResult
     | { readonly state: "cancelled" }
@@ -148,8 +155,12 @@ export class PinCheckController implements vscode.Disposable {
     const request = normalizeInvocation(invocation);
     const configUri = await this.selectConfig(request.configUri);
     if (!configUri) return { state: "cancelled" };
+    const bridge = abortBridge(token);
     try {
-      const result = this.service.check(configUri.fsPath);
+      const result = await this.service.check(configUri.fsPath, {
+        rootKey: request.rootKey ?? this.rootKey(configUri),
+        signal: bridge.signal,
+      });
       this.log(
         `Pin-check static result: ${result.result.report.status}; `
           + `${String(result.result.report.pin_count)} pins; no files written.`,
@@ -162,13 +173,20 @@ export class PinCheckController implements vscode.Disposable {
       );
       return result;
     } catch (error) {
+      if (isPinCheckCancellation(error, bridge.signal)) {
+        this.log("Pin-check static check cancelled.");
+        return { state: "cancelled" };
+      }
       await this.reportCommandError("Pin-check static check failed", error);
       return { state: "failed", error: errorMessage(error) };
+    } finally {
+      bridge.dispose();
     }
   }
 
   private async prepare(
     invocation?: PinCheckCommandInvocation | vscode.Uri,
+    token?: vscode.CancellationToken,
   ): Promise<
     PinCheckPrepareCommandResult
     | { readonly state: "cancelled" }
@@ -177,11 +195,16 @@ export class PinCheckController implements vscode.Disposable {
     const request = normalizeInvocation(invocation);
     const configUri = await this.selectConfig(request.configUri);
     if (!configUri) return { state: "cancelled" };
+    const bridge = abortBridge(token);
     try {
       const stageTimeoutSeconds = this.timeoutSeconds(configUri);
-      const result = this.service.prepare(
+      const result = await this.service.prepare(
         configUri.fsPath,
         stageTimeoutSeconds,
+        {
+          rootKey: request.rootKey ?? this.rootKey(configUri),
+          signal: bridge.signal,
+        },
       );
       this.log(
         `Pin-check prepare result: ${result.state}; `
@@ -216,8 +239,14 @@ export class PinCheckController implements vscode.Disposable {
         previewUri: previewUri.toString(),
       };
     } catch (error) {
+      if (isPinCheckCancellation(error, bridge.signal)) {
+        this.log("Pin-check prepare cancelled.");
+        return { state: "cancelled" };
+      }
       await this.reportCommandError("Pin-check prepare failed", error);
       return { state: "failed", error: errorMessage(error) };
+    } finally {
+      bridge.dispose();
     }
   }
 
@@ -265,6 +294,10 @@ export class PinCheckController implements vscode.Disposable {
       await this.revealNativeReport(result);
       return result;
     } catch (error) {
+      if (isPinCheckCancellation(error, bridge.signal)) {
+        this.log("Pin-check query cancelled.");
+        return { state: "cancelled" };
+      }
       await this.reportCommandError("Pin-check query failed", error);
       return { state: "failed", error: errorMessage(error) };
     } finally {
@@ -401,6 +434,10 @@ export class PinCheckController implements vscode.Disposable {
       await this.revealNativeReport(result);
       return result;
     } catch (error) {
+      if (isPinCheckCancellation(error, bridge.signal)) {
+        this.log("Pin-check run cancelled.");
+        return { state: "cancelled" };
+      }
       await this.reportCommandError("Pin-check execution failed", error);
       return { state: "failed", error: errorMessage(error) };
     } finally {
@@ -679,4 +716,19 @@ function languageForGeneratedFile(name: string): string {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function isPinCheckCancellation(
+  error: unknown,
+  signal: AbortSignal,
+): boolean {
+  return signal.aborted
+    || (
+      error instanceof PinCheckInputError
+      && error.code === "XLSX_CANCELLED"
+    )
+    || (
+      error instanceof PinCheckHostError
+      && error.code === "PINCHECK_CANCELLED"
+    );
 }

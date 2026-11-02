@@ -18,7 +18,11 @@ import {
   type PinCheckVivadoTclInvocation,
 } from "../runner";
 import { loadPinCheckConfig } from "../config";
-import { loadPinCheckPins } from "../parser";
+import {
+  loadPinCheckPins,
+  type PinCheckXlsxAdapter,
+} from "../parser";
+import { loadPinCheckXlsxAdapter } from "../xlsx";
 import type {
   PinCheckConfig,
   PinCheckFinding,
@@ -58,6 +62,7 @@ import {
   type PinCheckFailure,
   type PinCheckHostOperation,
   type PinCheckPrepareHostResult,
+  type PinCheckPreflightOptions,
   type PinCheckQueryHostResult,
   type PinCheckQueryRequest,
   type PinCheckReportFiles,
@@ -107,21 +112,38 @@ export class PinCheckService {
     this.createToken = options.createToken ?? randomUUID;
   }
 
-  public check(configPath: string): PinCheckStaticHostResult {
-    return {
-      state: "checked",
-      result: checkPinCheck(configPath),
-    };
+  public async check(
+    configPath: string,
+    options: PinCheckPreflightOptions = {},
+  ): Promise<PinCheckStaticHostResult> {
+    const rootKey = options.rootKey ?? this.defaultRootKey(configPath);
+    const lease = this.beginOperation("check", rootKey, options.signal);
+    try {
+      return {
+        state: "checked",
+        result: await this.checkInternal(configPath, lease.controller.signal),
+      };
+    } finally {
+      this.endOperation(rootKey, lease);
+    }
   }
 
-  public prepare(
+  public async prepare(
     configPath: string,
     stageTimeoutSeconds?: number,
-  ): PinCheckPrepareHostResult {
-    const result = preparePinCheck(configPath, this.options.resourcesRoot, {
-      ...(stageTimeoutSeconds === undefined ? {} : { stageTimeoutSeconds }),
-    });
-    return { state: result.state, result };
+    options: PinCheckPreflightOptions = {},
+  ): Promise<PinCheckPrepareHostResult> {
+    const rootKey = options.rootKey ?? this.defaultRootKey(configPath);
+    const lease = this.beginOperation("prepare", rootKey, options.signal);
+    try {
+      return await this.prepareInternal(
+        configPath,
+        stageTimeoutSeconds,
+        lease.controller.signal,
+      );
+    } finally {
+      this.endOperation(rootKey, lease);
+    }
   }
 
   public activeRootKeys(): readonly string[] {
@@ -163,7 +185,10 @@ export class PinCheckService {
     let capturedStdout = "";
     let capturedStderr = "";
     try {
-      context = this.loadStaticContext(request.configPath);
+      context = await this.loadStaticContext(
+        request.configPath,
+        lease.controller.signal,
+      );
       owned = this.createOwnedOutput(request.outputParentDirectory, "query");
       versionStageDirectory = this.createStageDirectory(
         owned.directory,
@@ -173,7 +198,10 @@ export class PinCheckService {
         owned.directory,
         "query-stage",
       );
-      const timeoutMs = validTimeout(request.timeoutMs, DEFAULT_QUERY_TIMEOUT_MS);
+      const timeoutMs = Math.min(
+        validTimeout(request.timeoutMs, DEFAULT_QUERY_TIMEOUT_MS),
+        DEFAULT_QUERY_TIMEOUT_MS,
+      );
       const version = await this.executeVersionProbe(
         request.vivado,
         request.authorization,
@@ -322,7 +350,11 @@ export class PinCheckService {
     let capturedStderr = "";
     try {
       const stageTimeoutSeconds = validStageTimeout(request.stageTimeoutSeconds);
-      prepared = this.prepare(request.configPath, stageTimeoutSeconds);
+      prepared = await this.prepareInternal(
+        request.configPath,
+        stageTimeoutSeconds,
+        lease.controller.signal,
+      );
       owned = this.createOwnedOutput(request.outputParentDirectory, "run");
       implementationDirectory = path.join(owned.directory, "implementation");
       if (prepared.state === "failed" || prepared.result.bundle === undefined) {
@@ -343,16 +375,20 @@ export class PinCheckService {
         owned.directory,
         "version-stage",
       );
-      const timeoutMs = validTimeout(
+      const overallTimeoutMs = validTimeout(
         request.timeoutMs,
         (stageTimeoutSeconds * 2 + 120) * 1_000,
+      );
+      const versionAndQueryTimeoutMs = Math.min(
+        overallTimeoutMs,
+        DEFAULT_QUERY_TIMEOUT_MS,
       );
       const version = await this.executeVersionProbe(
         request.vivado,
         request.authorization,
         prepared.result.config,
         versionStageDirectory,
-        timeoutMs,
+        versionAndQueryTimeoutMs,
         lease.controller.signal,
       );
       actualVivado = version.version;
@@ -372,7 +408,7 @@ export class PinCheckService {
         prepared.result.config,
         deviceOutput,
         deviceOutput.directory,
-        timeoutMs,
+        versionAndQueryTimeoutMs,
         lease.controller.signal,
       );
       actualVivado = query.actualVivado;
@@ -431,7 +467,7 @@ export class PinCheckService {
         request.vivado,
         request.authorization,
         implementationDirectory,
-        timeoutMs,
+        overallTimeoutMs,
         lease.controller.signal,
       );
       implementationExitCode = execution.exitCode;
@@ -616,9 +652,56 @@ export class PinCheckService {
     }
   }
 
-  private loadStaticContext(configPath: string): StaticContext {
+  private async checkInternal(
+    configPath: string,
+    signal: AbortSignal,
+  ): Promise<PinCheckStaticResult> {
+    const config = loadPinCheckConfig(configPath);
+    const xlsx = await this.loadXlsxAdapter(config, signal);
+    return checkPinCheck(configPath, {
+      ...(xlsx === undefined ? {} : { xlsx }),
+    });
+  }
+
+  private async prepareInternal(
+    configPath: string,
+    stageTimeoutSeconds: number | undefined,
+    signal: AbortSignal,
+  ): Promise<PinCheckPrepareHostResult> {
+    const config = loadPinCheckConfig(configPath);
+    const xlsx = await this.loadXlsxAdapter(config, signal);
+    const result = preparePinCheck(configPath, this.options.resourcesRoot, {
+      ...(stageTimeoutSeconds === undefined ? {} : { stageTimeoutSeconds }),
+      ...(xlsx === undefined ? {} : { xlsx }),
+    });
+    return { state: result.state, result };
+  }
+
+  private async loadXlsxAdapter(
+    config: PinCheckConfig,
+    signal: AbortSignal,
+  ): Promise<PinCheckXlsxAdapter | undefined> {
+    if (path.extname(config.pinsPath).toLowerCase() !== ".xlsx") {
+      return undefined;
+    }
+    return await loadPinCheckXlsxAdapter(config.pinsPath, {
+      ...(config.sheet === undefined ? {} : { sheet: config.sheet }),
+      columns: config.columns,
+      signal,
+    });
+  }
+
+  private async loadStaticContext(
+    configPath: string,
+    signal: AbortSignal,
+  ): Promise<StaticContext> {
+    const config = loadPinCheckConfig(configPath);
+    let xlsx: PinCheckXlsxAdapter | undefined;
     try {
-      const checked = checkPinCheck(configPath);
+      xlsx = await this.loadXlsxAdapter(config, signal);
+      const checked = checkPinCheck(configPath, {
+        ...(xlsx === undefined ? {} : { xlsx }),
+      });
       return {
         config: checked.config,
         pins: checked.pins,
@@ -626,11 +709,12 @@ export class PinCheckService {
         findings: checked.findings,
       };
     } catch (error) {
-      const config = loadPinCheckConfig(configPath);
+      if (signal.aborted) throw error;
       let pins: readonly PinCheckPin[] = [];
       try {
         pins = loadPinCheckPins(config.pinsPath, config.columns, {
           ...(config.sheet === undefined ? {} : { sheet: config.sheet }),
+          ...(xlsx === undefined ? {} : { xlsx }),
         });
       } catch {
         pins = [];
@@ -647,6 +731,10 @@ export class PinCheckService {
         }],
       };
     }
+  }
+
+  private defaultRootKey(configPath: string): string {
+    return path.dirname(path.resolve(configPath));
   }
 
   private async executeVersionProbe(

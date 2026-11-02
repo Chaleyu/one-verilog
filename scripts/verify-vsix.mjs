@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
-import { builtinModules } from "node:module";
+import Module, {
+  builtinModules,
+  createRequire,
+} from "node:module";
+import { tmpdir } from "node:os";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -43,6 +54,12 @@ for (let index = 0; index < entryCount; index += 1) {
   centralOffset += 46 + nameLength + extraLength + commentLength;
 }
 
+const requiredDocumentationEntries = [
+  "extension/docs/user-guide.en.md",
+  "extension/docs/user-guide.zh-CN.md",
+  "extension/docs/pincheck.en.md",
+  "extension/docs/pincheck.zh-CN.md",
+];
 const requiredEntries = [
   "extension/dist/extension.js",
   "extension/dist/lsp/LanguageClientManager.js",
@@ -163,6 +180,13 @@ const requiredEntries = [
   "extension/dist/pincheck/host/VivadoLauncher.js",
   "extension/dist/pincheck/host/index.js",
   "extension/dist/pincheck/host/types.js",
+  "extension/dist/pincheck/xlsx/exceljs-worker.js",
+  "extension/dist/pincheck/xlsx/index.js",
+  "extension/dist/pincheck/xlsx/types.js",
+  "extension/dist/pincheck/xlsx/bundle-inputs.json",
+  "extension/dist/pincheck/xlsx/bundle-externals.json",
+  "extension/dist/pincheck/xlsx/bundle-provenance.json",
+  "extension/dist/pincheck/xlsx/THIRD_PARTY_LICENSES.txt",
   "extension/resources/pincheck/tcl/common.tcl",
   "extension/resources/pincheck/tcl/implement.tcl",
   "extension/resources/pincheck/tcl/query.tcl",
@@ -173,6 +197,7 @@ const requiredEntries = [
   "extension/third_party/vhdl-formatter/upstream/LICENSE",
   "extension/third_party/vhdl-formatter/upstream/VHDLFormatter.js",
   "extension/third_party/vhdl-formatter/upstream/VHDLFormatter.ts",
+  ...requiredDocumentationEntries,
 ];
 for (const entry of requiredEntries) {
   assert.ok(entries.has(entry), `Required VSIX entry missing: ${entry}`);
@@ -194,7 +219,6 @@ const forbiddenPatterns = [
   /(^|\/)src(\/|$)/i,
   /(^|\/)test(\/|$)/i,
   /(^|\/)scripts(\/|$)/i,
-  /(^|\/)docs(\/|$)/i,
   /(^|\/)pnpm-lock\.yaml$/i,
   /(^|\/)pnpm-workspace\.yaml$/i,
   /(^|\/)tsconfig\.json$/i,
@@ -219,6 +243,15 @@ for (const name of entries.keys()) {
   }
 }
 
+const packagedDocumentationEntries = [...entries.keys()]
+  .filter((name) => name.startsWith("extension/docs/"))
+  .sort();
+assert.deepEqual(
+  packagedDocumentationEntries,
+  [...requiredDocumentationEntries].sort(),
+  "VSIX documentation set must contain only the four user guides",
+);
+
 const readEntry = (entry) => {
   assert.equal(archive.readUInt32LE(entry.localOffset), 0x04034b50, "Invalid local ZIP header");
   const nameLength = archive.readUInt16LE(entry.localOffset + 26);
@@ -233,6 +266,113 @@ const readEntry = (entry) => {
   }
   throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
 };
+
+for (const entry of requiredDocumentationEntries) {
+  const content = readEntry(entries.get(entry)).toString("utf8");
+  assert.match(content, /^# /u, `Packaged guide must start with a title: ${entry}`);
+}
+const packagedReadme = readEntry(
+  entries.get("extension/readme.md"),
+).toString("utf8");
+for (const link of [
+  "[user-guide-zh]: docs/user-guide.zh-CN.md",
+  "[user-guide-en]: docs/user-guide.en.md",
+  "[pincheck-zh]: docs/pincheck.zh-CN.md",
+  "[pincheck-en]: docs/pincheck.en.md",
+]) {
+  assert.ok(
+    packagedReadme.includes(link),
+    `Packaged README link missing: ${link}`,
+  );
+}
+
+const xlsxProvenance = JSON.parse(
+  readEntry(
+    entries.get("extension/dist/pincheck/xlsx/bundle-provenance.json"),
+  ).toString("utf8"),
+);
+assert.ok(
+  Array.isArray(xlsxProvenance.bundledPackages)
+    && xlsxProvenance.bundledPackages.some((item) => item.name === "exceljs"),
+  "Pin Check XLSX worker bundle must include ExcelJS",
+);
+const xlsxExternals = JSON.parse(
+  readEntry(
+    entries.get("extension/dist/pincheck/xlsx/bundle-externals.json"),
+  ).toString("utf8"),
+);
+assert.ok(
+  Array.isArray(xlsxExternals)
+    && xlsxExternals.every((value) =>
+      typeof value === "string"
+      && (
+        value.startsWith("node:")
+        || builtinModules.includes(value)
+        || builtinModules.includes(value.replace(/^node:/u, ""))
+      )),
+  "Pin Check XLSX bundle may only use Node builtin externals",
+);
+const xlsxWorkerText = readEntry(
+  entries.get("extension/dist/pincheck/xlsx/exceljs-worker.js"),
+).toString("utf8");
+assert.ok(xlsxWorkerText.length > 0, "Pin Check XLSX worker bundle is empty");
+assert.doesNotMatch(
+  xlsxWorkerText,
+  /require\(["']exceljs["']\)/u,
+  "ExcelJS must be bundled into the XLSX worker",
+);
+
+const runtimeProbeRoot = mkdtempSync(
+  join(tmpdir(), "one-verilog-vsix-runtime-probe-"),
+);
+try {
+  const runtimeEntries = [...entries.keys()].filter((entry) =>
+    (
+      entry.startsWith("extension/dist/pincheck/")
+      || entry === "extension/dist/core/ToolRunner.js"
+      || entry === "extension/dist/core/WindowsBatchInvocation.js"
+    )
+    && entry.endsWith(".js"));
+  for (const entry of runtimeEntries) {
+    const relative = entry.replace(/^extension\//u, "");
+    const target = join(runtimeProbeRoot, ...relative.split("/"));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, readEntry(entries.get(entry)));
+  }
+  const previousNodePath = process.env.NODE_PATH;
+  process.env.NODE_PATH = "";
+  Module._initPaths();
+  try {
+    const runtimeRequire = createRequire(
+      join(runtimeProbeRoot, "installed-runtime-probe.cjs"),
+    );
+    const xlsxRuntime = runtimeRequire(
+      join(runtimeProbeRoot, "dist", "pincheck", "xlsx", "index.js"),
+    );
+    const hostRuntime = runtimeRequire(
+      join(runtimeProbeRoot, "dist", "pincheck", "host", "PinCheckService.js"),
+    );
+    assert.equal(
+      typeof xlsxRuntime.loadPinCheckXlsxAdapter,
+      "function",
+      "Installed XLSX runtime entry is incomplete",
+    );
+    assert.equal(
+      typeof hostRuntime.PinCheckService,
+      "function",
+      "Installed Pin Check host runtime entry is incomplete",
+    );
+  } finally {
+    if (previousNodePath === undefined) {
+      delete process.env.NODE_PATH;
+    } else {
+      process.env.NODE_PATH = previousNodePath;
+    }
+    Module._initPaths();
+  }
+} finally {
+  rmSync(runtimeProbeRoot, { recursive: true, force: true });
+}
 
 const textExtensions = /\.(?:js|json|md|txt|ya?ml)$/i;
 const waveformLogicalPath = (value, label) => {

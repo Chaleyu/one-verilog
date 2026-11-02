@@ -17,6 +17,9 @@ import {
   parseVsixOption,
 } from "./vscode-host-vsix.mjs";
 
+const excelJsModule = await import("exceljs");
+const ExcelJS = excelJsModule.default ?? excelJsModule;
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const codeExecutable = findVsCodeExecutable();
 const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_PINCHECK_VSIX");
@@ -27,7 +30,11 @@ const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-pincheck-host-"));
 const workspace = join(tempRoot, "workspace");
 const outputParent = join(tempRoot, "evidence");
 const configPath = join(workspace, "pincheck.json");
+const xlsxConfigPath = join(workspace, "pincheck-xlsx.json");
+const xlsxCancelConfigPath = join(workspace, "pincheck-xlsx-cancel.json");
 const pinsPath = join(workspace, "pins.csv");
+const xlsxPinsPath = join(workspace, "pins.xlsx");
+const xlsxCancelPinsPath = join(workspace, "pins-cancel.xlsx");
 const sourcePath = join(workspace, "top.v");
 const output = join(tempRoot, "result.json");
 const userData = join(tempRoot, "user-data");
@@ -66,6 +73,77 @@ writeFileSync(configPath, JSON.stringify({
   part: "xc7a35tcpg236-1",
   pins: "pins.csv",
   banks: { "34": 3.3, "14": 3.3 },
+  vivado_version: "2026.1",
+  implementation: {
+    top: "top",
+    sources: ["top.v"],
+  },
+}, null, 2));
+const workbook = new ExcelJS.Workbook();
+const worksheet = workbook.addWorksheet("Pins");
+worksheet.addRow([
+  "Signal",
+  "Ball",
+  "Direction",
+  "Standard",
+  "Bank",
+  "Period",
+]);
+worksheet.addRow(["clk", "W5", "input", "LVCMOS33", 34, 20]);
+worksheet.addRow(["led", "U16", "output", "LVCMOS33", 14, null]);
+await workbook.xlsx.writeFile(xlsxPinsPath);
+writeFileSync(xlsxConfigPath, JSON.stringify({
+  schema_version: 1,
+  part: "xc7a35tcpg236-1",
+  pins: "pins.xlsx",
+  sheet: "Pins",
+  columns: {
+    port: "Signal",
+    package_pin: "Ball",
+    direction: "Direction",
+    iostandard: "Standard",
+    bank: "Bank",
+    period_ns: "Period",
+  },
+  banks: { "34": 3.3, "14": 3.3 },
+  vivado_version: "2026.1",
+  implementation: {
+    top: "top",
+    sources: ["top.v"],
+  },
+}, null, 2));
+const cancelWorkbook = new ExcelJS.Workbook();
+const cancelWorksheet = cancelWorkbook.addWorksheet("Pins");
+cancelWorksheet.addRow([
+  "Signal",
+  "Ball",
+  "Direction",
+  "Standard",
+  "Bank",
+]);
+for (let index = 1; index <= 8_000; index += 1) {
+  cancelWorksheet.addRow([
+    `pin_${String(index)}`,
+    `A${String(index)}`,
+    "input",
+    "LVCMOS33",
+    34,
+  ]);
+}
+await cancelWorkbook.xlsx.writeFile(xlsxCancelPinsPath);
+writeFileSync(xlsxCancelConfigPath, JSON.stringify({
+  schema_version: 1,
+  part: "xc7a35tcpg236-1",
+  pins: "pins-cancel.xlsx",
+  sheet: "Pins",
+  columns: {
+    port: "Signal",
+    package_pin: "Ball",
+    direction: "Direction",
+    iostandard: "Standard",
+    bank: "Bank",
+  },
+  banks: { "34": 3.3 },
   vivado_version: "2026.1",
   implementation: {
     top: "top",
@@ -126,6 +204,8 @@ try {
       ...process.env,
       HDL_PINCHECK_EXTENSION_ROOT: extensionRoot,
       HDL_PINCHECK_CONFIG: configPath,
+      HDL_PINCHECK_XLSX_CONFIG: xlsxConfigPath,
+      HDL_PINCHECK_XLSX_CANCEL_CONFIG: xlsxCancelConfigPath,
       HDL_PINCHECK_OUTPUT_PARENT: outputParent,
       HDL_PINCHECK_HOST_RESULT: output,
       ...(vsixHost

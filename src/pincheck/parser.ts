@@ -27,7 +27,7 @@ const PIN_FIELDS = [
 
 type PinField = (typeof PIN_FIELDS)[number];
 
-interface ParsedRow {
+export interface PinTableRow {
   readonly cells: readonly string[];
   readonly line: number;
 }
@@ -77,14 +77,14 @@ export function loadPinCheckPins(
     }
     throw new PinCheckInputError(
       "XLSX_ADAPTER_REQUIRED",
-      "XLSX input is retained as an optional feature but requires the future "
-        + "workspace-safe spreadsheet adapter; export CSV or TSV for this core batch.",
+      "XLSX input requires the optional ExcelJS adapter; "
+        + "preload it asynchronously or export CSV/TSV.",
     );
   }
   if (extension !== ".csv" && extension !== ".tsv") {
     throw new PinCheckInputError(
       "UNSUPPORTED_PIN_FILE",
-      "Supported pin files are .csv, .tsv, and the future optional .xlsx adapter.",
+      "Supported pin files are .csv, .tsv, and .xlsx with a preloaded spreadsheet adapter.",
     );
   }
   let text: string;
@@ -102,8 +102,8 @@ export function loadPinCheckPins(
   );
 }
 
-function parsePinRows(
-  rows: readonly ParsedRow[],
+export function parsePinRows(
+  rows: readonly PinTableRow[],
   columns: PinCheckColumnMapping,
 ): readonly PinCheckPin[] {
   for (const [name, target] of Object.entries(columns)) {
@@ -246,8 +246,8 @@ function parsePinRows(
   return pins;
 }
 
-function parseDelimitedRows(text: string, delimiter: string): readonly ParsedRow[] {
-  const rows: ParsedRow[] = [];
+function parseDelimitedRows(text: string, delimiter: string): readonly PinTableRow[] {
+  const rows: PinTableRow[] = [];
   let cells: string[] = [];
   let field = "";
   let quoted = false;

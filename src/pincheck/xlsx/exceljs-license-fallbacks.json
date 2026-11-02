@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "packages": {
+    "isarray@1.0.0": {
+      "license": "MIT",
+      "evidence": [
+        "installed package.json license=MIT",
+        "installed README.md License section contains the full MIT text",
+        "sourceSha256 hashes the complete installed README.md"
+      ],
+      "source": "node_modules/.pnpm/isarray@1.0.0/node_modules/isarray/README.md",
+      "sourceFile": "node_modules/.pnpm/isarray@1.0.0/node_modules/isarray/README.md",
+      "sourceSha256": "ff138e683771b187f3629c383db72ee7d632009010a36d08e18e8d2a34222ec7",
+      "sourceTextKind": "excerpt",
+      "licenseTextSha256": "b03a6d0f1ed9d5cc16541dfce57aec66ebc797eff0f815efa134f8f7981e03a7",
+      "licenseText": "MIT License\n\nCopyright (c) 2013 Julian Gruber <julian@juliangruber.com>\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    },
+    "saxes@5.0.1": {
+      "license": "ISC",
+      "evidence": [
+        "installed package.json license=ISC",
+        "exact upstream v5.0.1 LICENSE resource retained in licenses/",
+        "sourceSha256 hashes the complete resource"
+      ],
+      "source": "https://raw.githubusercontent.com/lddubeau/saxes/v5.0.1/LICENSE",
+      "sourceFile": "src/pincheck/xlsx/licenses/saxes-5.0.1-LICENSE",
+      "sourceSha256": "0fac2374380621b22e6b50451057721a9c52935b02d16d106a9f04897f061d0e",
+      "sourceTextKind": "exact-file",
+      "licenseFile": "licenses/saxes-5.0.1-LICENSE",
+      "licenseTextSha256": "0fac2374380621b22e6b50451057721a9c52935b02d16d106a9f04897f061d0e"
+    }
+  }
+}

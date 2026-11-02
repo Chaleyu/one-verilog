@@ -3,7 +3,10 @@ import * as path from "node:path";
 
 import { loadPinCheckConfig } from "./config";
 import { loadDeviceSnapshot } from "./device";
-import { loadPinCheckPins } from "./parser";
+import {
+  loadPinCheckPins,
+  type PinCheckXlsxAdapter,
+} from "./parser";
 import {
   createPreparedPinCheckBundle,
   writePreparedPinCheckBundle,
@@ -25,6 +28,7 @@ import {
 export interface PinCheckStaticOptions {
   readonly deviceSnapshotPath?: string;
   readonly vivadoVersion?: PinCheckVivadoVersion;
+  readonly xlsx?: PinCheckXlsxAdapter;
 }
 
 export interface PinCheckStaticResult {
@@ -57,6 +61,7 @@ export function checkPinCheck(
   }
   const pins = loadPinCheckPins(config.pinsPath, config.columns, {
     ...(config.sheet === undefined ? {} : { sheet: config.sheet }),
+    ...(options.xlsx === undefined ? {} : { xlsx: options.xlsx }),
   });
   const snapshotPath = options.deviceSnapshotPath
     ?? config.deviceSnapshotPath;

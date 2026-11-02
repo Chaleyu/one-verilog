@@ -1,9 +1,13 @@
 # Changelog
 
-## 1.0.0 - 2026-11-01
+## 1.0.0 - 2026-11-03
 
 Local acceptance candidate. This entry does not by itself constitute M5 or M6
 sign-off or a public release.
+
+Known pin-check issues remain in pre-cancelled CSV/TSV requests, XLSX read-size
+enforcement before allocation, and unreadable-input handling during bundle save.
+See the user guide before testing this candidate.
 
 - Delivered a unified Verilog, SystemVerilog, and VHDL editing workflow with
   formatting, language services, multi-root static project navigation, and
@@ -13,10 +17,16 @@ sign-off or a public release.
   Tcl/XDC completion and help.
 - Added fixed-tool resolution, verified installation and rollback, managed
   offline caches, and English and Simplified Chinese manifest strings.
-- Remote SSH, Dev Container, macOS arm64, Windows arm64, Linux arm64,
-  Questa/ModelSim, remote trusted clipboard, remote global interactive SVA
-  command flows, native successful Save flows, and final 1.0 packaging remain
-  unverified.
+- Added pin checks for CSV/TSV and XLSX tables, device queries, reviewable Tcl/XDC
+  bundles, explicit Vivado runs, and JSON/HTML/Markdown/CSV/JUnit reports without
+  requiring Python.
+- Grouped UCF pin and I/O-standard properties into one Vivado `set_property -dict`
+  command while retaining source diagnostics and conversion previews.
+- Verified the fixed candidate in Remote-WSL and Remote-SSH, with separate
+  Windows real-tool, installed-host, minimum-VS-Code, and performance evidence.
+- Retained pending native interaction and trusted pin-check command-chain
+  acceptance for later testing; Dev Container, macOS arm64 and Questa/ModelSim
+  remain deferred, and remote CI remains configured but unexecuted.
 
 ## 0.6.0 - 2026-10-31
 

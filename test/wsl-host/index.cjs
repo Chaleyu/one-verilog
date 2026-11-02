@@ -945,6 +945,8 @@ async function runAcceptance(requestFile) {
       "",
     ].join("\n");
     try {
+      const generationBeforeNegative = api.projects.reports().find((item) =>
+        item.root === rootOne.uri.toString())?.generation;
       check("validation.edit", await validationProbeEditor.edit((edit) => {
         edit.replace(
           new vscode.Range(
@@ -961,14 +963,10 @@ async function runAcceptance(requestFile) {
         await validationProbeDocument.save(),
         "Unable to save validation probe.",
       );
-
-      const refreshedReports = await api.projects.refresh(rootOne.uri);
-      const refreshedReport = refreshedReports.find((item) =>
-        item.root === rootOne.uri.toString());
-      check(
+      await refreshProjectAfterSave(
+        generationBeforeNegative,
         "validation.projectRefresh",
-        refreshedReport?.status === "ready",
-        JSON.stringify(refreshedReport),
+        "Icarus/Slang negative",
       );
       await setValidationBackend("iverilog", true);
       await setValidationBackend("slang", true);
@@ -1036,13 +1034,11 @@ async function runAcceptance(requestFile) {
         );
       });
       await validationProbeDocument.save();
-      if (expectedVerilator !== undefined) {
-        await refreshProjectAfterSave(
-          generationBeforeRestore,
-          "validation.verilator.beforePositiveProject",
-          "Verilator positive",
-        );
-      }
+      await refreshProjectAfterSave(
+        generationBeforeRestore,
+        "validation.restoreProject",
+        "Icarus/Slang restore",
+      );
     }
     evidence.validation = {
       mode: "public extension API in Remote-WSL host",
@@ -1955,6 +1951,9 @@ async function runAcceptance(requestFile) {
       resolution,
       versionOutput: versionResult.stdout.trim(),
     };
+
+    const { runPinCheckRemoteProbe } = require("./pincheck-probe.cjs");
+    await runPinCheckRemoteProbe({ rootOne, rootTwo, product, api, check, evidence });
 
     const linuxPaths = [
       process.execPath,

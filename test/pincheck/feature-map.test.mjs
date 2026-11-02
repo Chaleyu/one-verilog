@@ -163,12 +163,16 @@ test("original feature groups have an explicit migration surface", () => {
     sourceVersion: "0.2.0",
     sourceLicense: "not-declared",
     integrationAuthorization:
-      "explicit user authorization for local one-verilog integration; "
-      + "public redistribution not requested",
+      "user-authorized local one-verilog integration of a user-local "
+      + "pin_check source; public redistribution not requested",
     implementationBasis:
       "behavior-compatible TypeScript and Tcl implementation; "
       + "no license is inferred or fabricated",
   });
+  assert.match(
+    pincheck.PINCHECK_SOURCE_PROVENANCE.sourcePath,
+    /^pin_check\/0\.2\.0$/u,
+  );
   assert.equal(
     new Set(pincheck.PINCHECK_IMPLEMENTATION_RULE_IDS).size,
     pincheck.PINCHECK_IMPLEMENTATION_RULE_IDS.length,

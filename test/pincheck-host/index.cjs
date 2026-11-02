@@ -16,6 +16,10 @@ exports.run = async function run() {
     "This test requires an actually restricted VS Code workspace",
   );
   const configPath = requiredEnvironment("HDL_PINCHECK_CONFIG");
+  const xlsxConfigPath = requiredEnvironment("HDL_PINCHECK_XLSX_CONFIG");
+  const xlsxCancelConfigPath = requiredEnvironment(
+    "HDL_PINCHECK_XLSX_CANCEL_CONFIG",
+  );
   const outputParent = requiredEnvironment("HDL_PINCHECK_OUTPUT_PARENT");
   const resultPath = requiredEnvironment("HDL_PINCHECK_HOST_RESULT");
   const extensionRoot = requiredEnvironment("HDL_PINCHECK_EXTENSION_ROOT");
@@ -97,6 +101,34 @@ exports.run = async function run() {
   assert.equal(checked.state, "checked");
   assert.ok(["passed", "failed", "incomplete"].includes(checked.result.report.status));
 
+  const xlsxChecked = await vscode.commands.executeCommand(
+    "hdlToolkit.pinCheck.check",
+    vscode.Uri.file(xlsxConfigPath),
+  );
+  assert.equal(xlsxChecked.state, "checked");
+  assert.equal(xlsxChecked.result.pins.length, 2);
+  assert.equal(xlsxChecked.result.pins[0].port, "clk");
+  assert.equal(xlsxChecked.result.pins[0].periodNs, "20");
+
+  async function cancelPreflight(command) {
+    const cancellation = new vscode.CancellationTokenSource();
+    const pending = vscode.commands.executeCommand(
+      command,
+      vscode.Uri.file(xlsxCancelConfigPath),
+      cancellation.token,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    cancellation.cancel();
+    try {
+      return await pending;
+    } finally {
+      cancellation.dispose();
+    }
+  }
+
+  const cancelledCheck = await cancelPreflight("hdlToolkit.pinCheck.check");
+  assert.equal(cancelledCheck.state, "cancelled");
+
   const prepared = await vscode.commands.executeCommand(
     "hdlToolkit.pinCheck.prepare",
     vscode.Uri.file(configPath),
@@ -118,6 +150,20 @@ exports.run = async function run() {
   );
   assert.ok(prepared.previewUri);
   assert.equal(fs.existsSync(outputParent), false);
+
+  const xlsxPrepared = await vscode.commands.executeCommand(
+    "hdlToolkit.pinCheck.prepare",
+    vscode.Uri.file(xlsxConfigPath),
+  );
+  assert.equal(xlsxPrepared.state, "prepared");
+  assert.match(
+    xlsxPrepared.result.bundle.files["assertions.tcl"],
+    /pc_clock "pc_clk" "20" "clk"/u,
+  );
+  const cancelledPrepare = await cancelPreflight(
+    "hdlToolkit.pinCheck.prepare",
+  );
+  assert.equal(cancelledPrepare.state, "cancelled");
 
   const saved = await vscode.commands.executeCommand(
     "hdlToolkit.pinCheck.savePrepared",
@@ -173,7 +219,11 @@ exports.run = async function run() {
     extensionActivated: extension.isActive,
     commands: commandIds,
     checkStatus: checked.result.report.status,
+    xlsxPins: xlsxChecked.result.pins.map((pin) => pin.port),
+    xlsxCheckCancelled: cancelledCheck.state,
     prepareState: prepared.state,
+    xlsxPrepareState: xlsxPrepared.state,
+    xlsxPrepareCancelled: cancelledPrepare.state,
     previewUriRecorded: true,
     generatedFiles: Object.keys(prepared.result.bundle.files).sort(),
     saveState: saved.state,

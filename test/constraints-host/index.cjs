@@ -55,6 +55,13 @@ function samePath(left, right) {
   return normalize(left) === normalize(right);
 }
 
+function assertExactXdcLine(xdc, expected, label = expected) {
+  assert.ok(
+    xdc.split(/\r?\n/u).includes(expected),
+    `Missing exact XDC command for ${label}: ${expected}\n${xdc}`,
+  );
+}
+
 function pathsFromEnvironment() {
   const names = [
     "HDL_CONSTRAINTS_EXTENSION_ROOT",
@@ -554,21 +561,41 @@ exports.run = async function run() {
       document.uri.toString() === preview.reportDocumentUri);
     assert.ok(xdcDocument, "XDC preview document is not open");
     assert.ok(reportDocument, "Conversion report document is not open");
-    assert.match(xdcDocument.getText(), /PACKAGE_PIN "L14"/);
-    assert.match(xdcDocument.getText(), /create_clock/);
-    assert.match(xdcDocument.getText(), /set_input_delay/);
-    assert.match(xdcDocument.getText(), /set_output_delay/);
+    const xdcText = xdcDocument.getText();
+    assertExactXdcLine(
+      xdcText,
+      'set_property -dict {PACKAGE_PIN L14 IOSTANDARD {LVCMOS33"]; puts HACKED; #}} [get_ports {clk}]',
+      "clk pin/standard dict with malicious source literal",
+    );
+    assertExactXdcLine(
+      xdcText,
+      'create_clock -name "TS_clk" -period "13.33" -waveform [list 0 "6.665"] [get_ports "clk"]',
+      "clk period",
+    );
+    assertExactXdcLine(
+      xdcText,
+      'set_property -dict {PACKAGE_PIN K16 IOSTANDARD LVCMOS33} [get_ports {data_i}]',
+      "data_i pin/standard dict",
+    );
     assert.match(
-      xdcDocument.getText(),
+      xdcText,
       /set_input_delay -clock \[get_clocks "TS_clk"\] -max "11\.33" \[get_ports "data_i"\]/u,
     );
     assert.match(
-      xdcDocument.getText(),
+      xdcText,
       /set_output_delay -clock \[get_clocks "TS_clk"\] -max "10\.33" \[get_ports "data_o"\]/u,
     );
-    assert.doesNotMatch(xdcDocument.getText(), /\s-min\s/u);
-    assert.equal(xdcDocument.getText().includes('"]; puts HACKED'), false);
-    assert.match(xdcDocument.getText(), /\\"\\]\\; puts HACKED/);
+    assert.doesNotMatch(xdcText, /\s-min\s/u);
+    assert.equal(
+      xdcText.includes('IOSTANDARD {LVCMOS33"]; puts HACKED; #}'),
+      true,
+      "The original malicious IOSTANDARD literal must remain inside the dict value.",
+    );
+    assert.doesNotMatch(
+      xdcText,
+      /^\s*puts\s+HACKED(?:\s|$)/mu,
+      "The malicious payload became a standalone Tcl command.",
+    );
     const report = reportDocument.getText();
     assert.match(report, /LVCMOS12/);
     assert.match(report, /internal_net/);
@@ -722,8 +749,16 @@ exports.run = async function run() {
     assert.equal(vhdlPreview.state, "preview");
     assert.equal(vhdlPreview.preview.conversion.report.status, "complete");
     const vhdlXdc = vhdlPreview.preview.conversion.xdc;
-    for (const pin of ["M1", "N2", "P3"]) {
-      assert.match(vhdlXdc, new RegExp(`PACKAGE_PIN "${pin}"`, "u"));
+    for (const [pin, port] of [
+      ["M1", "clk"],
+      ["N2", "bidir"],
+      ["P3", "buffered"],
+    ]) {
+      assertExactXdcLine(
+        vhdlXdc,
+        `set_property PACKAGE_PIN "${pin}" [get_ports "${port}"]`,
+        `VHDL ${port} pin`,
+      );
     }
     assert.match(vhdlXdc, /set_input_delay/);
     assert.match(vhdlXdc, /set_output_delay/);
@@ -744,18 +779,21 @@ exports.run = async function run() {
     assert.equal(vhdlVectorPreview.state, "preview");
     assert.equal(vhdlVectorPreview.preview.conversion.report.status, "partial");
     const vhdlVectorXdc = vhdlVectorPreview.preview.conversion.xdc;
-    assert.match(
+    assertExactXdcLine(
       vhdlVectorXdc,
-      /PACKAGE_PIN "K12" \[get_ports "bus\\\[0\\\]"\]/u,
+      'set_property PACKAGE_PIN "K12" [get_ports "bus\\[0\\]"]',
+      "VHDL bus bit 0",
     );
-    assert.match(
+    assertExactXdcLine(
       vhdlVectorXdc,
-      /PACKAGE_PIN "L13" \[get_ports "bus\\\[1\\\]"\]/u,
+      'set_property PACKAGE_PIN "L13" [get_ports "bus\\[1\\]"]',
+      "VHDL bus bit 1",
     );
     assert.doesNotMatch(vhdlVectorXdc, /PACKAGE_PIN "M14"/u);
-    assert.match(
+    assertExactXdcLine(
       vhdlVectorXdc,
-      /set_property IOSTANDARD "LVCMOS18" \[get_ports "bus"\]/u,
+      'set_property IOSTANDARD "LVCMOS18" [get_ports "bus"]',
+      "VHDL whole-bus standard",
     );
     assert.doesNotMatch(vhdlVectorXdc, /IOSTANDARD "LVCMOS12"/u);
     assert.equal(
@@ -783,26 +821,30 @@ exports.run = async function run() {
     assert.equal(vectorPreview.state, "preview");
     assert.equal(vectorPreview.preview.conversion.report.status, "partial");
     const vectorXdc = vectorPreview.preview.conversion.xdc;
-    assert.match(
+    assertExactXdcLine(
       vectorXdc,
-      /PACKAGE_PIN "K16" \[get_ports "led\\\[0\\\]"\]/u,
+      'set_property PACKAGE_PIN "K16" [get_ports "led\\[0\\]"]',
+      "SV led bit 0",
     );
-    assert.match(
+    assertExactXdcLine(
       vectorXdc,
-      /PACKAGE_PIN "L17" \[get_ports "led\\\[1\\\]"\]/u,
+      'set_property PACKAGE_PIN "L17" [get_ports "led\\[1\\]"]',
+      "SV led bit 1",
     );
-    assert.match(
+    assertExactXdcLine(
       vectorXdc,
-      /PACKAGE_PIN "M17" \[get_ports "led\\\[2\\\]"\]/u,
+      'set_property PACKAGE_PIN "M17" [get_ports "led\\[2\\]"]',
+      "SV led bit 2",
     );
     assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "N17"/u);
     assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "P17"/u);
     assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "R17"/u);
     assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "T17"/u);
     assert.doesNotMatch(vectorXdc, /PACKAGE_PIN "U17"/u);
-    assert.match(
+    assertExactXdcLine(
       vectorXdc,
-      /set_property IOSTANDARD "LVCMOS18" \[get_ports "led"\]/u,
+      "set_property -dict {IOSTANDARD LVCMOS18 DRIVE 8 SLEW FAST PULLUP true} [get_ports {led}]",
+      "SV grouped whole-vector properties",
     );
     assert.doesNotMatch(vectorXdc, /IOSTANDARD "LVCMOS12"/u);
     assert.equal(

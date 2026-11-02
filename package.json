@@ -86,7 +86,9 @@
     "onLanguage:vhdl"
   ],
   "main": "./dist/extension.js",
-  "extensionKind": ["workspace"],
+  "extensionKind": [
+    "workspace"
+  ],
   "contributes": {
     "languages": [
       {
@@ -221,234 +223,234 @@
     "commands": [
       {
         "command": "hdlToolkit.restartLanguageServices",
-          "title": "%command.hdlToolkit.restartLanguageServices.title%",
+        "title": "%command.hdlToolkit.restartLanguageServices.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.showLog",
-          "title": "%command.hdlToolkit.showLog.title%",
+        "title": "%command.hdlToolkit.showLog.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.doctor",
-          "title": "%command.hdlToolkit.doctor.title%",
+        "title": "%command.hdlToolkit.doctor.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.refreshHierarchy",
-          "title": "%command.hdlToolkit.refreshHierarchy.title%",
+        "title": "%command.hdlToolkit.refreshHierarchy.title%",
         "category": "one-verilog",
         "icon": "$(refresh)"
       },
       {
         "command": "hdlToolkit.setTop",
-          "title": "%command.hdlToolkit.setTop.title%",
+        "title": "%command.hdlToolkit.setTop.title%",
         "category": "one-verilog",
         "icon": "$(list-selection)"
       },
       {
         "command": "hdlToolkit.clearTop",
-          "title": "%command.hdlToolkit.clearTop.title%",
+        "title": "%command.hdlToolkit.clearTop.title%",
         "category": "one-verilog",
         "icon": "$(clear-all)"
       },
       {
         "command": "hdlToolkit.initializeProject",
-          "title": "%command.hdlToolkit.initializeProject.title%",
+        "title": "%command.hdlToolkit.initializeProject.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.generateInstantiation",
-          "title": "%command.hdlToolkit.generateInstantiation.title%",
+        "title": "%command.hdlToolkit.generateInstantiation.title%",
         "category": "one-verilog",
         "icon": "$(symbol-snippet)"
       },
       {
         "command": "hdlToolkit.copyInstantiation",
-          "title": "%command.hdlToolkit.copyInstantiation.title%",
+        "title": "%command.hdlToolkit.copyInstantiation.title%",
         "category": "one-verilog",
         "icon": "$(copy)"
       },
       {
         "command": "hdlToolkit.insertInstantiationPreview",
-          "title": "%command.hdlToolkit.insertInstantiationPreview.title%",
+        "title": "%command.hdlToolkit.insertInstantiationPreview.title%",
         "category": "one-verilog",
         "icon": "$(insert)"
       },
       {
         "command": "hdlToolkit.convertUcfToXdc",
-          "title": "%command.hdlToolkit.convertUcfToXdc.title%",
+        "title": "%command.hdlToolkit.convertUcfToXdc.title%",
         "category": "one-verilog",
         "icon": "$(arrow-swap)"
       },
       {
         "command": "hdlToolkit.saveConvertedXdc",
-          "title": "%command.hdlToolkit.saveConvertedXdc.title%",
+        "title": "%command.hdlToolkit.saveConvertedXdc.title%",
         "category": "one-verilog",
         "icon": "$(save)"
       },
       {
         "command": "hdlToolkit.generateTestbench",
-          "title": "%command.hdlToolkit.generateTestbench.title%",
+        "title": "%command.hdlToolkit.generateTestbench.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.generateSimulationTask",
-          "title": "%command.hdlToolkit.generateSimulationTask.title%",
+        "title": "%command.hdlToolkit.generateSimulationTask.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.previewConfigurationMigration",
-          "title": "%command.hdlToolkit.previewConfigurationMigration.title%",
+        "title": "%command.hdlToolkit.previewConfigurationMigration.title%",
         "category": "one-verilog"
       },
       {
         "command": "hdlToolkit.openWaveformPreview",
-          "title": "%command.hdlToolkit.openWaveformPreview.title%",
+        "title": "%command.hdlToolkit.openWaveformPreview.title%",
         "category": "one-verilog",
         "icon": "$(pulse)"
       },
       {
         "command": "hdlToolkit.openWaveformPreviewInEditor",
-          "title": "%command.hdlToolkit.openWaveformPreviewInEditor.title%",
+        "title": "%command.hdlToolkit.openWaveformPreviewInEditor.title%",
         "category": "one-verilog",
         "icon": "$(pulse)"
       },
       {
         "command": "hdlToolkit.toggleWaveformLivePreview",
-          "title": "%command.hdlToolkit.toggleWaveformLivePreview.title%",
+        "title": "%command.hdlToolkit.toggleWaveformLivePreview.title%",
         "category": "one-verilog",
         "icon": "$(pulse)"
       },
       {
         "command": "hdlToolkit.generateSvaFromWaveform",
-          "title": "%command.hdlToolkit.generateSvaFromWaveform.title%",
+        "title": "%command.hdlToolkit.generateSvaFromWaveform.title%",
         "category": "one-verilog",
         "icon": "$(checklist)"
       },
       {
         "command": "hdlToolkit.exportSvaFromWaveform",
-          "title": "%command.hdlToolkit.exportSvaFromWaveform.title%",
+        "title": "%command.hdlToolkit.exportSvaFromWaveform.title%",
         "category": "one-verilog",
         "icon": "$(export)"
       },
       {
         "command": "hdlToolkit.createSpiWaveTemplate",
-          "title": "%command.hdlToolkit.createSpiWaveTemplate.title%",
+        "title": "%command.hdlToolkit.createSpiWaveTemplate.title%",
         "category": "one-verilog",
         "icon": "$(beaker)"
       },
       {
         "command": "hdlToolkit.validation.runDocument",
-          "title": "%command.hdlToolkit.validation.runDocument.title%",
+        "title": "%command.hdlToolkit.validation.runDocument.title%",
         "category": "one-verilog",
         "icon": "$(check)"
       },
       {
         "command": "hdlToolkit.validation.runAll",
-          "title": "%command.hdlToolkit.validation.runAll.title%",
+        "title": "%command.hdlToolkit.validation.runAll.title%",
         "category": "one-verilog",
         "icon": "$(run-all)"
       },
       {
         "command": "hdlToolkit.validation.stop",
-          "title": "%command.hdlToolkit.validation.stop.title%",
+        "title": "%command.hdlToolkit.validation.stop.title%",
         "category": "one-verilog",
         "icon": "$(debug-stop)"
       },
       {
         "command": "hdlToolkit.validation.availability",
-          "title": "%command.hdlToolkit.validation.availability.title%",
+        "title": "%command.hdlToolkit.validation.availability.title%",
         "category": "one-verilog",
         "icon": "$(list-tree)"
       },
       {
         "command": "hdlToolkit.pinCheck.check",
-          "title": "%command.hdlToolkit.pinCheck.check.title%",
+        "title": "%command.hdlToolkit.pinCheck.check.title%",
         "category": "one-verilog",
         "icon": "$(check)"
       },
       {
         "command": "hdlToolkit.pinCheck.query",
-          "title": "%command.hdlToolkit.pinCheck.query.title%",
+        "title": "%command.hdlToolkit.pinCheck.query.title%",
         "category": "one-verilog",
         "icon": "$(database)"
       },
       {
         "command": "hdlToolkit.pinCheck.prepare",
-          "title": "%command.hdlToolkit.pinCheck.prepare.title%",
+        "title": "%command.hdlToolkit.pinCheck.prepare.title%",
         "category": "one-verilog",
         "icon": "$(preview)"
       },
       {
         "command": "hdlToolkit.pinCheck.run",
-          "title": "%command.hdlToolkit.pinCheck.run.title%",
+        "title": "%command.hdlToolkit.pinCheck.run.title%",
         "category": "one-verilog",
         "icon": "$(run-all)"
       },
       {
         "command": "hdlToolkit.pinCheck.savePrepared",
-          "title": "%command.hdlToolkit.pinCheck.savePrepared.title%",
+        "title": "%command.hdlToolkit.pinCheck.savePrepared.title%",
         "category": "one-verilog",
         "icon": "$(save)"
       },
       {
         "command": "hdlToolkit.pinCheck.stop",
-          "title": "%command.hdlToolkit.pinCheck.stop.title%",
+        "title": "%command.hdlToolkit.pinCheck.stop.title%",
         "category": "one-verilog",
         "icon": "$(debug-stop)"
       },
       {
         "command": "hdlToolkit.installTools",
-          "title": "%command.hdlToolkit.installTools.title%",
+        "title": "%command.hdlToolkit.installTools.title%",
         "category": "one-verilog",
         "icon": "$(cloud-download)"
       },
       {
         "command": "hdlToolkit.toolStatus",
-          "title": "%command.hdlToolkit.toolStatus.title%",
+        "title": "%command.hdlToolkit.toolStatus.title%",
         "category": "one-verilog",
         "icon": "$(list-tree)"
       },
       {
         "command": "hdlToolkit.verifyTools",
-          "title": "%command.hdlToolkit.verifyTools.title%",
+        "title": "%command.hdlToolkit.verifyTools.title%",
         "category": "one-verilog",
         "icon": "$(verified)"
       },
       {
         "command": "hdlToolkit.rollbackTool",
-          "title": "%command.hdlToolkit.rollbackTool.title%",
+        "title": "%command.hdlToolkit.rollbackTool.title%",
         "category": "one-verilog",
         "icon": "$(history)"
       },
       {
         "command": "hdlToolkit.cancelToolOperation",
-          "title": "%command.hdlToolkit.cancelToolOperation.title%",
+        "title": "%command.hdlToolkit.cancelToolOperation.title%",
         "category": "one-verilog",
         "icon": "$(debug-stop)"
       },
       {
         "command": "hdlToolkit.showVivadoHelp",
-          "title": "%command.hdlToolkit.showVivadoHelp.title%",
+        "title": "%command.hdlToolkit.showVivadoHelp.title%",
         "category": "one-verilog",
         "icon": "$(book)"
       },
       {
         "command": "hdlToolkit.vivadoHelp.goBack",
-          "title": "%command.hdlToolkit.vivadoHelp.goBack.title%",
+        "title": "%command.hdlToolkit.vivadoHelp.goBack.title%",
         "category": "one-verilog",
         "icon": "$(arrow-left)"
       },
       {
         "command": "hdlToolkit.vivadoHelp.goForward",
-          "title": "%command.hdlToolkit.vivadoHelp.goForward.title%",
+        "title": "%command.hdlToolkit.vivadoHelp.goForward.title%",
         "category": "one-verilog",
         "icon": "$(arrow-right)"
       },
       {
         "command": "hdlToolkit.vivadoHelp.toggleLanguage",
-          "title": "%command.hdlToolkit.vivadoHelp.toggleLanguage.title%",
+        "title": "%command.hdlToolkit.vivadoHelp.toggleLanguage.title%",
         "category": "one-verilog",
         "icon": "$(globe)"
       }
@@ -457,12 +459,12 @@
       "panel": [
         {
           "id": "hdlToolkit-waveform",
-            "title": "%viewContainer.hdlToolkit-waveform.title%",
+          "title": "%viewContainer.hdlToolkit-waveform.title%",
           "icon": "resources/waveform/pulse.svg"
         },
         {
           "id": "hdlToolkit-vivado",
-            "title": "%viewContainer.hdlToolkit-vivado.title%",
+          "title": "%viewContainer.hdlToolkit-vivado.title%",
           "icon": "resources/vivado/book.svg"
         }
       ]
@@ -472,7 +474,7 @@
         {
           "type": "webview",
           "id": "hdlToolkit.waveformView",
-            "name": "%view.hdlToolkit.waveformView.name%",
+          "name": "%view.hdlToolkit.waveformView.name%",
           "icon": "resources/waveform/pulse.svg"
         }
       ],
@@ -480,19 +482,19 @@
         {
           "type": "webview",
           "id": "hdlToolkit.vivadoHelpView",
-            "name": "%view.hdlToolkit.vivadoHelpView.name%",
+          "name": "%view.hdlToolkit.vivadoHelpView.name%",
           "icon": "resources/vivado/book.svg"
         }
       ],
       "explorer": [
         {
           "id": "hdlToolkit.project",
-            "name": "%view.hdlToolkit.project.name%",
+          "name": "%view.hdlToolkit.project.name%",
           "when": "workspaceFolderCount > 0"
         },
         {
           "id": "hdlToolkit.projectFiles",
-            "name": "%view.hdlToolkit.projectFiles.name%",
+          "name": "%view.hdlToolkit.projectFiles.name%",
           "when": "workspaceFolderCount > 0"
         }
       ]
@@ -1055,7 +1057,7 @@
     "build:grammars": "node scripts/build-grammars.mjs",
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
     "clean": "node scripts/clean.mjs",
-    "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs",
+    "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs && node scripts/bundle-pincheck-xlsx.mjs",
     "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:pincheck && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
     "test:manifest": "node scripts/test-manifest.mjs",
     "test:locale-host": "pnpm run compile && node scripts/run-locale-host-tests.mjs",
@@ -1079,7 +1081,7 @@
     "test:vivado-host": "pnpm run compile && node scripts/run-vivado-tests.mjs --host",
     "test:constraints": "pnpm run compile && node --test test/constraints/core.test.mjs test/constraints/real-vivado.test.mjs",
     "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
-    "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs",
+    "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs test/pincheck/xlsx.test.mjs",
     "test:pincheck-host": "pnpm run compile && node scripts/run-pincheck-host-tests.mjs",
     "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
     "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
@@ -1103,7 +1105,9 @@
   },
   "dependencies": {
     "@vscode/codicons": "0.0.46-24",
+    "exceljs": "4.4.0",
     "vscode-languageclient": "9.0.1",
-    "wavedrom": "3.7.0"
+    "wavedrom": "3.7.0",
+    "yauzl": "3.4.0"
   }
 }

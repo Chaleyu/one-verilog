@@ -5,34 +5,21 @@ candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
 
+For the added pin-table workflow, see [Pin checks](pincheck.en.md).
+
+Known issues in this test candidate: CSV/TSV Check and Prepare can finish despite
+an already-cancelled request; the XLSX size check occurs after a full file read;
+and saving a prepared bundle can report an uncaught error if an input becomes
+unreadable. Use small, trusted tables and keep inputs unchanged between preview
+and save. These fixes are pending; this package is for local testing.
+
 ## Requirements and tested environments
 
-The extension declares VS Code 1.90.0 or newer. The recorded full-host
-acceptance uses VS Code 1.144.0 on Windows x64. Linux x64 has core and install
-probes for Verible formatting and VHDL-LS, but it does not have the same full
-VS Code, Remote SSH, or Dev Container acceptance.
+The extension declares VS Code 1.90.0 or newer. Windows x64 / VS Code 1.144.0 has real host evidence, with separate integration and LSP checks on 1.90 in normal and restricted modes. The fixed candidate containing pin checks passed 139 Remote-WSL checks and 142 Remote-SSH checks on Fedora Linux 44 x64. Its installed pin-check commands also passed restricted-host tests on Windows VS Code 1.90. The source acceptance ledger records how the final test package relates to these scoped results.
 
-The fixed pre-version-bump candidate already has scoped Windows x64 VS Code
-1.90 integration and LSP evidence in normal and restricted modes, plus a
-Fedora Linux 44 Remote-WSL 98-check Icarus and Slang backend-host run. See the
-[M5 acceptance ledger](./m5-acceptance.md) and
-[Remote-WSL acceptance record](./m6-wsl-acceptance.md). The new 1.0.0 package
-still requires the same matrix before it is verified; these results do not
-complete M5 or M6.
+Windows native Save/Cancel and the trusted-host pin-check command chain remain pending; the user has deferred further GUI acceptance. Dev Container, macOS arm64 and Questa/ModelSim are deferred. Windows arm64 and Linux arm64 are not verified as full hosts. These results do not complete M5 or M6.
 
-The following fixed 0.6.0 VSIX with SHA-256 beginning `f0c5bbcc` is retained as
-historical Remote-WSL evidence. Its normal run passed 71 checks, and the deadline,
-host-result-hang, and failure scenarios produced their expected failures with
-verified cleanup, zero residual owned, unknown, unclaimed, or Windows
-processes, no signals to baseline processes, and unchanged global extension
-registrations. A normal run without `--keep` removed its owned run directory,
-and recovery dry-run sent no signal. See the
-[Remote-WSL acceptance record](./m6-wsl-acceptance.md) for this tested scope.
-Remote SSH, Dev Container, and overall M6 completion remain unverified. The
-user has deferred macOS arm64 and Questa/ModelSim runtime acceptance until
-those test environments are available. This does not block Windows/WSL or
-other work and does not claim either environment as supported. Windows arm64
-and Linux arm64 are also not yet verified as full hosts.
+The source repository stores detailed records in `docs/m5-acceptance.md`, `docs/m6-acceptance.md` and `docs/pincheck-acceptance.md`.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, and the bundled VHDL
@@ -65,6 +52,10 @@ code --install-extension .\one-verilog-1.0.0.vsix
 
 Replace the path with the VSIX actually built for the installed release. The
 extension does not require an account, API key, or background cloud service.
+
+For an offline installation, copy the VSIX to the test machine and follow the steps above. The package includes its UI resources, WaveDrom, bundled VHDL formatter, language clients and XLSX parsing dependencies. Installing the extension does not require Node.js, pnpm or Python.
+
+Verible, VHDL-LS, Vivado and compiler executables are not included. For fully offline use, install the tools you need separately, configure their paths and run Doctor. Tools are downloaded only through an explicit installation command, never during extension activation. Pin Check Check/Prepare do not execute Vivado; Query/Run require installed Vivado and a trusted workspace.
 
 ## File types and basic editing
 

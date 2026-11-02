@@ -26,7 +26,12 @@ export const PIN_CHECK_HOST_RULE_IDS = [
 export type PinCheckCommandId =
   (typeof PIN_CHECK_COMMAND_IDS)[keyof typeof PIN_CHECK_COMMAND_IDS];
 
-export type PinCheckHostOperation = "query" | "run";
+export type PinCheckHostOperation = "check" | "query" | "prepare" | "run";
+
+export interface PinCheckPreflightOptions {
+  readonly rootKey?: string;
+  readonly signal?: AbortSignal;
+}
 
 export interface VivadoExecutableResolution {
   readonly executable?: string;
