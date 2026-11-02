@@ -95,19 +95,43 @@ test("converts deterministic port properties, period clock, and simple IO timing
   assert.equal(result.report.partialCount, 0);
   assert.equal(result.report.manualCount, 0);
   assert.equal(result.xdc, [
-    'set_property PACKAGE_PIN "A1" [get_ports "clk"]',
-    'set_property IOSTANDARD "LVCMOS33" [get_ports "clk"]',
-    'set_property PULLUP "true" [get_ports "clk"]',
+    'set_property -dict {PACKAGE_PIN A1 IOSTANDARD LVCMOS33 PULLUP true} [get_ports {clk}]',
     'create_clock -name "TS_clk" -period "13.33" -waveform [list 0 "6.665"] [get_ports "clk"]',
     'set_input_delay -clock [get_clocks "TS_clk"] -max "8.33" [get_ports "data"]',
     'set_property IOSTANDARD "LVCMOS33" [get_ports "data"]',
     'set_output_delay -clock [get_clocks "TS_clk"] -max "7.33" [get_ports "led"]',
-    'set_property PACKAGE_PIN "B2" [get_ports "led"]',
-    'set_property DRIVE "8" [get_ports "led"]',
-    'set_property SLEW "FAST" [get_ports "led"]',
-    'set_property PULLDOWN "true" [get_ports "led"]',
+    'set_property -dict {PACKAGE_PIN B2 DRIVE 8 SLEW FAST PULLDOWN true} [get_ports {led}]',
     "",
   ].join("\n"));
+});
+
+test("groups only compatible properties and excludes conflicts or unsupported mappings", () => {
+  const result = convert(
+    'NET "clk" LOC = "A1" | IOSTANDARD = LVCMOS33 | UNKNOWN_PROP = keep_me | LOC = "B2";',
+    [port("clk", "input")],
+  );
+
+  assert.equal(result.report.status, "partial");
+  assert.equal(
+    result.xdc,
+    'set_property -dict {PACKAGE_PIN A1 IOSTANDARD LVCMOS33} [get_ports {clk}]\n',
+  );
+  assert.doesNotMatch(result.xdc, /B2|keep_me/u);
+  assert.equal(result.report.items[0].conflicts[0].kind, "property-reuse");
+  assert.match(result.report.items[0].reason, /UNKNOWN_PROP/u);
+});
+
+test("uses a quoted Tcl list when a grouped property cannot be brace-quoted", () => {
+  const result = convert(
+    'NET "clk" LOC = "A1" | IOSTANDARD = "LVCMOS33 } [exec bad";',
+    [port("clk", "input")],
+  );
+
+  assert.equal(result.report.status, "complete");
+  assert.equal(
+    result.xdc,
+    'set_property -dict [list PACKAGE_PIN A1 IOSTANDARD "LVCMOS33 } \\[exec bad"] [get_ports {clk}]\n',
+  );
 });
 
 test("never invents an IOSTANDARD and preserves statement order", () => {
@@ -302,15 +326,7 @@ test("converts literal bus bits and whole-vector non-LOC properties", () => {
   assert.doesNotMatch(result.xdc, /PACKAGE_PIN "C3"/u);
   assert.match(
     result.xdc,
-    /set_property IOSTANDARD "LVCMOS18" \[get_ports "led"\]/u,
-  );
-  assert.match(
-    result.xdc,
-    /set_property DRIVE "8" \[get_ports "led"\]/u,
-  );
-  assert.match(
-    result.xdc,
-    /set_property PULLUP "true" \[get_ports "led"\]/u,
+    /set_property -dict \{IOSTANDARD LVCMOS18 DRIVE 8 SLEW FAST PULLUP true\} \[get_ports \{led\}\]/u,
   );
   assert.match(result.report.items[2].reason, /whole vector cannot receive one pin/u);
 });

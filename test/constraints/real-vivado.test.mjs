@@ -554,6 +554,10 @@ test("real Vivado resolves literal SV and VHDL bus bits through canonical XDC na
       conversion.xdc,
       /PACKAGE_PIN "L15" \[get_ports "led\\\[1\\\]"\]/u,
     );
+    assert.match(
+      conversion.xdc,
+      /set_property -dict \{IOSTANDARD LVCMOS18 DRIVE 8 SLEW FAST PULLUP true\} \[get_ports \{led\}\]/u,
+    );
     assert.doesNotMatch(conversion.xdc, /PACKAGE_PIN "L16"/u);
     assert.doesNotMatch(conversion.xdc, /IOSTANDARD "LVCMOS33"/u);
     assert.equal(

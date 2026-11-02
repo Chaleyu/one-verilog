@@ -67,7 +67,19 @@ interface PinOwner {
   readonly statementSpan: UcfAttribute["span"];
 }
 
+interface PropertyGroup {
+  readonly port: string;
+  readonly properties: Array<{
+    readonly property: string;
+    readonly value: string;
+  }>;
+}
+
+type XdcCommand = string | PropertyGroup;
+
 const NUMERIC_VALUE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)([a-z]+)?$/iu;
+const SAFE_TCL_LIST_WORD = /^[a-z0-9_./:+-]+$/iu;
+const TCL_BRACE_UNSAFE = /[\\{}\r\n]/u;
 const TIME_UNIT_NS: Readonly<Record<string, number>> = {
   ps: 0.001,
   ns: 1,
@@ -107,6 +119,42 @@ export function tclQuote(value: string): string {
     .replaceAll("\n", "\\n")
     .replaceAll("\t", "\\t");
   return `"${escaped}"`;
+}
+
+function tclBracedWord(value: string): string {
+  return TCL_BRACE_UNSAFE.test(value) ? tclQuote(value) : `{${value}}`;
+}
+
+function tclPropertyDict(
+  properties: PropertyGroup["properties"],
+): string {
+  if (properties.some(({ value }) => TCL_BRACE_UNSAFE.test(value))) {
+    return `[list ${
+      properties
+        .flatMap(({ property, value }) => [
+          property,
+          SAFE_TCL_LIST_WORD.test(value) ? value : tclQuote(value),
+        ])
+        .join(" ")
+    }]`;
+  }
+  return `{${
+    properties
+      .flatMap(({ property, value }) => [
+        property,
+        SAFE_TCL_LIST_WORD.test(value) ? value : `{${value}}`,
+      ])
+      .join(" ")
+  }}`;
+}
+
+function renderXdcCommand(command: XdcCommand): string {
+  if (typeof command === "string") return command;
+  if (command.properties.length === 1) {
+    const property = command.properties[0];
+    return `set_property ${property.property} ${tclQuote(property.value)} [get_ports ${tclQuote(command.port)}]`;
+  }
+  return `set_property -dict ${tclPropertyDict(command.properties)} [get_ports ${tclBracedWord(command.port)}]`;
 }
 
 function formatNumber(value: number): string {
@@ -513,7 +561,8 @@ export function convertUcfToXdc(
   for (const statement of document.statements) {
     const reasons: string[] = [];
     const conflicts: ConstraintConflict[] = [];
-    const xdc: string[] = [];
+    const commands: XdcCommand[] = [];
+    const propertyGroups = new Map<string, PropertyGroup>();
     let supported = 0;
     if (statement.kind === "net") {
       const targetResolution = resolveConstraintNetTarget(
@@ -578,7 +627,7 @@ export function convertUcfToXdc(
           const clockFall = clock.timing.defaultReferenceEdge === "falling"
             ? " -clock_fall"
             : "";
-          xdc.push(
+          commands.push(
             `${clockPort} -clock [get_clocks ${tclQuote(clock.clockName)}] -max${clockFall} ${tclQuote(formatNumber(delayNs))} [get_ports ${tclQuote(target.canonicalName)}]`,
           );
           supported += 1;
@@ -692,15 +741,22 @@ export function convertUcfToXdc(
             statementSpan: statement.span,
           });
         }
-        xdc.push(
-          `set_property ${property.property} ${tclQuote(property.value)} [get_ports ${tclQuote(target.canonicalName)}]`,
-        );
+        let group = propertyGroups.get(target.canonicalName);
+        if (!group) {
+          group = {
+            port: target.canonicalName,
+            properties: [],
+          };
+          propertyGroups.set(target.canonicalName, group);
+          commands.push(group);
+        }
+        group.properties.push(property);
         supported += 1;
       }
     } else if (statement.kind === "timespec") {
       const parsed = convertedPeriods.get(statement.index);
       if (parsed) {
-        xdc.push(
+        commands.push(
           `create_clock -name ${tclQuote(parsed.name)} -period ${tclQuote(formatNumber(parsed.periodNs))} -waveform [list ${formatWaveformInstant(parsed.risingEdgeNs)} ${tclQuote(formatNumber(parsed.fallingEdgeNs))}] [get_ports ${tclQuote(clocksByAlias.get(parsed.alias)!.net)}]`,
         );
         supported += 1;
@@ -735,6 +791,7 @@ export function convertUcfToXdc(
     for (const issue of statementIssues) {
       reasons.push(`${issue.code}: ${issue.message}`);
     }
+    const xdc = commands.map(renderXdcCommand);
     const disposition = supported === 0
       ? "manual"
       : reasons.length === 0
