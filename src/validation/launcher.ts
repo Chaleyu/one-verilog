@@ -9,6 +9,10 @@ import {
   backendDescriptor,
   ValidationArgumentError,
 } from "./backends";
+import {
+  buildWindowsBatchInvocation,
+  WindowsBatchInvocationError,
+} from "../core/WindowsBatchInvocation";
 import type {
   ValidationBackendConfiguration,
   ValidationBackendId,
@@ -296,58 +300,20 @@ export function buildValidationInvocation(
         "A Windows batch tool requires a native windowsBatchLauncher.",
       );
     }
-    if (resolution.launcher.kind === "custom") {
-      return {
-        executable: resolution.launcher.executable,
-        args: [
-          ...resolution.launcher.argsBeforeScript,
-          resolution.batchScript,
-          ...resolution.launcher.argsAfterScript,
-          ...args,
-        ],
-        cwd,
+    try {
+      return buildWindowsBatchInvocation({
         batchScript: resolution.batchScript,
-        forwardedArgs: [...args],
-      };
-    }
-    for (const [label, value] of [
-      ["batch path", resolution.batchScript],
-      ...args.map(
-        (argument, index) =>
-          [`argument ${String(index)}`, argument] as const,
-      ),
-    ] as const) {
-      if (/["%\r\n\0]/.test(value)) {
-        throw new ValidationArgumentError(
-          `${label} cannot be passed through the safe cmd-env-argv launcher because it contains a quote, percent sign, or line break.`,
-        );
+        launcher: resolution.launcher,
+        args,
+        cwd,
+        environmentPrefix: "HDL_TOOLKIT_VALIDATION",
+      });
+    } catch (error) {
+      if (error instanceof WindowsBatchInvocationError) {
+        throw new ValidationArgumentError(error.message);
       }
+      throw error;
     }
-    const scriptVariable = "HDL_TOOLKIT_VALIDATION_SCRIPT";
-    const argumentVariables = args.map(
-      (_, index) => `HDL_TOOLKIT_VALIDATION_ARG_${String(index).padStart(3, "0")}`,
-    );
-    const environment: NodeJS.ProcessEnv = {
-      [scriptVariable]: `"${resolution.batchScript}"`,
-    };
-    args.forEach((argument, index) => {
-      environment[argumentVariables[index]] = `"${argument}"`;
-    });
-    return {
-      executable: resolution.launcher.executable,
-      args: [
-        "/d",
-        "/v:off",
-        "/s",
-        "/c",
-        `%${scriptVariable}%`,
-        ...argumentVariables.map((name) => `%${name}%`),
-      ],
-      cwd,
-      batchScript: resolution.batchScript,
-      forwardedArgs: [...args],
-      environment,
-    };
   }
   if (!resolution.executable) {
     throw new TypeError("Validation executable resolution is incomplete.");

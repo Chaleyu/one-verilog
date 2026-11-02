@@ -58,6 +58,12 @@
     "onCommand:hdlToolkit.validation.runAll",
     "onCommand:hdlToolkit.validation.stop",
     "onCommand:hdlToolkit.validation.availability",
+    "onCommand:hdlToolkit.pinCheck.check",
+    "onCommand:hdlToolkit.pinCheck.query",
+    "onCommand:hdlToolkit.pinCheck.prepare",
+    "onCommand:hdlToolkit.pinCheck.run",
+    "onCommand:hdlToolkit.pinCheck.savePrepared",
+    "onCommand:hdlToolkit.pinCheck.stop",
     "onCommand:hdlToolkit.installTools",
     "onCommand:hdlToolkit.toolStatus",
     "onCommand:hdlToolkit.verifyTools",
@@ -357,6 +363,42 @@
         "icon": "$(list-tree)"
       },
       {
+        "command": "hdlToolkit.pinCheck.check",
+          "title": "%command.hdlToolkit.pinCheck.check.title%",
+        "category": "one-verilog",
+        "icon": "$(check)"
+      },
+      {
+        "command": "hdlToolkit.pinCheck.query",
+          "title": "%command.hdlToolkit.pinCheck.query.title%",
+        "category": "one-verilog",
+        "icon": "$(database)"
+      },
+      {
+        "command": "hdlToolkit.pinCheck.prepare",
+          "title": "%command.hdlToolkit.pinCheck.prepare.title%",
+        "category": "one-verilog",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "hdlToolkit.pinCheck.run",
+          "title": "%command.hdlToolkit.pinCheck.run.title%",
+        "category": "one-verilog",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "hdlToolkit.pinCheck.savePrepared",
+          "title": "%command.hdlToolkit.pinCheck.savePrepared.title%",
+        "category": "one-verilog",
+        "icon": "$(save)"
+      },
+      {
+        "command": "hdlToolkit.pinCheck.stop",
+          "title": "%command.hdlToolkit.pinCheck.stop.title%",
+        "category": "one-verilog",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "hdlToolkit.installTools",
           "title": "%command.hdlToolkit.installTools.title%",
         "category": "one-verilog",
@@ -618,6 +660,19 @@
           "minimum": 1,
           "scope": "machine-overridable",
           "description": "%configuration.hdlToolkit.tools.timeoutMs.description%"
+        },
+        "hdlToolkit.pinCheck.vivadoPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.pinCheck.vivadoPath.description%"
+        },
+        "hdlToolkit.pinCheck.timeoutSeconds": {
+          "type": "integer",
+          "default": 7200,
+          "minimum": 1,
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.pinCheck.timeoutSeconds.description%"
         },
         "hdlToolkit.project.exclude": {
           "type": "array",
@@ -1001,7 +1056,7 @@
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
     "clean": "node scripts/clean.mjs",
     "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs",
-    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
+    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:pincheck && pnpm run test:waveform && pnpm run test:vhdl && pnpm run test:verible && pnpm run test:grammar",
     "test:manifest": "node scripts/test-manifest.mjs",
     "test:locale-host": "pnpm run compile && node scripts/run-locale-host-tests.mjs",
     "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/unit/bundle-provenance.test.mjs test/lsp/root-boundary.test.mjs test/remote/ownership.test.mjs test/remote/wsl-host-adapter.test.mjs",
@@ -1024,6 +1079,8 @@
     "test:vivado-host": "pnpm run compile && node scripts/run-vivado-tests.mjs --host",
     "test:constraints": "pnpm run compile && node --test test/constraints/core.test.mjs test/constraints/real-vivado.test.mjs",
     "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
+    "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs",
+    "test:pincheck-host": "pnpm run compile && node scripts/run-pincheck-host-tests.mjs",
     "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
     "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
     "test:waveform-hold": "pnpm run compile && node scripts/run-waveform-tests.mjs --hold",
@@ -1031,7 +1088,7 @@
     "test:grammar": "node scripts/run-grammar-tests.mjs",
     "test:integration": "pnpm run compile && node scripts/run-integration-tests.mjs",
     "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
-    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
+    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
     "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
     "verify:vsix": "node scripts/verify-vsix.mjs"
   },

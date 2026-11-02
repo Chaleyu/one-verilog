@@ -43,7 +43,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 94, "Expected 94 localized manifest strings");
+assert.equal(nlsReferences.length, 102, "Expected 102 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -107,6 +107,14 @@ assert.ok(
 assert.ok(
   manifest.scripts?.["test:validation"],
   "validation test script must exist",
+);
+assert.ok(
+  manifest.scripts?.["test:pincheck"],
+  "pin-check test script must exist",
+);
+assert.ok(
+  manifest.scripts?.["test:pincheck-host"],
+  "pin-check host test script must exist",
 );
 assert.ok(
   manifest.scripts?.["test:validation-host"],
@@ -270,6 +278,12 @@ for (const command of [
   "hdlToolkit.validation.runAll",
   "hdlToolkit.validation.stop",
   "hdlToolkit.validation.availability",
+  "hdlToolkit.pinCheck.check",
+  "hdlToolkit.pinCheck.query",
+  "hdlToolkit.pinCheck.prepare",
+  "hdlToolkit.pinCheck.run",
+  "hdlToolkit.pinCheck.savePrepared",
+  "hdlToolkit.pinCheck.stop",
   "hdlToolkit.installTools",
   "hdlToolkit.toolStatus",
   "hdlToolkit.verifyTools",
@@ -304,6 +318,12 @@ for (const command of [
   "hdlToolkit.validation.runAll",
   "hdlToolkit.validation.stop",
   "hdlToolkit.validation.availability",
+  "hdlToolkit.pinCheck.check",
+  "hdlToolkit.pinCheck.query",
+  "hdlToolkit.pinCheck.prepare",
+  "hdlToolkit.pinCheck.run",
+  "hdlToolkit.pinCheck.savePrepared",
+  "hdlToolkit.pinCheck.stop",
   "hdlToolkit.installTools",
   "hdlToolkit.toolStatus",
   "hdlToolkit.verifyTools",

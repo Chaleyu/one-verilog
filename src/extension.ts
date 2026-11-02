@@ -31,6 +31,7 @@ import {
   type VivadoCompletionCommandHandlers,
   type VivadoHelpSnapshot,
 } from "./features/VivadoCompletionController";
+import { PinCheckController } from "./features/PinCheckController";
 import { LanguageClientManager, type LanguageServiceReport } from "./lsp/LanguageClientManager";
 import type { SvaControllerCommandHandlers } from "./sva-host/types";
 import type {
@@ -58,6 +59,7 @@ let formatCoordinator: FormatCoordinator | undefined;
 let ucfConversionController: UcfConversionFeature | undefined;
 let generationController: GenerationController | undefined;
 let languageClientManager: LanguageClientManager | undefined;
+let pinCheckController: PinCheckController | undefined;
 let projectController: ProjectWorkspaceController | undefined;
 let svaController: SvaController | undefined;
 let toolInstallationController: ToolInstallationController | undefined;
@@ -308,6 +310,10 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   const vivado = vivadoCompletionController;
   vivado.register();
   const vivadoCommands = vivado.commandHandlers();
+  pinCheckController = new PinCheckController({
+    extensionUri: context.extensionUri,
+    outputChannel: channel,
+  }, log);
 
   context.subscriptions.push(
     channel,
@@ -322,6 +328,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     sva,
     validation,
     vivado,
+    pinCheckController,
     waveform,
     tools.onDidChange((event) => {
       if (
@@ -507,6 +514,8 @@ export async function deactivate(): Promise<void> {
   svaController = undefined;
   validationController?.dispose();
   validationController = undefined;
+  pinCheckController?.dispose();
+  pinCheckController = undefined;
   vivadoCompletionController?.dispose();
   vivadoCompletionController = undefined;
   ucfConversionController?.dispose();
