@@ -13,6 +13,8 @@
 *.vsix binary
 # Preserve intentional BOM, CRLF, and missing-final-newline fixture bytes.
 **/fixtures/** -text
+# Raw Vivado TSV captures retain CRLF, empty fields and command-help spacing.
+test/pincheck/fixtures/*.tsv -whitespace
 # Upstream checksums and archived history refer to exact original bytes.
 third_party/** -text -whitespace
 docs/history/** -text
