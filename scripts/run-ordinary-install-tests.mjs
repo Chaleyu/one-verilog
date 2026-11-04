@@ -19,6 +19,10 @@ writeFileSync(path.join(workspace,'child.sv'),'// Clock input\nmodule child(inpu
 writeFileSync(path.join(workspace,'top.sv'),'module top; logic clock; child dut(.clk(clock)); assign out=(clock); endmodule\n');
 writeFileSync(path.join(workspace,'child.vhd'),'entity child_vhdl is port(clk: in bit); end entity;\n');
 writeFileSync(path.join(workspace,'top.vhd'),'entity top is end entity; architecture rtl of top is begin dut: entity work.child_vhdl port map(clk=>clock); end architecture;\n');
+writeFileSync(path.join(workspace,'pin_top.v'),"module pin_top(output led); assign led=1'b1; endmodule\n");
+writeFileSync(path.join(workspace,'pins.csv'),'port,package_pin,direction,kind,iostandard,bank\nled,U16,output,io,LVCMOS33,35\n');
+writeFileSync(path.join(workspace,'pincheck.json'),JSON.stringify({schema_version:1,part:'xc7a35tcpg236-1',
+  pins:'pins.csv',banks:{'35':3.3},vivado_version:'2026.1',implementation:{top:'pin_top',sources:['pin_top.v']}}));
 const output=path.join(host.temporaryRoot,'result.json');
 const runId=new Date().toISOString().replace(/[:.]/gu,'-');
 const evidence=path.join(root,'.research',`ordinary-install-${runId}.json`);

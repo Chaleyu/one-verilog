@@ -90,6 +90,23 @@ exports.run = async () => {
     assert.equal(await vscode.workspace.applyEdit(remove),true);
     await eventually(async()=> (await definitions(caller,'added')).length===0);
     checks.push('created and deleted source files refresh navigation');
+    const pinConfig=vscode.Uri.file(path.join(root,'pincheck.json'));
+    const before=fs.readdirSync(root).sort();
+    const checked=await vscode.commands.executeCommand('hdlToolkit.pinCheck.check',pinConfig);
+    assert.equal(checked.state,'checked');
+    assert.equal(checked.result.report.pin_count,1);
+    const prepared=await vscode.commands.executeCommand('hdlToolkit.pinCheck.prepare',pinConfig);
+    assert.equal(prepared.state,'prepared');
+    assert.deepEqual(fs.readdirSync(root).sort(),before,'Check and Prepare must not write output');
+    checks.push('public pincheck Check and Prepare work offline without writing output');
+    const cancelled=new vscode.CancellationTokenSource();cancelled.cancel();
+    try {
+      for(const command of ['hdlToolkit.pinCheck.check','hdlToolkit.pinCheck.prepare']) {
+        const result=await vscode.commands.executeCommand(command,pinConfig,cancelled.token);
+        assert.equal(result.state,'cancelled');
+      }
+    } finally {cancelled.dispose();}
+    checks.push('public pincheck commands respect a pre-cancelled request');
     report.passed=true;
   } catch(error) {report.error=error.stack??String(error);throw error;}
   finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}

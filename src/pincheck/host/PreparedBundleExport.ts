@@ -102,7 +102,15 @@ export function verifyPreparedFreshness(
         message: `Prepared input disappeared after preview: ${filePath}`,
       };
     }
-    const actual = hash(readFileSync(filePath));
+    let actual: string;
+    try {
+      actual = hash(readFileSync(filePath));
+    } catch (error) {
+      return {
+        current: false,
+        message: `Prepared input is no longer readable: ${filePath}; ${errorMessage(error)}`,
+      };
+    }
     if (actual !== expected) {
       return {
         current: false,

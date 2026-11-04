@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added built-in source definitions and declaration hovers for ordinary HDL projects without external tools or filelists, including unopened targets and workspace-root isolation.
+- Enforced cancellation before and after pin-check preflight loading; bounded XLSX initial and freshness reads; returned stale input status instead of throwing during prepared-bundle save.
+- Added isolated installed-VSIX provider checks; broader ordinary-user acceptance remains in progress.
+
 ## 1.0.0 - 2026-11-03
 
 Local acceptance candidate. This entry does not by itself constitute M5 or M6

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -22,6 +23,36 @@ import {
 const excelJs = await import("exceljs");
 
 const resourcesRoot = path.resolve("resources", "pincheck", "tcl");
+
+test("pre-cancelled CSV check and prepare reject without creating output", async (t) => {
+  const directory = sandbox(t);
+  const files = project(directory);
+  const service = new PinCheckService({ resourcesRoot });
+  t.after(() => service.dispose());
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(service.check(files.config, { signal: controller.signal }), /cancelled/u);
+  await assert.rejects(service.prepare(files.config, undefined, { signal: controller.signal }), /cancelled/u);
+  await assert.rejects(service.run({ ...request(files, "preflight-cancel"), signal: controller.signal }),
+    error => error.code === "PINCHECK_CANCELLED");
+  assert.equal(existsSync(files.evidenceParent), false);
+  assert.deepEqual(service.activeRootKeys(), []);
+});
+
+test("unreadable prepared input returns stale without output or uncaught error", async (t) => {
+  const directory = sandbox(t);
+  const files = project(directory);
+  const service = new PinCheckService({ resourcesRoot });
+  t.after(() => service.dispose());
+  const prepared = await service.prepare(files.config);
+  const source = path.join(directory, "top.v");
+  rmSync(source);
+  mkdirSync(source);
+  const result = savePreparedBundle({ prepared, outputParentDirectory: files.evidenceParent });
+  assert.equal(result.state, "stale");
+  assert.match(result.error, /readable|read/u);
+  assert.equal(existsSync(files.evidenceParent), false);
+});
 const part = "xc7a35tcpg236-1";
 const version = "2026.1";
 const authorization = {
@@ -902,9 +933,10 @@ test("cancellation is isolated per workspace root and still reports", async (t) 
 test("dispose aborts owned work and prevents a later run from taking a lease", async (t) => {
   const directory = sandbox(t);
   const files = project(directory);
+  let implementationStarted = false;
   const service = new PinCheckService({
     resourcesRoot,
-    runner: fakeRunner({ blockImplement: true }),
+    runner: fakeRunner({ blockImplement: true, onImplementBlocked: () => { implementationStarted = true; } }),
     createToken: tokenSequence(),
   });
   const running = service.run({
@@ -913,10 +945,11 @@ test("dispose aborts owned work and prevents a later run from taking a lease", a
     timeoutMs: 10_000,
   });
   const deadline = Date.now() + 5_000;
-  while (service.activeRootKeys().length === 0 && Date.now() < deadline) {
+  while (!implementationStarted && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   assert.deepEqual(service.activeRootKeys(), ["dispose-root"]);
+  assert.equal(implementationStarted, true, "Dispose must exercise cancellation after implementation starts");
   service.dispose();
   const result = await running;
   assert.equal(result.state, "cancelled");

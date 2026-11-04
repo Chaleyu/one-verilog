@@ -7,11 +7,12 @@ preview, generation, and export features.
 
 For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
-Known issues in this test candidate: CSV/TSV Check and Prepare can finish despite
-an already-cancelled request; the XLSX size check occurs after a full file read;
-and saving a prepared bundle can report an uncaught error if an input becomes
-unreadable. Use small, trusted tables and keep inputs unchanged between preview
-and save. These fixes are pending; this package is for local testing.
+The current source fixes three pin-check boundaries: pre-cancelled Check and
+Prepare requests stop before processing; XLSX initial reads and freshness
+checks enforce their byte budget while reading; an unreadable preview input
+returns a stale result without creating output. The November 3 offline package
+still contains these issues. Distinguish replacement candidates by their
+acceptance record and checksum.
 
 ## Requirements and tested environments
 

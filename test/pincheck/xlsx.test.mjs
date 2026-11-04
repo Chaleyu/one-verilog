@@ -9,6 +9,7 @@ import {
   rmSync,
   utimesSync,
   writeFileSync,
+  truncateSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -73,6 +74,21 @@ function errorCode(code) {
 function sha256Bytes(value) {
   return createHash("sha256").update(value).digest("hex");
 }
+
+test("XLSX initial read and freshness reject files that exceed the byte budget", async (t) => {
+  const directory = sandbox(t);
+  const filePath = path.join(directory, "growing.xlsx");
+  await writeWorkbook(filePath, [
+    ["port", "package_pin", "direction"],
+    ["led", "U16", "output"],
+  ]);
+  const limit = 64 * 1024;
+  const adapter = await xlsx.loadPinCheckXlsxAdapter(filePath, { maxFileBytes: limit });
+  assert.equal(adapter.load(filePath, {})[0].port, "led");
+  truncateSync(filePath, limit + 1);
+  assert.throws(() => adapter.load(filePath, {}), errorCode("XLSX_STALE_INPUT"));
+  await assert.rejects(xlsx.loadPinCheckXlsxAdapter(filePath, { maxFileBytes: limit }), errorCode("XLSX_FILE_TOO_LARGE"));
+});
 
 test("loader rejects invalid extension, limits, and pre-aborted requests", async (t) => {
   const directory = sandbox(t);

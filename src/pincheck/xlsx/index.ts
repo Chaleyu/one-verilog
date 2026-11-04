@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 
@@ -107,17 +107,12 @@ export async function loadPinCheckXlsxAdapter(
   }
   let sourceBytes: Buffer;
   try {
-    sourceBytes = readFileSync(absolutePath);
+    sourceBytes = readWorkbookBytes(absolutePath, maxFileBytes);
   } catch (error) {
+    if (error instanceof PinCheckInputError) throw error;
     throw new PinCheckInputError(
       "XLSX_INVALID_FILE",
       error instanceof Error ? error.message : String(error),
-    );
-  }
-  if (sourceBytes.length > maxFileBytes) {
-    throw new PinCheckInputError(
-      "XLSX_FILE_TOO_LARGE",
-      `XLSX file exceeds ${String(maxFileBytes)} bytes.`,
     );
   }
 
@@ -160,7 +155,7 @@ export async function loadPinCheckXlsxAdapter(
             + "file, column mapping, and sheet.",
         );
       }
-      if (sha256File(requestedFile) !== parsed.sourceSha256) {
+      if (sha256File(requestedFile, maxFileBytes) !== parsed.sourceSha256) {
         throw new PinCheckInputError(
           "XLSX_STALE_INPUT",
           "The XLSX file changed after its pins were buffered.",
@@ -254,14 +249,40 @@ async function readRowsInWorker(
   });
 }
 
-function sha256File(filePath: string): string {
+function sha256File(filePath: string, maxFileBytes: number): string {
   try {
-    return createHash("sha256").update(readFileSync(filePath)).digest("hex");
+    return createHash("sha256").update(readWorkbookBytes(filePath, maxFileBytes)).digest("hex");
   } catch {
     throw new PinCheckInputError(
       "XLSX_STALE_INPUT",
       "The XLSX file is no longer readable after its pins were buffered.",
     );
+  }
+}
+
+function readWorkbookBytes(filePath: string, maxFileBytes: number): Buffer {
+  const descriptor = openSync(filePath, "r");
+  const tooLarge = (): never => {
+    throw new PinCheckInputError("XLSX_FILE_TOO_LARGE", `XLSX file exceeds ${String(maxFileBytes)} bytes.`);
+  };
+  try {
+    const metadata = fstatSync(descriptor);
+    if (!metadata.isFile()) throw new PinCheckInputError("XLSX_INVALID_FILE", "XLSX input must be a regular file.");
+    if (metadata.size > maxFileBytes) tooLarge();
+    const chunks: Buffer[] = [];
+    let total = 0;
+    // Read at most the budget plus a sentinel byte even if the file grows after stat.
+    while (total <= maxFileBytes) {
+      const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, maxFileBytes - total + 1));
+      const count = readSync(descriptor, chunk, 0, chunk.length, total);
+      if (count === 0) return Buffer.concat(chunks, total);
+      total += count;
+      if (total > maxFileBytes) tooLarge();
+      chunks.push(chunk.subarray(0, count));
+    }
+    return tooLarge();
+  } finally {
+    closeSync(descriptor);
   }
 }
 

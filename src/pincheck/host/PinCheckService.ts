@@ -656,8 +656,10 @@ export class PinCheckService {
     configPath: string,
     signal: AbortSignal,
   ): Promise<PinCheckStaticResult> {
+    throwIfAborted(signal, "Pin-check check was cancelled.");
     const config = loadPinCheckConfig(configPath);
     const xlsx = await this.loadXlsxAdapter(config, signal);
+    throwIfAborted(signal, "Pin-check check was cancelled.");
     return checkPinCheck(configPath, {
       ...(xlsx === undefined ? {} : { xlsx }),
     });
@@ -668,8 +670,10 @@ export class PinCheckService {
     stageTimeoutSeconds: number | undefined,
     signal: AbortSignal,
   ): Promise<PinCheckPrepareHostResult> {
+    throwIfAborted(signal, "Pin-check prepare was cancelled.");
     const config = loadPinCheckConfig(configPath);
     const xlsx = await this.loadXlsxAdapter(config, signal);
+    throwIfAborted(signal, "Pin-check prepare was cancelled.");
     const result = preparePinCheck(configPath, this.options.resourcesRoot, {
       ...(stageTimeoutSeconds === undefined ? {} : { stageTimeoutSeconds }),
       ...(xlsx === undefined ? {} : { xlsx }),
