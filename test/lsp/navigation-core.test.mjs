@@ -1,9 +1,36 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {parseNavigationSource,resolveNavigationSymbol} from '../../dist/navigation/NavigationIndex.js';
+import {completeModuleNames} from '../../dist/navigation/ModuleCompletion.js';
 
 const parse=(text,uri='file:///project/top.sv',language='systemverilog')=>parseNavigationSource(uri,text,language);
 const at=(file,query,files=[file])=>resolveNavigationSymbol(file,file.text.lastIndexOf(query),files);
+
+test('module completion preserves source identity and excludes other languages and nonmodules',()=>{
+  const caller=parse('module top;\n  chi\nendmodule');
+  const first=parse('module child(input clk); endmodule','file:///project/a.sv');
+  const second=parse('interface child_bus; endinterface','file:///project/b.sv');
+  const foreign=parse('entity child_vhdl is end entity;','file:///project/a.vhd','vhdl');
+  const variable=parse('module unrelated; logic child_signal; endmodule','file:///project/c.sv');
+  const results=completeModuleNames(caller,caller.text.indexOf('chi')+3,[caller,first,second,foreign,variable,first]);
+  assert.deepEqual(results.map(item=>item.symbol.name),['child','child_bus']);
+  assert.equal(results[0].source.uri,first.uri);
+  assert.match(results[0].symbol.declaration,/input clk/u);
+});
+
+test('module completion does not suggest inside comments strings directives or member access',()=>{
+  const target=parse('module child; endmodule','file:///project/child.sv');
+  for(const line of ['// chi','/*\nchi\n*/','initial $display("chi");','`define NAME chi','object.chi','module chi','logic chi']) {
+    const caller=parse(`module top;\n${line}\nendmodule`);
+    assert.deepEqual(completeModuleNames(caller,caller.text.indexOf('chi')+3,[caller,target]),[],line);
+  }
+});
+
+test('same-name module suggestions retain both origins instead of choosing an arbitrary declaration',()=>{
+  const caller=parse('module top;\nchi\nendmodule');
+  const targets=['a','b'].map(name=>parse('module child; endmodule',`file:///project/${name}.sv`));
+  assert.deepEqual(completeModuleNames(caller,caller.text.indexOf('chi')+3,targets).map(item=>item.source.uri),targets.map(item=>item.uri));
+});
 
 test('unopened module resolves without native tools or a filelist',()=>{
   const child=parse('module child(input logic clk, output logic led); endmodule','file:///project/child.sv');

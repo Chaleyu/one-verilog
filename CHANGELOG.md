@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 - 2026-11-04
+
+Local repair candidate; ordinary-user acceptance and M5/M6 sign-off remain open.
+
+- Added source-labelled Verilog/SystemVerilog module, interface and program name suggestions at the start of a line, without external tools or filelists. Native completion providers take precedence; this is not semantic completion.
+- Retry one invalidated source-index read so a concurrent file watcher notification does not immediately discard an otherwise current navigation request. Cancellation and document-version checks remain enforced.
+- Verified installed navigation after file renames and moves between workspace roots.
+
 ## 1.0.1 - 2026-11-04
 
 Local repair candidate. Ordinary-user acceptance is in progress; this is not

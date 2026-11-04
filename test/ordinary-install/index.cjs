@@ -42,6 +42,14 @@ exports.run = async () => {
     assert.match(await hover(top,'child dut'),/module child/u);
     assert.match(await hover(top,'child dut'),/input logic clk/u);
     checks.push('SV module hover contains actual interface');
+    const completionUri=vscode.Uri.file(path.join(root,'completion.sv'));
+    await vscode.workspace.fs.writeFile(completionUri,Buffer.from('module completion;\nchi\nendmodule\n'));
+    const completionDocument=await vscode.workspace.openTextDocument(completionUri);
+    const suggestions=await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',completionDocument.uri,new vscode.Position(1,3));
+    const childSuggestion=suggestions?.items.find(item=>(typeof item.label==='string'?item.label:item.label.label)==='child');
+    assert.ok(childSuggestion,'Unopened project module name must be offered without tools or filelist');
+    assert.match(childSuggestion.detail,/source|源码/iu);
+    checks.push('source-labelled module name completion without native tools or filelists');
     const port=await definitions(top,'clk(clock)');
     assert.equal(path.basename((port[0]?.targetUri??port[0]?.uri)?.fsPath??''),'child.sv');
     assert.match(await hover(top,'clk(clock)'),/input logic clk/u);
@@ -215,7 +223,9 @@ exports.run = async () => {
     benchEdit.replace(bench.document.uri,new vscode.Range(bench.document.positionAt(0),
       bench.document.positionAt(bench.document.getText().length)),editedBench);
     assert.equal(await vscode.workspace.applyEdit(benchEdit),true);
-    const benchOutput=vscode.Uri.file(path.join(root,'user bench.vhd'));
+    // Keep this save/overwrite fixture outside the indexed roots so its
+    // pending watcher refresh cannot invalidate the later UCF preview test.
+    const benchOutput=vscode.Uri.file(path.join(path.dirname(root),'user bench.vhd'));
     assert.equal(await extension.api.generation.savePreview(bench,benchOutput),true);
     assert.equal(fs.readFileSync(benchOutput.fsPath,'utf8'),editedBench);
     const sentinel='-- Existing user file must survive\n';
@@ -261,7 +271,9 @@ exports.run = async () => {
     assert.equal(rendered.diagnostics,0);
     const svg=vscode.Uri.file(path.join(root,'wave.svg'));
     assert.equal(await extension.api.waveform.export(wave.uri,'svg',svg),true);
-    assert.match(fs.readFileSync(svg.fsPath,'utf8'),/<svg/u);
+    const exportedSvg=fs.readFileSync(svg.fsPath,'utf8');
+    assert.equal(exportedSvg,rendered.render.svg);
+    assert.equal(rendered.render.backgroundTransparent,true);
     checks.push('installed bottom waveform Webview renders and API exports SVG without tools (visual and clipboard checks pending)');
     assert.equal(rendered.live,false);
     assert.equal((await extension.api.waveform.toggleLive(wave.uri)).live,true);
@@ -311,6 +323,14 @@ exports.run = async () => {
     assert.equal(await extension.api.waveform.export(wave.uri,'png',png),true);
     assert.equal(fs.readFileSync(png.fsPath).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     const pngBytes=fs.readFileSync(png.fsPath);
+    assert.equal(pngBytes.toString('ascii',12,16),'IHDR');
+    const finalRender=extension.api.waveform.reports().find(item=>item.uri===wave.uri.toString()).render;
+    assert.equal(pngBytes.readUInt32BE(16),finalRender.width*2);
+    assert.equal(pngBytes.readUInt32BE(20),finalRender.height*2);
+    fs.mkdirSync(process.env.HDL_ORDINARY_ARTIFACTS,{recursive:true});
+    report.waveformArtifacts={svg:path.join(process.env.HDL_ORDINARY_ARTIFACTS,'wave.svg'),png:path.join(process.env.HDL_ORDINARY_ARTIFACTS,'wave.png')};
+    fs.writeFileSync(report.waveformArtifacts.svg,exportedSvg);
+    fs.writeFileSync(report.waveformArtifacts.png,pngBytes);
     assert.equal(await extension.api.waveform.export(wave.uri,'png',png),false);
     assert.deepEqual(fs.readFileSync(png.fsPath),pngBytes);
     extension.api.waveform.close(wave.uri);
@@ -367,6 +387,26 @@ exports.run = async () => {
     assert.ok(spiRendered.render?.svg.startsWith('<svg'));
     extension.api.waveform.close(spiUri);
     checks.push('public SPI template opens as unsaved JSON; saved .jwave uses bundled schema and actual renderer');
+    for(const language of ['verilog','systemverilog','vhdl']) {
+      const text=language==='vhdl'?'signal flag : bit;':'wire flag;';
+      const editing=await vscode.workspace.openTextDocument({language,content:text});
+      await vscode.window.showTextDocument(editing);
+      await vscode.commands.executeCommand('editor.action.commentLine');
+      assert.match(editing.getText(),language==='vhdl'?/^\s*--/u:/^\s*\/\//u);
+      await vscode.commands.executeCommand('editor.action.commentLine');
+      assert.equal(editing.getText(),text);
+      const brackets=await vscode.workspace.openTextDocument({language,content:''});
+      await vscode.window.showTextDocument(brackets);
+      await vscode.commands.executeCommand('type',{text:'('});
+      assert.equal(brackets.getText(),'()');
+      const snippet=await vscode.workspace.openTextDocument({language,content:''});
+      await vscode.window.showTextDocument(snippet);
+      await vscode.commands.executeCommand('editor.action.insertSnippet',{langId:language,name:language==='vhdl'?'Entity':'Module'});
+      assert.match(snippet.getText(),language==='vhdl'?/entity entity_name is[\s\S]*end entity entity_name;/u:/module module_name[\s\S]*endmodule/u);
+      assert.doesNotMatch(snippet.getText(),/\$\{[0-9]+:/u);
+      await vscode.commands.executeCommand('leaveSnippet');
+      checks.push(`${language}: installed language comments toggle without changing content, parentheses auto-close and contributed snippet expands`);
+    }
     report.passed=true;
   } catch(error) {report.error=error.stack??String(error);throw error;}
   finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}

@@ -2,6 +2,7 @@ import { open } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { parseNavigationSource, resolveNavigationSymbol } from "../navigation/NavigationIndex";
+import { completeModuleNames } from "../navigation/ModuleCompletion";
 import type { NavigationLanguage, NavigationSource, SymbolTarget } from "../navigation/SourceModel";
 import { discoverProjectSources } from "../project/FileDiscovery";
 import { loadNativeProjectConfiguration } from "../project/NativeProjectConfiguration";
@@ -40,6 +41,10 @@ export class NavigationController implements vscode.Disposable {
       vscode.languages.registerHoverProvider(selector, {
         provideHover: (document, position, token) => this.services.hasNavigationCapability(document, "hover")
           ? undefined : this.hover(document, position, token),
+      }),
+      vscode.languages.registerCompletionItemProvider(selector.filter(item => item.language !== "vhdl"), {
+        provideCompletionItems: (document, position, token) => this.services.hasNavigationCapability(document, "completion")
+          ? undefined : this.completion(document, position, token),
       }),
       watcher, watcher.onDidCreate(uri => this.invalidate(uri)), watcher.onDidChange(uri => this.invalidate(uri)),
       watcher.onDidDelete(uri => this.invalidate(uri)),
@@ -81,6 +86,21 @@ export class NavigationController implements vscode.Disposable {
       this.range(source.text, symbol.start, symbol.end)));
   }
 
+  private async completion(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.CompletionItem[]> {
+    const sources = await this.sources(document, token);
+    if (!sources.length) return [];
+    return completeModuleNames(sources[0], document.offsetAt(position), sources).map(({ source, symbol }) => {
+      const item = new vscode.CompletionItem(symbol.name, vscode.CompletionItemKind.Module);
+      item.detail = `Source index · ${path.basename(vscode.Uri.parse(source.uri).fsPath)}`;
+      const description = new vscode.MarkdownString();
+      description.appendCodeblock(symbol.declaration.slice(0, 8_000), source.language);
+      if (symbol.documentation) description.appendText(`\n${symbol.documentation}`);
+      item.documentation = description;
+      item.range = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_$]*/u);
+      return item;
+    });
+  }
+
   private async hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined> {
     const results = await this.resolve(document, position, token);
     // A hover must not hide ambiguous declarations behind an arbitrary choice.
@@ -95,6 +115,13 @@ export class NavigationController implements vscode.Disposable {
   }
 
   private async resolve(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<readonly SymbolTarget[]> {
+    const sources = await this.sources(document, token);
+    if (!sources.length) return [];
+    const results = resolveNavigationSymbol(sources[0], document.offsetAt(position), sources);
+    return results.filter((item, index) => results.findIndex(other => other.source.uri === item.source.uri && other.symbol.start === item.symbol.start) === index);
+  }
+
+  private async sources(document: vscode.TextDocument, token: vscode.CancellationToken, retry = true): Promise<readonly NavigationSource[]> {
     if (this.disposed || token.isCancellationRequested || !LANGUAGES.has(document.languageId)) return [];
     if (Buffer.byteLength(document.getText()) > MAX_SOURCE_BYTES) return [];
     const version = document.version;
@@ -111,11 +138,15 @@ export class NavigationController implements vscode.Disposable {
         }
         files = await cache.files;
       }
-      if (this.disposed || token.isCancellationRequested || document.version !== version || (this.generations.get(root) ?? 0) !== generation) return [];
+      if (this.disposed || token.isCancellationRequested || document.version !== version) return [];
+      if ((this.generations.get(root) ?? 0) !== generation) {
+        // A watcher may invalidate an in-flight read after an editor change.
+        // Read the new generation once; never return the superseded index or
+        // loop indefinitely while a generator keeps changing the workspace.
+        return retry ? this.sources(document, token, false) : [];
+      }
       const current = parseNavigationSource(document.uri.toString(), document.getText(), document.languageId as NavigationLanguage);
-      const sources = [current, ...files.filter(file => file.uri !== current.uri)];
-      const results = resolveNavigationSymbol(current, document.offsetAt(position), sources);
-      return results.filter((item, index) => results.findIndex(other => other.source.uri === item.source.uri && other.symbol.start === item.symbol.start) === index);
+      return [current, ...files.filter(file => file.uri !== current.uri)];
     } catch (error) {
       this.caches.delete(root);
       this.log(`Source navigation failed: ${error instanceof Error ? error.message : String(error)}`);

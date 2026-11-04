@@ -65,6 +65,7 @@ const requiredEntries = [
   "extension/dist/features/NavigationController.js",
     "extension/dist/features/PinCheckPreviewFileSystem.js",
   "extension/dist/navigation/NavigationIndex.js",
+  "extension/dist/navigation/ModuleCompletion.js",
   "extension/dist/navigation/SourceModel.js",
   "extension/dist/navigation/VerilogSource.js",
   "extension/dist/navigation/VhdlSource.js",

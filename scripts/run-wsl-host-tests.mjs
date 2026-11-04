@@ -1019,9 +1019,7 @@ async function main(options) {
         remoteHome,
         expectedRemoteName: remoteMode,
         expectedRemoteAuthority: authority,
-        workspaceTrusted: remoteMode === "ssh-remote"
-          ? true
-          : undefined,
+        workspaceTrusted: true,
         extensionLoadMode: remoteMode === "ssh-remote"
           ? "ownedRemoteExtensions"
           : "isolatedExtensionsDir",

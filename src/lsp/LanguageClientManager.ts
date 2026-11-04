@@ -77,12 +77,12 @@ export class LanguageClientManager implements vscode.Disposable {
     this.navigationFallback = fallback;
   }
 
-  public hasNavigationCapability(document: vscode.TextDocument, kind: "definition" | "hover"): boolean {
+  public hasNavigationCapability(document: vscode.TextDocument, kind: "definition" | "hover" | "completion"): boolean {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (!folder) return false;
     return [...this.services.values()].some(service => service.folder.uri.toString() === folder.uri.toString()
       && service.report.state === "running"
-      && Boolean(kind === "definition" ? service.report.capabilities?.definitionProvider : service.report.capabilities?.hoverProvider)
+      && Boolean(service.report.capabilities?.[`${kind}Provider`])
       && service.family === (document.languageId === "vhdl" ? "vhdl" : "verible"));
   }
 

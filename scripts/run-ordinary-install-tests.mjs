@@ -59,6 +59,7 @@ writeFileSync(path.join(workspace,'pincheck.json'),JSON.stringify({schema_versio
 const output=path.join(host.temporaryRoot,'result.json');
 const runId=new Date().toISOString().replace(/[:.]/gu,'-');
 const evidence=path.join(root,'.research',`ordinary-install-${runId}.json`);
+const artifacts=path.join(root,'.research',`ordinary-artifacts-${runId}`);
 const invocation=host.launchArguments({
   extensionTestsPath:path.join(root,'test/ordinary-install',rollbackTools?'rollback.cjs':installTools?'tools.cjs':singleFile?'single-file.cjs':'index.cjs'),
   workspace:singleFile?path.join(workspace,'top.sv'):workspaceFile,
@@ -66,7 +67,8 @@ const invocation=host.launchArguments({
 // No trust bypass, tool paths, filelists or user/workspace settings are injected.
 const run=spawnSync(host.codeExecutable,invocation,{cwd:host.temporaryRoot,encoding:'utf8',timeout:installTools?600_000:120_000,windowsHide:true,
   env:{...process.env,PATH:process.platform==='win32'?path.join(process.env.SystemRoot??'C:/Windows','System32'):'/usr/bin:/bin',
-    HDL_ORDINARY_EXTENSION:host.extensionRoot,HDL_ORDINARY_WORKSPACE:workspace,HDL_ORDINARY_OUTPUT:output}});
+    HDL_ORDINARY_EXTENSION:host.extensionRoot,HDL_ORDINARY_WORKSPACE:workspace,HDL_ORDINARY_OUTPUT:output,
+    HDL_ORDINARY_ARTIFACTS:artifacts}});
 const report=existsSync(output)?JSON.parse(readFileSync(output,'utf8')):{passed:false,error:run.error?.message??'No host report'};
 const audit={...report,vsixSha256:host.sha256,installedRoot:host.extensionRoot,exitCode:run.status,stderr:run.stderr?.slice(-3000),temporaryRoot:host.temporaryRoot};
 if(run.status!==null){host.cleanup();audit.cleaned=true;}else audit.cleaned=false;

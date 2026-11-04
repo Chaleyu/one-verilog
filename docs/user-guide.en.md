@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.0.1 local repair
+This guide describes the behavior of the `one-verilog` 1.0.2 local repair
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.0.1.vsix
+code --install-extension .\one-verilog-1.0.2.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -170,6 +170,14 @@ Index limits are 2 MiB per source and 5,000 files / 32 MiB per root; exceeded
 limits are logged. Valid native language-service results take precedence.
 References, Outline, semantic completion and Rename still depend on advertised
 backend capabilities.
+
+Starting with 1.0.2, typing a module-name prefix at the start of a Verilog or
+SystemVerilog line offers module/interface/program names labelled `Source index`
+and their source filename, without external tools or filelists. Suggestions show
+the actual declaration; they do not generate instances or perform semantic
+analysis. Same-name sources remain separate. Comments, strings, macro directives
+and member access do not receive these suggestions. An available native
+completion provider takes precedence.
 
 - Verible supplies definitions, references, Document Symbols, and diagnostics
   according to its own support. Advanced UVM semantics, hover, and

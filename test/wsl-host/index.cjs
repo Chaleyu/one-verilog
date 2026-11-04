@@ -204,7 +204,9 @@ async function runAcceptance(requestFile) {
       check(
         "remote.workspaceTrusted",
         vscode.workspace.isTrusted === request.expected.workspaceTrusted,
-        String(vscode.workspace.isTrusted),
+        vscode.workspace.isTrusted === request.expected.workspaceTrusted
+          ? String(vscode.workspace.isTrusted)
+          : `Workspace trust does not match the required ${String(request.expected.workspaceTrusted)} state. Trust must be handled manually; this runner does not grant it.`,
       );
     }
     check(

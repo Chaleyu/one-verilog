@@ -515,7 +515,6 @@ export async function launchRemoteHost(options) {
     `--file-uri=${workspaceUri}`,
     `--user-data-dir=${localUserData}`,
     `--extensions-dir=${localExtensions}`,
-    ...(remoteMode === "wsl" ? ["--disable-workspace-trust"] : []),
     "--skip-welcome",
     "--skip-release-notes",
     "--disable-telemetry",
