@@ -159,3 +159,62 @@ test('VHDL block comments do not expose declarations or references',()=>{
   const file=parse('/* package ghost is constant WIDTH: integer := 1; end package; */\nentity top is generic(SIZE: integer := ghost.WIDTH); end entity;','file:///p/top.vhd','vhdl');
   assert.deepEqual(at(file,'WIDTH'),[]);
 });
+
+test('SV enum literals resolve to their declaration',()=>{
+  const file=parse('module top; typedef enum logic [1:0] { IDLE=0, BUSY=1 } state_t; state_t state; initial state=BUSY; endmodule');
+  assert.equal(at(file,'BUSY;')[0]?.symbol.kind,'enumMember');
+  assert.equal(at(file,'BUSY;')[0]?.symbol.start,file.text.indexOf('BUSY=1'));
+});
+
+test('SV struct fields stay within their type and resolve through variables',()=>{
+  const file=parse('module top; logic data; typedef struct packed { logic ready; logic [7:0] data; } packet_t; packet_t packet; assign out=packet.data; endmodule');
+  const result=at(file,'data;');
+  assert.equal(result[0]?.symbol.start,file.text.indexOf('data; }'));
+  assert.match(result[0]?.symbol.declaration??'',/logic \[7:0\] data/u);
+  assert.equal(file.symbols.find(symbol=>symbol.start===file.text.indexOf('ready;')).scope,
+    file.symbols.find(symbol=>symbol.name==='packet_t').bodyScope);
+});
+
+test('multiple module instances retain separate named port spans',()=>{
+  const child=parse('module child(input bit clk); endmodule','file:///p/child.sv');
+  const top=parse('module top; child first(.clk(a)), second(.clk(b)); assign out=second.clk; endmodule');
+  assert.equal(at(top,'clk(b)',[top,child])[0]?.source.uri,child.uri);
+  assert.equal(at(top,'clk;',[top,child])[0]?.source.uri,child.uri);
+});
+
+test('SV package-qualified struct variables resolve fields without leaking them',()=>{
+  const pkg=parse('package payloads; typedef struct packed { logic valid; logic [7:0] data; } packet_t; endpackage','file:///p/payloads.sv');
+  const top=parse('module top; payloads::packet_t first, second; assign out=second.data; assign wrong=valid; endmodule');
+  assert.equal(at(top,'data;',[top,pkg])[0]?.source.uri,pkg.uri);
+  assert.deepEqual(at(top,'valid;',[top,pkg]),[]);
+});
+
+test('SV nested struct member lookup uses declaration types',()=>{
+  const file=parse('module top; typedef struct packed { logic valid; } header_t; typedef struct packed { header_t header; } packet_t; packet_t packet; assign out=packet.header.valid; endmodule');
+  assert.equal(at(file,'valid;')[0]?.symbol.start,file.text.indexOf('valid;'));
+});
+
+test('VHDL record fields resolve through declared signal types',()=>{
+  const file=parse('entity top is end entity; architecture rtl of top is type packet_t is record ready: bit; data: integer; end record; signal packet: packet_t; signal data: integer; begin data <= packet.data; end architecture;','file:///p/top.vhd','vhdl');
+  assert.equal(at(file,'data;')[0]?.symbol.start,file.text.indexOf('data: integer'));
+});
+
+test('VHDL enum members and imported record types resolve without leaking fields',()=>{
+  const pkg=parse('package types_pkg is type state_t is (IDLE, BUSY); type packet_t is record data: integer; end record; end package;','file:///p/types.vhd','vhdl');
+  const top=parse('use work.types_pkg.all; entity top is end entity; architecture rtl of top is signal packet: packet_t; signal state: state_t; begin packet.data <= 1; state <= BUSY; end architecture;','file:///p/top.vhd','vhdl');
+  assert.equal(at(top,'data <=',[top,pkg])[0]?.symbol.kind,'field');
+  assert.equal(at(top,'BUSY;',[top,pkg])[0]?.symbol.kind,'enumMember');
+});
+
+test('VHDL record ports preserve their imported type for member navigation',()=>{
+  const pkg=parse('package types_pkg is type packet_t is record data: integer; end record; end package;','file:///p/types.vhd','vhdl');
+  const top=parse('use work.types_pkg.all; entity top is port(packet: in packet_t); end entity; architecture rtl of top is signal result: integer; begin result <= packet.data; end architecture;','file:///p/top.vhd','vhdl');
+  assert.equal(at(top,'data;',[top,pkg])[0]?.source.uri,pkg.uri);
+});
+
+test('SV indexed struct and instance arrays resolve member declarations',()=>{
+  const child=parse('module child(input bit clk); endmodule','file:///p/child.sv');
+  const top=parse('module top; typedef struct packed { bit valid; } packet_t; packet_t packets[2]; child instances[2](.clk(clock)); assign a=packets[0].valid; assign b=instances[0].clk; endmodule');
+  assert.equal(at(top,'valid;',[top,child])[0]?.symbol.start,top.text.indexOf('valid;'));
+  assert.equal(at(top,'clk;',[top,child])[0]?.source.uri,child.uri);
+});

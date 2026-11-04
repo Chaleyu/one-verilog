@@ -114,6 +114,27 @@ after(async () => {
   await rm(tempRoot, { recursive: true, force: true });
 });
 
+test("scan ownership excludes nested roots but preserves explicit shared sources", async () => {
+  const root = path.join(tempRoot, "owned-project");
+  const nested = path.join(root, "nested");
+  await mkdir(nested, { recursive: true });
+  const own = path.join(root, "own.vhd");
+  const shared = path.join(nested, "shared.vhd");
+  await writeFile(own, "entity own is end entity;\n");
+  await writeFile(shared, "entity shared is end entity;\n");
+  const ownsScanPath = (candidate) => candidate !== nested && !candidate.startsWith(nested + path.sep);
+  let configuration = await loadNativeProjectConfiguration({ root, ownsScanPath });
+  let discovered = await discoverProjectSources({ root, configuration, ownsScanPath });
+  assert.deepEqual(discovered.sources.map(item => item.path), [own]);
+  await writeFile(path.join(nested, "compile.f"), "shared.vhd\n");
+  configuration = await loadNativeProjectConfiguration({ root, ownsScanPath });
+  assert.equal(configuration.compilerFilelists.length, 0);
+  await writeFile(path.join(root, "compile.f"), "-f nested/compile.f\n");
+  configuration = await loadNativeProjectConfiguration({ root, ownsScanPath });
+  discovered = await discoverProjectSources({ root, configuration, ownsScanPath });
+  assert.deepEqual(discovered.sources.map(item => item.path), [shared]);
+});
+
 test("parses compiler filelists conservatively without executing options", () => {
   const filelist = path.join(tempRoot, "compile.f");
   const parsed = parseCompilerFilelist([
@@ -164,6 +185,21 @@ test("generates native configuration previews without writing or overwriting", (
   assert.match(verible.content, /rtl\/top\.sv/);
   assert.match(vhdl.content, /defaultlib\.files = \["rtl\/child\.vhd"\]/);
   assert.ok(previews.every((preview) => preview.writesFile === false));
+});
+
+test("initialization VHDL paths with spaces and hashes round-trip to real files", async () => {
+  const root = path.join(tempRoot, "initialization paths");
+  await mkdir(root, { recursive: true });
+  const names = ["child with spaces.vhd", "端口 #1.vhd"];
+  const files = names.map((name) => path.join(root, name));
+  for (const file of files) await writeFile(file, "entity child is end entity;\n");
+  const [preview] = createProjectInitializationPreviews(root,
+    files.map((file) => ({ path: file, language: "vhdl", origin: "scan" })));
+  const parsed = parseVhdlConfiguration(preview.content, preview.targetPath);
+  assert.deepEqual(parsed.libraries[0].files.sort(), [...files].sort());
+  await writeFile(preview.targetPath, preview.content);
+  const loaded = await loadNativeProjectConfiguration({ root });
+  assert.deepEqual(loaded.vhdlLibraries[0].files.sort(), [...files].sort());
 });
 
 test("parses native VHDL library globs without treating them as elaboration", async () => {

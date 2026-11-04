@@ -10,6 +10,7 @@ import {
 } from "../core/ToolResolver";
 import { BLOCKED_METHODS, ScopedLanguageClient } from "./ScopedLanguageClient";
 import { FILE_OPERATION_METHODS, filterWorkspaceFiles, fileOperationUris, checkRenameBoundary } from "./RootBoundary";
+import { resolveHoverResult } from "../navigation/HoverResult";
 
 export type LanguageFamily = "verible" | "vhdl";
 export interface LanguageServiceReport {
@@ -347,7 +348,8 @@ export class LanguageClientManager implements vscode.Disposable {
             },
             provideHover: async (document, position, token, next) => {
               const result = await next(document, position, token);
-              return result ?? this.navigationFallback?.hover(document, position, token);
+              return resolveHoverResult(result, token.isCancellationRequested,
+                () => this.navigationFallback?.hover(document, position, token));
             },
             sendRequest: async (type, params, token, next) => {
               const method = typeof type === "string" ? type : type.method;

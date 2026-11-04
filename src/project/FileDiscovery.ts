@@ -28,6 +28,8 @@ const DEFAULT_IGNORED_DIRECTORIES = new Set([
 
 export interface DiscoverProjectOptions {
   readonly root: string;
+  /** Limits automatic scanning only; explicit source selections remain authoritative. */
+  readonly ownsScanPath?: (candidate: string) => boolean;
   readonly configuration: ProjectConfiguration;
   readonly exclude?: readonly string[];
   readonly maxFiles?: number;
@@ -57,6 +59,7 @@ async function scanRoot(
   excludes: readonly string[],
   maxFiles: number,
   signal: AbortSignal | undefined,
+  ownsScanPath?: (candidate: string) => boolean,
 ): Promise<{
   readonly files: readonly string[];
   readonly diagnostics: readonly ProjectDiagnostic[];
@@ -87,6 +90,7 @@ async function scanRoot(
       comparePaths(left.name, right.name))) {
       throwIfCancelled(signal);
       const candidate = path.join(directory, entry.name);
+      if (ownsScanPath && !ownsScanPath(candidate)) continue;
       if (entry.isSymbolicLink() || matchesProjectExclude(root, candidate, excludes)) continue;
       if (entry.isDirectory()) {
         if (!DEFAULT_IGNORED_DIRECTORIES.has(entry.name.toLowerCase())) {
@@ -298,6 +302,7 @@ export async function discoverProjectSources(
       excludes,
       options.maxFiles ?? 10_000,
       options.signal,
+      options.ownsScanPath,
     );
     diagnostics.push(...scanned.diagnostics);
     scanTruncated = scanned.truncated;

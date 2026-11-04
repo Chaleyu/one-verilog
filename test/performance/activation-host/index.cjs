@@ -141,6 +141,9 @@ exports.run = async function run() {
     if (!extension) {
       throw new Error(`Development extension not found: ${extensionId}`);
     }
+    if (fs.realpathSync.native(extension.extensionPath) !== fs.realpathSync.native(extensionRoot)) {
+      throw new Error('Measured extension does not match the requested payload root.');
+    }
     const wasActiveBefore = extension.isActive;
     if (wasActiveBefore) {
       throw new Error("Extension was already active before the measured activation.");
@@ -244,6 +247,7 @@ exports.run = async function run() {
       nativeTools: partialEvidence.nativeTools,
       activation: partialEvidence.activation,
       workspace: {
+        trusted: vscode.workspace.isTrusted,
         root: workspaceRoot,
         folders: vscode.workspace.workspaceFolders?.map(
           (folder) => folder.uri.toString(),

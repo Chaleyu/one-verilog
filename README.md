@@ -17,7 +17,7 @@ Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用
 [pincheck-zh]: docs/pincheck.zh-CN.md
 [pincheck-en]: docs/pincheck.en.md
 
-one-verilog 1.0.0 本地验收候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
+one-verilog 1.0.1 本地修复候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
 之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
 testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
 Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
@@ -181,7 +181,7 @@ conditional 标记展示；未找到类型、同名歧义、循环和宏派生�
 
 SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具一致：
 `hdlToolkit.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
-不启动原生索引进程，状态明确显示 SV 索引工具不可用；编辑、格式化以及打包的
+不启动原生索引进程，状态明确显示 SV 索引工具不可用；基础编辑、内置导航以及打包的
 VHDL 工程分析和 formatter 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
@@ -298,7 +298,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`local.one-verilog`，1.0.0 候选产物名为 `one-verilog-1.0.0.vsix`。固定使用的
+`local.one-verilog`，1.0.1 修复候选产物名为 `one-verilog-1.0.1.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID

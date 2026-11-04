@@ -31,12 +31,12 @@ export function resolveNavigationSymbol(source: NavigationSource, offset: number
         .flatMap(owner => owner.source.symbols.filter(symbol => symbol.scope === owner.symbol.bodyScope
           && normalizeName(symbol.name, file.language) === normalizeName(query, file.language))
           .map(symbol => target(owner.source, symbol))));
-  const local = (query: string): SymbolTarget[] => {
-    let scope = scopeAt(source, offset);
+  const local = (query: string, file = source, scopeId = scopeAt(file, offset).id, referenceOffset = offset): SymbolTarget[] => {
+    let scope = file.scopes[scopeId];
     for (;;) {
-      const matches = source.symbols.filter(symbol => symbol.scope === scope.id && normalizeName(symbol.name, source.language) === normalizeName(query, source.language));
-      if (matches.length) return matches.map(symbol => target(source, symbol));
-      const imports = imported(source, scope.id, query, offset);
+      const matches = file.symbols.filter(symbol => symbol.scope === scope.id && normalizeName(symbol.name, file.language) === normalizeName(query, file.language));
+      if (matches.length) return matches.map(symbol => target(file, symbol));
+      const imports = imported(file, scope.id, query, referenceOffset);
       if (imports.length) return imports;
       if (scope.linkedType) {
         const linked = globals(scope.linkedType).flatMap(owner => owner.source.symbols
@@ -46,8 +46,18 @@ export function resolveNavigationSymbol(source: NavigationSource, offset: number
         if (linked.length) return linked;
       }
       if (scope.parent === undefined) return [];
-      scope = source.scopes[scope.parent];
+      scope = file.scopes[scope.parent];
     }
+  };
+  const typeOwners = (qualified: SymbolTarget): SymbolTarget[] => {
+    if (!qualified.symbol.typeName) return [qualified];
+    const parts = qualified.symbol.typeName.split(/::|\./u);
+    let owners = local(parts[0], qualified.source, qualified.symbol.scope, qualified.symbol.start);
+    if (!owners.length) owners = globals(parts[0]);
+    for (const part of parts.slice(1)) owners = owners.flatMap(owner => owner.source.symbols
+      .filter(symbol => symbol.scope === owner.symbol.bodyScope && normalizeName(symbol.name, source.language) === normalizeName(part, source.language))
+      .map(symbol => target(owner.source, symbol)));
+    return owners;
   };
   const declaration = source.symbols.find(symbol => symbol.start === token.start);
   if (declaration) return [target(source, declaration)];
@@ -60,7 +70,17 @@ export function resolveNavigationSymbol(source: NavigationSource, offset: number
       .map(symbol => target(owner.source, symbol))));
   }
   if (previous === "." || previous === "::") {
-    const qualifier = source.tokens[tokenIndex - 2];
+    let qualifierIndex = tokenIndex - 2;
+    while (source.tokens[qualifierIndex]?.text === "]") {
+      let depth = 1;
+      qualifierIndex -= 1;
+      while (qualifierIndex >= 0 && depth > 0) {
+        if (source.tokens[qualifierIndex].text === "]") depth += 1;
+        if (source.tokens[qualifierIndex].text === "[") depth -= 1;
+        qualifierIndex -= 1;
+      }
+    }
+    const qualifier = source.tokens[qualifierIndex];
     if (!qualifier?.identifier) {
       // Named module port/parameter connection: find its enclosing instance.
       const instances = source.symbols.filter(symbol => symbol.kind === "instance" && symbol.declarationStart < token.start
@@ -70,9 +90,11 @@ export function resolveNavigationSymbol(source: NavigationSource, offset: number
         .map(symbol => target(owner.source, symbol))));
     }
     if (source.language === "vhdl" && ["work", "defaultlib"].includes(qualifier.text.toLowerCase())) return globals(token.text);
-    const qualifiers = [...local(qualifier.text), ...globals(qualifier.text)];
+    const qualifiers = [".", "::"].includes(source.tokens[qualifierIndex - 1]?.text)
+      ? [...resolveNavigationSymbol(source, qualifier.start, compatible)]
+      : [...local(qualifier.text), ...globals(qualifier.text)];
     return qualifiers.flatMap(qualified => {
-      const owners = qualified.symbol.typeName ? globals(qualified.symbol.typeName) : [qualified];
+      const owners = typeOwners(qualified);
       return owners.flatMap(owner => owner.source.symbols
         .filter(symbol => owner.symbol.bodyScope !== undefined && symbol.scope === owner.symbol.bodyScope && sameName(symbol))
         .map(symbol => target(owner.source, symbol)));

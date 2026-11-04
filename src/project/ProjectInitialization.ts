@@ -49,7 +49,7 @@ export function createProjectInitializationPreviews(
   }
   const vhdl = sources
     .filter((source) => source.language === "vhdl")
-    .map((source) => tomlString(filelistEntry(root, source.path)))
+    .map((source) => tomlString(path.relative(root, source.path).replaceAll("\\", "/")))
     .sort((left, right) => left.localeCompare(right));
   if (vhdl.length > 0) {
     result.push({

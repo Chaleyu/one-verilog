@@ -1,6 +1,7 @@
 import { parseVhdlSource } from "../project/VhdlSource";
 import { addVhdlLexicalScopes } from "./VhdlScopes";
 import { parseSourceImports } from "./SourceImports";
+import { addVhdlTypeMembers, vhdlTypeName } from "./VhdlTypes";
 import {
   normalizeName, precedingDocumentation, tokenizeSource,
   type NavigationSource, type SourceScope, type SourceSymbol, type SourceToken,
@@ -35,7 +36,11 @@ export function parseVhdlNavigation(uri: string, text: string): NavigationSource
     const id = scopes.length;
     scopes.push({ id, parent: 0, start: entity.span.start.offset, end: entity.span.end.offset, name: entity.name, kind: "entity" });
     add(entity.name, "entity", 0, entity.span.start.offset, entity.span.end.offset, { bodyScope: id });
-    for (const port of entity.ports) add(port.name, "port", id, port.span.start.offset, port.span.end.offset);
+    for (const port of entity.ports) {
+      const colon = tokens.findIndex(token => token.start >= port.span.start.offset && token.end <= port.span.end.offset && token.text === ":");
+      add(port.name, "port", id, port.span.start.offset, port.span.end.offset,
+        colon >= 0 ? { typeName: vhdlTypeName(tokens, colon + 1) } : {});
+    }
     for (const generic of entity.generics) add(generic.name, "parameter", id, generic.span.start.offset, generic.span.end.offset);
   }
   for (const architecture of model.architectures) {
@@ -47,6 +52,7 @@ export function parseVhdlNavigation(uri: string, text: string): NavigationSource
       instance.span.end.offset, { typeName: instance.typeName });
   }
   addVhdlLexicalScopes(tokens, scopes, text.length, add);
+  addVhdlTypeMembers(tokens, scopes, add);
   const ownerAt = (offset: number): number => [...scopes].reverse().find(scope => scope.start <= offset && offset < scope.end)?.id ?? 0;
   for (let index = 0; index < tokens.length; index += 1) {
     const word = tokens[index].text.toLowerCase();
@@ -58,7 +64,8 @@ export function parseVhdlNavigation(uri: string, text: string): NavigationSource
     if (boundary >= end) continue;
     for (const token of tokens.slice(index + 1, boundary)) {
       if (!token.identifier) continue;
-      add(token.text, ["type", "subtype"].includes(word) ? "type" : "variable", ownerAt(token.start), tokens[index].start, tokens[end]?.end ?? text.length);
+      add(token.text, ["type", "subtype"].includes(word) ? "type" : "variable", ownerAt(token.start), tokens[index].start, tokens[end]?.end ?? text.length,
+        tokens[boundary].text === ":" ? { typeName: vhdlTypeName(tokens, boundary + 1) } : {});
     }
   }
   return { uri, language: "vhdl", text, tokens, scopes, symbols, imports: parseSourceImports(tokens, scopes, "vhdl") };

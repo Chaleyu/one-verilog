@@ -146,6 +146,20 @@ function installationForExecutable(executableCandidate) {
     }
   }
   cliCandidates = cliCandidates.filter(existsSync);
+  // Windows updates may leave both resource bundles beside Code.exe. The
+  // shipped launcher identifies the active bundle; never guess by timestamp.
+  if (cliCandidates.length > 1 && basename(electronExecutable).toLowerCase() === "code.exe") {
+    const launcher = join(dirname(electronExecutable), "bin", "code.cmd");
+    if (existsSync(launcher)) {
+      const matches = [...readFileSync(launcher, "utf8").matchAll(
+        /"%~dp0\.\.\\Code\.exe"\s+"%~dp0\.\.\\([a-f0-9]+)\\resources\\app\\out\\cli\.js"/giu,
+      )];
+      if (matches.length === 1) {
+        const selected = join(dirname(electronExecutable), matches[0][1], "resources", "app", "out", "cli.js");
+        cliCandidates = cliCandidates.filter((candidate) => candidate === selected);
+      }
+    }
+  }
   return {
     electronExecutable,
     cliPath: requireSingleCli(cliCandidates),

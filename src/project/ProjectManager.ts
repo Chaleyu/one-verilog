@@ -22,6 +22,7 @@ import type {
 
 export interface ProjectManagerOptions {
   readonly root: string;
+  readonly ownsScanPath?: (candidate: string) => boolean;
   readonly configuration: (signal: AbortSignal) => Promise<ProjectConfiguration>;
   readonly exclude: () => readonly string[];
   readonly explicitVeribleDirectory: () => string;
@@ -256,6 +257,7 @@ export class ProjectManager {
     if (signal.aborted) throw new Error("Project indexing was cancelled.");
     const discovered = await discoverProjectSources({
       root: this.options.root,
+      ownsScanPath: this.options.ownsScanPath,
       configuration,
       exclude: this.options.exclude(),
       maxFiles: this.options.maxFiles,

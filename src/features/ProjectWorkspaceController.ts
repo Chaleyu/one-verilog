@@ -107,7 +107,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       this.view,
       this.provider,
       this.filesProvider,
-      vscode.workspace.onDidChangeWorkspaceFolders(() => this.reconcileRoots()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.reconcileRoots(true)),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (
           event.affectsConfiguration("hdlToolkit.project.exclude")
@@ -322,7 +322,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     this.roots.clear();
   }
 
-  private reconcileRoots(): void {
+  private reconcileRoots(refreshExisting = false): void {
     if (this.disposed) return;
     const folders = (vscode.workspace.workspaceFolders ?? []).filter((folder) =>
       nativeWorkspace(folder.uri));
@@ -348,6 +348,11 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       [...this.roots.values()].map(({ manager, folder }) => ({ manager, folder })),
     );
     for (const runtime of created) void runtime.manager.refresh("workspace opened");
+    if (refreshExisting) {
+      for (const runtime of this.roots.values()) {
+        if (!created.includes(runtime)) void runtime.manager.refresh("workspace ownership changed");
+      }
+    }
   }
 
   private createRoot(folder: vscode.WorkspaceFolder): RootRuntime {
@@ -388,10 +393,14 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         `${resolved.staleMessage ?? `The saved hierarchy top for ${folder.name} is stale.`} Choose a top again.`,
       );
     };
+    const ownsScanPath = (candidate: string): boolean =>
+      vscode.workspace.getWorkspaceFolder(folder.uri.with({ path: vscode.Uri.file(candidate).path }))?.uri.toString() === folder.uri.toString();
     manager = new ProjectManager({
       root: folder.uri.fsPath,
+      ownsScanPath,
       configuration: (signal) => loadNativeProjectConfiguration({
         root: folder.uri.fsPath,
+        ownsScanPath,
         exclude: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
         signal,
       }),

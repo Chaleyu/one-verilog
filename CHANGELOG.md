@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-11-04
+
+Local repair candidate. Ordinary-user acceptance is in progress; this is not
+M5/M6 sign-off or a public release.
 
 - Added built-in source definitions and declaration hovers for ordinary HDL projects without external tools or filelists, including unopened targets and workspace-root isolation.
 - Enforced cancellation before and after pin-check preflight loading; bounded XLSX initial and freshness reads; returned stale input status instead of throwing during prepared-bundle save.
 - Added isolated installed-VSIX provider checks; broader ordinary-user acceptance remains in progress.
+- Fixed missing schema references in saved SPI templates and quoted VHDL paths in initialization previews.
+- Added file metadata and mutation protection for read-only pin-check report previews.
+- Kept nested workspace roots separate during automatic project discovery and refreshed ownership when roots change.
+- Added explicit generation-unavailable feedback and fallback for empty native hover results.
 
 ## 1.0.0 - 2026-11-03
 

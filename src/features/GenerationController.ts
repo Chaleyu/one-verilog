@@ -28,6 +28,7 @@ import {
   writeExclusiveFile,
 } from "./ExclusiveFileWriter";
 import type { ProjectRootReport } from "./ProjectWorkspaceController";
+import { declarationUnavailableMessage } from "../generation/availability";
 
 export interface GenerationProjectAccess {
   readonly reports: () => readonly ProjectRootReport[];
@@ -1018,9 +1019,7 @@ export class GenerationController implements vscode.Disposable {
       .filter((declaration) =>
         declaration.kind === "module" || declaration.kind === "entity");
     if (declarations.length === 0) {
-      void vscode.window.showWarningMessage(
-        `No module or entity declarations are indexed in ${folder.name}. Save source files and refresh the static hierarchy, then try again.`,
-      );
+      this.reportUnavailableDeclaration(folder, invocation.declarationName ?? invocation.declarationId);
       return undefined;
     }
 
@@ -1029,9 +1028,7 @@ export class GenerationController implements vscode.Disposable {
       declaration = declarations.find((candidate) =>
         candidate.id === invocation.declarationId);
       if (!declaration) {
-        void vscode.window.showWarningMessage(
-          `The requested declaration is no longer present in ${folder.name}.`,
-        );
+        this.reportUnavailableDeclaration(folder, invocation.declarationId);
         return undefined;
       }
     } else if (invocation.declarationName) {
@@ -1044,6 +1041,10 @@ export class GenerationController implements vscode.Disposable {
         return undefined;
       }
       declaration = declarations[0];
+      if (!declaration) {
+        this.reportUnavailableDeclaration(folder, invocation.declarationName);
+        return undefined;
+      }
     } else if (declarations.length === 1) {
       declaration = declarations[0];
     } else {
@@ -1076,6 +1077,14 @@ export class GenerationController implements vscode.Disposable {
       return undefined;
     }
     return { folder, declaration };
+  }
+
+  private reportUnavailableDeclaration(folder: vscode.WorkspaceFolder, requested?: string): void {
+    const report = this.projects.reports().find((candidate) => candidate.root === folder.uri.toString());
+    const message = declarationUnavailableMessage(folder.name, requested,
+      report?.status === "missing-tool", vscode.workspace.isTrusted);
+    this.log(`Generation unavailable: ${message}`);
+    void vscode.window.showWarningMessage(message);
   }
 
   private async chooseWorkspaceFolder(

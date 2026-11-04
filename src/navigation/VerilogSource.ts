@@ -52,7 +52,9 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
   const symbols: SourceSymbol[] = [];
   const stack: { scope: number; close: string }[] = [];
   const positions = new Map<number, number>();
-  const scope = (): number => stack.at(-1)?.scope ?? 0;
+  const aggregates: SourceScope[] = [];
+  const scope = (offset: number): number => [...aggregates].reverse()
+    .find(candidate => candidate.start <= offset && offset < candidate.end)?.id ?? stack.at(-1)?.scope ?? 0;
   const add = (token: SourceToken, kind: string, owner: number, start: number, end: number, extra: Partial<Pick<SourceSymbol, "bodyScope" | "typeName">> = {}): void => {
     if (!token.identifier || KEYWORDS.has(token.text) || positions.has(token.start)) return;
     positions.set(token.start, symbols.length);
@@ -63,6 +65,7 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
   const parseVariables = (start: number, end: number, owner: number): void => {
     let segmentStart = start;
     let inheritedType = "";
+    let inheritedTypeName: string | undefined;
     for (let cursor = start; cursor <= end; cursor += 1) {
       if (cursor < end && ["(", "[", "{"].includes(tokens[cursor].text)) { cursor = matching(tokens, cursor); continue; }
       if (cursor < end && tokens[cursor].text !== ",") continue;
@@ -75,12 +78,15 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
       const name = identifiers.at(-1);
       if (name) {
         const prefix = text.slice(tokens[segmentStart].start, name.start).trim();
-        if (prefix) inheritedType = prefix;
+        if (prefix) {
+          inheritedType = prefix;
+          inheritedTypeName = identifiers.length > 1 ? identifiers.slice(0, -1).map(item => item.text).join("::") : undefined;
+        }
         const kind = tokens[start].text === "typedef" ? "type"
           : ["parameter", "localparam"].includes(tokens[start].text) ? "parameter"
             : ["input", "output", "inout", "ref"].includes(tokens[start].text) ? "port" : "variable";
         add(name, kind, owner, tokens[segmentStart].start, tokens[cursor - 1]?.end ?? name.end,
-          identifiers.length > 1 ? { typeName: identifiers[0].text } : {});
+          inheritedTypeName ? { typeName: inheritedTypeName } : {});
         const index = positions.get(name.start);
         if (index !== undefined && !prefix && inheritedType) {
           const symbol = symbols[index];
@@ -114,7 +120,7 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
     }
     const close = CONTAINERS.get(word);
     if (close) {
-      const owner = scope();
+      const owner = scope(token.start);
       let name: SourceToken | undefined;
       let headerEnd = index + 1;
       if (["function", "task"].includes(word)) {
@@ -135,23 +141,68 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
       }
       continue;
     }
+    if (["struct", "union", "enum"].includes(word)) {
+      let open = index + 1;
+      while (open < tokens.length && !["{", ";"].includes(tokens[open].text)) open += 1;
+      if (tokens[open]?.text !== "{") continue;
+      const end = matching(tokens, open);
+      if (tokens[end]?.text !== "}") continue;
+      const owner = scope(token.start);
+      if (word === "enum") {
+        for (let member = open + 1; member < end; member += 1) {
+          if (!["{", ","].includes(tokens[member - 1].text)) continue;
+          let boundary = member + 1;
+          while (boundary < end && tokens[boundary].text !== ",") {
+            if (["(", "[", "{"].includes(tokens[boundary].text)) boundary = matching(tokens, boundary);
+            boundary += 1;
+          }
+          add(tokens[member], "enumMember", owner, token.start, tokens[end + 1]?.identifier ? tokens[end + 1].end : tokens[end].end);
+          member = boundary - 1;
+        }
+      } else {
+        const name = tokens[end + 1];
+        const id = scopes.length;
+        const aggregate: SourceScope = { id, parent: owner, start: tokens[open].start, end: tokens[end].end, kind: word, name: name?.text };
+        scopes.push(aggregate);
+        aggregates.push(aggregate);
+        if (name?.identifier) {
+          add(name, tokens[index - 1]?.text === "typedef" ? "type" : "variable", owner,
+            tokens[index - 1]?.text === "typedef" ? tokens[index - 1].start : token.start, name.end, { bodyScope: id });
+          const position = positions.get(name.start);
+          if (position !== undefined) symbols[position] = { ...symbols[position], bodyScope: id };
+        }
+      }
+      continue;
+    }
     if (DECLARATIONS.has(word)) {
-      parseVariables(index, statementEnd(tokens, index), scope());
+      parseVariables(index, statementEnd(tokens, index), scope(token.start));
       continue;
     }
     // User-defined type declarations and module/interface instances.
     if (!token.identifier || KEYWORDS.has(word) || positions.has(token.start)) continue;
-    if (![undefined, ";", "(", "begin", ":"].includes(tokens[index - 1]?.text)) continue;
+    if (![undefined, ";", "(", "{", "begin", ":"].includes(tokens[index - 1]?.text)) continue;
     let next = index + 1;
+    while (tokens[next]?.text === "::" && tokens[next + 1]?.identifier) next += 2;
+    const typeName = tokens.slice(index, next).map(part => part.text).join("");
     if (tokens[next]?.text === "#" && tokens[next + 1]?.text === "(") next = matching(tokens, next + 1) + 1;
     const name = tokens[next];
     if (!name?.identifier || KEYWORDS.has(name.text)) continue;
-    const after = tokens[next + 1]?.text;
+    let afterName = next + 1;
+    while (tokens[afterName]?.text === "[") afterName = matching(tokens, afterName) + 1;
+    const after = tokens[afterName]?.text;
     if (after === "(") {
-      const end = matching(tokens, next + 1);
-      add(name, "instance", scope(), token.start, tokens[end]?.end ?? name.end, { typeName: word });
+      let declarationStart = token.start;
+      while (tokens[next]?.identifier && tokens[afterName]?.text === "(") {
+        const end = matching(tokens, afterName);
+        add(tokens[next], "instance", scope(token.start), declarationStart, tokens[end]?.end ?? tokens[next].end, { typeName });
+        if (tokens[end + 1]?.text !== ",") break;
+        next = end + 2;
+        declarationStart = tokens[next]?.start ?? declarationStart;
+        afterName = next + 1;
+        while (tokens[afterName]?.text === "[") afterName = matching(tokens, afterName) + 1;
+      }
     } else if ([";", "=", "[", ","].includes(after)) {
-      parseVariables(index, statementEnd(tokens, index), scope());
+      parseVariables(index, statementEnd(tokens, index), scope(token.start));
     }
   }
   return { uri, language, text, tokens, scopes, symbols, imports: parseSourceImports(tokens, scopes, language) };

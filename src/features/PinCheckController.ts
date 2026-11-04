@@ -17,6 +17,7 @@ import {
 } from "../pincheck/host";
 import { serializePinCheckReport } from "../pincheck/report";
 import { PinCheckInputError } from "../pincheck/types";
+import { PinCheckPreviewFileSystem } from "./PinCheckPreviewFileSystem";
 
 const PIN_CHECK_PREVIEW_SCHEME = "one-verilog-pincheck-preview";
 
@@ -56,7 +57,7 @@ export class PinCheckController implements vscode.Disposable {
   private readonly service: PinCheckService;
   private readonly subscriptions: vscode.Disposable[] = [];
   private readonly preparedPreviews = new Map<string, PreparedPreviewContext>();
-  private readonly previewDocuments = new Map<string, string>();
+  private readonly previewDocuments = new PinCheckPreviewFileSystem();
   private nextPreview = 0;
   private disposed = false;
 
@@ -75,16 +76,16 @@ export class PinCheckController implements vscode.Disposable {
     });
     this.registerCommands();
     this.subscriptions.push(
-      vscode.workspace.registerTextDocumentContentProvider(
+      this.previewDocuments,
+      vscode.workspace.registerFileSystemProvider(
         PIN_CHECK_PREVIEW_SCHEME,
-        {
-          provideTextDocumentContent: (uri) =>
-            this.previewDocuments.get(uri.path) ?? "",
-        },
+        this.previewDocuments,
+        { isReadonly: true, isCaseSensitive: true },
       ),
       vscode.workspace.onDidCloseTextDocument((document) => {
+        if (document.uri.scheme !== PIN_CHECK_PREVIEW_SCHEME) return;
         this.preparedPreviews.delete(document.uri.toString());
-        this.previewDocuments.delete(document.uri.path);
+        this.previewDocuments.discard(document.uri);
       }),
     );
   }
@@ -98,7 +99,6 @@ export class PinCheckController implements vscode.Disposable {
     }
     this.subscriptions.length = 0;
     this.preparedPreviews.clear();
-    this.previewDocuments.clear();
   }
 
   private registerCommands(): void {
@@ -583,7 +583,7 @@ export class PinCheckController implements vscode.Disposable {
     const uri = vscode.Uri.parse(
       `${PIN_CHECK_PREVIEW_SCHEME}:/preview-${++this.nextPreview}.${language === "markdown" ? "md" : "txt"}`,
     );
-    this.previewDocuments.set(uri.path, content);
+    this.previewDocuments.add(uri, content);
     const document = await vscode.workspace.openTextDocument(uri);
     if (language === "markdown") {
       try {

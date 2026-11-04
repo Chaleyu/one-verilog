@@ -52,6 +52,24 @@ function relativeFileHashes(root) {
   return result;
 }
 
+test("selects the official Windows launcher bundle during an update without guessing", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "one-verilog-update-layout-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "Code.exe"), "");
+  for (const revision of ["111aaa", "222bbb"]) {
+    const cli = join(root, revision, "resources", "app", "out", "cli.js");
+    mkdirSync(dirname(cli), { recursive: true });
+    writeFileSync(cli, "");
+  }
+  assert.throws(() => findVsCodeInstallation([join(root, "Code.exe")]), /Ambiguous/u);
+  mkdirSync(join(root, "bin"));
+  writeFileSync(join(root, "bin", "code.cmd"), '"%~dp0..\\Code.exe" "%~dp0..\\111aaa\\resources\\app\\out\\cli.js" %*\n');
+  assert.equal(findVsCodeInstallation([join(root, "Code.exe")]).cliPath,
+    join(root, "111aaa", "resources", "app", "out", "cli.js"));
+  writeFileSync(join(root, "bin", "code.cmd"), '"%~dp0..\\Code.exe" "%~dp0..\\..\\outside\\cli.js" %*\n');
+  assert.throws(() => findVsCodeInstallation([join(root, "Code.exe")]), /Ambiguous/u);
+});
+
 test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
   const root = mkdtempSync(join(tmpdir(), "one-verilog-vscode-layout-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

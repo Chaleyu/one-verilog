@@ -1,4 +1,5 @@
 import type { SourceScope, SourceSymbol, SourceToken } from "./SourceModel";
+import { vhdlTypeName } from "./VhdlTypes";
 
 type AddDeclaration = (name: string, kind: string, scope: number, start: number, end: number,
   extra?: Partial<Pick<SourceSymbol, "bodyScope" | "typeName">>) => void;
@@ -74,7 +75,7 @@ function addParameters(tokens: readonly SourceToken[], start: number, end: numbe
     if (colon >= 0) {
       for (const name of tokens.slice(segment, colon)) {
         if (!name.identifier || ["constant", "signal", "variable", "file"].includes(name.text.toLowerCase())) continue;
-        add(name.text, "parameter", owner, tokens[segment].start, tokens[index - 1].end);
+        add(name.text, "parameter", owner, tokens[segment].start, tokens[index - 1].end, { typeName: vhdlTypeName(tokens, colon + 1) });
       }
     }
     segment = index + 1;

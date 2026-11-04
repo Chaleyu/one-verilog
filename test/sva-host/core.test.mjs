@@ -93,6 +93,8 @@ test("adds only caller-confirmed flexible bounds", async () => {
 
 test("SPI example is strict renderable JSON and explicitly non-executable", () => {
   const source = createSpiWaveformExample();
+  assert.equal(JSON.parse(source).$schema, undefined,
+    "Saved .jwave examples use the extension's bundled JSON schema association");
   const parsed = parseJwave(source);
   assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
   assert.equal(parsed.document.kind, "timing");

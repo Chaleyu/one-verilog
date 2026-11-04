@@ -17,6 +17,8 @@ import type {
 
 export interface NativeConfigurationOptions {
   readonly root: string;
+  /** Applies to discovery, not explicit nested filelist references. */
+  readonly ownsScanPath?: (candidate: string) => boolean;
   readonly exclude?: readonly string[];
   readonly maxFilelistBytes?: number;
   readonly maxNestedFilelists?: number;
@@ -736,6 +738,7 @@ async function discoverCompilerFilelistPaths(
   excludes: readonly string[],
   diagnostics: ProjectDiagnostic[],
   signal: AbortSignal | undefined,
+  ownsScanPath?: (candidate: string) => boolean,
 ): Promise<readonly string[]> {
   const filelistPaths: string[] = [];
   const pending = [root];
@@ -758,7 +761,8 @@ async function discoverCompilerFilelistPaths(
       comparePaths(left.name, right.name))) {
       throwIfConfigurationCancelled(signal);
       const candidate = path.join(directory, entry.name);
-      if (entry.isSymbolicLink() || matchesProjectExclude(root, candidate, excludes)) continue;
+      if (entry.isSymbolicLink() || matchesProjectExclude(root, candidate, excludes)
+        || (ownsScanPath && !ownsScanPath(candidate))) continue;
       if (entry.isDirectory()) {
         if (!DEFAULT_IGNORED_DIRECTORIES.has(entry.name.toLowerCase())) pending.push(candidate);
       } else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".f") {
@@ -785,6 +789,7 @@ async function loadCompilerFilelists(
     options.exclude ?? [],
     diagnostics,
     options.signal,
+    options.ownsScanPath,
   );
   const cache = new Map<string, CompilerFilelist>();
   const readFailures = new Map<string, string>();

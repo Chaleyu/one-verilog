@@ -44,7 +44,6 @@ export function createSpiWaveformExample(): string {
     })),
   ];
   return `${JSON.stringify({
-    $schema: "./jwave.schema.json",
     signal,
     config: { hscale: 1, skin: "default" },
     head: { text: "SPI Transaction", tock: 0 },
