@@ -23,15 +23,26 @@ export function resolveNavigationSymbol(source: NavigationSource, offset: number
   const globals = (query: string): SymbolTarget[] => compatible.flatMap(file => file.symbols
     .filter(symbol => symbol.scope === 0 && GLOBAL_KINDS.has(symbol.kind) && normalizeName(symbol.name, source.language) === normalizeName(query, source.language))
     .map(symbol => target(file, symbol)));
+  const imported = (file: NavigationSource, scope: number, query: string, referenceOffset: number): SymbolTarget[] =>
+    (file.imports ?? []).filter(entry => entry.scope === scope && entry.offset <= referenceOffset
+      && (entry.member === "*" || (file.language === "vhdl" && entry.member.toLowerCase() === "all")
+        || normalizeName(entry.member, file.language) === normalizeName(query, file.language)))
+      .flatMap(entry => globals(entry.packageName).filter(owner => owner.symbol.kind === "package")
+        .flatMap(owner => owner.source.symbols.filter(symbol => symbol.scope === owner.symbol.bodyScope
+          && normalizeName(symbol.name, file.language) === normalizeName(query, file.language))
+          .map(symbol => target(owner.source, symbol))));
   const local = (query: string): SymbolTarget[] => {
     let scope = scopeAt(source, offset);
     for (;;) {
       const matches = source.symbols.filter(symbol => symbol.scope === scope.id && normalizeName(symbol.name, source.language) === normalizeName(query, source.language));
       if (matches.length) return matches.map(symbol => target(source, symbol));
+      const imports = imported(source, scope.id, query, offset);
+      if (imports.length) return imports;
       if (scope.linkedType) {
         const linked = globals(scope.linkedType).flatMap(owner => owner.source.symbols
           .filter(symbol => symbol.scope === owner.symbol.bodyScope && normalizeName(symbol.name, source.language) === normalizeName(query, source.language))
-          .map(symbol => target(owner.source, symbol)));
+          .map(symbol => target(owner.source, symbol))
+          .concat(owner.symbol.bodyScope === undefined ? [] : imported(owner.source, owner.symbol.bodyScope, query, owner.source.text.length)));
         if (linked.length) return linked;
       }
       if (scope.parent === undefined) return [];

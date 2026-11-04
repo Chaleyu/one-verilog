@@ -100,3 +100,62 @@ test('macro body is not indexed as a concrete module declaration',()=>{
   const file=parse('`define MAKE module fake; endmodule\nmodule top; fake dut(); endmodule');
   assert.equal(at(file,'fake dut').length,0);
 });
+
+test('VHDL package qualified constants resolve across unopened files',()=>{
+  const pkg=parse('package config is constant WIDTH: integer := 8; end package;','file:///p/config.vhd','vhdl');
+  const top=parse('entity top is end entity; architecture rtl of top is constant SIZE: integer := work.config.WIDTH; begin end architecture;','file:///p/top.vhd','vhdl');
+  assert.equal(at(top,'WIDTH',[top,pkg])[0]?.source.uri,pkg.uri);
+});
+
+test('VHDL process local declarations do not leak to sibling processes',()=>{
+  const text='entity top is end entity; architecture rtl of top is signal value: integer; begin p1: process is variable value: integer; begin value := 1; wait; end process; p2: process begin value <= 2; wait; end process; end architecture;';
+  const file=parse(text,'file:///p/top.vhd','vhdl');
+  const first=resolveNavigationSymbol(file,text.indexOf('value := 1'),[file]);
+  const second=resolveNavigationSymbol(file,text.indexOf('value <= 2'),[file]);
+  assert.equal(first[0]?.symbol.start,text.indexOf('value: integer',text.indexOf('variable')));
+  assert.equal(second[0]?.symbol.start,text.indexOf('value: integer'));
+});
+
+test('VHDL function signature, parameters and locals retain their own scope',()=>{
+  const text='entity top is end entity; architecture rtl of top is function plus(a, b: integer) return integer is variable sum: integer; begin sum := a + b; return sum; end function; begin result <= plus(1,2); end architecture;';
+  const file=parse(text,'file:///p/top.vhd','vhdl');
+  assert.equal(at(file,'plus(1')[0]?.symbol.kind,'function');
+  assert.equal(resolveNavigationSymbol(file,text.indexOf('a + b'),[file])[0]?.symbol.name,'a');
+  assert.equal(resolveNavigationSymbol(file,text.indexOf('b; return'),[file])[0]?.symbol.name,'b');
+  assert.equal(at(file,'sum;')[0]?.symbol.kind,'variable');
+});
+
+test('VHDL use clauses apply to their design unit and its architecture, not unrelated entities',()=>{
+  const pkg=parse('package config is constant WIDTH: integer := 8; end package;','file:///p/config.vhd','vhdl');
+  const text='use work.config.all; entity one is end entity; architecture rtl of one is constant SIZE: integer := WIDTH; begin end architecture; entity two is generic(SIZE: integer := WIDTH); end entity;';
+  const top=parse(text,'file:///p/top.vhd','vhdl');
+  assert.equal(resolveNavigationSymbol(top,text.indexOf('WIDTH;'),[top,pkg])[0]?.source.uri,pkg.uri);
+  assert.deepEqual(at(top,'WIDTH);',[top,pkg]),[]);
+});
+
+test('SV package imports respect scope and explicit member names',()=>{
+  const pkg=parse('package settings_pkg; parameter WIDTH=8; parameter OTHER=2; endpackage','file:///p/settings_pkg.sv');
+  const top=parse('module one; import settings_pkg::WIDTH; localparam SIZE=WIDTH; localparam BAD=OTHER; endmodule module two; localparam SIZE=WIDTH; endmodule');
+  assert.equal(resolveNavigationSymbol(top,top.text.indexOf('WIDTH; localparam'),[top,pkg])[0]?.source.uri,pkg.uri);
+  assert.deepEqual(at(top,'OTHER;',[top,pkg]),[]);
+  assert.deepEqual(at(top,'WIDTH;',[top,pkg]),[]);
+});
+
+test('SV wildcard imports retain ambiguity and local declarations take precedence',()=>{
+  const a=parse('package first; parameter WIDTH=8; endpackage','file:///p/first.sv');
+  const b=parse('package second; parameter WIDTH=16; endpackage','file:///p/second.sv');
+  const ambiguous=parse('module top; import first::*; import second::*; localparam SIZE=WIDTH; endmodule');
+  assert.equal(at(ambiguous,'WIDTH;',[ambiguous,a,b]).length,2);
+  const local=parse('module top; import first::*; parameter WIDTH=4; localparam SIZE=WIDTH; endmodule');
+  assert.equal(at(local,'WIDTH;',[local,a])[0]?.source.uri,local.uri);
+});
+
+test('multiline macro bodies do not invent concrete modules',()=>{
+  const file=parse('`define MAKE \\\nmodule ghost; \\\nendmodule\nmodule top; ghost dut(); endmodule');
+  assert.deepEqual(at(file,'ghost dut'),[]);
+});
+
+test('VHDL block comments do not expose declarations or references',()=>{
+  const file=parse('/* package ghost is constant WIDTH: integer := 1; end package; */\nentity top is generic(SIZE: integer := ghost.WIDTH); end entity;','file:///p/top.vhd','vhdl');
+  assert.deepEqual(at(file,'WIDTH'),[]);
+});

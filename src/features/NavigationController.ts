@@ -134,6 +134,8 @@ export class NavigationController implements vscode.Disposable {
       if (this.disposed || (this.generations.get(folder.uri.toString()) ?? 0) !== generation) break;
       const uri = folder.uri.scheme === "vscode-remote"
         ? folder.uri.with({ path: file.path.replaceAll("\\", "/"), query: "", fragment: "" }) : vscode.Uri.file(file.path);
+      const owner = vscode.workspace.getWorkspaceFolder(uri);
+      if (owner && owner.uri.toString() !== folder.uri.toString()) continue;
       const document = vscode.workspace.textDocuments.find(openDocument => openDocument.uri.toString() === uri.toString());
       const text = await this.readSource(file.path, document);
       if (text === undefined) continue;

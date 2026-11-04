@@ -2,6 +2,7 @@ import {
   precedingDocumentation, tokenizeSource,
   type NavigationSource, type NavigationLanguage, type SourceScope, type SourceSymbol, type SourceToken,
 } from "./SourceModel";
+import { parseSourceImports } from "./SourceImports";
 
 const CONTAINERS = new Map([
   ["module", "endmodule"], ["interface", "endinterface"], ["package", "endpackage"],
@@ -50,11 +51,11 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
   const scopes: SourceScope[] = [{ id: 0, parent: undefined, start: 0, end: text.length + 1, kind: "file" }];
   const symbols: SourceSymbol[] = [];
   const stack: { scope: number; close: string }[] = [];
-  const positions = new Set<number>();
+  const positions = new Map<number, number>();
   const scope = (): number => stack.at(-1)?.scope ?? 0;
   const add = (token: SourceToken, kind: string, owner: number, start: number, end: number, extra: Partial<Pick<SourceSymbol, "bodyScope" | "typeName">> = {}): void => {
     if (!token.identifier || KEYWORDS.has(token.text) || positions.has(token.start)) return;
-    positions.add(token.start);
+    positions.set(token.start, symbols.length);
     symbols.push({ name: token.text, start: token.start, end: token.end, scope: owner, kind,
       declarationStart: start, declarationEnd: end,
       declaration: text.slice(start, end).trim(), documentation: precedingDocumentation(text, start), ...extra });
@@ -80,9 +81,9 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
             : ["input", "output", "inout", "ref"].includes(tokens[start].text) ? "port" : "variable";
         add(name, kind, owner, tokens[segmentStart].start, tokens[cursor - 1]?.end ?? name.end,
           identifiers.length > 1 ? { typeName: identifiers[0].text } : {});
-        const symbol = symbols.find(value => value.start === name.start);
-        if (symbol && !prefix && inheritedType) {
-          const index = symbols.indexOf(symbol);
+        const index = positions.get(name.start);
+        if (index !== undefined && !prefix && inheritedType) {
+          const symbol = symbols[index];
           symbols[index] = { ...symbol, declaration: `${inheritedType} ${symbol.declaration}` };
         }
       }
@@ -102,7 +103,10 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
     if (word === "`" && tokens[index + 1]?.text === "define") {
       const name = tokens[index + 2];
       if (name) {
-        const lineEnd = text.indexOf("\n", name.end);
+        let lineEnd = text.indexOf("\n", name.end);
+        while (lineEnd >= 0 && text.slice(token.start, lineEnd).trimEnd().endsWith("\\")) {
+          lineEnd = text.indexOf("\n", lineEnd + 1);
+        }
         add(name, "macro", 0, token.start, lineEnd < 0 ? text.length : lineEnd);
         while (tokens[index + 1] && tokens[index + 1].start < (lineEnd < 0 ? text.length : lineEnd)) index += 1;
       }
@@ -150,5 +154,5 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
       parseVariables(index, statementEnd(tokens, index), scope());
     }
   }
-  return { uri, language, text, tokens, scopes, symbols };
+  return { uri, language, text, tokens, scopes, symbols, imports: parseSourceImports(tokens, scopes, language) };
 }

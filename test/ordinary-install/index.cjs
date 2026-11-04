@@ -37,8 +37,8 @@ exports.run = async () => {
     assert.equal(moduleDefinitions.length,1,'Unopened child must resolve without tools or filelist');
     assert.equal(path.basename((moduleDefinitions[0].targetUri??moduleDefinitions[0].uri).fsPath),'child.sv');
     checks.push('SV unopened cross-file module definition');
-    assert.equal(vscode.workspace.workspaceFolders.length,2);
-    checks.push('same-name module in unrelated workspace root is excluded');
+    assert.equal(vscode.workspace.workspaceFolders.length,3);
+    checks.push('same-name modules in sibling and nested workspace roots are excluded');
     assert.match(await hover(top,'child dut'),/module child/u);
     assert.match(await hover(top,'child dut'),/input logic clk/u);
     checks.push('SV module hover contains actual interface');
@@ -53,6 +53,16 @@ exports.run = async () => {
     assert.equal(path.basename((entity[0]?.targetUri??entity[0]?.uri)?.fsPath??''),'child.vhd');
     assert.match(await hover(vhdl,'child_vhdl'),/port/u);
     checks.push('VHDL unopened entity definition and interface hover');
+    const importer=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'importer.sv')));
+    assert.match(await hover(importer,'WIDTH'),/parameter WIDTH=8/u);
+    assert.equal(path.basename((await definitions(importer,'WIDTH'))[0].uri.fsPath),'app_settings.sv');
+    const scoped=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'scoped.vhd')));
+    assert.match(await hover(scoped,'WIDTH'),/constant WIDTH: integer/u);
+    assert.equal(path.basename((await definitions(scoped,'WIDTH'))[0].uri.fsPath),'settings.vhd');
+    assert.match(await hover(scoped,'plus(1'),/function plus\(a, b: integer\)/u);
+    assert.match(await hover(scoped,'value := plus'),/variable value: integer/u);
+    assert.match(await hover(scoped,'value <= 2'),/signal value: integer/u);
+    checks.push('unopened package imports, VHDL function hovers and sibling process isolation');
     const child=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'child.sv')));
     const change=new vscode.WorkspaceEdit();
     change.replace(child.uri,new vscode.Range(child.positionAt(0),child.positionAt(child.getText().length)),'module child(input bit clk); endmodule\n');
@@ -107,6 +117,24 @@ exports.run = async () => {
       }
     } finally {cancelled.dispose();}
     checks.push('public pincheck commands respect a pre-cancelled request');
+    const formatDocument=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'format.vhd')));
+    assert.equal(formatDocument.languageId,'vhdl');
+    const formatEdits=await vscode.commands.executeCommand('vscode.executeFormatDocumentProvider',formatDocument.uri,
+      {tabSize:2,insertSpaces:true});
+    assert.ok(formatEdits.length>0,'Bundled VHDL formatter must work with no external tools');
+    const formatChange=new vscode.WorkspaceEdit();formatChange.set(formatDocument.uri,formatEdits);
+    assert.equal(await vscode.workspace.applyEdit(formatChange),true);
+    assert.match(formatDocument.getText(),/\n  value <= '1';\n/u);
+    checks.push('default-installed VHDL language recognition and bundled formatting');
+    const xdc=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'timing.xdc')));
+    assert.equal(xdc.languageId,'xdc');
+    const completions=await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',xdc.uri,new vscode.Position(0,3));
+    const label=item=>typeof item.label==='string'?item.label:item.label.label;
+    assert.ok(completions.items.some(item=>label(item)==='create_clock'));
+    const options=await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',xdc.uri,new vscode.Position(1,14));
+    assert.ok(options.items.some(item=>label(item)==='-period'));
+    assert.match(await hover(xdc,'create_clock'),/Vivado 2024\.2/u);
+    checks.push('default-installed offline XDC command/options completion and sourced hover');
     report.passed=true;
   } catch(error) {report.error=error.stack??String(error);throw error;}
   finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}

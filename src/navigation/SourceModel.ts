@@ -38,6 +38,14 @@ export interface NavigationSource {
   readonly tokens: readonly SourceToken[];
   readonly scopes: readonly SourceScope[];
   readonly symbols: readonly SourceSymbol[];
+  readonly imports?: readonly SourceImport[];
+}
+
+export interface SourceImport {
+  readonly scope: number;
+  readonly offset: number;
+  readonly packageName: string;
+  readonly member: string;
 }
 
 export interface SymbolTarget {
@@ -59,7 +67,7 @@ export function tokenizeSource(text: string, language: NavigationLanguage): Sour
       offset = newline < 0 ? text.length : newline;
       continue;
     }
-    if (!vhdl && text.startsWith("/*", offset)) {
+    if (text.startsWith("/*", offset)) {
       const end = text.indexOf("*/", offset + 2);
       offset = end < 0 ? text.length : end + 2;
       continue;
@@ -110,13 +118,14 @@ export function tokenizeSource(text: string, language: NavigationLanguage): Sour
 
 export function precedingDocumentation(text: string, offset: number): string {
   const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
-  const lines = text.slice(0, lineStart).split(/\r?\n/u);
-  lines.pop();
   const result: string[] = [];
-  for (let index = lines.length - 1; index >= 0 && result.length < 12; index -= 1) {
-    const match = /^\s*(?:\/\/|--)\s?(.*)$/u.exec(lines[index]);
+  let end = lineStart - 1;
+  while (end >= 0 && result.length < 12) {
+    const start = text.lastIndexOf("\n", end - 1) + 1;
+    const match = /^\s*(?:\/\/|--)\s?(.*)$/u.exec(text.slice(start, end).replace(/\r$/u, ""));
     if (!match) break;
     result.unshift(match[1]);
+    end = start - 1;
   }
   return result.join("\n");
 }

@@ -13,12 +13,28 @@ mkdirSync(workspace);
 const foreign=path.join(host.temporaryRoot,'unrelated-project');
 mkdirSync(foreign);
 writeFileSync(path.join(foreign,'child.sv'),'module child(input bit unrelated); endmodule\n');
+const nested=path.join(workspace,'nested-project');
+mkdirSync(nested);
+writeFileSync(path.join(nested,'child.sv'),'module child(input bit nested); endmodule\n');
 const workspaceFile=path.join(host.temporaryRoot,'ordinary.code-workspace');
-writeFileSync(workspaceFile,JSON.stringify({folders:[{path:workspace},{path:foreign}]}));
+writeFileSync(workspaceFile,JSON.stringify({folders:[{path:workspace},{path:foreign},{path:nested}]}));
 writeFileSync(path.join(workspace,'child.sv'),'// Clock input\nmodule child(input logic clk); endmodule\n');
 writeFileSync(path.join(workspace,'top.sv'),'module top; logic clock; child dut(.clk(clock)); assign out=(clock); endmodule\n');
+writeFileSync(path.join(workspace,'app_settings.sv'),'package app_settings; parameter WIDTH=8; endpackage\n');
+writeFileSync(path.join(workspace,'importer.sv'),'module importer; import app_settings::*; localparam SIZE=WIDTH; endmodule\n');
 writeFileSync(path.join(workspace,'child.vhd'),'entity child_vhdl is port(clk: in bit); end entity;\n');
 writeFileSync(path.join(workspace,'top.vhd'),'entity top is end entity; architecture rtl of top is begin dut: entity work.child_vhdl port map(clk=>clock); end architecture;\n');
+writeFileSync(path.join(workspace,'settings.vhd'),'package settings is constant WIDTH: integer := 8; end package;\n');
+writeFileSync(path.join(workspace,'format.vhd'),"entity format_vhdl is\nend entity;\narchitecture rtl of format_vhdl is\nbegin\n    value <= '1';\nend architecture;\n");
+writeFileSync(path.join(workspace,'timing.xdc'),'cre\ncreate_clock -\n');
+writeFileSync(path.join(workspace,'scoped.vhd'),[
+  'use work.settings.all;', 'entity scoped is end entity;', 'architecture rtl of scoped is',
+  'constant SIZE: integer := WIDTH;', 'signal value: integer;',
+  'function plus(a, b: integer) return integer is variable sum: integer;',
+  'begin sum := a + b; return sum; end function;', 'begin',
+  'p1: process is variable value: integer; begin value := plus(1,2); wait; end process;',
+  'p2: process begin value <= 2; wait; end process;', 'end architecture;\n',
+].join('\n'));
 writeFileSync(path.join(workspace,'pin_top.v'),"module pin_top(output led); assign led=1'b1; endmodule\n");
 writeFileSync(path.join(workspace,'pins.csv'),'port,package_pin,direction,kind,iostandard,bank\nled,U16,output,io,LVCMOS33,35\n');
 writeFileSync(path.join(workspace,'pincheck.json'),JSON.stringify({schema_version:1,part:'xc7a35tcpg236-1',

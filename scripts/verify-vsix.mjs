@@ -67,6 +67,8 @@ const requiredEntries = [
   "extension/dist/navigation/SourceModel.js",
   "extension/dist/navigation/VerilogSource.js",
   "extension/dist/navigation/VhdlSource.js",
+  "extension/dist/navigation/VhdlScopes.js",
+  "extension/dist/navigation/SourceImports.js",
   "extension/dist/lsp/LanguageClientManager.js",
   "extension/dist/lsp/THIRD_PARTY_LICENSES.txt",
   "extension/dist/lsp/bundle-inputs.json",
