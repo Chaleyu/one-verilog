@@ -1,0 +1,187 @@
+import { open } from "node:fs/promises";
+import * as path from "node:path";
+import * as vscode from "vscode";
+import { parseNavigationSource, resolveNavigationSymbol } from "../navigation/NavigationIndex";
+import type { NavigationLanguage, NavigationSource, SymbolTarget } from "../navigation/SourceModel";
+import { discoverProjectSources } from "../project/FileDiscovery";
+import { loadNativeProjectConfiguration } from "../project/NativeProjectConfiguration";
+import { LanguageClientManager } from "../lsp/LanguageClientManager";
+
+const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
+const LANGUAGES = new Set(["verilog", "systemverilog", "vhdl"]);
+const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh,vhd,vhdl}";
+
+interface RootCache {
+  readonly generation: number;
+  readonly files: Promise<readonly NavigationSource[]>;
+}
+
+/** Built-in source navigation, with native semantic results taking precedence. */
+export class NavigationController implements vscode.Disposable {
+  private readonly subscriptions: vscode.Disposable[] = [];
+  private readonly caches = new Map<string, RootCache>();
+  private readonly generations = new Map<string, number>();
+  private disposed = false;
+
+  public constructor(private readonly services: LanguageClientManager, private readonly log: (message: string) => void) {
+    const selector = [...LANGUAGES].flatMap(language => ["file", "vscode-remote", "untitled"].map(scheme => ({ language, scheme })));
+    this.services.setNavigationFallback({
+      definition: (document, position, token) => this.definition(document, position, token),
+      hover: (document, position, token) => this.hover(document, position, token),
+    });
+    const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
+    const configurationWatcher = vscode.workspace.createFileSystemWatcher("**/{verible.filelist,vhdl_ls.toml,*.f,*.fl}");
+    this.subscriptions.push(
+      vscode.languages.registerDefinitionProvider(selector, {
+        provideDefinition: (document, position, token) => this.services.hasNavigationCapability(document, "definition")
+          ? undefined : this.definition(document, position, token),
+      }),
+      vscode.languages.registerHoverProvider(selector, {
+        provideHover: (document, position, token) => this.services.hasNavigationCapability(document, "hover")
+          ? undefined : this.hover(document, position, token),
+      }),
+      watcher, watcher.onDidCreate(uri => this.invalidate(uri)), watcher.onDidChange(uri => this.invalidate(uri)),
+      watcher.onDidDelete(uri => this.invalidate(uri)),
+      configurationWatcher,
+      configurationWatcher.onDidCreate(() => this.clear()),
+      configurationWatcher.onDidChange(() => this.clear()),
+      configurationWatcher.onDidDelete(() => this.clear()),
+      vscode.workspace.onDidChangeTextDocument(event => this.invalidate(event.document.uri)),
+      vscode.workspace.onDidCloseTextDocument(document => this.invalidate(document.uri)),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.clear()),
+      vscode.workspace.onDidChangeConfiguration(event => {
+        if (event.affectsConfiguration("hdlToolkit.project")) this.clear();
+      }),
+    );
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.services.setNavigationFallback(undefined);
+    for (const subscription of this.subscriptions) subscription.dispose();
+    this.clear();
+  }
+
+  private clear(): void {
+    for (const root of this.caches.keys()) this.generations.set(root, (this.generations.get(root) ?? 0) + 1);
+    this.caches.clear();
+  }
+
+  private invalidate(uri: vscode.Uri): void {
+    const root = vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() ?? uri.toString();
+    this.generations.set(root, (this.generations.get(root) ?? 0) + 1);
+    this.caches.delete(root);
+  }
+
+  private async definition(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Location[]> {
+    const results = await this.resolve(document, position, token);
+    return results.map(({ source, symbol }) => new vscode.Location(vscode.Uri.parse(source.uri),
+      this.range(source.text, symbol.start, symbol.end)));
+  }
+
+  private async hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined> {
+    const results = await this.resolve(document, position, token);
+    // A hover must not hide ambiguous declarations behind an arbitrary choice.
+    if (results.length !== 1) return undefined;
+    const { source, symbol } = results[0];
+    const markdown = new vscode.MarkdownString();
+    markdown.appendCodeblock(symbol.declaration.slice(0, 8_000), source.language);
+    if (symbol.documentation) markdown.appendText(`\n${symbol.documentation}`);
+    markdown.appendText(`\n${path.basename(vscode.Uri.parse(source.uri).fsPath)}`);
+    const word = document.getWordRangeAtPosition(position, /\\[^\s]+|[A-Za-z_$][A-Za-z0-9_$]*/u);
+    return new vscode.Hover(markdown, word);
+  }
+
+  private async resolve(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<readonly SymbolTarget[]> {
+    if (this.disposed || token.isCancellationRequested || !LANGUAGES.has(document.languageId)) return [];
+    if (Buffer.byteLength(document.getText()) > MAX_SOURCE_BYTES) return [];
+    const version = document.version;
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    const root = folder?.uri.toString() ?? document.uri.toString();
+    const generation = this.generations.get(root) ?? 0;
+    try {
+      let files: readonly NavigationSource[] = [];
+      if (folder && ["file", "vscode-remote"].includes(folder.uri.scheme)) {
+        let cache = this.caches.get(root);
+        if (!cache || cache.generation !== generation) {
+          cache = { generation, files: this.loadProject(folder, generation) };
+          this.caches.set(root, cache);
+        }
+        files = await cache.files;
+      }
+      if (this.disposed || token.isCancellationRequested || document.version !== version || (this.generations.get(root) ?? 0) !== generation) return [];
+      const current = parseNavigationSource(document.uri.toString(), document.getText(), document.languageId as NavigationLanguage);
+      const sources = [current, ...files.filter(file => file.uri !== current.uri)];
+      const results = resolveNavigationSymbol(current, document.offsetAt(position), sources);
+      return results.filter((item, index) => results.findIndex(other => other.source.uri === item.source.uri && other.symbol.start === item.symbol.start) === index);
+    } catch (error) {
+      this.caches.delete(root);
+      this.log(`Source navigation failed: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
+  }
+
+  private async loadProject(folder: vscode.WorkspaceFolder, generation: number): Promise<readonly NavigationSource[]> {
+    const configuration = await loadNativeProjectConfiguration({ root: folder.uri.fsPath });
+    const exclude = vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []);
+    const project = await discoverProjectSources({ root: folder.uri.fsPath, configuration, exclude, maxFiles: 5_000 });
+    if (project.truncated) this.log(`Source navigation reached its file limit in ${folder.name}. Narrow the project file set.`);
+    const result: NavigationSource[] = [];
+    let totalBytes = 0;
+    for (const file of project.sources) {
+      if (this.disposed || (this.generations.get(folder.uri.toString()) ?? 0) !== generation) break;
+      const uri = folder.uri.scheme === "vscode-remote"
+        ? folder.uri.with({ path: file.path.replaceAll("\\", "/"), query: "", fragment: "" }) : vscode.Uri.file(file.path);
+      const document = vscode.workspace.textDocuments.find(openDocument => openDocument.uri.toString() === uri.toString());
+      const text = await this.readSource(file.path, document);
+      if (text === undefined) continue;
+      totalBytes += Buffer.byteLength(text);
+      if (totalBytes > MAX_PROJECT_BYTES) {
+        this.log(`Source navigation reached its source size budget in ${folder.name}. Narrow the project file set.`);
+        break;
+      }
+      result.push(parseNavigationSource(uri.toString(), text, file.language));
+    }
+    return result;
+  }
+
+  private async readSource(filePath: string, document?: vscode.TextDocument): Promise<string | undefined> {
+    try {
+      if (document) {
+        const text = document.getText();
+        return Buffer.byteLength(text) <= MAX_SOURCE_BYTES ? text : undefined;
+      }
+      const handle = await open(filePath, "r");
+      try {
+        const metadata = await handle.stat();
+        if (!metadata.isFile()) return undefined;
+        if (metadata.size > MAX_SOURCE_BYTES) {
+          this.log(`Source navigation skipped oversized file: ${filePath}`);
+          return undefined;
+        }
+        // One extra byte detects growth after stat without an unbounded allocation.
+        const bytes = Buffer.alloc(MAX_SOURCE_BYTES + 1);
+        let count = 0;
+        while (count < bytes.length) {
+          const read = await handle.read(bytes, count, bytes.length - count, count);
+          if (read.bytesRead === 0) break;
+          count += read.bytesRead;
+        }
+        return count <= MAX_SOURCE_BYTES ? bytes.subarray(0, count).toString("utf8") : undefined;
+      } finally { await handle.close(); }
+    } catch (error) {
+      this.log(`Source navigation skipped unreadable file ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
+  }
+
+  private range(text: string, start: number, end: number): vscode.Range {
+    const position = (offset: number): vscode.Position => {
+      const lines = text.slice(0, offset).split("\n");
+      return new vscode.Position(lines.length - 1, lines.at(-1)?.length ?? 0);
+    };
+    return new vscode.Range(position(start), position(end));
+  }
+}

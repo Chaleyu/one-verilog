@@ -154,9 +154,20 @@ keep separate clients and diagnostics. The extension removes the language
 servers' formatting features so the formatter behavior above stays
 authoritative.
 
-Open an HDL document in the target root, then use the normal VS Code actions:
-Go to Definition, Find References, Outline, completion, hover, and Rename where
-the backend advertises that capability.
+Open an HDL document and use VS Code's Go to Definition and hover actions.
+Built-in source navigation needs no external tool or handwritten filelist. It
+finds unopened modules/entities in ordinary folders, ports, parameters and
+local declarations, and shows declarations with adjacent comments. Unsaved
+edits update results, workspace roots stay separate, and this read-only feature
+also works in Restricted Mode.
+
+Ambiguous names retain their candidates rather than selecting an arbitrary
+definition. The built-in index does not run preprocessing, macro expansion or
+full semantic elaboration. Standalone files resolve within their own document.
+Index limits are 2 MiB per source and 5,000 files / 32 MiB per root; exceeded
+limits are logged. Valid native language-service results take precedence.
+References, Outline, semantic completion and Rename still depend on advertised
+backend capabilities.
 
 - Verible supplies definitions, references, Document Symbols, and diagnostics
   according to its own support. Advanced UVM semantics, hover, and

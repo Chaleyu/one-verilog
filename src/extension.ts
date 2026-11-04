@@ -32,6 +32,7 @@ import {
   type VivadoHelpSnapshot,
 } from "./features/VivadoCompletionController";
 import { PinCheckController } from "./features/PinCheckController";
+import { NavigationController } from "./features/NavigationController";
 import { LanguageClientManager, type LanguageServiceReport } from "./lsp/LanguageClientManager";
 import type { SvaControllerCommandHandlers } from "./sva-host/types";
 import type {
@@ -59,6 +60,7 @@ let formatCoordinator: FormatCoordinator | undefined;
 let ucfConversionController: UcfConversionFeature | undefined;
 let generationController: GenerationController | undefined;
 let languageClientManager: LanguageClientManager | undefined;
+let navigationController: NavigationController | undefined;
 let pinCheckController: PinCheckController | undefined;
 let projectController: ProjectWorkspaceController | undefined;
 let svaController: SvaController | undefined;
@@ -256,6 +258,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     resolveInstalledTool,
   );
   const services = languageClientManager;
+  navigationController = new NavigationController(services, log);
+  context.subscriptions.push(navigationController);
   services.activate();
   log("Activating one-verilog M3 language services.");
   log("Activating one-verilog M4 project hierarchy.");
@@ -506,6 +510,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
 }
 
 export async function deactivate(): Promise<void> {
+  navigationController?.dispose();
+  navigationController = undefined;
   await languageClientManager?.shutdown();
   languageClientManager = undefined;
   waveformController?.dispose();

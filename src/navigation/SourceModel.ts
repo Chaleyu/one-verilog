@@ -1,0 +1,130 @@
+export type NavigationLanguage = "verilog" | "systemverilog" | "vhdl";
+
+export interface SourceToken {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+  readonly identifier: boolean;
+}
+
+export interface SourceScope {
+  readonly id: number;
+  readonly parent: number | undefined;
+  readonly start: number;
+  end: number;
+  readonly name?: string;
+  readonly kind: string;
+  readonly linkedType?: string;
+}
+
+export interface SourceSymbol {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+  readonly scope: number;
+  readonly declarationStart: number;
+  readonly declarationEnd: number;
+  readonly kind: string;
+  readonly declaration: string;
+  readonly documentation: string;
+  readonly typeName?: string;
+  readonly bodyScope?: number;
+}
+
+export interface NavigationSource {
+  readonly uri: string;
+  readonly language: NavigationLanguage;
+  readonly text: string;
+  readonly tokens: readonly SourceToken[];
+  readonly scopes: readonly SourceScope[];
+  readonly symbols: readonly SourceSymbol[];
+}
+
+export interface SymbolTarget {
+  readonly source: NavigationSource;
+  readonly symbol: SourceSymbol;
+}
+
+/** Lex source positions without treating comments, strings or numbers as names. */
+export function tokenizeSource(text: string, language: NavigationLanguage): SourceToken[] {
+  const tokens: SourceToken[] = [];
+  const vhdl = language === "vhdl";
+  let offset = 0;
+  while (offset < text.length) {
+    const start = offset;
+    const char = text[offset];
+    if (/\s/u.test(char)) { offset += 1; continue; }
+    if (text.startsWith(vhdl ? "--" : "//", offset)) {
+      const newline = text.indexOf("\n", offset);
+      offset = newline < 0 ? text.length : newline;
+      continue;
+    }
+    if (!vhdl && text.startsWith("/*", offset)) {
+      const end = text.indexOf("*/", offset + 2);
+      offset = end < 0 ? text.length : end + 2;
+      continue;
+    }
+    if (char === '"') {
+      offset += 1;
+      while (offset < text.length) {
+        if (!vhdl && text[offset] === "\\") { offset += 2; continue; }
+        if (text[offset++] !== '"') continue;
+        if (vhdl && text[offset] === '"') { offset += 1; continue; }
+        break;
+      }
+      tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: false });
+      continue;
+    }
+    if (vhdl && char === "'" && text[offset + 2] === "'") {
+      offset += 3;
+      tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: false });
+      continue;
+    }
+    if (char === "\\") {
+      offset += 1;
+      if (vhdl) {
+        while (offset < text.length && text[offset] !== "\\") offset += 1;
+        if (text[offset] === "\\") offset += 1;
+      } else while (offset < text.length && !/\s/u.test(text[offset])) offset += 1;
+      tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: true });
+      continue;
+    }
+    if (/[A-Za-z_$]/u.test(char)) {
+      offset += 1;
+      while (offset < text.length && /[A-Za-z0-9_$]/u.test(text[offset])) offset += 1;
+      tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: true });
+      continue;
+    }
+    if (/[0-9]/u.test(char) || (!vhdl && char === "'" && /[01xXzZsSbBoOdDhH]/u.test(text[offset + 1] ?? ""))) {
+      offset += 1;
+      while (offset < text.length && /[A-Za-z0-9_'?.]/u.test(text[offset])) offset += 1;
+      tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: false });
+      continue;
+    }
+    const operator = ["::", "=>", ":=", "<=", ">=", "==", "!=", "&&", "||"].find(value => text.startsWith(value, offset));
+    offset += operator?.length ?? 1;
+    tokens.push({ text: text.slice(start, offset), start, end: offset, identifier: false });
+  }
+  return tokens;
+}
+
+export function precedingDocumentation(text: string, offset: number): string {
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const lines = text.slice(0, lineStart).split(/\r?\n/u);
+  lines.pop();
+  const result: string[] = [];
+  for (let index = lines.length - 1; index >= 0 && result.length < 12; index -= 1) {
+    const match = /^\s*(?:\/\/|--)\s?(.*)$/u.exec(lines[index]);
+    if (!match) break;
+    result.unshift(match[1]);
+  }
+  return result.join("\n");
+}
+
+export function scopeAt(source: NavigationSource, offset: number): SourceScope {
+  return [...source.scopes].reverse().find(scope => scope.start <= offset && offset < scope.end) ?? source.scopes[0];
+}
+
+export function normalizeName(name: string, language: NavigationLanguage): string {
+  return language === "vhdl" && !name.startsWith("\\") ? name.toLowerCase() : name;
+}

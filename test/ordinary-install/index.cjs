@@ -1,0 +1,96 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vscode = require('vscode');
+const {activateExtensionFromRoot} = require('../host/assert-extension-root.cjs');
+
+exports.run = async () => {
+  const checks=[];
+  const report={passed:false,checks,vscodeVersion:vscode.version,workspaceTrusted:vscode.workspace.isTrusted};
+  try {
+    const extension=await activateExtensionFromRoot({extensionId:'local.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
+    assert.ok(extension);
+    const setting=vscode.workspace.getConfiguration('hdlToolkit');
+    for(const key of ['verible.path','vhdlLs.path']) {
+      const inspected=setting.inspect(key);
+      assert.equal(inspected.globalValue,undefined);
+      assert.equal(inspected.workspaceValue,undefined);
+      assert.equal(inspected.workspaceFolderValue,undefined);
+      assert.equal(setting.get(key),'');
+    }
+    checks.push('default configuration: no external tool paths');
+    const root=process.env.HDL_ORDINARY_WORKSPACE;
+    for(const name of ['verible.filelist','vhdl_ls.toml'])assert.equal(fs.existsSync(path.join(root,name)),false);
+    const top=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'top.sv')));
+    assert.ok(!vscode.workspace.textDocuments.some(doc=>doc.uri.fsPath===path.join(root,'child.sv')));
+    const definitions=async(document,needle)=> {
+      const position=document.positionAt(document.getText().lastIndexOf(needle));
+      const result=await vscode.commands.executeCommand('vscode.executeDefinitionProvider',document.uri,position);
+      return result ?? [];
+    };
+    const hover=async(document,needle)=> {
+      const position=document.positionAt(document.getText().lastIndexOf(needle));
+      const result=await vscode.commands.executeCommand('vscode.executeHoverProvider',document.uri,position);
+      return (result??[]).flatMap(item=>item.contents.map(content=>typeof content==='string'?content:content.value)).join('\n');
+    };
+    const moduleDefinitions=await definitions(top,'child dut');
+    assert.equal(moduleDefinitions.length,1,'Unopened child must resolve without tools or filelist');
+    assert.equal(path.basename((moduleDefinitions[0].targetUri??moduleDefinitions[0].uri).fsPath),'child.sv');
+    checks.push('SV unopened cross-file module definition');
+    assert.equal(vscode.workspace.workspaceFolders.length,2);
+    checks.push('same-name module in unrelated workspace root is excluded');
+    assert.match(await hover(top,'child dut'),/module child/u);
+    assert.match(await hover(top,'child dut'),/input logic clk/u);
+    checks.push('SV module hover contains actual interface');
+    const port=await definitions(top,'clk(clock)');
+    assert.equal(path.basename((port[0]?.targetUri??port[0]?.uri)?.fsPath??''),'child.sv');
+    assert.match(await hover(top,'clk(clock)'),/input logic clk/u);
+    checks.push('SV named port definition and hover');
+    assert.match(await hover(top,'clock);'),/logic clock/u);
+    checks.push('SV local variable hover');
+    const vhdl=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'top.vhd')));
+    const entity=await definitions(vhdl,'child_vhdl');
+    assert.equal(path.basename((entity[0]?.targetUri??entity[0]?.uri)?.fsPath??''),'child.vhd');
+    assert.match(await hover(vhdl,'child_vhdl'),/port/u);
+    checks.push('VHDL unopened entity definition and interface hover');
+    const child=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'child.sv')));
+    const change=new vscode.WorkspaceEdit();
+    change.replace(child.uri,new vscode.Range(child.positionAt(0),child.positionAt(child.getText().length)),'module child(input bit clk); endmodule\n');
+    assert.equal(await vscode.workspace.applyEdit(change),true);
+    assert.match(await hover(top,'clk(clock)'),/input bit clk/u);
+    checks.push('unsaved target declaration changes invalidate hover');
+    const single=await vscode.workspace.openTextDocument({language:'systemverilog',content:'module alone; logic flag; assign out=flag; endmodule'});
+    assert.equal((await definitions(single,'flag;'))[0].uri.toString(),single.uri.toString());
+    assert.match(await hover(single,'flag;'),/logic flag/u);
+    checks.push('untitled single-document definition and hover');
+    const dynamic=await vscode.workspace.openTextDocument({language:'systemverilog',content:'module caller; added fresh(); endmodule'});
+    const dynamicUri=vscode.Uri.file(path.join(root,'caller.sv'));
+    const create=new vscode.WorkspaceEdit();
+    create.createFile(dynamicUri,{overwrite:false});
+    create.insert(dynamicUri,new vscode.Position(0,0),dynamic.getText());
+    assert.equal(await vscode.workspace.applyEdit(create),true);
+    const caller=await vscode.workspace.openTextDocument(dynamicUri);
+    await caller.save();
+    assert.equal((await definitions(caller,'added')).length,0);
+    const addedUri=vscode.Uri.file(path.join(root,'added.sv'));
+    const add=new vscode.WorkspaceEdit();
+    add.createFile(addedUri,{overwrite:false});
+    add.insert(addedUri,new vscode.Position(0,0),'module added; endmodule\n');
+    assert.equal(await vscode.workspace.applyEdit(add),true);
+    await (await vscode.workspace.openTextDocument(addedUri)).save();
+    const eventually=async(predicate)=>{
+      for(let attempt=0;attempt<40;attempt++) {
+        if(await predicate())return;
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      assert.fail('File change did not refresh navigation within four seconds');
+    };
+    await eventually(async()=> (await definitions(caller,'added')).length===1);
+    const remove=new vscode.WorkspaceEdit();remove.deleteFile(addedUri);
+    assert.equal(await vscode.workspace.applyEdit(remove),true);
+    await eventually(async()=> (await definitions(caller,'added')).length===0);
+    checks.push('created and deleted source files refresh navigation');
+    report.passed=true;
+  } catch(error) {report.error=error.stack??String(error);throw error;}
+  finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}
+};

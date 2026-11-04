@@ -62,6 +62,11 @@ const requiredDocumentationEntries = [
 ];
 const requiredEntries = [
   "extension/dist/extension.js",
+  "extension/dist/features/NavigationController.js",
+  "extension/dist/navigation/NavigationIndex.js",
+  "extension/dist/navigation/SourceModel.js",
+  "extension/dist/navigation/VerilogSource.js",
+  "extension/dist/navigation/VhdlSource.js",
   "extension/dist/lsp/LanguageClientManager.js",
   "extension/dist/lsp/THIRD_PARTY_LICENSES.txt",
   "extension/dist/lsp/bundle-inputs.json",

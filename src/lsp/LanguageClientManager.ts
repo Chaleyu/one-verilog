@@ -47,6 +47,11 @@ interface Service {
   publishedDiagnosticUris: Map<string, vscode.Uri>;
 }
 
+export interface NavigationFallback {
+  definition(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Location[]>;
+  hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined>;
+}
+
 function familyOf(language: string): LanguageFamily | undefined {
   return language === "vhdl" ? "vhdl"
     : language === "verilog" || language === "systemverilog" ? "verible" : undefined;
@@ -65,6 +70,20 @@ export class LanguageClientManager implements vscode.Disposable {
   private serial: Promise<void> = Promise.resolve();
   private disposed = false;
   private generation = 0;
+  private navigationFallback: NavigationFallback | undefined;
+
+  public setNavigationFallback(fallback: NavigationFallback | undefined): void {
+    this.navigationFallback = fallback;
+  }
+
+  public hasNavigationCapability(document: vscode.TextDocument, kind: "definition" | "hover"): boolean {
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    if (!folder) return false;
+    return [...this.services.values()].some(service => service.folder.uri.toString() === folder.uri.toString()
+      && service.report.state === "running"
+      && Boolean(kind === "definition" ? service.report.capabilities?.definitionProvider : service.report.capabilities?.hoverProvider)
+      && service.family === (document.languageId === "vhdl" ? "vhdl" : "verible"));
+  }
 
   public constructor(
     private readonly channel: vscode.OutputChannel,
@@ -321,6 +340,15 @@ export class LanguageClientManager implements vscode.Disposable {
             },
           },
           middleware: {
+            provideDefinition: async (document, position, token, next) => {
+              const result = await next(document, position, token);
+              if (result && (!Array.isArray(result) || result.length > 0)) return result;
+              return this.navigationFallback?.definition(document, position, token) ?? result;
+            },
+            provideHover: async (document, position, token, next) => {
+              const result = await next(document, position, token);
+              return result ?? this.navigationFallback?.hover(document, position, token);
+            },
             sendRequest: async (type, params, token, next) => {
               const method = typeof type === "string" ? type : type.method;
               const scoped = filterWorkspaceFiles(method, params, ownsProtocolUri);

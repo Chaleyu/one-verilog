@@ -31,6 +31,8 @@ snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式�
 - JWave：仅 `.jwave`，以标准 JSON 编辑并复用 VS Code 内置 JSON 格式化与 schema
 - Verilog/SystemVerilog：通过外部 Verible 格式化全文或完整行选区
 - VHDL：通过打包在扩展内的 g2384/VHDLFormatter worker 格式化全文
+- 内置定义跳转与声明悬停：无需工具路径或手写清单，扫描普通工程中未打开的
+  模块/entity，支持端口、参数与局部声明、未保存修改和多根隔离；原生语义结果优先。
 - Verilog/SystemVerilog：通过真实 `verible-verilog-syntax` CST 提取模块、
   端口、参数、显式实例和精确源位置
 - VHDL：通过打包 sidecar 提取 entity、generic、port、architecture、显式 entity
