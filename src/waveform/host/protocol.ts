@@ -33,6 +33,7 @@ export interface WaveformLayoutMetrics {
 export interface WaveformDocumentIdentity {
   readonly uri: string;
   readonly version: number;
+  readonly generation: number;
 }
 
 export interface HostRenderMessage {
@@ -41,6 +42,7 @@ export interface HostRenderMessage {
   readonly uri: string;
   readonly fileName: string;
   readonly version: number;
+  readonly generation: number;
   readonly source: JsonObject | null;
   readonly diagnostics: readonly WaveformDiagnosticView[];
   readonly colorTheme: WaveformColorTheme;
@@ -54,7 +56,8 @@ export interface HostDocumentStateMessage {
   readonly type: "document-state";
   readonly uri: string;
   readonly state: "open" | "closed";
-  readonly version?: number;
+  readonly version: number;
+  readonly generation: number;
 }
 
 export interface HostPngRequestMessage extends WaveformDocumentIdentity {
@@ -80,6 +83,7 @@ export function createHostExportStatusMessage(
     requestId: requestIdValue,
     uri: identity.uri,
     version: identity.version,
+    generation: identity.generation,
     ok,
     message,
   };
@@ -90,12 +94,13 @@ export interface HostSvaResultMessage {
   readonly requestId: string;
   readonly uri: string;
   readonly version: number;
+  readonly generation: number;
   readonly ok: boolean;
   readonly message: string;
   readonly preview?: string;
 }
 
-export interface HostTestClickMessage {
+export interface HostTestClickMessage extends WaveformDocumentIdentity {
   readonly type: "test-click";
   readonly action:
     | "copy-image"
@@ -124,6 +129,7 @@ export interface WebviewRenderedMessage {
   readonly requestId: string;
   readonly uri: string;
   readonly version: number;
+  readonly generation: number;
   readonly live: boolean;
   readonly svg: string;
   readonly width: number;
@@ -145,18 +151,19 @@ export interface WebviewRenderErrorMessage {
   readonly requestId: string;
   readonly uri: string;
   readonly version: number;
+  readonly generation: number;
   readonly message: string;
 }
 
-export interface WebviewRefreshMessage {
+export interface WebviewRefreshMessage extends WaveformDocumentIdentity {
   readonly type: "refresh";
 }
 
-export interface WebviewToggleLiveMessage {
+export interface WebviewToggleLiveMessage extends WaveformDocumentIdentity {
   readonly type: "toggle-live";
 }
 
-export interface WebviewOptionsMessage {
+export interface WebviewOptionsMessage extends WaveformDocumentIdentity {
   readonly type: "options-changed";
   readonly skin: WaveformSkin;
 }
@@ -232,9 +239,10 @@ const REQUEST_ID = /^[A-Za-z0-9._-]{1,96}$/;
 
 export function parseWebviewMessage(value: unknown): WebviewToHostMessage | undefined {
   if (!isRecord(value) || typeof value.type !== "string") return undefined;
+  if (value.type === "ready") return { type: "ready" };
+  const generation = safeGeneration(value.generation);
+  if (generation === undefined) return undefined;
   switch (value.type) {
-    case "ready":
-      return { type: "ready" };
     case "rendered": {
       const id = requestId(value.requestId);
       const uri = text(value.uri, MAX_MESSAGE_TEXT);
@@ -283,6 +291,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
           backgroundTransparent,
           contrastRatio,
           layout,
+          generation,
         }
         : undefined;
     }
@@ -292,16 +301,18 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
       const version = safeVersion(value.version);
       const message = text(value.message, MAX_MESSAGE_TEXT);
       return requestIdValue && uri && version !== undefined && message
-        ? { type: "render-error", requestId: requestIdValue, uri, version, message }
+        ? { type: "render-error", requestId: requestIdValue, uri, version, message, generation }
         : undefined;
     }
     case "refresh":
-      return { type: "refresh" };
-    case "toggle-live":
-      return { type: "toggle-live" };
+    case "toggle-live": {
+      const identity = documentIdentity(value);
+      return identity ? { type: value.type, ...identity } : undefined;
+    }
     case "options-changed": {
       const skin = skinValue(value.skin);
-      return skin ? { type: "options-changed", skin } : undefined;
+      const identity = documentIdentity(value);
+      return skin && identity ? { type: "options-changed", skin, ...identity } : undefined;
     }
     case "export-request": {
       const id = requestId(value.requestId);
@@ -411,7 +422,7 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
       const uri = text(value.uri, MAX_MESSAGE_TEXT);
       const version = safeVersion(value.version);
       return id && uri && version !== undefined
-        ? { type: "sva-request", requestId: id, uri, version }
+        ? { type: "sva-request", requestId: id, uri, version, generation }
         : undefined;
     }
     default:
@@ -421,6 +432,8 @@ export function parseWebviewMessage(value: unknown): WebviewToHostMessage | unde
 
 export function parseHostMessage(value: unknown): HostToWebviewMessage | undefined {
   if (!isRecord(value) || typeof value.type !== "string") return undefined;
+  const generation = safeGeneration(value.generation);
+  if (generation === undefined) return undefined;
   switch (value.type) {
     case "render": {
       const id = requestId(value.requestId);
@@ -452,6 +465,7 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
           live,
           canGenerateSva,
           testMode,
+          generation,
         }
         : undefined;
     }
@@ -460,11 +474,9 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
       const state = value.state === "open" || value.state === "closed"
         ? value.state
         : undefined;
-      const version = value.version === undefined
-        ? undefined
-        : safeVersion(value.version);
-      return uri && state && (value.version === undefined || version !== undefined)
-        ? { type: "document-state", uri, state, version }
+      const version = safeVersion(value.version);
+      return uri && state && version !== undefined
+        ? { type: "document-state", uri, state, version, generation }
         : undefined;
     }
     case "png-request": {
@@ -503,6 +515,7 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
           ok,
           message,
           preview,
+          generation,
         }
         : undefined;
     }
@@ -520,11 +533,13 @@ export function parseHostMessage(value: unknown): HostToWebviewMessage | undefin
       const deliveryDelayMs = value.deliveryDelayMs === undefined
         ? undefined
         : testDelay(value.deliveryDelayMs);
-      return action
+      const identity = documentIdentity(value);
+      return action && identity
         && (value.svaDeliveryDelayMs === undefined
           || svaDeliveryDelayMs !== undefined)
         && (value.deliveryDelayMs === undefined || deliveryDelayMs !== undefined)
         ? {
+          ...identity,
           type: "test-click",
           action,
           ...(svaDeliveryDelayMs === undefined ? {} : { svaDeliveryDelayMs }),
@@ -577,7 +592,22 @@ function documentIdentity(
 ): WaveformDocumentIdentity | undefined {
   const uri = text(value.uri, MAX_MESSAGE_TEXT);
   const version = safeVersion(value.version);
-  return uri && version !== undefined ? { uri, version } : undefined;
+  const generation = safeGeneration(value.generation);
+  return uri && version !== undefined && generation !== undefined
+    ? { uri, version, generation } : undefined;
+}
+
+function safeGeneration(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value : undefined;
+}
+
+export function matchesWaveformDocumentIdentity(
+  left: WaveformDocumentIdentity,
+  right: WaveformDocumentIdentity,
+): boolean {
+  return left.generation === right.generation
+    && left.uri === right.uri && left.version === right.version;
 }
 
 function safeVersion(value: unknown): number | undefined {

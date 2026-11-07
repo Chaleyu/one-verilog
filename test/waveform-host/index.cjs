@@ -105,6 +105,81 @@ exports.run = async function run() {
     );
     checks.push("jwave-only extension gate");
 
+    // Use vscode.open so the test does not retain an openTextDocument model
+    // reference. The editor surface must survive a real close/new-object reopen.
+    const incarnationPath = path.join(workspace, "incarnation.jwave");
+    const incarnationUri = vscode.Uri.file(incarnationPath);
+    const incarnationKeepPath = path.join(workspace, "incarnation-keep.txt");
+    const staleIncarnationPath = path.join(workspace, "stale-incarnation.svg");
+    const freshIncarnationPath = path.join(workspace, "fresh-incarnation.svg");
+    fs.writeFileSync(incarnationPath, JSON.stringify({ signal: [{ name: "ORIGINAL", wave: "0101" }] }));
+    fs.writeFileSync(incarnationKeepPath, "Keep the source editor group open.");
+    // Installed extensions have a different VS Code API object from the test
+    // extension. Patch the actual product API, not an unobserved substitute.
+    const productVscode = require("node:module").createRequire(
+      path.join(extensionRoot, "dist", "extension.js"),
+    )("vscode");
+    const originalIncarnationSaveDialog = productVscode.window.showSaveDialog;
+    let incarnationSaveCalls = 0;
+    let incarnationPhase = "stale";
+    const incarnationEvents = [];
+    const incarnationCloseSubscription = vscode.workspace.onDidCloseTextDocument((document) => {
+      if (document.uri.toString() === incarnationUri.toString()) {
+        incarnationEvents.push({ document, isClosed: document.isClosed });
+      }
+    });
+    try {
+      productVscode.window.showSaveDialog = async () => {
+        incarnationSaveCalls += 1;
+        return vscode.Uri.file(incarnationPhase === "stale" ? staleIncarnationPath : freshIncarnationPath);
+      };
+      await vscode.commands.executeCommand("vscode.open", incarnationUri, {
+        viewColumn: vscode.ViewColumn.One, preview: false,
+      });
+      const firstIncarnation = vscode.window.activeTextEditor.document;
+      const originalIncarnation = await api.waveform.openEditor(incarnationUri, { live: true });
+      assert.match(originalIncarnation?.render?.svg ?? "", /ORIGINAL/);
+      const incarnationDelayMs = 5_000;
+      const delayedAt = Date.now();
+      await api.waveform.simulateAction(incarnationUri, "export-svg", { deliveryDelayMs: incarnationDelayMs });
+      await waitFor(() => api.waveform.reports().find((item) =>
+        item.uri === incarnationUri.toString())?.testClick?.clicked, "old incarnation export click");
+      await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(incarnationKeepPath), {
+        viewColumn: vscode.ViewColumn.One, preview: false,
+      });
+      const incarnationTabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) =>
+        tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === incarnationUri.toString());
+      assert.ok(incarnationTabs.length > 0);
+      assert.equal(await vscode.window.tabGroups.close(incarnationTabs), true);
+      await waitFor(() => firstIncarnation.isClosed, "old incarnation physically closed", 4_000);
+      assert.ok(incarnationEvents.some((event) => event.document === firstIncarnation && event.isClosed));
+      fs.writeFileSync(incarnationPath, JSON.stringify({ signal: [{ name: "REOPENED", wave: "0101" }] }));
+      await vscode.commands.executeCommand("vscode.open", incarnationUri, {
+        viewColumn: vscode.ViewColumn.One, preview: false,
+      });
+      const secondIncarnation = vscode.window.activeTextEditor.document;
+      assert.notEqual(secondIncarnation, firstIncarnation);
+      assert.equal(secondIncarnation.version, firstIncarnation.version);
+      const reopenedIncarnation = await api.waveform.openEditor(incarnationUri, { live: true });
+      assert.match(reopenedIncarnation?.render?.svg ?? "", /REOPENED/);
+      assert.ok(reopenedIncarnation.render.generation > originalIncarnation.render.generation);
+      assert.ok(Date.now() - delayedAt < incarnationDelayMs, "New binding must precede delayed old delivery");
+      await delay(Math.max(0, delayedAt + incarnationDelayMs + 200 - Date.now()));
+      assert.equal(incarnationSaveCalls, 0, "Old binding export reached the product save dialog");
+      assert.equal(fs.existsSync(staleIncarnationPath), false);
+      incarnationPhase = "fresh";
+      await api.waveform.simulateAction(incarnationUri, "export-svg");
+      await waitFor(() => fs.existsSync(freshIncarnationPath)
+        && fs.readFileSync(freshIncarnationPath, "utf8").includes("REOPENED"), "current incarnation SVG exported");
+      assert.equal(incarnationSaveCalls, 1, "Positive control must reach the product save dialog");
+      assert.match(fs.readFileSync(freshIncarnationPath, "utf8"), /REOPENED/);
+    } finally {
+      productVscode.window.showSaveDialog = originalIncarnationSaveDialog;
+      incarnationCloseSubscription.dispose();
+      api.waveform.close(incarnationUri);
+    }
+    checks.push("same-URI new-object export isolation with product save substitute");
+
     const firstPath = path.join(workspace, "timing-a.jwave");
     const secondPath = path.join(workspace, "timing-b.jwave");
     const firstText = JSON.stringify({
@@ -948,6 +1023,7 @@ exports.run = async function run() {
         ]);
         const reopened = await api.waveform.open(firstUri);
         assert.equal(reopened.render.requestId, beforeLanguageChange.render.requestId);
+        assert.equal(reopened.render.generation, beforeLanguageChange.render.generation);
         assert.equal(reopened.render.renderedAt, beforeLanguageChange.render.renderedAt);
         assert.equal(reopened.live, beforeLanguageChange.live);
         assert.equal(reopened.skin, beforeLanguageChange.skin);

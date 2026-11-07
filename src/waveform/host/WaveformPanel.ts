@@ -17,6 +17,7 @@ import type {
 } from "./protocol";
 import {
   createHostExportStatusMessage,
+  matchesWaveformDocumentIdentity,
   parseWebviewMessage,
 } from "./protocol";
 import { createWaveformWebviewHtml } from "./WebviewHtml";
@@ -61,7 +62,7 @@ export interface WaveformPanelOptions {
   readonly existingView?: vscode.WebviewView;
 }
 
-export interface RenderedWaveformReport {
+export interface RenderedWaveformReport extends WaveformDocumentIdentity {
   readonly uri: string;
   readonly version: number;
   readonly live: boolean;
@@ -105,7 +106,7 @@ export interface WaveformPanelReport {
   readonly testClick?: WebviewTestClickResultMessage;
 }
 
-interface RenderWaiter {
+interface RenderWaiter extends WaveformDocumentIdentity {
   readonly document: vscode.TextDocument;
   readonly uri: string;
   readonly version: number;
@@ -117,7 +118,7 @@ interface RenderWaiter {
   readonly timer: NodeJS.Timeout;
 }
 
-interface RenderRequest {
+interface RenderRequest extends WaveformDocumentIdentity {
   readonly document: vscode.TextDocument;
   readonly uri: string;
   readonly version: number;
@@ -131,7 +132,7 @@ interface PendingRender {
   readonly promise: Promise<RenderedWaveformReport>;
 }
 
-interface PngWaiter {
+interface PngWaiter extends WaveformDocumentIdentity {
   readonly document: vscode.TextDocument;
   readonly uri: string;
   readonly version: number;
@@ -141,6 +142,7 @@ interface PngWaiter {
 }
 
 interface ActiveSvaRequest extends WaveformSvaRequestContext {
+  readonly generation: number;
   readonly controller: AbortController;
   readonly document: vscode.TextDocument;
 }
@@ -161,6 +163,8 @@ export class WaveformPanel implements vscode.Disposable {
   private readonly renderWaiters = new Map<string, RenderWaiter>();
   private readonly pngWaiters = new Map<string, PngWaiter>();
   private liveState = false;
+  // Stable across redraws, but never reused when the document object changes.
+  private bindingGeneration = 1;
   private colorTheme: WaveformColorTheme = "light";
   private skinState: WaveformSkin = "auto";
   private renderReport: RenderedWaveformReport | undefined;
@@ -377,8 +381,7 @@ export class WaveformPanel implements vscode.Disposable {
     if (!this.options.svaHandler) return false;
     void this.generateSva(
       `sva-command-${String(++this.requestSequence)}`,
-      this.document.uri.toString(),
-      this.document.version,
+      this.currentDocumentIdentity(),
     );
     return true;
   }
@@ -399,6 +402,7 @@ export class WaveformPanel implements vscode.Disposable {
     this.rejectPngWaiters(
       "PNG generation was cancelled because the waveform document changed.",
     );
+    this.bindingGeneration += 1;
     this.document = document;
     this.renderReport = undefined;
     this.renderedDocument = undefined;
@@ -465,6 +469,8 @@ export class WaveformPanel implements vscode.Disposable {
       type: "document-state",
       uri: this.document.uri.toString(),
       state: "closed",
+      version: this.document.version,
+      generation: this.bindingGeneration,
     });
   }
 
@@ -513,6 +519,7 @@ export class WaveformPanel implements vscode.Disposable {
       document: this.document,
       uri: this.document.uri.toString(),
       version: this.document.version,
+      generation: this.bindingGeneration,
       colorTheme: this.colorTheme,
       skin: this.skinState,
       live: this.liveState,
@@ -538,6 +545,7 @@ export class WaveformPanel implements vscode.Disposable {
         document: request.document,
         uri: request.uri,
         version: request.version,
+        generation: request.generation,
         colorTheme: request.colorTheme,
         skin: request.skin,
         live: request.live,
@@ -552,6 +560,7 @@ export class WaveformPanel implements vscode.Disposable {
       uri: request.uri,
       fileName: baseName(request.document.uri),
       version: request.version,
+      generation: request.generation,
       source: analysis.source ?? null,
       diagnostics: this.options.diagnostics.views(request.document.uri),
       colorTheme: request.colorTheme,
@@ -573,12 +582,12 @@ export class WaveformPanel implements vscode.Disposable {
     try {
       this.assertCurrentDocumentIdentity(identity, sourceDocument);
       const render = this.renderReport?.uri === identity.uri
-        && this.renderReport.version === identity.version
+        && matchesWaveformDocumentIdentity(this.renderReport, identity)
         && this.renderedDocument === sourceDocument
         ? this.renderReport
         : await this.renderNow();
       this.assertCurrentDocumentIdentity(identity, sourceDocument);
-      if (render.uri !== identity.uri || render.version !== identity.version) {
+      if (!matchesWaveformDocumentIdentity(render, identity)) {
         throw new Error("The waveform changed before the export could start.");
       }
       if (format === "svg") {
@@ -597,12 +606,13 @@ export class WaveformPanel implements vscode.Disposable {
           requestId: pngRequest,
           uri: identity.uri,
           version: identity.version,
+          generation: identity.generation,
         });
         const result = await resultPromise;
         if (!result.ok || !result.data || !result.width || !result.height) {
           throw new Error(result.message ?? "The Webview did not produce a PNG image.");
         }
-        if (result.uri !== identity.uri || result.version !== identity.version) {
+        if (!matchesWaveformDocumentIdentity(result, identity)) {
           throw new Error("The Webview returned a PNG for another document.");
         }
         const bytes = validatePng(result.data, result.width, result.height);
@@ -647,6 +657,7 @@ export class WaveformPanel implements vscode.Disposable {
     await this.waitUntilReady();
     this.post({
       type: "test-click",
+      ...this.currentDocumentIdentity(),
       action,
       ...(options.svaDeliveryDelayMs === undefined
         ? {}
@@ -674,6 +685,10 @@ export class WaveformPanel implements vscode.Disposable {
   }
 
   private handleMessage(message: WebviewToHostMessage): void {
+    if (message.type !== "ready" && message.generation !== this.bindingGeneration) {
+      this.options.log(`Ignored stale waveform binding message ${message.type}.`);
+      return;
+    }
     switch (message.type) {
       case "ready":
         this.resolveReady();
@@ -690,17 +705,20 @@ export class WaveformPanel implements vscode.Disposable {
         this.rejectRender(message.requestId, new Error(message.message));
         break;
       case "refresh":
+        if (!this.matchesCurrentDocument(message)) break;
         void this.renderNow().catch((error: unknown) => {
           this.options.log(`Waveform refresh failed: ${String(error)}`);
         });
         break;
       case "toggle-live":
+        if (!this.matchesCurrentDocument(message)) break;
         this.toggleLive();
         void this.renderNow().catch((error: unknown) => {
           this.options.log(`Waveform live render failed: ${String(error)}`);
         });
         break;
       case "options-changed":
+        if (!this.matchesCurrentDocument(message)) break;
         this.skinState = message.skin;
         void this.renderNow().catch((error: unknown) => {
           this.options.log(`Waveform option render failed: ${String(error)}`);
@@ -714,6 +732,7 @@ export class WaveformPanel implements vscode.Disposable {
         const identity: WaveformDocumentIdentity = {
           uri: message.uri,
           version: message.version,
+          generation: message.generation,
         };
         void this.handleUserExport(
           message.requestId,
@@ -760,7 +779,7 @@ export class WaveformPanel implements vscode.Disposable {
           );
           break;
         }
-        void this.generateSva(message.requestId, message.uri, message.version);
+        void this.generateSva(message.requestId, message);
         break;
     }
   }
@@ -816,6 +835,7 @@ export class WaveformPanel implements vscode.Disposable {
       uri: this.document.uri.toString(),
       state: "open",
       version: this.document.version,
+      generation: this.bindingGeneration,
     });
   }
 
@@ -828,6 +848,7 @@ export class WaveformPanel implements vscode.Disposable {
     return {
       uri: this.document.uri.toString(),
       version: this.document.version,
+      generation: this.bindingGeneration,
     };
   }
 
@@ -839,7 +860,8 @@ export class WaveformPanel implements vscode.Disposable {
       && document === this.document
       && !document.isClosed
       && identity.uri === this.document.uri.toString()
-      && identity.version === this.document.version;
+      && identity.version === this.document.version
+      && identity.generation === this.bindingGeneration;
   }
 
   private assertCurrentDocumentIdentity(
@@ -865,7 +887,8 @@ export class WaveformPanel implements vscode.Disposable {
       && !request.document.isClosed
       && this.document === request.document
       && this.document.uri.toString() === request.uri
-      && this.document.version === request.version;
+      && this.document.version === request.version
+      && request.generation === this.bindingGeneration;
   }
 
   private hasCurrentRender(request: RenderRequest): boolean {
@@ -877,6 +900,7 @@ export class WaveformPanel implements vscode.Disposable {
       && request.document === this.document
       && report?.uri === request.uri
       && report.version === request.version
+      && report.generation === request.generation
       && report.colorTheme === request.colorTheme
       && report.skin === request.skin
       && report.live === request.live;
@@ -908,7 +932,8 @@ export class WaveformPanel implements vscode.Disposable {
     waiter: RenderWaiter,
     message: Extract<WebviewToHostMessage, { type: "rendered" }>,
   ): boolean {
-    return waiter.uri === message.uri
+    return waiter.generation === message.generation
+      && waiter.uri === message.uri
       && waiter.version === message.version
       && waiter.colorTheme === message.colorTheme
       && waiter.skin === message.skin
@@ -923,7 +948,8 @@ export class WaveformPanel implements vscode.Disposable {
       && !document.isClosed
       && document === this.document
       && message.uri === this.document.uri.toString()
-      && message.version === this.document.version;
+      && message.version === this.document.version
+      && message.generation === this.bindingGeneration;
   }
 
   private isCurrentRenderedMessage(
@@ -968,6 +994,7 @@ export class WaveformPanel implements vscode.Disposable {
         document,
         uri: identity.uri,
         version: identity.version,
+        generation: identity.generation,
         resolve,
         reject,
         timer,
@@ -983,7 +1010,9 @@ export class WaveformPanel implements vscode.Disposable {
     if (waiter.document !== this.document
       || waiter.document.isClosed
       || waiter.uri !== message.uri
-      || waiter.version !== message.version) {
+      || waiter.version !== message.version
+      || waiter.generation !== message.generation
+      || message.generation !== this.bindingGeneration) {
       waiter.reject(
         new Error("The Webview returned PNG data for another document."),
       );
@@ -1081,13 +1110,11 @@ export class WaveformPanel implements vscode.Disposable {
 
   private async generateSva(
     requestIdValue: string,
-    expectedUri: string,
-    expectedVersion: number,
+    identity: WaveformDocumentIdentity,
   ): Promise<void> {
     const request = this.beginSvaRequest(
       requestIdValue,
-      expectedUri,
-      expectedVersion,
+      identity,
     );
     if (!request) return;
     if (!this.options.svaHandler) {
@@ -1127,13 +1154,9 @@ export class WaveformPanel implements vscode.Disposable {
 
   private beginSvaRequest(
     requestIdValue: string,
-    expectedUri: string,
-    expectedVersion: number,
+    identity: WaveformDocumentIdentity,
   ): ActiveSvaRequest | undefined {
-    if (!this.matchesCurrentDocument({
-      uri: expectedUri,
-      version: expectedVersion,
-    })) {
+    if (!this.matchesCurrentDocument(identity)) {
       return undefined;
     }
     this.cancelPendingSvaRequests(
@@ -1144,6 +1167,7 @@ export class WaveformPanel implements vscode.Disposable {
       requestId: requestIdValue,
       uri: this.document.uri,
       version: this.document.version,
+      generation: this.bindingGeneration,
       document: this.document,
       signal: controller.signal,
       controller,
@@ -1205,11 +1229,12 @@ export class WaveformPanel implements vscode.Disposable {
       && this.document === request.document
       && this.document.uri.toString() === request.uri.toString()
       && this.document.version === request.version
-      && this.lastSvaRequestId === request.requestId;
+      && this.lastSvaRequestId === request.requestId
+      && request.generation === this.bindingGeneration;
   }
 
   private postSvaTerminal(
-    request: WaveformSvaRequestContext,
+    request: ActiveSvaRequest,
     ok: boolean,
     message: string,
     preview?: string,
@@ -1219,6 +1244,7 @@ export class WaveformPanel implements vscode.Disposable {
       requestId: request.requestId,
       uri: request.uri.toString(),
       version: request.version,
+      generation: request.generation,
       ok,
       message,
       preview,
@@ -1231,7 +1257,8 @@ function matchesRenderRequest(
   left: RenderRequest,
   right: RenderRequest,
 ): boolean {
-  return left.document === right.document
+  return left.generation === right.generation
+    && left.document === right.document
     && left.uri === right.uri
     && left.version === right.version
     && left.colorTheme === right.colorTheme
