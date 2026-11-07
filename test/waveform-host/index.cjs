@@ -789,6 +789,7 @@ exports.run = async function run() {
       );
       const postApiChecks = checks.slice(actualExtensionApiChecks.length);
       const developmentLifecycleCheckNames = [
+        "language close/open preserves waveform controls and SVA state",
         "Waveform SVA preview and real SvaController export",
         "SvaController AbortSignal blocks stale preview publication",
         "delayed old-URI SVA request is rejected before handler",
@@ -896,6 +897,88 @@ exports.run = async function run() {
       writeSuccessReport();
       return;
     }
+
+    // Development-host dialog substitutes share the extension's VS Code API.
+    // This exercises Webview button dispatch, not the native save dialog UI.
+    await vscode.window.showTextDocument(firstDocument);
+    const beforeLanguageChange = await api.waveform.open(firstUri);
+    assert.ok(beforeLanguageChange?.render);
+    assert.deepEqual(beforeLanguageChange.sva, svaSuccess);
+    const originalLanguage = firstDocument.languageId;
+    const originalLanguageSaveDialog = vscode.window.showSaveDialog;
+    const originalLanguageInputBox = vscode.window.showInputBox;
+    const originalLanguageQuickPick = vscode.window.showQuickPick;
+    const languageEvents = [];
+    let languageSaveDialogCalls = 0;
+    let languageSamplingPrompts = 0;
+    const languageCloseSubscription = vscode.workspace.onDidCloseTextDocument((document) => {
+      if (document.uri.toString() === firstUri.toString()) {
+        languageEvents.push({ type: "close", sameObject: document === firstDocument, closed: document.isClosed });
+      }
+    });
+    const languageOpenSubscription = vscode.workspace.onDidOpenTextDocument((document) => {
+      if (document.uri.toString() === firstUri.toString()) {
+        languageEvents.push({ type: "open", sameObject: document === firstDocument, closed: document.isClosed });
+      }
+    });
+    try {
+      vscode.window.showSaveDialog = async () => {
+        languageSaveDialogCalls += 1;
+        return undefined;
+      };
+      vscode.window.showInputBox = async () => {
+        languageSamplingPrompts += 1;
+        return undefined;
+      };
+      vscode.window.showQuickPick = async () => {
+        languageSamplingPrompts += 1;
+        return undefined;
+      };
+      for (const language of ["plaintext", "json"]) {
+        const eventStart = languageEvents.length;
+        const changed = await vscode.languages.setTextDocumentLanguage(firstDocument, language);
+        assert.equal(changed, firstDocument, "Language switch must retain the document object");
+        assert.equal(changed.isClosed, false);
+        assert.equal(changed.version, beforeLanguageChange.version);
+        await waitFor(() => languageEvents.length >= eventStart + 2,
+          `language ${language} close/open events`);
+        assert.deepEqual(languageEvents.slice(eventStart), [
+          { type: "close", sameObject: true, closed: false },
+          { type: "open", sameObject: true, closed: false },
+        ]);
+        const reopened = await api.waveform.open(firstUri);
+        assert.equal(reopened.render.requestId, beforeLanguageChange.render.requestId);
+        assert.equal(reopened.render.renderedAt, beforeLanguageChange.render.renderedAt);
+        assert.equal(reopened.live, beforeLanguageChange.live);
+        assert.equal(reopened.skin, beforeLanguageChange.skin);
+        assert.equal(reopened.svaRequestId, beforeLanguageChange.svaRequestId);
+        assert.deepEqual(reopened.sva, beforeLanguageChange.sva);
+        assert.deepEqual(reopened.clipboard, beforeLanguageChange.clipboard);
+        const previousClick = reopened.testClick;
+        await api.waveform.simulateAction(firstUri, "export-svg");
+        const exportClick = await waitFor(() => {
+          const click = api.waveform.reports().find((item) =>
+            item.uri === firstUri.toString() && item.surface === "bottom-panel")?.testClick;
+          return click !== previousClick && click?.action === "export-svg" ? click : undefined;
+        }, `export button after language ${language}`);
+        assert.equal(exportClick.disabled, false);
+        assert.equal(exportClick.clicked, true);
+        await waitFor(() => languageSaveDialogCalls === (language === "plaintext" ? 1 : 2),
+          `export reached save dialog substitute after language ${language}`);
+      }
+      assert.equal(languageSamplingPrompts, 0, "Language changes must not request or infer SVA sampling");
+    } finally {
+      languageCloseSubscription.dispose();
+      languageOpenSubscription.dispose();
+      vscode.window.showSaveDialog = originalLanguageSaveDialog;
+      vscode.window.showInputBox = originalLanguageInputBox;
+      vscode.window.showQuickPick = originalLanguageQuickPick;
+      if (firstDocument.languageId !== originalLanguage) {
+        await vscode.languages.setTextDocumentLanguage(firstDocument, originalLanguage);
+      }
+    }
+    checks.push("language close/open preserves waveform controls and SVA state");
+
     const svaExportPath = path.join(exportDirectory, "waveform-generated.sv");
     const originalSvaSaveDialog = vscode.window.showSaveDialog;
     let svaExport;

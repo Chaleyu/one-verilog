@@ -581,6 +581,8 @@ export class WaveformController implements vscode.Disposable {
   }
 
   private handleClosedDocument(document: vscode.TextDocument): void {
+    // Language changes also emit close/open for the same still-open document.
+    if (!document.isClosed) return;
     if (!this.diagnostics.isJwaveDocument(document)) return;
     const current = this.currentOpenDocumentFor(document.uri);
     if (current && current !== document) {
