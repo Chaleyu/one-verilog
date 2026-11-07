@@ -30,6 +30,13 @@ interface ProtectedToken {
   readonly original: string;
 }
 
+interface TokenProtection {
+  readonly text: string;
+  readonly tokens: readonly ProtectedToken[];
+  readonly prefix: string;
+  readonly suffixWidth: number;
+}
+
 interface NewLineSettings {
   newLineAfter: string[];
   noNewLineAfter: string[];
@@ -181,7 +188,7 @@ function formatInIsolation(request: WorkerRequest): string {
   }
   const restoredOutput = restoreSensitiveTokens(
     upstreamOutput,
-    protection.tokens,
+    protection,
   );
   const originalCaseOutput = restoreIdentifierCase(
     inputTokens,
@@ -196,8 +203,16 @@ function formatInIsolation(request: WorkerRequest): string {
 function protectSensitiveTokens(
   text: string,
   tokens: readonly LexToken[],
-): { readonly text: string; readonly tokens: readonly ProtectedToken[] } {
+): TokenProtection {
   const prefix = createPlaceholderPrefix(text);
+  const protectedTokenCount = tokens.reduce(
+    (count, token) => count + (isSensitiveToken(token.kind) ? 1 : 0),
+    0,
+  );
+  const suffixWidth = Math.max(
+    1,
+    Math.max(0, protectedTokenCount - 1).toString(36).length,
+  );
   const pieces: string[] = [];
   const protectedTokens: ProtectedToken[] = [];
   let cursor = 0;
@@ -208,14 +223,17 @@ function protectSensitiveTokens(
       continue;
     }
     pieces.push(text.slice(cursor, token.start));
-    const suffix = `${index.toString(36).toUpperCase()}`;
+    const suffix = index
+      .toString(36)
+      .toUpperCase()
+      .padStart(suffixWidth, "0");
     let placeholder: string;
     switch (token.kind) {
       case "string":
         placeholder = `"${prefix}S${suffix}"`;
         break;
       case "line-comment":
-        placeholder = `--${prefix}L${suffix}`;
+        placeholder = `--${prefix}L${suffix};`;
         break;
       case "block-comment":
         placeholder = `/*${prefix}B${suffix}*/`;
@@ -237,7 +255,12 @@ function protectSensitiveTokens(
     index += 1;
   }
   pieces.push(text.slice(cursor));
-  return { text: pieces.join(""), tokens: protectedTokens };
+  return {
+    text: pieces.join(""),
+    tokens: protectedTokens,
+    prefix,
+    suffixWidth,
+  };
 }
 
 function createPlaceholderPrefix(text: string): string {
@@ -251,19 +274,67 @@ function createPlaceholderPrefix(text: string): string {
 
 function restoreSensitiveTokens(
   text: string,
-  tokens: readonly ProtectedToken[],
+  protection: TokenProtection,
 ): string {
-  let result = text;
-  for (const token of tokens) {
-    const occurrences = result.split(token.placeholder).length - 1;
-    if (occurrences !== 1) {
+  const tokensByPlaceholder = new Map(
+    protection.tokens.map((token) => [token.placeholder, token] as const),
+  );
+  if (tokensByPlaceholder.size !== protection.tokens.length) {
+    throw new SafetyCheckError(
+      "The VHDL protection placeholders are not unique; output was rejected.",
+    );
+  }
+
+  const occurrenceCounts = new Map<string, number>(
+    protection.tokens.map((token) => [token.placeholder, 0] as const),
+  );
+  const placeholderPattern = createPlaceholderPattern(protection);
+  const pieces: string[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(placeholderPattern)) {
+    const placeholder = match[0];
+    const start = match.index;
+    const token = tokensByPlaceholder.get(placeholder);
+    if (token === undefined || start === undefined) {
       throw new SafetyCheckError(
-        `The formatter changed or lost a protected VHDL token (${occurrences} occurrences).`,
+        "The formatter produced an unexpected protected VHDL token placeholder; output was rejected.",
       );
     }
-    result = result.split(token.placeholder).join(token.original);
+    const occurrences = (occurrenceCounts.get(placeholder) ?? 0) + 1;
+    occurrenceCounts.set(placeholder, occurrences);
+    if (occurrences !== 1) {
+      throw new SafetyCheckError(
+        "The formatter changed or lost a protected VHDL token (2 occurrences).",
+      );
+    }
+    pieces.push(text.slice(cursor, start), token.original);
+    cursor = start + placeholder.length;
   }
-  return result;
+
+  for (const token of protection.tokens) {
+    if (occurrenceCounts.get(token.placeholder) !== 1) {
+      throw new SafetyCheckError(
+        "The formatter changed or lost a protected VHDL token (0 occurrences).",
+      );
+    }
+  }
+  pieces.push(text.slice(cursor));
+  return pieces.join("");
+}
+
+function createPlaceholderPattern(
+  protection: TokenProtection,
+): RegExp {
+  const escapedPrefix = escapeRegExp(protection.prefix);
+  const core = `${escapedPrefix}[SLBCE][0-9A-Z]{${protection.suffixWidth}}`;
+  return new RegExp(
+    `(?:"${core}"|--${core};(?=\\n|$)|/\\*${core}\\*/|${core})`,
+    "gu",
+  );
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function restoreIdentifierCase(

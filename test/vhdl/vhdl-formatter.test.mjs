@@ -87,6 +87,116 @@ test("preserves comments, assertions, case, extended identifiers, and literals",
   assert.equal(secondPass, output);
 });
 
+test("preserves line comments across the first placeholder-width boundary", async () => {
+  const comments = Array.from(
+    { length: 37 },
+    (_, index) => `-- boundary comment ${index}: VHDLFMTUSERLITERAL1`,
+  );
+  const input = [
+    "entity comment_boundary is",
+    ...comments,
+    "end entity;",
+  ].join("\n");
+
+  const output = await formatVhdl(input, baseOptions);
+  assert.deepEqual(
+    Array.from(
+      output.matchAll(/-- boundary comment (\d+): VHDLFMTUSERLITERAL1/gu),
+      (match) => Number(match[1]),
+    ),
+    Array.from({ length: 37 }, (_, index) => index),
+  );
+});
+
+test("restores every protected token kind after numeric suffix collisions", async () => {
+  const lineComments = Array.from(
+    { length: 40 },
+    (_, index) => `-- line kind ${index}`,
+  );
+  const blockComments = Array.from(
+    { length: 40 },
+    (_, index) => `/* block kind ${index} */`,
+  );
+  const extendedIdentifiers = Array.from(
+    { length: 40 },
+    (_, index) => `signal \\Extended Kind ${index}\\ : bit;`,
+  );
+  const literals = Array.from(
+    { length: 40 },
+    (_, index) => {
+      const value = index % 2 === 0 ? "0" : "1";
+      return `assert '${value}' = '${value}' report "string kind ${index}" severity note;`;
+    },
+  );
+  const input = [
+    "library ieee;",
+    "entity protected_kinds is",
+    "end entity;",
+    "architecture rtl of protected_kinds is",
+    ...lineComments,
+    ...blockComments,
+    ...extendedIdentifiers,
+    "begin",
+    ...literals,
+    "-- user literal: --VHDLFMT0123456789ABCDEFL1",
+    "/* user literal: VHDLFMT0123456789ABCDEFB1 */",
+    `assert "VHDLFMT0123456789ABCDEFS1" = "VHDLFMT0123456789ABCDEFS1" report "literal collision" severity note;`,
+    "end architecture rtl;",
+  ].join("\n");
+
+  const output = await formatVhdl(input, baseOptions);
+  for (let index = 0; index < 40; index += 1) {
+    assert.match(output, new RegExp(`-- line kind ${index}(?:\\n|$)`, "u"));
+    assert.match(output, new RegExp(`/\\* block kind ${index} \\*/`, "u"));
+    assert.match(
+      output,
+      new RegExp(`\\\\Extended Kind ${index}\\\\`, "u"),
+    );
+    assert.match(
+      output,
+      new RegExp(`"string kind ${index}"`, "u"),
+    );
+  }
+  assert.match(output, /-- user literal: --VHDLFMT0123456789ABCDEFL1/u);
+  assert.match(
+    output,
+    /\/\* user literal: VHDLFMT0123456789ABCDEFB1 \*\//u,
+  );
+  assert.equal(
+    output.match(/"VHDLFMT0123456789ABCDEFS1"/gu)?.length,
+    2,
+  );
+});
+
+test("formats 20000 line comments within the worker deadline", async () => {
+  const commentCount = 20_000;
+  const lineCount = commentCount + 2;
+  const input = [
+    "entity large_comment_block is",
+    ...Array.from(
+      { length: commentCount },
+      (_, index) => `-- preserved comment ${index}: VHDLFMTUSERLITERAL1`,
+    ),
+    "end entity;",
+  ].join("\n");
+  const startedAt = performance.now();
+
+  const output = await formatVhdl(input, baseOptions);
+  const elapsedMs = performance.now() - startedAt;
+  assert.equal(output.split("\n").length, lineCount);
+  assert.deepEqual(
+    Array.from(
+      output.matchAll(/-- preserved comment (\d+): VHDLFMTUSERLITERAL1/gu),
+      (match) => Number(match[1]),
+    ),
+    Array.from({ length: commentCount }, (_, index) => index),
+  );
+  assert.ok(
+    elapsedMs < baseOptions.timeoutMs,
+    `20,000-comment regression took ${Math.round(elapsedMs)} ms`,
+  );
+});
+
 test("preserves CRLF, BOM, and trailing line breaks", async () => {
   const source = await readFile(
     join(workspaceRoot, "test", "fixtures", "acceptance", "sample.vhd"),
