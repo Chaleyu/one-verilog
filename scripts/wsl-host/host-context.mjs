@@ -541,7 +541,8 @@ export async function launchRemoteHost(options) {
     cwd: runDirectory,
     env: childEnvironment,
     shell: false,
-    windowsHide: true,
+    // The user must be able to reach the workspace trust prompt.
+    windowsHide: false,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const appendOutput = async (prefix, chunk) => {
