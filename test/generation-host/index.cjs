@@ -1168,6 +1168,102 @@ exports.run = async function run() {
     );
     checks.push("migration preview settings unchanged");
 
+    stage = "migration scope precedence";
+    const migrationSourceKey = "verible.arguments";
+    const migrationTargetKey = "hdlToolkit.verible.serverArgs";
+    const workspaceSettingsPath = vscode.workspace.workspaceFile.fsPath;
+    const globalSettingsPath = path.join(ownedUserDataDir, "User", "settings.json");
+    const folderSettingsPaths = [rootAPath, rootBPath].map((rootPath) =>
+      path.join(rootPath, ".vscode", "settings.json"));
+    const settingsPaths = [globalSettingsPath, workspaceSettingsPath, ...folderSettingsPaths];
+    const originalSettings = new Map(settingsPaths.map((file) =>
+      [file, fs.existsSync(file) ? fs.readFileSync(file) : undefined]));
+    const scopeInspection = () => JSON.stringify([undefined, rootA.uri, rootB.uri].map((resource) => {
+      const configuration = vscode.workspace.getConfiguration(undefined, resource);
+      return [configuration.inspect(migrationSourceKey), configuration.inspect(migrationTargetKey)];
+    }));
+    const originalScopeInspection = scopeInspection();
+    const setScopeValues = async (file, resource, inspectionField, source, target) => {
+      const document = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+      const settings = file === workspaceSettingsPath ? (document.settings ??= {}) : document;
+      for (const [key, value] of [[migrationSourceKey, source], [migrationTargetKey, target]]) {
+        if (value === undefined) delete settings[key];
+        else settings[key] = value;
+      }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`);
+      await waitFor(() => {
+        const configuration = vscode.workspace.getConfiguration(undefined, resource);
+        return JSON.stringify(configuration.inspect(migrationSourceKey)?.[inspectionField]) === JSON.stringify(source)
+          && JSON.stringify(configuration.inspect(migrationTargetKey)?.[inspectionField]) === JSON.stringify(target);
+      }, `migration fixture loaded: ${inspectionField} ${resource?.toString() ?? "unscoped"}`);
+    };
+    const scopePreview = async (file, expectedScope) => {
+      if (file) await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+      const before = settingsPaths.map((settingsFile) =>
+        fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile) : undefined);
+      const result = await vscode.commands.executeCommand("hdlToolkit.previewConfigurationMigration");
+      assert.ok(result?.document, "Scoped migration preview was not generated");
+      const preview = JSON.parse(result.document.getText());
+      assert.deepEqual(preview.configurationScope, expectedScope);
+      assert.equal(preview.writesFiles, false);
+      assert.equal(result.writesSettings, false);
+      settingsPaths.forEach((settingsFile, index) => assert.deepEqual(
+        fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile) : undefined,
+        before[index], `Migration changed settings file ${settingsFile}`));
+      return preview;
+    };
+    const folderCases = [
+      { root: rootA, file: path.join(rootAPath, "alpha.sv"), args: ["--folder-a"], target: ["--target-a"] },
+      { root: rootB, file: path.join(rootBPath, "beta.sv"), args: ["--folder-b"], target: ["--target-b"] },
+    ];
+    try {
+      await setScopeValues(globalSettingsPath, undefined, "globalValue", ["--global"], undefined);
+      await setScopeValues(workspaceSettingsPath, undefined, "workspaceValue", ["--workspace"], undefined);
+      for (let index = 0; index < folderCases.length; index++) {
+        const scenario = folderCases[index];
+        await setScopeValues(folderSettingsPaths[index], scenario.root.uri, "workspaceFolderValue", scenario.args, undefined);
+      }
+      for (const scenario of folderCases) {
+        const preview = await scopePreview(scenario.file, { kind: "workspace-folder", uri: scenario.root.uri.toString() });
+        assert.deepEqual(preview.proposedSettings[migrationTargetKey], scenario.args);
+        const entry = preview.entries.find((item) => item.sourceKey === migrationSourceKey);
+        assert.equal(entry.status, "mapped");
+        assert.deepEqual(entry.sourceValue, scenario.args);
+      }
+      checks.push("migration uses each active root folder over workspace and global");
+      for (let index = 0; index < folderCases.length; index++) {
+        const scenario = folderCases[index];
+        await setScopeValues(folderSettingsPaths[index], scenario.root.uri, "workspaceFolderValue", scenario.args, scenario.target);
+        const preview = await scopePreview(scenario.file, { kind: "workspace-folder", uri: scenario.root.uri.toString() });
+        const entry = preview.entries.find((item) => item.sourceKey === migrationSourceKey);
+        assert.equal(entry.status, "conflict");
+        assert.deepEqual(entry.sourceValue, scenario.args);
+        assert.equal(Object.hasOwn(preview.proposedSettings, migrationTargetKey), false);
+      }
+      checks.push("migration folder target conflicts never propose overwrite");
+      // The previous command opened an untitled preview. It must not retain that
+      // command's root or guess a different root for this new invocation.
+      assert.equal(vscode.window.activeTextEditor.document.isUntitled, true);
+      const workspacePreview = await scopePreview(undefined, { kind: "workspace-and-global" });
+      assert.deepEqual(workspacePreview.proposedSettings[migrationTargetKey], ["--workspace"]);
+      await setScopeValues(workspaceSettingsPath, undefined, "workspaceValue", ["--workspace"], ["--workspace-target"]);
+      const workspaceConflict = await scopePreview(undefined, { kind: "workspace-and-global" });
+      assert.equal(workspaceConflict.entries.find((item) => item.sourceKey === migrationSourceKey).status, "conflict");
+      assert.equal(Object.hasOwn(workspaceConflict.proposedSettings, migrationTargetKey), false);
+      await setScopeValues(workspaceSettingsPath, undefined, "workspaceValue", undefined, undefined);
+      const globalPreview = await scopePreview(undefined, { kind: "workspace-and-global" });
+      assert.deepEqual(globalPreview.proposedSettings[migrationTargetKey], ["--global"]);
+      checks.push("migration without active root uses workspace then global without guessing a folder");
+    } finally {
+      for (const [file, content] of originalSettings) {
+        if (content === undefined) {
+          if (fs.existsSync(file)) fs.unlinkSync(file);
+        } else fs.writeFileSync(file, content);
+      }
+      await waitFor(() => scopeInspection() === originalScopeInspection, "original migration settings restored");
+    }
+
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
       vscodeVersion: vscode.version,

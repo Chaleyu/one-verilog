@@ -622,14 +622,18 @@ export class GenerationController implements vscode.Disposable {
    * side-effect-free preview. It never uses configuration.update.
    */
   public async previewConfigurationMigration(): Promise<GeneratedPreview | undefined> {
+    const document = vscode.window.activeTextEditor?.document;
+    const resource = document && !document.isUntitled && !document.isClosed
+      ? vscode.workspace.getWorkspaceFolder(document.uri)?.uri
+      : undefined;
     const configured = new Map<string, unknown>();
     const unsupportedConfigured = new Map<string, unknown>();
     for (const source of SUPPORTED_MIGRATION_SOURCES) {
-      const explicit = this.explicitConfigurationValue(source.sourceKey);
+      const explicit = this.explicitConfigurationValue(source.sourceKey, resource);
       if (explicit.present) configured.set(source.sourceKey, explicit.value);
     }
     for (const source of UNSUPPORTED_MIGRATION_SOURCES) {
-      const explicit = this.explicitConfigurationValue(source.sourceKey);
+      const explicit = this.explicitConfigurationValue(source.sourceKey, resource);
       if (explicit.present) unsupportedConfigured.set(source.sourceKey, explicit.value);
     }
     if (configured.size === 0 && unsupportedConfigured.size === 0) {
@@ -694,7 +698,7 @@ export class GenerationController implements vscode.Disposable {
     ]);
     const existingTargetSettings: Record<string, unknown> = {};
     for (const targetKey of new Set(rules.map((rule) => rule.targetKey))) {
-      const explicit = this.explicitConfigurationValue(targetKey);
+      const explicit = this.explicitConfigurationValue(targetKey, resource);
       if (explicit.present) existingTargetSettings[targetKey] = explicit.value;
     }
     const result = createMigrationPreview({
@@ -742,6 +746,9 @@ export class GenerationController implements vscode.Disposable {
     const content = `${JSON.stringify({
       warning:
         "Preview only. This command does not update global, workspace, or workspace-folder settings.",
+      configurationScope: resource
+        ? { kind: "workspace-folder", uri: resource.toString() }
+        : { kind: "workspace-and-global" },
       upstreamEvidence: [
         "chipsalliance/verible package.json",
         "mshr-h/vscode-verilog-hdl-support package.json",
@@ -1202,10 +1209,13 @@ export class GenerationController implements vscode.Disposable {
     );
   }
 
-  private explicitConfigurationValue(key: string): ConfigurationValue {
-    const inspection = vscode.workspace.getConfiguration().inspect<unknown>(key);
+  private explicitConfigurationValue(
+    key: string,
+    resource: vscode.Uri | undefined,
+  ): ConfigurationValue {
+    const inspection = vscode.workspace.getConfiguration(undefined, resource).inspect<unknown>(key);
     if (!inspection) return { present: false };
-    if (inspection.workspaceFolderValue !== undefined) {
+    if (resource && inspection.workspaceFolderValue !== undefined) {
       return { present: true, value: inspection.workspaceFolderValue };
     }
     if (inspection.workspaceValue !== undefined) {
