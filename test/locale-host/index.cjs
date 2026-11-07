@@ -103,6 +103,7 @@ exports.run = async function run() {
   assert.ok(extension, `Extension was not loaded: ${extensionId}`);
 
   try {
+    assert.equal(vscode.workspace.isTrusted, false, "Locale checks use a restricted workspace");
     const activated = hostMode === "installed-vsix"
       ? await activateExtensionFromRoot({
         extensionId,
@@ -145,10 +146,23 @@ exports.run = async function run() {
     const localizedSettings = Object.entries(
       localizedManifest.contributes?.configuration?.properties ?? {},
     );
-    assert.equal(localizedCommands.length, 34);
-    assert.equal(localizedContainers.length, 2);
-    assert.equal(localizedViews.length, 4);
-    assert.equal(localizedSettings.length, 54);
+    const ids = (items, key) => items.map((item) => item[key]).sort();
+    assert.deepEqual(
+      ids(localizedCommands, "command"),
+      ids(manifest.contributes.commands, "command"),
+    );
+    assert.deepEqual(
+      ids(localizedContainers, "id"),
+      ids(Object.values(manifest.contributes.viewsContainers).flat(), "id"),
+    );
+    assert.deepEqual(
+      ids(localizedViews, "id"),
+      ids(Object.values(manifest.contributes.views).flat(), "id"),
+    );
+    assert.deepEqual(
+      localizedSettings.map(([key]) => key).sort(),
+      Object.keys(manifest.contributes.configuration.properties).sort(),
+    );
 
     for (const command of localizedCommands) {
       const sourceCommand = manifest.contributes.commands.find(
@@ -246,6 +260,7 @@ exports.run = async function run() {
         "vscode.env.language, localized extension.packageJSON, and command registration",
       visibleUiVerified: false,
       hostMode,
+      workspaceTrusted: vscode.workspace.isTrusted,
       language: vscode.env.language,
       languagePackLoaded: Boolean(languagePackExtension),
       languagePackPath: languagePackExtension?.extensionPath,

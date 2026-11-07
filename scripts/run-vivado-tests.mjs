@@ -77,6 +77,12 @@ function runHostTests() {
       });
       extensionRoot = vsixHost.extensionRoot;
     }
+    const profile = vsixHost?.userDataDir ?? userData;
+    mkdirSync(join(profile, "User"), { recursive: true });
+    writeFileSync(join(profile, "User", "settings.json"), JSON.stringify({
+      "security.workspace.trust.enabled": true,
+      "security.workspace.trust.startupPrompt": "never",
+    }));
     const launchArguments = vsixHost
       ? vsixHost.launchArguments({
         extensionTestsPath: join(
@@ -87,7 +93,6 @@ function runHostTests() {
           "index.cjs",
         ),
         workspace: workspaceFile,
-        extraArguments: ["--disable-workspace-trust"],
       })
       : [
         `--extensionDevelopmentPath=${root}`,
@@ -96,7 +101,6 @@ function runHostTests() {
         `--extensions-dir=${extensions}`,
         "--disable-extensions",
         "--disable-gpu",
-        "--disable-workspace-trust",
         "--skip-welcome",
         "--skip-release-notes",
         "--new-window",

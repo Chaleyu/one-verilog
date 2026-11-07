@@ -48,6 +48,8 @@ interface PendingFailure {
   readonly message: string;
 }
 
+const WINDOWS_FAILURE_SETTLEMENT_MS = 1_000;
+
 function validateRunOptions(options: ToolRunOptions): void {
   if (!options.executable.trim()) {
     throw new TypeError("Tool executable must not be empty.");
@@ -107,80 +109,48 @@ export class ToolRunner {
       let pendingFailure: PendingFailure | undefined;
       let timeoutHandle: NodeJS.Timeout | undefined;
       let forceKillHandle: NodeJS.Timeout | undefined;
+      let windowsFailureSettlementHandle: NodeJS.Timeout | undefined;
       let abortListener: (() => void) | undefined;
       let terminatorStarted = false;
+      let launcherExited = false;
+      let settled = false;
+      let cleanedUp = false;
+      let taskkillFallbackIssued = false;
 
-      const terminateProcessTree = (): void => {
-        if (terminatorStarted || child.pid === undefined) {
+      const killLauncherWithOwnedHandle = (): void => {
+        if (
+          settled
+          || taskkillFallbackIssued
+          || launcherExited
+          || child.exitCode !== null
+          || child.signalCode !== null
+          || child.killed
+        ) {
           return;
         }
-        terminatorStarted = true;
-        if (process.platform === "win32") {
-          try {
-            const killer = spawn(
-              "taskkill.exe",
-              ["/PID", String(child.pid), "/T", "/F"],
-              {
-                shell: false,
-                stdio: "ignore",
-                windowsHide: true,
-              },
-            );
-            killer.once("error", () => {
-              child.kill();
-            });
-            killer.unref();
-          } catch {
-            child.kill();
-          }
-          return;
-        }
-
-        try {
-          process.kill(-child.pid, "SIGTERM");
-        } catch {
-          child.kill();
-        }
-        forceKillHandle = setTimeout(() => {
-          try {
-            process.kill(-child.pid!, "SIGKILL");
-          } catch {
-            if (child.exitCode === null && child.signalCode === null) {
-              child.kill("SIGKILL");
-            }
-          }
-        }, 500);
-        forceKillHandle.unref();
+        taskkillFallbackIssued = true;
+        child.kill();
       };
 
-      const settleFailure = (failure: PendingFailure): void => {
-        pendingFailure ??= failure;
-        terminateProcessTree();
-      };
-      this.activeTerminators.set(child, settleFailure);
-
-      const appendOutput = (target: Buffer[], chunk: Buffer | string): void => {
-        if (pendingFailure !== undefined) {
-          return;
-        }
-        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        if (outputBytes + bytes.length > options.maxOutputBytes) {
-          settleFailure({
-            code: "output-limit",
-            message: `Tool output exceeded ${String(options.maxOutputBytes)} bytes.`,
-          });
-          return;
-        }
-        outputBytes += bytes.length;
-        target.push(bytes);
+      const destroyOwnedStreams = (): void => {
+        child.stdin.destroy();
+        child.stdout.destroy();
+        child.stderr.destroy();
       };
 
       const cleanup = (): void => {
+        if (cleanedUp) {
+          return;
+        }
+        cleanedUp = true;
         if (timeoutHandle !== undefined) {
           clearTimeout(timeoutHandle);
         }
         if (forceKillHandle !== undefined) {
           clearTimeout(forceKillHandle);
+        }
+        if (windowsFailureSettlementHandle !== undefined) {
+          clearTimeout(windowsFailureSettlementHandle);
         }
         if (abortListener !== undefined) {
           options.signal?.removeEventListener("abort", abortListener);
@@ -189,47 +159,16 @@ export class ToolRunner {
         this.activeProcesses.delete(child);
       };
 
-      child.stdout.on("data", (chunk: Buffer | string) => {
-        appendOutput(stdoutChunks, chunk);
-      });
-      child.stderr.on("data", (chunk: Buffer | string) => {
-        appendOutput(stderrChunks, chunk);
-      });
-      child.stdin.on("error", (error: NodeJS.ErrnoException) => {
-        if (error.code !== "EPIPE" && pendingFailure === undefined) {
-          settleFailure({
-            code: "spawn",
-            message: `Unable to write tool stdin: ${error.message}`,
-          });
+      const settleRun = (
+        exitCode: number | null,
+        signal: NodeJS.Signals | null,
+      ): void => {
+        if (settled) {
+          return;
         }
-      });
-      child.once("error", (error) => {
-        settleFailure({
-          code: "spawn",
-          message: `Unable to run tool: ${error.message}`,
-        });
-      });
-
-      timeoutHandle = setTimeout(() => {
-        settleFailure({
-          code: "timeout",
-          message: `Tool execution exceeded ${String(options.timeoutMs)} ms.`,
-        });
-      }, options.timeoutMs);
-      timeoutHandle.unref();
-
-      if (options.signal !== undefined) {
-        abortListener = () => {
-          settleFailure({
-            code: "aborted",
-            message: "Tool execution was cancelled.",
-          });
-        };
-        options.signal.addEventListener("abort", abortListener, { once: true });
-      }
-
-      child.once("close", (exitCode, signal) => {
+        settled = true;
         cleanup();
+
         const stdout = Buffer.concat(stdoutChunks).toString("utf8");
         const stderr = Buffer.concat(stderrChunks).toString("utf8");
         const details = { stdout, stderr, exitCode, signal };
@@ -254,7 +193,156 @@ export class ToolRunner {
           return;
         }
         resolve({ stdout, stderr, exitCode });
+      };
+
+      const terminateProcessTree = (): void => {
+        if (terminatorStarted || child.pid === undefined) {
+          return;
+        }
+        terminatorStarted = true;
+        if (process.platform === "win32") {
+          if (
+            launcherExited
+            || child.exitCode !== null
+            || child.signalCode !== null
+          ) {
+            return;
+          }
+          try {
+            const killer = spawn(
+              "taskkill.exe",
+              ["/PID", String(child.pid), "/T", "/F"],
+              {
+                shell: false,
+                stdio: "ignore",
+                windowsHide: true,
+              },
+            );
+            killer.once("error", killLauncherWithOwnedHandle);
+            killer.once("close", (exitCode) => {
+              if (exitCode !== 0) {
+                killLauncherWithOwnedHandle();
+              }
+            });
+            killer.unref();
+          } catch {
+            killLauncherWithOwnedHandle();
+          }
+          return;
+        }
+
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          child.kill();
+        }
+        forceKillHandle = setTimeout(() => {
+          try {
+            process.kill(-child.pid!, "SIGKILL");
+          } catch {
+            if (child.exitCode === null && child.signalCode === null) {
+              child.kill("SIGKILL");
+            }
+          }
+        }, 500);
+        forceKillHandle.unref();
+      };
+
+      const settleFailure = (failure: PendingFailure): void => {
+        if (settled) {
+          return;
+        }
+        pendingFailure ??= failure;
+        terminateProcessTree();
+
+        if (
+          process.platform === "win32"
+          && windowsFailureSettlementHandle === undefined
+        ) {
+          windowsFailureSettlementHandle = setTimeout(() => {
+            if (child.exitCode === null && child.signalCode === null) {
+              killLauncherWithOwnedHandle();
+              child.unref();
+            }
+            destroyOwnedStreams();
+            settleRun(child.exitCode, child.signalCode);
+          }, WINDOWS_FAILURE_SETTLEMENT_MS);
+          windowsFailureSettlementHandle.unref();
+        }
+      };
+      this.activeTerminators.set(child, settleFailure);
+
+      const appendOutput = (target: Buffer[], chunk: Buffer | string): void => {
+        if (pendingFailure !== undefined) {
+          return;
+        }
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (outputBytes + bytes.length > options.maxOutputBytes) {
+          settleFailure({
+            code: "output-limit",
+            message: `Tool output exceeded ${String(options.maxOutputBytes)} bytes.`,
+          });
+          return;
+        }
+        outputBytes += bytes.length;
+        target.push(bytes);
+      };
+
+      child.stdout.on("data", (chunk: Buffer | string) => {
+        appendOutput(stdoutChunks, chunk);
       });
+      child.stderr.on("data", (chunk: Buffer | string) => {
+        appendOutput(stderrChunks, chunk);
+      });
+      child.stdout.on("error", (error: Error) => {
+        settleFailure({
+          code: "spawn",
+          message: `Unable to read tool stdout: ${error.message}`,
+        });
+      });
+      child.stderr.on("error", (error: Error) => {
+        settleFailure({
+          code: "spawn",
+          message: `Unable to read tool stderr: ${error.message}`,
+        });
+      });
+      child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE" && pendingFailure === undefined) {
+          settleFailure({
+            code: "spawn",
+            message: `Unable to write tool stdin: ${error.message}`,
+          });
+        }
+      });
+      child.once("error", (error) => {
+        settleFailure({
+          code: "spawn",
+          message: `Unable to run tool: ${error.message}`,
+        });
+      });
+      child.once("exit", () => {
+        launcherExited = true;
+      });
+
+      timeoutHandle = setTimeout(() => {
+        settleFailure({
+          code: "timeout",
+          message: `Tool execution exceeded ${String(options.timeoutMs)} ms.`,
+        });
+      }, options.timeoutMs);
+      timeoutHandle.unref();
+
+      if (options.signal !== undefined) {
+        abortListener = () => {
+          settleFailure({
+            code: "aborted",
+            message: "Tool execution was cancelled.",
+          });
+        };
+        options.signal.addEventListener("abort", abortListener, { once: true });
+      }
+
+      child.once("close", settleRun);
 
       child.stdin.end(options.input);
     });

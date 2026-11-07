@@ -27,6 +27,7 @@ async function writeLanguageDocument(fileName, languageId) {
 async function run() {
   const extensionRoot = process.env.HDL_VIVADO_EXTENSION_ROOT;
   const output = process.env.HDL_VIVADO_OUTPUT;
+  assert.equal(vscode.workspace.isTrusted, false, "Vivado completion checks use a restricted workspace");
   assert.ok(extensionRoot, "HDL_VIVADO_EXTENSION_ROOT is required.");
   assert.ok(output, "HDL_VIVADO_OUTPUT is required.");
   const {
@@ -222,6 +223,7 @@ async function run() {
 
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
+      workspaceTrusted: vscode.workspace.isTrusted,
       vscodeVersion: vscode.version,
       extensionPath: extension.extensionPath,
       helpViewId: VIVADO_HELP_VIEW_ID,

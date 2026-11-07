@@ -148,6 +148,11 @@ function runLocale(locale, attempts) {
     if (locale === "zh-cn") {
       attempt.languagePackSeed = seedLanguagePack(extensionsDir, userDataDir);
     }
+    mkdirSync(join(userDataDir, "User"), { recursive: true });
+    writeFileSync(join(userDataDir, "User", "settings.json"), JSON.stringify({
+      "security.workspace.trust.enabled": true,
+      "security.workspace.trust.startupPrompt": "never",
+    }));
 
     const result = spawnSync(codeExecutable, [
       `--extensionDevelopmentPath=${extensionRoot}`,
@@ -156,7 +161,6 @@ function runLocale(locale, attempts) {
       `--extensions-dir=${extensionsDir}`,
       `--locale=${locale}`,
       "--disable-gpu",
-      "--disable-workspace-trust",
       "--skip-welcome",
       "--skip-release-notes",
       "--new-window",

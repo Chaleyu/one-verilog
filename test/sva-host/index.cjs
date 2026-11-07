@@ -212,6 +212,7 @@ exports.run = async function run() {
 
   let controller;
   try {
+    assert.equal(vscode.workspace.isTrusted, false, "SVA checks use a restricted workspace");
     const waveRoot = rootByName("wave-a");
     const otherRoot = rootByName("other");
     controller = new SvaController({
@@ -680,6 +681,7 @@ exports.run = async function run() {
     };
     fs.writeFileSync(output, JSON.stringify({
       passed: true,
+      workspaceTrusted: vscode.workspace.isTrusted,
       testMode,
       vscodeVersion: vscode.version,
       registeredCommands,

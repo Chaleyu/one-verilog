@@ -524,7 +524,8 @@ function runHost() {
     "hdlToolkit.sva.sampling.edge": "posedge",
     "hdlToolkit.sva.sampling.period": 1,
     "hdlToolkit.sva.sampling.phase": 0,
-    "security.workspace.trust.enabled": false,
+    "security.workspace.trust.enabled": true,
+    "security.workspace.trust.startupPrompt": "never",
   };
 
   let report = { passed: false, error: "No host report." };
@@ -554,7 +555,6 @@ function runHost() {
           "index.cjs",
         ),
         workspace,
-        extraArguments: ["--disable-workspace-trust"],
       })
       : [
         `--extensionDevelopmentPath=${root}`,
@@ -563,7 +563,6 @@ function runHost() {
         `--extensions-dir=${extensions}`,
         "--disable-extensions",
         "--disable-gpu",
-        "--disable-workspace-trust",
         "--skip-welcome",
         "--skip-release-notes",
         "--new-window",

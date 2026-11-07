@@ -42,6 +42,7 @@ exports.run = async function run() {
   let progressTimer;
 
   try {
+    assert.equal(vscode.workspace.isTrusted, false, "Waveform checks use a restricted workspace");
     assert.ok(extensionRoot, "HDL_WAVEFORM_ROOT is required");
     assert.ok(repoRoot, "HDL_WAVEFORM_REPO_ROOT is required");
     assert.ok(workspace, "HDL_WAVEFORM_WORKSPACE is required");
@@ -51,6 +52,7 @@ exports.run = async function run() {
         passed: false,
         progress: true,
         vscodeVersion: vscode.version,
+        workspaceTrusted: vscode.workspace.isTrusted,
         extensionRoot,
         checks,
       }, null, 2));
@@ -799,6 +801,7 @@ exports.run = async function run() {
         passed: true,
         testMode: coverage.mode,
         vscodeVersion: vscode.version,
+        workspaceTrusted: vscode.workspace.isTrusted,
         extensionPath: extension.extensionPath,
         extensionVersion: extension.packageJSON.version,
         render: {
@@ -1554,6 +1557,7 @@ exports.run = async function run() {
     fs.writeFileSync(output, JSON.stringify({
       passed: false,
       vscodeVersion: vscode.version,
+      workspaceTrusted: vscode.workspace.isTrusted,
       extensionRoot,
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,

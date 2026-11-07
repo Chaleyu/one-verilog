@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 - 2026-11-07
+
+Local repair candidate; installed acceptance remains in progress.
+
+- On Windows, cancelled tool runs now return even when a descendant keeps the launcher's output pipes open. Normal runs still collect trailing output.
+- Skip PID-based termination when the Windows launcher is known to have exited.
+
 ## 1.0.2 - 2026-11-04
 
 Local repair candidate; ordinary-user acceptance and M5/M6 sign-off remain open.
