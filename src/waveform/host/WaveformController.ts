@@ -85,30 +85,46 @@ export class WaveformController implements vscode.Disposable {
     this.subscriptions.push(
       vscode.workspace.onDidChangeTextDocument((event) => {
         if (!this.diagnostics.isJwaveDocument(event.document)) return;
-        this.sessionFor(event.document.uri)?.sourceVersionChanged(event.document);
+        for (const panel of this.sessionsFor(event.document.uri)) {
+          if (panel.isBoundTo(event.document)) {
+            panel.sourceVersionChanged(event.document);
+          } else if (!event.document.isClosed) {
+            void this.rebindPanel(
+              panel,
+              event.document,
+              "source change",
+            );
+          }
+        }
         this.scheduleLive(event.document);
       }),
       vscode.workspace.onDidOpenTextDocument((document) => {
         if (!this.diagnostics.isJwaveDocument(document)) return;
         this.diagnostics.analyze(document);
+        void this.rebindPanels(document, "document open");
       }),
       vscode.workspace.onDidCloseTextDocument((document) => {
-        this.sessionFor(document.uri)?.documentClosed();
+        this.handleClosedDocument(document);
       }),
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         const document = editor?.document;
-        if (!document || !this.diagnostics.isJwaveDocument(document)) return;
+        if (!document
+          || document.isClosed
+          || !this.diagnostics.isJwaveDocument(document)) {
+          return;
+        }
         this.bottomDocumentUri = document.uri.toString();
         const session = this.bottomSession;
-        if (!session || session.uri.toString() === document.uri.toString()) {
+        if (!session) {
           this.diagnostics.analyze(document);
           return;
         }
-        void session.rebind(document).catch((error: unknown) => {
-          this.log(
-            `Waveform active-editor rebind failed: ${String(error)}`,
-          );
-        });
+        if (session.isBoundTo(document)) {
+          this.diagnostics.analyze(document);
+          return;
+        }
+        this.diagnostics.analyze(document);
+        void this.rebindPanel(session, document, "active editor change");
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (!event.affectsConfiguration("hdlToolkit.waveform.skin")
@@ -141,23 +157,35 @@ export class WaveformController implements vscode.Disposable {
     if (!document) return undefined;
     this.bottomDocumentUri = document.uri.toString();
     if (this.bottomSession) {
-      if (this.bottomSession.uri.toString() !== document.uri.toString()) {
-        await this.bottomSession.rebind(document);
+      const session = this.bottomSession;
+      await session.reveal();
+      try {
+        await session.rebind(document);
+      } catch (error) {
+        this.log(
+          `Waveform hidden rebind deferred until the visible preview can retry: ${String(error)}`,
+        );
       }
-      if (options.live !== undefined) this.bottomSession.setLive(options.live);
+      if (options.live !== undefined) {
+        session.setLive(options.live);
+      }
       if (options.skin !== undefined) {
-        await this.bottomSession.setOptions(options.skin);
-      } else {
-        await this.bottomSession.reveal();
+        await session.setOptions(options.skin);
       }
-      return this.bottomSession.report();
+      await session.ensureRendered();
+      return session.report();
     }
     await vscode.commands.executeCommand("hdlToolkit.waveformView.focus");
-    const session = await this.waitForBottomSession(document.uri);
+    const session = await this.waitForBottomSession(document);
     if (!session) return undefined;
-    if (options.live !== undefined) session.setLive(options.live);
-    if (options.skin !== undefined) await session.setOptions(options.skin);
     await session.reveal();
+    if (options.live !== undefined) {
+      session.setLive(options.live);
+    }
+    if (options.skin !== undefined) {
+      await session.setOptions(options.skin);
+    }
+    await session.ensureRendered();
     return session.report();
   }
 
@@ -170,12 +198,15 @@ export class WaveformController implements vscode.Disposable {
     const key = document.uri.toString();
     const existing = this.panels.get(key);
     if (existing) {
-      if (options.live !== undefined) existing.setLive(options.live);
+      await existing.rebind(document);
+      if (options.live !== undefined) {
+        existing.setLive(options.live);
+      }
       if (options.skin !== undefined) {
         await existing.setOptions(options.skin);
-      } else {
-        await existing.reveal();
       }
+      await existing.ensureRendered();
+      await existing.reveal();
       return existing.report();
     }
 
@@ -211,6 +242,7 @@ export class WaveformController implements vscode.Disposable {
     if (!document) return undefined;
     const panel = this.sessionFor(document.uri);
     if (!panel) return await this.open(document.uri, { live: true });
+    await panel.rebind(document);
     panel.toggleLive();
     await panel.renderNow();
     return panel.report();
@@ -266,8 +298,11 @@ export class WaveformController implements vscode.Disposable {
     resource: vscode.Uri,
     skin: WaveformSkin,
   ): Promise<WaveformPanelReport | undefined> {
+    const document = await this.documentFor(resource);
+    if (!document) return undefined;
     const panel = this.sessionFor(resource);
     if (!panel) return undefined;
+    await panel.rebind(document);
     await panel.setOptions(skin);
     return panel.report();
   }
@@ -277,7 +312,11 @@ export class WaveformController implements vscode.Disposable {
     format: WaveformExportFormat,
     destination: vscode.Uri,
   ): Promise<boolean> {
-    const panel = this.sessionFor(resource)
+    const document = await this.documentFor(resource);
+    if (!document) return false;
+    let panel = this.sessionFor(resource);
+    if (panel) await panel.rebind(document);
+    panel = panel
       ?? await this.open(resource).then(() => this.sessionFor(resource));
     return panel ? await panel.exportTo(format, destination) : false;
   }
@@ -293,8 +332,11 @@ export class WaveformController implements vscode.Disposable {
       | "host-sva-request",
     options: WaveformTestActionOptions = {},
   ): Promise<void> {
+    const document = await this.documentFor(resource);
+    if (!document) throw new Error("The waveform source could not be opened.");
     const panel = this.sessionFor(resource);
     if (!panel) throw new Error("The waveform panel is not open.");
+    await panel.rebind(document);
     await panel.simulateAction(action, options);
   }
 
@@ -360,6 +402,7 @@ export class WaveformController implements vscode.Disposable {
             const existing = this.panels.get(key);
             if (existing) {
               panel.dispose();
+              await existing.rebind(document);
               await existing.reveal();
               return;
             }
@@ -453,11 +496,11 @@ export class WaveformController implements vscode.Disposable {
   }
 
   private async waitForBottomSession(
-    uri: vscode.Uri,
+    document: vscode.TextDocument,
   ): Promise<WaveformPanel | undefined> {
     for (let attempt = 0; attempt < 50; attempt += 1) {
       const session = this.bottomSession;
-      if (session?.uri.toString() === uri.toString()) return session;
+      if (session?.isBoundTo(document)) return session;
       await new Promise<void>((resolve) => setTimeout(resolve, 100));
     }
     this.log("Waveform bottom view did not resolve after focus.");
@@ -469,6 +512,12 @@ export class WaveformController implements vscode.Disposable {
     return this.bottomSession?.uri.toString() === key
       ? this.bottomSession
       : this.panels.get(key);
+  }
+
+  private sessionsFor(uri: vscode.Uri): readonly WaveformPanel[] {
+    const key = uri.toString();
+    return this.allSessions().filter((panel) =>
+      panel.uri.toString() === key);
   }
 
   private allSessions(): readonly WaveformPanel[] {
@@ -488,14 +537,19 @@ export class WaveformController implements vscode.Disposable {
       );
       return undefined;
     }
-    let document: vscode.TextDocument;
-    try {
-      document = await vscode.workspace.openTextDocument(uri);
-    } catch (error) {
-      void vscode.window.showWarningMessage(
-        `The document could not be opened: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return undefined;
+    const active = vscode.window.activeTextEditor?.document;
+    let document = active?.uri.toString() === uri.toString() && !active.isClosed
+      ? active
+      : undefined;
+    if (!document) {
+      try {
+        document = await vscode.workspace.openTextDocument(uri);
+      } catch (error) {
+        void vscode.window.showWarningMessage(
+          `The document could not be opened: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return undefined;
+      }
     }
     if (!this.diagnostics.isJwaveDocument(document)) {
       void vscode.window.showWarningMessage(
@@ -505,6 +559,53 @@ export class WaveformController implements vscode.Disposable {
     }
     this.diagnostics.analyze(document);
     return document;
+  }
+
+  private async rebindPanels(
+    document: vscode.TextDocument,
+    reason: string,
+  ): Promise<void> {
+    await Promise.all(
+      this.sessionsFor(document.uri)
+        .map((panel) => this.rebindPanel(panel, document, reason)),
+    );
+  }
+
+  private async rebindPanel(
+    panel: WaveformPanel,
+    document: vscode.TextDocument,
+    reason: string,
+  ): Promise<void> {
+    try {
+      await panel.rebind(document);
+    } catch (error) {
+      this.log(`Waveform ${reason} rebind failed: ${String(error)}`);
+    }
+  }
+
+  private handleClosedDocument(document: vscode.TextDocument): void {
+    if (!this.diagnostics.isJwaveDocument(document)) return;
+    const current = this.currentOpenDocumentFor(document.uri);
+    if (current && current !== document) {
+      this.diagnostics.analyze(current);
+      void this.rebindPanels(current, "new document after close");
+      return;
+    }
+    for (const panel of this.sessionsFor(document.uri)) {
+      panel.documentClosed(document);
+    }
+  }
+
+  private currentOpenDocumentFor(
+    uri: vscode.Uri,
+  ): vscode.TextDocument | undefined {
+    const key = uri.toString();
+    const active = vscode.window.activeTextEditor?.document;
+    if (active?.uri.toString() === key && !active.isClosed) return active;
+    return [...vscode.workspace.textDocuments]
+      .reverse()
+      .find((document) =>
+        document.uri.toString() === key && !document.isClosed);
   }
 
   private configuredOptions(uri: vscode.Uri): {
@@ -525,6 +626,12 @@ export class WaveformController implements vscode.Disposable {
     const key = document.uri.toString();
     const panel = this.sessionFor(document.uri);
     if (!panel?.live) return;
+    if (!panel.isBoundTo(document)) {
+      if (!document.isClosed) {
+        void this.rebindPanel(panel, document, "live source change");
+      }
+      return;
+    }
     if (!panel.isVisible()) return;
     const previous = this.liveTimers.get(key);
     if (previous) clearTimeout(previous.timer);
@@ -535,9 +642,13 @@ export class WaveformController implements vscode.Disposable {
     const timer = setTimeout(() => {
       this.liveTimers.delete(key);
       const current = vscode.workspace.textDocuments.find((candidate) =>
-        candidate.uri.toString() === key);
+        candidate.uri.toString() === key && !candidate.isClosed);
       if (!current || current.version !== version || current !== document) return;
       this.diagnostics.analyze(current);
+      if (!panel.isBoundTo(current)) {
+        void this.rebindPanel(panel, current, "live timer");
+        return;
+      }
       void panel.documentChanged().catch((error: unknown) => {
         this.log(`Live waveform update failed: ${String(error)}`);
       });

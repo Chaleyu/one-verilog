@@ -131,6 +131,13 @@ exports.run = async function run() {
     const secondUri = vscode.Uri.file(secondPath);
     const firstDocument = await vscode.workspace.openTextDocument(firstUri);
     const secondDocument = await vscode.workspace.openTextDocument(secondUri);
+    const defaultFirstReport = await api.waveform.open(firstUri);
+    assert.ok(
+      defaultFirstReport?.render,
+      "First bottom-panel open without options did not await its initial render",
+    );
+    assert.match(defaultFirstReport.render.svg, /<path\b/);
+    assert.equal(defaultFirstReport.live, false);
     const firstReport = await api.waveform.open(firstUri, { live: true });
     assert.ok(firstReport?.render, "First Webview did not render");
     assert.equal(firstReport.surface, "bottom-panel");
@@ -161,6 +168,15 @@ exports.run = async function run() {
       firstReport.render.layout.bodyScrollWidth
         <= firstReport.render.layout.viewportWidth + 1,
     );
+    const repeatedFirstReport = await api.waveform.open(firstUri);
+    assert.equal(
+      repeatedFirstReport?.render?.requestId,
+      firstReport.render.requestId,
+      "Opening the already-bound source must preserve the current render",
+    );
+    assert.equal(repeatedFirstReport?.render?.renderedAt, firstReport.render.renderedAt);
+    assert.equal(repeatedFirstReport?.live, true);
+    assert.equal(repeatedFirstReport?.skin, firstReport.skin);
     await vscode.window.showTextDocument(vscode.Uri.file(jsonPath));
     assert.equal(
       api.waveform.reports().find(
