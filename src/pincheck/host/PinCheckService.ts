@@ -48,7 +48,10 @@ import {
   createOwnedPinCheckOutput,
   type OwnedPinCheckOutput,
 } from "../ownership";
-import { writePreparedPinCheckBundle } from "../prepare";
+import {
+  writePreparedPinCheckBundle,
+  type PreparedPinCheckBundle,
+} from "../prepare";
 import { createPinCheckReport, writePinCheckReports } from "../report";
 import { validatePinCheck } from "../rules";
 import type {
@@ -73,6 +76,14 @@ import {
   type PinCheckStaticHostResult,
   type VivadoExecutableResolution,
 } from "./types";
+import {
+  createPinCheckRuntimeWorkspace,
+  disposePinCheckRuntimeWorkspace,
+  transferPinCheckRuntimeEvidence,
+  writePinCheckRuntimeProvenance,
+  type PinCheckRuntimeEvidenceTransfer,
+  type PinCheckRuntimeWorkspace,
+} from "./RuntimeWorkspace";
 
 const DEFAULT_QUERY_TIMEOUT_MS = 300_000;
 const DEFAULT_STAGE_TIMEOUT_SECONDS = 7_200;
@@ -459,14 +470,11 @@ export class PinCheckService {
         };
       }
 
-      const execution = await this.executeTclStage(
-        "run",
-        buildPinCheckVivadoTclInvocation(
-          path.join(implementationDirectory, "implement.tcl"),
-        ),
+      const execution = await this.executeImplementationStage(
+        implementationDirectory,
+        prepared.result.bundle,
         request.vivado,
         request.authorization,
-        implementationDirectory,
         overallTimeoutMs,
         lease.controller.signal,
       );
@@ -788,6 +796,76 @@ export class PinCheckService {
     };
   }
 
+  private async executeImplementationStage(
+    evidenceDirectory: string,
+    bundle: PreparedPinCheckBundle,
+    vivado: VivadoExecutableResolution,
+    authorization: PinCheckRunAuthorization,
+    timeoutMs: number,
+    signal: AbortSignal,
+  ): Promise<PinCheckStageExecution> {
+    const runtime = this.createRuntimeWorkspace();
+    const runtimeImplementationDirectory = runtime === undefined
+      ? evidenceDirectory
+      : path.join(runtime.rootDirectory, "i");
+    let execution: PinCheckStageExecution | undefined;
+    let primaryError: unknown;
+    try {
+      if (runtime !== undefined) {
+        writePreparedPinCheckBundle(
+          runtimeImplementationDirectory,
+          bundle,
+        );
+      }
+      execution = await this.executeTclStage(
+        "run",
+        buildPinCheckVivadoTclInvocation(
+          path.join(runtimeImplementationDirectory, "implement.tcl"),
+        ),
+        vivado,
+        authorization,
+        runtimeImplementationDirectory,
+        timeoutMs,
+        signal,
+      );
+    } catch (error) {
+      primaryError = error;
+    }
+    const runtimeFailure = runtime === undefined
+      ? undefined
+      : this.finalizeRuntimeWorkspace(
+        runtime,
+        [{
+          sourceDirectory: runtimeImplementationDirectory,
+          destinationDirectory: evidenceDirectory,
+        }],
+        path.dirname(evidenceDirectory),
+        "runtime-provenance-run.json",
+      );
+    if (primaryError !== undefined) {
+      if (runtimeFailure === undefined) throw primaryError;
+      throw new PinCheckHostError(
+        "PINCHECK_RUNTIME_EVIDENCE_FAILED",
+        `${errorMessage(primaryError)}; ${runtimeFailure}`,
+        executionStdout(primaryError),
+        executionStderr(primaryError),
+      );
+    }
+    if (execution === undefined) {
+      throw new PinCheckHostError(
+        "PINCHECK_RUNTIME_EVIDENCE_FAILED",
+        "Vivado implementation did not produce a process result.",
+      );
+    }
+    if (runtimeFailure === undefined) return execution;
+    return {
+      ...execution,
+      error: execution.error === undefined
+        ? runtimeFailure
+        : `${execution.error}; ${runtimeFailure}`,
+    };
+  }
+
   private async executeQuery(
     vivado: VivadoExecutableResolution,
     authorization: PinCheckRunAuthorization,
@@ -797,23 +875,91 @@ export class PinCheckService {
     timeoutMs: number,
     signal: AbortSignal,
   ): Promise<QueryExecution> {
-    const execution = await this.executeTclStage(
-      "query",
-      buildPinCheckVivadoTclInvocation(
-        path.join(this.options.resourcesRoot, "query.tcl"),
+    const runtime = this.createRuntimeWorkspace();
+    const runtimeOutputDirectory = runtime === undefined
+      ? output.directory
+      : path.join(runtime.rootDirectory, "o");
+    const sharesRuntimeStageDirectory = runtime !== undefined
+      && path.resolve(stageDirectory) === path.resolve(output.directory);
+    const runtimeStageDirectory = runtime === undefined
+      ? stageDirectory
+      : sharesRuntimeStageDirectory
+        ? runtimeOutputDirectory
+        : path.join(runtime.rootDirectory, "s");
+    let execution: PinCheckStageExecution | undefined;
+    let primaryError: unknown;
+    try {
+      if (runtime !== undefined) {
+        if (!sharesRuntimeStageDirectory) {
+          mkdirSync(runtimeStageDirectory, { recursive: false });
+        }
+        createOwnedPinCheckOutput(
+          runtimeOutputDirectory,
+          output.token as ReturnType<typeof randomUUID>,
+        );
+      }
+      execution = await this.executeTclStage(
+        "query",
+        buildPinCheckVivadoTclInvocation(
+          path.join(this.options.resourcesRoot, "query.tcl"),
+          [
+            config.part,
+            runtimeOutputDirectory,
+            config.vivadoVersion,
+            output.token,
+          ],
+        ),
+        vivado,
+        authorization,
+        runtimeStageDirectory,
+        timeoutMs,
+        signal,
+      );
+    } catch (error) {
+      primaryError = error;
+    }
+    const runtimeFailure = runtime === undefined
+      ? undefined
+      : this.finalizeRuntimeWorkspace(
+        runtime,
         [
-          config.part,
-          output.directory,
-          config.vivadoVersion,
-          output.token,
+          ...(sharesRuntimeStageDirectory
+            ? []
+            : [{
+              sourceDirectory: runtimeStageDirectory,
+              destinationDirectory: stageDirectory,
+            }]),
+          {
+            sourceDirectory: runtimeOutputDirectory,
+            destinationDirectory: output.directory,
+          },
         ],
-      ),
-      vivado,
-      authorization,
-      stageDirectory,
-      timeoutMs,
-      signal,
-    );
+        path.dirname(stageDirectory),
+        "runtime-provenance-query.json",
+      );
+    if (primaryError !== undefined) {
+      if (runtimeFailure === undefined) throw primaryError;
+      throw new PinCheckHostError(
+        "PINCHECK_RUNTIME_EVIDENCE_FAILED",
+        `${errorMessage(primaryError)}; ${runtimeFailure}`,
+        executionStdout(primaryError),
+        executionStderr(primaryError),
+      );
+    }
+    if (execution === undefined) {
+      throw new PinCheckHostError(
+        "PINCHECK_QUERY_FAILED",
+        "Vivado query did not produce a process result.",
+      );
+    }
+    if (runtimeFailure !== undefined) {
+      throw new PinCheckHostError(
+        "PINCHECK_RUNTIME_EVIDENCE_FAILED",
+        runtimeFailure,
+        execution.stdout,
+        execution.stderr,
+      );
+    }
     if (
       execution.exitCode !== 0
       || execution.error !== undefined
@@ -912,6 +1058,73 @@ export class PinCheckService {
     const directory = path.join(parent, name);
     mkdirSync(directory, { recursive: false });
     return directory;
+  }
+
+  private createRuntimeWorkspace(): PinCheckRuntimeWorkspace | undefined {
+    return createPinCheckRuntimeWorkspace({
+      ...(this.options.platform === undefined
+        ? {}
+        : { platform: this.options.platform }),
+      ...(this.options.runtimeParentDirectory === undefined
+        ? {}
+        : { parentDirectory: this.options.runtimeParentDirectory }),
+    });
+  }
+
+  private finalizeRuntimeWorkspace(
+    workspace: PinCheckRuntimeWorkspace,
+    transfers: readonly PinCheckRuntimeEvidenceTransfer[],
+    provenanceDirectory: string,
+    provenanceFileName: string,
+  ): string | undefined {
+    const errors: string[] = [];
+    for (const transfer of transfers) {
+      if (!existsSync(transfer.sourceDirectory)) {
+        errors.push(
+          `Runtime evidence source is missing: ${
+            transfer.sourceDirectory
+          }`,
+        );
+        continue;
+      }
+      try {
+        transferPinCheckRuntimeEvidence(workspace, transfer);
+      } catch (error) {
+        errors.push(errorMessage(error));
+      }
+    }
+    const evidenceTransferCompleted = errors.length === 0;
+    let cleanupCompleted = false;
+    if (evidenceTransferCompleted) {
+      try {
+        disposePinCheckRuntimeWorkspace(workspace);
+        cleanupCompleted = true;
+      } catch (error) {
+        errors.push(errorMessage(error));
+      }
+    } else {
+      errors.push(
+        `Owned runtime retained for evidence recovery: ${
+          workspace.rootDirectory
+        }`,
+      );
+    }
+    try {
+      writePinCheckRuntimeProvenance({
+        workspace,
+        provenanceDirectory,
+        fileName: provenanceFileName,
+        evidenceTransferCompleted,
+        cleanupCompleted,
+        ...(errors.length === 0
+          ? {}
+          : { error: errors.join("; ") }),
+        generatedAt: this.now(),
+      });
+    } catch (error) {
+      errors.push(errorMessage(error));
+    }
+    return errors.length === 0 ? undefined : errors.join("; ");
   }
 
   private createOwnedOutput(

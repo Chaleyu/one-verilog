@@ -135,4 +135,6 @@ export interface PinCheckServiceOptions {
   };
   readonly now?: () => Date;
   readonly createToken?: () => string;
+  readonly runtimeParentDirectory?: string;
+  readonly platform?: NodeJS.Platform;
 }

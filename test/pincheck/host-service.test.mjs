@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -19,6 +20,11 @@ import {
 import {
   savePreparedBundle,
 } from "../../dist/pincheck/host/PreparedBundleExport.js";
+import {
+  PINCHECK_RUNTIME_OWNER_FILE,
+  createPinCheckRuntimeWorkspace,
+  disposePinCheckRuntimeWorkspace,
+} from "../../dist/pincheck/host/RuntimeWorkspace.js";
 
 const excelJs = await import("exceljs");
 
@@ -243,6 +249,19 @@ function fakeRunner(options = {}) {
         path.join(runOptions.cwd, "vivado.log"),
         `native Vivado log for ${script}\n`,
       );
+      if (options.nestedRuntimeEvidence === true) {
+        const nested = path.join(
+          runOptions.cwd,
+          "project",
+          "pincheck.runs",
+          "synth_1",
+          ".Xil",
+          "owned",
+          `${script}.txt`,
+        );
+        mkdirSync(path.dirname(nested), { recursive: true });
+        writeFileSync(nested, `nested evidence for ${script}\n`);
+      }
       if (script === "version.tcl") {
         if (options.versionOutputLimit === true) {
           throw new ToolRunError(
@@ -769,6 +788,156 @@ test("run success writes implementation, device, and final reports", async (t) =
   service.dispose();
 });
 
+test("Windows short runtime preserves nested evidence and cleans owned roots", async (t) => {
+  const directory = sandbox(t);
+  const files = project(directory);
+  files.evidenceParent = path.join(
+    directory,
+    "visible-evidence",
+    "customer-check",
+    "long-output-directory",
+  );
+  const runtimeParentDirectory = path.join(directory, "short-runtime");
+  const queryDirectories = [];
+  const implementationDirectories = [];
+  const service = new PinCheckService({
+    resourcesRoot,
+    runner: fakeRunner({
+      nestedRuntimeEvidence: true,
+      onRunOptions: (script, runOptions) => {
+        if (script === "query.tcl") queryDirectories.push(runOptions.cwd);
+        if (script === "implement.tcl") {
+          implementationDirectories.push(runOptions.cwd);
+        }
+      },
+    }),
+    createToken: tokenSequence(),
+    platform: "win32",
+    runtimeParentDirectory,
+  });
+  const result = await service.run({
+    ...request(files),
+    stageTimeoutSeconds: 10,
+    timeoutMs: 10_000,
+  });
+
+  assert.equal(result.state, "completed");
+  assert.equal(queryDirectories.length, 1);
+  assert.equal(implementationDirectories.length, 1);
+  const [queryDirectory] = queryDirectories;
+  const [implementationDirectory] = implementationDirectories;
+  assert.ok(queryDirectory.startsWith(runtimeParentDirectory));
+  assert.ok(implementationDirectory.startsWith(runtimeParentDirectory));
+  assert.ok(!queryDirectory.startsWith(files.evidenceParent));
+  assert.ok(!implementationDirectory.startsWith(files.evidenceParent));
+  assert.ok(
+    Buffer.byteLength(implementationDirectory, "utf8")
+      < Buffer.byteLength(result.implementationDirectory, "utf8"),
+  );
+  assert.ok(result.implementationDirectory.startsWith(files.evidenceParent));
+  assert.ok(existsSync(path.join(
+    result.implementationDirectory,
+    "project",
+    "pincheck.runs",
+    "synth_1",
+    ".Xil",
+    "owned",
+    "implement.tcl.txt",
+  )));
+  assert.ok(result.devicePath);
+  assert.ok(existsSync(path.join(
+    path.dirname(result.devicePath),
+    "project",
+    "pincheck.runs",
+    "synth_1",
+    ".Xil",
+    "owned",
+    "query.tcl.txt",
+  )));
+  assert.equal(existsSync(path.dirname(queryDirectory)), false);
+  assert.equal(existsSync(path.dirname(implementationDirectory)), false);
+  const queryProvenance = JSON.parse(readFileSync(
+    path.join(result.outputDirectory, "runtime-provenance-query.json"),
+    "utf8",
+  ));
+  const runProvenance = JSON.parse(readFileSync(
+    path.join(result.outputDirectory, "runtime-provenance-run.json"),
+    "utf8",
+  ));
+  for (const provenance of [queryProvenance, runProvenance]) {
+    assert.equal(provenance.mode, "windows-short-runtime");
+    assert.equal(provenance.evidence_transfer_completed, true);
+    assert.equal(provenance.cleanup_completed, true);
+  }
+  assert.equal(runProvenance.runtime_root, path.dirname(implementationDirectory));
+  assert.ok(Object.values(result.reports.files).every((filePath) =>
+    filePath.startsWith(result.outputDirectory)));
+  const serializedReport = JSON.parse(
+    readFileSync(result.reports.files.json, "utf8"),
+  );
+  assert.equal(
+    serializedReport.artifacts.implementation,
+    result.implementationDirectory,
+  );
+  assert.equal(serializedReport.artifacts.device, result.devicePath);
+  assert.ok(
+    !JSON.stringify(serializedReport).includes(runProvenance.runtime_root),
+  );
+  service.dispose();
+});
+
+test("evidence copy failure retains runtime and records recovery provenance", async (t) => {
+  const directory = sandbox(t);
+  const files = project(directory);
+  const runtimeParentDirectory = path.join(directory, "runtime-recovery");
+  const runtimeRoots = [];
+  const service = new PinCheckService({
+    resourcesRoot,
+    runner: fakeRunner({
+      onRunOptions: (script, runOptions) => {
+        if (script !== "implement.tcl") return;
+        runtimeRoots.push(path.dirname(runOptions.cwd));
+        const runName = readdirSync(files.evidenceParent, {
+          withFileTypes: true,
+        }).find((entry) => entry.isDirectory() && entry.name.startsWith("run-"))
+          ?.name;
+        assert.ok(runName);
+        writeFileSync(
+          path.join(files.evidenceParent, runName, "implementation", "project"),
+          "evidence transfer collision\n",
+        );
+        mkdirSync(path.join(runOptions.cwd, "project"), { recursive: true });
+        writeFileSync(
+          path.join(runOptions.cwd, "project", "runtime.txt"),
+          "runtime evidence requiring transfer\n",
+        );
+      },
+    }),
+    createToken: tokenSequence(),
+    platform: "win32",
+    runtimeParentDirectory,
+  });
+  const result = await service.run({
+    ...request(files),
+    stageTimeoutSeconds: 10,
+    timeoutMs: 10_000,
+  });
+
+  assert.equal(result.state, "failed");
+  assert.equal(runtimeRoots.length, 1);
+  assert.equal(existsSync(runtimeRoots[0]), true);
+  const provenance = JSON.parse(readFileSync(
+    path.join(result.outputDirectory, "runtime-provenance-run.json"),
+    "utf8",
+  ));
+  assert.equal(provenance.evidence_transfer_completed, false);
+  assert.equal(provenance.cleanup_completed, false);
+  assert.equal(provenance.runtime_root, runtimeRoots[0]);
+  assert.match(provenance.error, /retained for evidence recovery/u);
+  assert.equal(result.report.artifacts.implementation, result.implementationDirectory);
+  service.dispose();
+});
+
 test("run caps version/query at 300 seconds and preserves implementation and Tcl stage budgets", async (t) => {
   const directory = sandbox(t);
   const files = project(directory);
@@ -795,7 +964,10 @@ test("run caps version/query at 300 seconds and preserves implementation and Tcl
   assert.equal(result.state, "completed");
   assert.ok(implementationDirectory);
   assert.match(
-    readFileSync(path.join(implementationDirectory, "settings.tcl"), "utf8"),
+    readFileSync(
+      path.join(result.implementationDirectory, "settings.tcl"),
+      "utf8",
+    ),
     /set stage_timeout_seconds 1800/u,
   );
   service.dispose();
@@ -879,6 +1051,8 @@ test("cancellation is isolated per workspace root and still reports", async (t) 
   const directory = sandbox(t);
   const files = project(directory);
   let blockedImplementations = 0;
+  const runtimeRoots = new Set();
+  const runtimeParentDirectory = path.join(directory, "runtime-cancel");
   let resolveBlocked;
   const blocked = new Promise((resolve) => {
     resolveBlocked = resolve;
@@ -891,8 +1065,15 @@ test("cancellation is isolated per workspace root and still reports", async (t) 
         blockedImplementations += 1;
         if (blockedImplementations === 2) resolveBlocked();
       },
+      onRunOptions: (script, runOptions) => {
+        if (script === "implement.tcl") {
+          runtimeRoots.add(path.dirname(runOptions.cwd));
+        }
+      },
     }),
     createToken: tokenSequence(),
+    platform: "win32",
+    runtimeParentDirectory,
   });
   const runA = service.run({
     ...request(files, "root-a"),
@@ -927,7 +1108,49 @@ test("cancellation is isolated per workspace root and still reports", async (t) 
   const resultB = await runB;
   assert.equal(resultB.state, "cancelled");
   assert.deepEqual(service.activeRootKeys(), []);
+  assert.equal(runtimeRoots.size, 2);
+  assert.ok([...runtimeRoots].every((runtimeRoot) => !existsSync(runtimeRoot)));
   service.dispose();
+});
+
+test("short-runtime cleanup refuses a changed ownership marker", (t) => {
+  const directory = sandbox(t);
+  const workspace = createPinCheckRuntimeWorkspace({
+    platform: "win32",
+    parentDirectory: directory,
+    token: "00000000-0000-4000-8000-000000000555",
+  });
+  assert.ok(workspace);
+  writeFileSync(
+    path.join(workspace.rootDirectory, PINCHECK_RUNTIME_OWNER_FILE),
+    "00000000-0000-4000-8000-000000000556\n",
+  );
+  assert.throws(
+    () => disposePinCheckRuntimeWorkspace(workspace),
+    /token changed/u,
+  );
+  assert.equal(existsSync(workspace.rootDirectory), true);
+});
+
+test("short-runtime cleanup failure leaves the owned recovery root intact", (t) => {
+  const directory = sandbox(t);
+  const workspace = createPinCheckRuntimeWorkspace({
+    platform: "win32",
+    parentDirectory: directory,
+    token: "00000000-0000-4000-8000-000000000557",
+  });
+  assert.ok(workspace);
+  assert.throws(
+    () => disposePinCheckRuntimeWorkspace(workspace, {
+      removeDirectory: () => {
+        throw new Error("fixture cleanup lock");
+      },
+    }),
+    /fixture cleanup lock/u,
+  );
+  assert.equal(existsSync(workspace.rootDirectory), true);
+  disposePinCheckRuntimeWorkspace(workspace);
+  assert.equal(existsSync(workspace.rootDirectory), false);
 });
 
 test("dispose aborts owned work and prevents a later run from taking a lease", async (t) => {
