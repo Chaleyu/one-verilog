@@ -39,19 +39,25 @@ export class ProjectFilesRootItem extends vscode.TreeItem {
     public readonly manager: ProjectManager,
     public readonly folder: vscode.WorkspaceFolder,
   ) {
-    const snapshot = manager.snapshot();
-    const context = manager.compilationContext();
     super(folder.name, vscode.TreeItemCollapsibleState.Expanded);
     this.id = `files:root:${folder.uri.toString()}`;
     this.contextValue = "hdlToolkit.projectFilesRoot";
+    this.update();
+  }
+
+  public update(): void {
+    const snapshot = this.manager.snapshot();
+    const context = this.manager.compilationContext();
+    this.label = this.folder.name;
+    this.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     this.description = rootDescription(snapshot, context?.orderedSources.length ?? 0);
     this.iconPath = new vscode.ThemeIcon(
       snapshot.status === "missing-tool" ? "warning" : "root-folder",
     );
     this.tooltip = new vscode.MarkdownString([
-      `**${folder.name}**`,
+      `**${this.folder.name}**`,
       "",
-      `Root: \`${folder.uri.toString()}\``,
+      `Root: \`${this.folder.uri.toString()}\``,
       `Status: ${snapshot.status}`,
       `Project sources: ${String(context?.orderedSources.length ?? 0)}`,
     ].join("\n"));
@@ -125,10 +131,23 @@ implements vscode.TreeDataProvider<ProjectFileTreeElement> {
     new vscode.EventEmitter<ProjectFileTreeElement | undefined>();
   public readonly onDidChangeTreeData = this.changed.event;
   private projects = new Map<string, ProjectEntry>();
+  private rootItems = new Map<string, ProjectFilesRootItem>();
 
   public setProjects(projects: readonly ProjectEntry[]): void {
-    this.projects = new Map(projects.map((entry) =>
+    const nextProjects = new Map(projects.map((entry) =>
       [entry.folder.uri.toString(), entry]));
+    const nextRootItems = new Map<string, ProjectFilesRootItem>();
+    for (const [key, entry] of nextProjects) {
+      const existing = this.rootItems.get(key);
+      if (existing?.manager === entry.manager && existing.folder === entry.folder) {
+        existing.update();
+        nextRootItems.set(key, existing);
+      } else {
+        nextRootItems.set(key, new ProjectFilesRootItem(entry.manager, entry.folder));
+      }
+    }
+    this.projects = nextProjects;
+    this.rootItems = nextRootItems;
     this.changed.fire(undefined);
   }
 
@@ -139,9 +158,17 @@ implements vscode.TreeDataProvider<ProjectFileTreeElement> {
   public refreshRoot(root: string): void {
     const entry = [...this.projects.values()].find((candidate) =>
       candidate.manager.snapshot().root === root);
-    this.changed.fire(entry
-      ? new ProjectFilesRootItem(entry.manager, entry.folder)
-      : undefined);
+    if (!entry) {
+      this.changed.fire(undefined);
+      return;
+    }
+    const item = this.rootItems.get(entry.folder.uri.toString());
+    if (!item || item.manager !== entry.manager || item.folder !== entry.folder) {
+      this.changed.fire(undefined);
+      return;
+    }
+    item.update();
+    this.changed.fire(item);
   }
 
   public getTreeItem(element: ProjectFileTreeElement): vscode.TreeItem {
@@ -152,11 +179,13 @@ implements vscode.TreeDataProvider<ProjectFileTreeElement> {
     element?: ProjectFileTreeElement,
   ): ProjectFileTreeElement[] {
     if (!element) {
-      return [...this.projects.values()]
+      return [...this.rootItems.values()]
         .sort((left, right) =>
           left.folder.name.localeCompare(right.folder.name))
-        .map(({ manager, folder }) =>
-          new ProjectFilesRootItem(manager, folder));
+        .map((item) => {
+          item.update();
+          return item;
+        });
     }
     if (element instanceof ProjectFilesRootItem) {
       const snapshot = element.manager.snapshot();
