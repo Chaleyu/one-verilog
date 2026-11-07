@@ -242,6 +242,21 @@ exports.run = async function run() {
     assert.equal(unchangedSecond?.render?.renderedAt, secondRenderedAt);
     checks.push("multi-document live binding");
 
+    const sameUriEditor = await api.waveform.openEditor(firstUri, { live: true });
+    assert.ok(sameUriEditor?.render, "Same-URI editor did not render");
+    const bothLiveText = liveText.replace('"ready"', '"both_surfaces_updated"');
+    await replaceDocument(firstDocument, bothLiveText);
+    await waitFor(() => {
+      const reports = api.waveform.reports().filter((item) => item.uri === firstUri.toString());
+      return reports.length === 2 && reports.every((item) =>
+        item.visible && item.live && item.render?.version === firstDocument.version
+          && item.render.svg.includes("both_surfaces_updated"));
+    }, "both same-URI live surfaces render the edited source");
+    api.waveform.close(firstUri); // Closes only the explicit editor surface.
+    await waitFor(() => api.waveform.reports().filter((item) =>
+      item.uri === firstUri.toString()).length === 1, "same-URI editor closed");
+    checks.push("same-URI dual surface live update");
+
     await replaceDocument(firstDocument, '{"signal": [');
     await replaceDocument(firstDocument, liveText);
     await waitFor(() => {

@@ -281,7 +281,7 @@ export class WaveformPanel implements vscode.Disposable {
   }
 
   public isVisible(): boolean {
-    return this.panel !== undefined || this.view?.visible === true;
+    return (this.panel ?? this.view)?.visible === true;
   }
 
   public report(): WaveformPanelReport {

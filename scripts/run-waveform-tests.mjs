@@ -53,7 +53,11 @@ if (holdMode) {
 } else if (!hostMode) {
   const result = spawnSync(
     process.execPath,
-    ["--test", join("test", "waveform-host", "protocol.test.mjs")],
+    [
+      "--test",
+      join("test", "waveform-host", "protocol.test.mjs"),
+      join("test", "waveform-host", "live-scheduler.test.cjs"),
+    ],
     {
       cwd: root,
       encoding: "utf8",

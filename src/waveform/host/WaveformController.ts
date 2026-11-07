@@ -225,9 +225,6 @@ export class WaveformController implements vscode.Disposable {
       },
       onDisposed: (disposedPanel) => {
         if (this.panels.get(key) === disposedPanel) this.panels.delete(key);
-        const timer = this.liveTimers.get(key);
-        if (timer) clearTimeout(timer.timer);
-        this.liveTimers.delete(key);
       },
     });
     this.panels.set(key, panel);
@@ -624,15 +621,10 @@ export class WaveformController implements vscode.Disposable {
 
   private scheduleLive(document: vscode.TextDocument): void {
     const key = document.uri.toString();
-    const panel = this.sessionFor(document.uri);
-    if (!panel?.live) return;
-    if (!panel.isBoundTo(document)) {
-      if (!document.isClosed) {
-        void this.rebindPanel(panel, document, "live source change");
-      }
-      return;
-    }
-    if (!panel.isVisible()) return;
+    if (this.disposed || document.isClosed
+      || this.currentOpenDocumentFor(document.uri) !== document) return;
+    if (!this.sessionsFor(document.uri).some((panel) =>
+      panel.isBoundTo(document) && panel.live && panel.isVisible())) return;
     const previous = this.liveTimers.get(key);
     if (previous) clearTimeout(previous.timer);
     const version = document.version;
@@ -640,18 +632,17 @@ export class WaveformController implements vscode.Disposable {
       .getConfiguration("hdlToolkit", document.uri)
       .get<number>("waveform.livePreviewDelayMs", 180);
     const timer = setTimeout(() => {
+      if (this.liveTimers.get(key)?.timer !== timer) return;
       this.liveTimers.delete(key);
-      const current = vscode.workspace.textDocuments.find((candidate) =>
-        candidate.uri.toString() === key && !candidate.isClosed);
-      if (!current || current.version !== version || current !== document) return;
-      this.diagnostics.analyze(current);
-      if (!panel.isBoundTo(current)) {
-        void this.rebindPanel(panel, current, "live timer");
-        return;
+      if (this.disposed || document.isClosed || document.version !== version
+        || this.currentOpenDocumentFor(document.uri) !== document) return;
+      this.diagnostics.analyze(document);
+      for (const panel of this.sessionsFor(document.uri)) {
+        if (!panel.isBoundTo(document) || !panel.live || !panel.isVisible()) continue;
+        void panel.documentChanged().catch((error: unknown) => {
+          this.log(`Live waveform update failed: ${String(error)}`);
+        });
       }
-      void panel.documentChanged().catch((error: unknown) => {
-        this.log(`Live waveform update failed: ${String(error)}`);
-      });
     }, Math.max(0, delay));
     timer.unref();
     this.liveTimers.set(key, { timer, version });
