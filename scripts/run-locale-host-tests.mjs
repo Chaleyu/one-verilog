@@ -161,6 +161,9 @@ function runLocale(locale, attempts) {
       `--extensions-dir=${extensionsDir}`,
       `--locale=${locale}`,
       "--disable-gpu",
+      ...(process.env.HDL_HOST_DISABLE_SANDBOX === "1"
+        ? ["--no-sandbox"]
+        : []),
       "--skip-welcome",
       "--skip-release-notes",
       "--new-window",

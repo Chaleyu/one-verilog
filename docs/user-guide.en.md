@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.0.2 local repair
+This guide describes the behavior of the `one-verilog` 1.0.4 local repair
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -18,7 +18,7 @@ acceptance record and checksum.
 
 The extension declares VS Code 1.90.0 or newer. Windows x64 / VS Code 1.144.0 has real host evidence, with separate integration and LSP checks on 1.90 in normal and restricted modes. The fixed candidate containing pin checks passed 139 Remote-WSL checks and 142 Remote-SSH checks on Fedora Linux 44 x64. Its installed pin-check commands also passed restricted-host tests on Windows VS Code 1.90. The source acceptance ledger records how the final test package relates to these scoped results.
 
-Windows native Save/Cancel and the trusted-host pin-check command chain remain pending; the user has deferred further GUI acceptance. Dev Container, macOS arm64 and Questa/ModelSim are deferred. Windows arm64 and Linux arm64 are not verified as full hosts. These results do not complete M5 or M6.
+Windows native Save/Cancel and the trusted-host pin-check command chain remain pending; the user has deferred further GUI acceptance. Dev Container and Questa/ModelSim remain deferred. macOS arm64 now has installed-host evidence on VS Code 1.145.2 / 1.146.0 for ordinary install, generation, waveform, constraint APIs, real LSP, integration, locale manifests and real tool installation. macOS native Save/Cancel, system clipboard, Vivado, and the SVA/pin-check host suites remain unverified, so complete macOS support is not claimed. Windows arm64 and Linux arm64 are not verified as full hosts. These results do not complete M5 or M6.
 
 The source repository stores detailed records in `docs/m5-acceptance.md`, `docs/m6-acceptance.md` and `docs/pincheck-acceptance.md`.
 
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.0.2.vsix
+code --install-extension .\one-verilog-1.0.4.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

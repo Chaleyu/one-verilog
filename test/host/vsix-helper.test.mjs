@@ -99,6 +99,13 @@ test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
     cliPath: macCli,
   });
 
+  const macAppBinary = join(macContents, "MacOS", "Code");
+  writeFileSync(macAppBinary, "");
+  assert.deepEqual(findVsCodeInstallation([macAppBinary]), {
+    electronExecutable: macAppBinary,
+    cliPath: macCli,
+  });
+
   const linuxPrefix = join(root, "linux-root");
   const wrapper = join(linuxPrefix, "usr", "bin", "code");
   const electron = join(linuxPrefix, "usr", "share", "code", "code");

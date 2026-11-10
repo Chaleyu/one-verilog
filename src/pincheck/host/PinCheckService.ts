@@ -1134,7 +1134,7 @@ export class PinCheckService {
     const token = this.createToken();
     const stamp = this.now().toISOString().replace(/[:.]/gu, "-");
     return createOwnedPinCheckOutput(
-      path.join(outputParentDirectory, `${prefix}-${stamp}-${token.slice(0, 8)}`),
+      path.join(outputParentDirectory, `${prefix}-${stamp}-${token}`),
       token as ReturnType<typeof randomUUID>,
     );
   }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 - 2026-11-16
+
+Local repair candidate; Windows/Linux re-verification and full M5/M6 sign-off remain open.
+
+- Name pin-check output directories with the full run token so two workspace roots starting concurrently cannot collide on the same timestamp.
+- Added macOS arm64 installed-host verification on VS Code 1.145.2 and 1.146.0 for ordinary install, generation, waveform, constraints, real LSP, integration, locale manifests, and installation of the real Verible and VHDL-LS macOS archives. Native macOS save/clipboard, Vivado, SVA host, and pin-check host ranges remain unverified.
+- Updated the user guides, platform statements, and artifact names for the 1.0.4 candidate.
+
 ## 1.0.3 - 2026-11-07
 
 Local repair candidate; installed acceptance remains in progress.

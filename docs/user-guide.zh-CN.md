@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 1.0.2 本地修复候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.0.4 本地修复候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -10,7 +10,7 @@
 
 扩展声明支持 VS Code 1.90.0 或更新版本。Windows x64 / VS Code 1.144.0 已有真实宿主证据；1.90 有独立的集成、语言服务和受限模式验证。包含管脚检查的固定候选包已通过 Fedora Linux 44 x64 的 Remote-WSL 139 项和 Remote-SSH 142 项检查，Windows 1.90 的已安装包也通过了管脚检查受限宿主测试。最终实机测试包与这些证据的内容对应关系在源码仓库的验收账本中记录。
 
-Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待验，界面验收按用户要求稍后进行。Dev Container、macOS arm64 与 Questa/ModelSim 按用户要求暂缓；Windows arm64 和 Linux arm64 尚未作为完整宿主验证。这些范围证据不代表 M5/M6 已完成。
+Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待验，界面验收按用户要求稍后进行。Dev Container 与 Questa/ModelSim 按用户要求暂缓；macOS arm64 已在 VS Code 1.145.2 / 1.146.0 完成当前候选的隔离安装宿主、真实 LSP、集成、波形、约束 API、双语清单和真实工具安装验收，但原生保存／取消、系统剪贴板、Vivado 与 SVA/pincheck host 仍未验收，因此不宣称完整 macOS 支持。Windows arm64 和 Linux arm64 尚未作为完整宿主验证。这些范围证据不代表 M5/M6 已完成。
 
 源码仓库的 `docs/m5-acceptance.md`、`docs/m6-acceptance.md` 和 `docs/pincheck-acceptance.md` 保存详细记录。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-1.0.2.vsix
+code --install-extension .\one-verilog-1.0.4.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -433,6 +433,6 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - Slang 12.0.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
 - Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
-- 用户已暂缓 macOS arm64 的真实环境验收，等待测试机到位，并明确不宣称 macOS 支持。固定 `f0c5bbcc` VSIX 已有上文 Fedora Linux 44 Remote-WSL 的 normal 与清理失败场景证据。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
+- macOS arm64 的当前候选 `d5a85ef…` 已在 VS Code 1.145.2 / 1.146.0 完成隔离安装宿主 37 项、generation-host 25 项、waveform 22 项、constraints 6 项 API、LSP 18+7 项、integration 以及 en/zh-cn 清单验收，并用真实 macOS 归档安装 Verible 与 VHDL-LS。macOS 原生保存／取消、系统剪贴板、Vivado、SVA 与 pincheck host 仍未验收，不宣称完整 macOS 支持。固定 `f0c5bbcc` VSIX 的 Fedora Linux 44 Remote-WSL normal 与清理失败场景证据仍保留。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
 
 遇到难排查的环境问题时，先运行 **Doctor**、查看 **Show Log**、核对工程 filelist 或 `vhdl_ls.toml`，并在启用更多后端前检查显式工具路径。安全检查失败时，扩展会保留上一活动工具版本，不改动源文件。

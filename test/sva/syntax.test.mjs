@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { generateSva } from "../../dist/sva/index.js";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const veribleSyntax = join(
+const veribleSyntax = process.env.VERIBLE_SYNTAX ?? join(
   projectRoot,
   ".research/tools/verible/verible-v0.0-4298-g085eef05-win64/verible-verilog-syntax.exe",
 );

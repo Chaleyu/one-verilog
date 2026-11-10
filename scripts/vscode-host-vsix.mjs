@@ -21,6 +21,7 @@ const defaultCodeCandidates = [
   "D:\\Programs\\VS Code\\Code.exe",
   "C:\\Program Files\\Microsoft VS Code\\Code.exe",
   "/usr/bin/code",
+  "/Applications/Visual Studio Code.app/Contents/MacOS/Code",
   "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
 ].filter((candidate) => typeof candidate === "string" && candidate !== "");
 
@@ -376,6 +377,9 @@ export function createInstalledVsixHost({
           `--extensions-dir=${extensionsDir}`,
           "--disable-extensions",
           "--disable-gpu",
+          ...(process.env.HDL_HOST_DISABLE_SANDBOX === "1"
+            ? ["--no-sandbox"]
+            : []),
           ...extraArguments,
           "--skip-welcome",
           "--skip-release-notes",

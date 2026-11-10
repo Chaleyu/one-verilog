@@ -1059,6 +1059,7 @@ test("cancellation is isolated per workspace root and still reports", async (t) 
   });
   const service = new PinCheckService({
     resourcesRoot,
+    now: () => new Date("2026-11-10T07:46:02.415Z"),
     runner: fakeRunner({
       blockImplement: true,
       onImplementBlocked: () => {
