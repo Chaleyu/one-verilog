@@ -741,11 +741,18 @@ async function discoverCompilerFilelistPaths(
   ownsScanPath?: (candidate: string) => boolean,
 ): Promise<readonly string[]> {
   const filelistPaths: string[] = [];
-  const pending = [root];
+  // Auto-discovery is limited to the root and its immediate subdirectories.
+  // Deeper .f files are usually per-component fragments, not the project file
+  // list; they are still loaded when a discovered root explicitly references
+  // them with -f/-F.
+  const pending: Array<{ readonly directory: string; readonly depth: number }> = [
+    { directory: root, depth: 0 },
+  ];
   while (pending.length > 0) {
     throwIfConfigurationCancelled(signal);
-    const directory = pending.pop();
-    if (!directory) continue;
+    const entry = pending.pop();
+    if (!entry) continue;
+    const { directory, depth } = entry;
     let entries;
     try {
       entries = await readdir(directory, { withFileTypes: true });
@@ -764,7 +771,9 @@ async function discoverCompilerFilelistPaths(
       if (entry.isSymbolicLink() || matchesProjectExclude(root, candidate, excludes)
         || (ownsScanPath && !ownsScanPath(candidate))) continue;
       if (entry.isDirectory()) {
-        if (!DEFAULT_IGNORED_DIRECTORIES.has(entry.name.toLowerCase())) pending.push(candidate);
+        if (depth < 1 && !DEFAULT_IGNORED_DIRECTORIES.has(entry.name.toLowerCase())) {
+          pending.push({ directory: candidate, depth: depth + 1 });
+        }
       } else if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".f") {
         filelistPaths.push(candidate);
       }

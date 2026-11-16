@@ -21,7 +21,7 @@ import {
   type VeribleCstExport,
 } from "./VeribleCst";
 
-export const VERIBLE_INDEX_BATCH_SIZE = 24;
+export const VERIBLE_INDEX_BATCH_SIZE = 8;
 export const VERIBLE_INDEX_MAX_CONCURRENT_BATCHES = 3;
 export const VERIBLE_INDEX_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
@@ -493,11 +493,19 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
         parsedFile = {
           filePath: file.path,
           language: file.language,
-          declarations: declarationsFromModules(
-            parsed.modules,
-            file.path,
-            file.language === "verilog" ? "verilog" : "systemverilog",
-          ),
+          declarations: [
+            ...declarationsFromModules(
+              parsed.modules,
+              file.path,
+              file.language === "verilog" ? "verilog" : "systemverilog",
+            ),
+            ...declarationsFromModules(
+              parsed.interfaces,
+              file.path,
+              file.language === "verilog" ? "verilog" : "systemverilog",
+              "interface",
+            ),
+          ],
           diagnostics: parsed.unresolved.map((item) => ({
             code: item.code.startsWith("macro")
               ? "macro-unresolved"

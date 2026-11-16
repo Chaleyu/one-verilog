@@ -14,6 +14,19 @@ are generated into `dist/pincheck/xlsx/THIRD_PARTY_LICENSES.txt` and
 `dist/pincheck/xlsx/bundle-provenance.json`. The extension does not require
 Python or a separate spreadsheet application to read XLSX files.
 
+## Embedded Verible (macOS arm64)
+
+`resources/embedded-tools/darwin-arm64/verible.tar.gz` contains the official
+Verible `v0.0-4298-g085eef05` macOS release used by the built-in Verilog and
+SystemVerilog syntax index, formatter, linter, and language server on macOS
+arm64. The archive is extracted into the extension-managed tool cache on first
+use; it is not loaded from the network.
+
+- Source: https://github.com/chipsalliance/verible
+- Release: https://github.com/chipsalliance/verible/releases/tag/v0.0-4298-g085eef05
+- License: Apache-2.0, complete text in `resources/embedded-tools/LICENSE.verible.txt`
+- SHA-256 and version: `resources/embedded-tools/provenance.json`
+
 ## Bundled language client runtime
 
 `dist/lsp/LanguageClientManager.js` includes vscode-languageclient 9.0.1 and its

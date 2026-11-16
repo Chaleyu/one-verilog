@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 1.1.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.2.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-1.1.0.vsix
+code --install-extension .\one-verilog-1.2.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -57,7 +57,7 @@ Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`�
 
 ## 配置外部工具
 
-Verilog 和 SystemVerilog 的原生集成使用 Verible，VHDL 使用 VHDL-LS。扩展激活时不会自动下载工具。
+Verilog 和 SystemVerilog 的原生集成使用 Verible，VHDL 使用 VHDL-LS。扩展激活时不会联网下载工具。macOS arm64 包内置 Verible `v0.0-4298-g085eef05`：首次格式化、语言服务或工程索引请求会把包内归档解压到扩展缓存，无需预装外部 Verible；其它平台仍使用固定工具安装或显式路径。
 
 直接安装固定工具的步骤是：
 
@@ -76,7 +76,7 @@ Verilog 和 SystemVerilog 的原生集成使用 Verible，VHDL 使用 VHDL-LS。
 }
 ```
 
-`hdlToolkit.verible.path` 指向可执行文件所在目录，`hdlToolkit.vhdlLs.path` 指向可执行文件本身。Verible 目录留空时，先查找扩展验证过的缓存，再查找 `PATH`。`hdlToolkit.vhdlLs.path` 留空时也会查找托管缓存和 `PATH`。显式路径无效时会直接报告，不会悄悄回退到别的版本，也不会启动下载。
+`hdlToolkit.verible.path` 指向可执行文件所在目录，`hdlToolkit.vhdlLs.path` 指向可执行文件本身。Verible 目录留空时，先使用显式安装/内置工具形成的验证缓存，再查找 `PATH`。`hdlToolkit.vhdlLs.path` 留空时也会查找托管缓存和 `PATH`。显式路径无效时会直接报告，不会悄悄回退到别的版本，也不会启动下载。
 
 ## 格式化 HDL 文档
 

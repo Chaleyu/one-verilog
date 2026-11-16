@@ -97,6 +97,30 @@ test("uses a non-empty CST export produced by the real Verible CLI", () => {
   );
 });
 
+test("parses SystemVerilog interfaces separately from module declarations", async () => {
+  const interfaceFixture = path.join(
+    repositoryRoot,
+    "test",
+    "fixtures",
+    "project",
+    "verible-interface-features.sv",
+  );
+  const [cliResult, interfaceSource] = await Promise.all([
+    execFileAsync(
+      veribleSyntax,
+      ["--export_json", "--printtree", interfaceFixture],
+      { cwd: repositoryRoot, maxBuffer: 32 * 1024 * 1024, windowsHide: true },
+    ),
+    readFile(interfaceFixture, "utf8"),
+  ]);
+  const parsed = parseVeribleCst(cliResult.stdout, interfaceSource, interfaceFixture);
+  assert.deepEqual(parsed.interfaces.map((item) => item.name), ["bus_if"]);
+  assert.equal(parsed.interfaces[0].kind, "interface");
+  assert.deepEqual(parsed.modules.map((item) => item.name), ["interface_user"]);
+  assert.equal(parsed.modules[0].kind, "module");
+  assert.ok(parsed.interfaces[0].ports.some((port) => port.name === "clk"));
+});
+
 test("extracts header parameters and ordered named and inherited ports", () => {
   const leaf = moduleNamed("leaf");
   assert.deepEqual(

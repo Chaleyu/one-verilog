@@ -66,12 +66,24 @@ exports.run = async function run() {
     );
     checks.push("opening the .xpr adds its containing folder");
 
-    await waitFor(() => {
-      const projectReport = api.projects.reports()
-        .find((item) => item.root === folderUriString(projectRoot));
-      const sources = api.projects.sources(xprUri);
-      return projectReport?.status === "ready" && sources.length === 3;
-    }, "Vivado sources indexed");
+    try {
+      await waitFor(() => {
+        const projectReport = api.projects.reports()
+          .find((item) => item.root === folderUriString(projectRoot));
+        const sources = api.projects.sources(xprUri);
+        return projectReport?.status === "ready" && sources.length === 3;
+      }, "Vivado sources indexed");
+    } catch (error) {
+      report = {
+        ...report,
+        debug: {
+          projects: api.projects.reports(),
+          sources: api.projects.sources(xprUri),
+          verible: await api.tools.status("verible"),
+        },
+      };
+      throw error;
+    }
 
     const sources = api.projects.sources(xprUri);
     assert.deepEqual(
@@ -97,6 +109,10 @@ exports.run = async function run() {
       .find((item) => item.root === folderUriString(projectRoot));
     assert.ok(projectReport);
     assert.equal(projectReport.status, "ready");
+    await waitFor(() => /module\|top\|/u.test(
+      api.projects.reports().find((item) => item.root === folderUriString(projectRoot))
+        ?.topDeclarationId ?? "",
+    ), "Vivado TopModule applied to the hierarchy");
     assert.match(projectReport.topDeclarationId ?? "", /module\|top\|/u);
     const hierarchy = api.projects.hierarchy(xprUri);
     assert.equal(hierarchy[0]?.label, "top");
@@ -105,6 +121,11 @@ exports.run = async function run() {
     assert.ok(hierarchy.length >= 2, "The project-wide module tree must keep other top modules");
     assert.ok(hierarchy.some((node) => node.label === "tb"), "The VHDL top-level entity must remain a tree root");
     checks.push("the Vivado TopModule is the first root and the full module tree keeps other top modules with real Verible/VHDL syntax");
+
+    const veribleStatus = await api.tools.status("verible");
+    assert.equal(veribleStatus.verified, true, "Embedded Verible must be verified");
+    assert.equal(veribleStatus.active?.version, "v0.0-4298-g085eef05");
+    checks.push("the embedded Verible package is installed into the isolated tool cache on first use");
 
     const previews = await api.projects.initializePreviews(xprUri);
     assert.ok(previews.some((preview) => preview.content.includes("rtl/top.sv")));

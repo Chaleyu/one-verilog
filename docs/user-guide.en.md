@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.1.0 local
+This guide describes the behavior of the `one-verilog` 1.2.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.1.0.vsix
+code --install-extension .\one-verilog-1.2.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -87,7 +87,11 @@ save it with a `.jwave` suffix before using waveform preview or SVA generation.
 ## Configure external tools
 
 Native integration uses Verible for Verilog and SystemVerilog and VHDL-LS for
-VHDL. No tool is downloaded when the extension activates.
+VHDL. No tool is downloaded over the network when the extension activates.
+The macOS arm64 package embeds Verible `v0.0-4298-g085eef05`: the first format,
+language-service, or project-index request extracts the bundled archive into
+the extension tool cache, so no external Verible is required. Other platforms
+use the explicit tool installer or a configured path.
 
 The most direct setup is:
 
@@ -109,7 +113,8 @@ Alternatively, install compatible tools yourself:
 
 `hdlToolkit.verible.path` is a directory. `hdlToolkit.vhdlLs.path` is the
 executable itself. When the Verible directory is empty, lookup checks the
-verified extension cache and then `PATH`. When `hdlToolkit.vhdlLs.path` is
+verified extension cache formed by explicit or embedded installation and then
+`PATH`. When `hdlToolkit.vhdlLs.path` is
 empty, the managed cache and `PATH` are also considered. An explicit invalid
 path is reported and does not silently fall back to another version or start a
 download.

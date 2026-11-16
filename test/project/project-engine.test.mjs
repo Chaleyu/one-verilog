@@ -344,6 +344,23 @@ test("keeps every uninstantiated top module while putting the selected top first
   assert.equal(hierarchy.nodes[0].children[0].instance?.typeName, "child");
 });
 
+test("models SystemVerilog interfaces and keeps interface instances out of the module tree", () => {
+  const declarations = [
+    declaration("iface", "taxi_axis_if", "interface", "systemverilog"),
+    declaration("top", "top", "module", "systemverilog", [
+      instance("u_if", "taxi_axis_if"),
+      instance("u_child", "child"),
+    ]),
+    declaration("child", "child", "module", "systemverilog"),
+  ];
+  const hierarchy = buildHierarchy(declarations, "top");
+  assert.deepEqual(hierarchy.nodes[0].children.map((node) => node.instance?.name), [
+    "u_child",
+  ]);
+  assert.ok(!hierarchy.diagnostics.some((item) => item.code === "unresolved-instance"));
+  assert.equal(declarations[0].kind, "interface");
+});
+
 test("does not bind an instance across SV and VHDL languages", () => {
   const hierarchy = buildHierarchy([
     declaration("sv-top", "top", "module", "systemverilog", [

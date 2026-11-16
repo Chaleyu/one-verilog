@@ -141,6 +141,7 @@ export interface CstModuleInstance {
 }
 
 export interface CstModule {
+  readonly kind?: "module" | "interface";
   readonly name: string;
   readonly nameSpan: CstSourceSpan;
   readonly headerSpan: CstSourceSpan;
@@ -154,6 +155,7 @@ export interface CstModule {
 export interface VeribleCstParseResult {
   readonly filePath: string;
   readonly modules: readonly CstModule[];
+  readonly interfaces: readonly CstModule[];
   readonly unresolved: readonly CstUnresolvedItem[];
 }
 
@@ -1118,6 +1120,7 @@ function unresolvedForIncompletePorts(
 function parseModule(
   locator: SourceLocator,
   declaration: VeribleCstNode,
+  kind: "module" | "interface" = "module",
 ): ParsedModule | undefined {
   const header = directChild(declaration, "kModuleHeader");
   if (!header) return undefined;
@@ -1132,13 +1135,14 @@ function parseModule(
     ...unresolvedForPortList(locator, header),
   ];
   const module: CstModule = {
+    kind,
     name: moduleName,
-    nameSpan: symbolSpan(locator, nameNode, `module ${moduleName}`),
-    headerSpan: requireSpan(locator, header, `header for module ${moduleName}`),
+    nameSpan: symbolSpan(locator, nameNode, `${kind} ${moduleName}`),
+    headerSpan: requireSpan(locator, header, `header for ${kind} ${moduleName}`),
     declarationSpan: requireSpan(
       locator,
       declaration,
-      `declaration of module ${moduleName}`,
+      `declaration of ${kind} ${moduleName}`,
     ),
     parameters: parseParameters(locator, header),
     ports: parsePorts(locator, header),
@@ -1253,6 +1257,7 @@ export function parseVeribleCst(
   }
   const locator = new SourceLocator(source, tree);
   const modules: CstModule[] = [];
+  const interfaces: CstModule[] = [];
   const unresolved: CstUnresolvedItem[] = [
     ...unresolvedForMacros(locator, tree, true),
   ];
@@ -1260,17 +1265,19 @@ export function parseVeribleCst(
   for (const { node } of findAll(
     tree,
     (candidate) =>
-      candidate.tag === "kModuleDeclaration",
+      candidate.tag === "kModuleDeclaration" || candidate.tag === "kInterfaceDeclaration",
   )) {
-    const parsed = parseModule(locator, node);
+    const kind = node.tag === "kInterfaceDeclaration" ? "interface" : "module";
+    const parsed = parseModule(locator, node, kind);
     if (!parsed) continue;
-    modules.push(parsed.module);
+    (kind === "interface" ? interfaces : modules).push(parsed.module);
     unresolved.push(...parsed.unresolved);
   }
 
   return {
     filePath,
     modules,
+    interfaces,
     unresolved,
   };
 }

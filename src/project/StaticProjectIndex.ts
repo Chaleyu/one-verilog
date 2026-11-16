@@ -12,16 +12,17 @@ export function declarationsFromModules(
   modules: readonly CstModule[],
   filePath: string,
   language: "verilog" | "systemverilog",
+  kind: "module" | "interface" = "module",
 ): readonly StaticDeclaration[] {
   const normalizedFile = canonicalPath(filePath);
   return modules.map((module): StaticDeclaration => ({
     id: [
-      "module",
+      kind,
       module.name,
       normalizedFile,
     ].join("|"),
     name: module.name,
-    kind: "module",
+    kind,
     language,
     filePath,
     nameSpan: module.nameSpan,
@@ -259,8 +260,24 @@ export function buildHierarchy(
     declaration: StaticDeclaration,
     pathKey: string,
     declarationAncestors: ReadonlySet<string>,
-  ): readonly HierarchyNode[] => declaration.instances.map((instance, index): HierarchyNode => {
+  ): readonly HierarchyNode[] => declaration.instances.flatMap((instance, index): HierarchyNode[] => {
     const key = `${pathKey}/${String(index)}:${instance.name}`;
+    if (
+      declaration.language !== "vhdl"
+      && instance.typeName !== ""
+      && candidatesFor(
+        instance.typeName,
+        declaration.language,
+        instance.library,
+        declaration.libraryNames,
+      ).length === 0
+      && declarations.some((candidate) =>
+        candidate.kind === "interface"
+        && languageFamily(candidate.language) === languageFamily(declaration.language)
+        && candidate.name === instance.typeName)
+    ) {
+      return [];
+    }
     if (!instance.typeName) {
       const detail = instanceUnresolvedDetail(instance) ?? "The CST does not expose an explicit instance type.";
       diagnostics.push({
@@ -270,14 +287,14 @@ export function buildHierarchy(
         filePath: instance.filePath,
         span: instance.typeSpan,
       });
-      return {
+      return [{
         key,
         label: `${instance.name} : ?`,
         instance,
         state: "unresolved",
         detail,
         children: [],
-      };
+      }];
     }
     const preferred = declaration.language === "vhdl"
       ? "entity"
@@ -300,14 +317,14 @@ export function buildHierarchy(
         filePath: instance.filePath,
         span: instance.typeSpan,
       });
-      return {
+      return [{
         key,
         label: `${instance.name} : ${instance.typeName} [unresolved]`,
         instance,
         state: "unresolved",
         detail,
         children: [],
-      };
+      }];
     }
     if (candidates.length > 1) {
       diagnostics.push({
@@ -318,14 +335,14 @@ export function buildHierarchy(
         span: instance.typeSpan,
         relatedFiles: candidates.map((candidate) => candidate.filePath),
       });
-      return {
+      return [{
         key,
         label: `${instance.name} : ${instance.typeName} [ambiguous]`,
         instance,
         state: "ambiguous",
         detail: candidates.map((candidate) => candidate.filePath).join(", "),
         children: [],
-      };
+      }];
     }
     const target = candidates[0];
     if (declarationAncestors.has(target.id)) {
@@ -336,7 +353,7 @@ export function buildHierarchy(
         filePath: instance.filePath,
         span: instance.nameSpan,
       });
-      return {
+      return [{
         key,
         label: `${instance.name} : ${instance.typeName} [cycle]`,
         declarationId: target.id,
@@ -344,7 +361,7 @@ export function buildHierarchy(
         state: "cycle",
         detail: "Cycle in the source-level instance graph; no elaboration was attempted.",
         children: [],
-      };
+      }];
     }
     const nextAncestors = new Set(declarationAncestors);
     nextAncestors.add(target.id);
@@ -365,7 +382,7 @@ export function buildHierarchy(
         filePath: instance.filePath,
         span: instance.typeSpan,
       });
-      return {
+      return [{
         key,
         label: `${instance.name} : ${instance.typeName} [architecture unresolved]`,
         declarationId: target.id,
@@ -373,7 +390,7 @@ export function buildHierarchy(
         state: "unresolved",
         detail,
         children: [],
-      };
+      }];
     }
     const generateDetail = instance.origin === "generate"
       ? "Generate candidate; hierarchy branches are source-level and not elaborated."
@@ -381,7 +398,7 @@ export function buildHierarchy(
     const architectureDetail = architecture.declaration.kind === "architecture"
       ? `architecture ${architecture.declaration.name}`
       : undefined;
-    return {
+    return [{
       key,
       label: `${instance.name} : ${instance.typeName}${architectureDetail ? ` (${architecture.declaration.name})` : ""}`,
       declarationId: target.id,
@@ -389,7 +406,7 @@ export function buildHierarchy(
       state: "resolved",
       detail: [architectureDetail, generateDetail].filter(Boolean).join(" · ") || undefined,
       children: expand(architecture.declaration, key, nextAncestors),
-    };
+    }];
   });
 
   const instantiated = new Set<string>();

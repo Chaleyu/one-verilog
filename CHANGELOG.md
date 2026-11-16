@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 - 2026-11-16
+
+Local candidate focused on SystemVerilog projects; Windows/Linux re-verification and full M5/M6 sign-off remain open.
+
+- Added SystemVerilog interface declarations to the CST index. Interface instances are no longer reported as unresolved module instances or shown as module-tree children; interface declarations remain available to the index without becoming top-level roots.
+- Reduced the Verible CST batch size from 24 to 8 files so interface-heavy projects stay below the 64 MiB per-batch output cap; the 531-file taxi project now indexes completely instead of truncating.
+- Automatic compiler-filelist discovery is limited to the workspace root and its immediate subdirectories. Nested per-component `.f` fragments are still followed when a discovered root references them, but no longer replace the project-wide scan on their own.
+- Embedded Verible `v0.0-4298-g085eef05` for macOS arm64. The first formatting, language-service, or project-index request extracts the bundled archive into the extension tool cache, so a clean Mac needs no external Verible installation; explicit paths and installed caches still take precedence.
+- Verified the real taxi SystemVerilog library (531 files) on macOS 1.146.0 with the embedded tool: all 531 sources indexed, 531 declarations (including 7 interfaces), 216 top-level module roots, and no interface-instance noise.
+- Pin-check output directory names now use an independent random UUID so separate service instances reusing deterministic ownership tokens cannot collide.
+
 ## 1.1.0 - 2026-11-16
 
 Local candidate for the Vivado project workflow; Windows/Linux re-verification and full M5/M6 sign-off remain open.

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
@@ -139,6 +140,8 @@ export class ToolInstallationController implements vscode.Disposable {
   private readonly ownsOutput: boolean;
   private readonly eventEmitter = new vscode.EventEmitter<ToolOperationEvent>();
   private readonly commandDisposables: vscode.Disposable[] = [];
+  private readonly embeddedArchives = new Map<string, string>();
+  private readonly embeddedInstalls = new Map<string, Promise<void>>();
   private activeOperation: ActiveOperation | undefined;
   private disposed = false;
 
@@ -160,6 +163,16 @@ export class ToolInstallationController implements vscode.Disposable {
       storageRoot: this.cacheRoot,
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     });
+    const embeddedRoot = path.join(
+      host.extensionUri.fsPath,
+      "resources",
+      "embedded-tools",
+      this.installer.platformKey,
+    );
+    const veribleArchive = path.join(embeddedRoot, "verible.tar.gz");
+    if (existsSync(veribleArchive)) {
+      this.embeddedArchives.set("verible", veribleArchive);
+    }
   }
 
   public async preview(): Promise<readonly ToolInstallationPreview[]> {
@@ -387,7 +400,7 @@ export class ToolInstallationController implements vscode.Disposable {
     }
   }
 
-  public resolveTool(
+  public async resolveTool(
     toolId: string,
     executableName?: string,
     options: {
@@ -396,6 +409,9 @@ export class ToolInstallationController implements vscode.Disposable {
     } = {},
   ): Promise<ToolResolution> {
     this.assertUsable();
+    if (options.explicitDirectory === undefined || options.explicitDirectory.trim() === "") {
+      await this.ensureEmbeddedTool(toolId);
+    }
     return this.installer.resolveExecutable({
       toolId,
       ...(executableName === undefined ? {} : { executableName }),
@@ -406,6 +422,34 @@ export class ToolInstallationController implements vscode.Disposable {
         ? {}
         : { environment: options.environment }),
     });
+  }
+
+  private async ensureEmbeddedTool(toolId: string): Promise<void> {
+    const archivePath = this.embeddedArchives.get(toolId);
+    if (archivePath === undefined || this.disposed) return;
+    const status = await this.installer.status(toolId);
+    if (status.verified) return;
+    let pending = this.embeddedInstalls.get(toolId);
+    if (pending === undefined) {
+      pending = (async () => {
+        try {
+          const result = await this.installer.install(toolId, { archivePath });
+          if (result.changed) {
+            this.append(
+              `${toolId}: installed the embedded ${this.installer.platformKey} package into the local tool cache.`,
+            );
+          }
+        } catch (error) {
+          this.append(
+            `${toolId}: embedded tool setup failed; falling back to the configured path or PATH: ${errorMessage(error)}`,
+          );
+        } finally {
+          this.embeddedInstalls.delete(toolId);
+        }
+      })();
+      this.embeddedInstalls.set(toolId, pending);
+    }
+    await pending;
   }
 
   public cancelActiveOperation(): boolean {

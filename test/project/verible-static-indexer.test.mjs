@@ -8,7 +8,10 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { VeribleStaticIndexer } from "../../dist/project/VeribleStaticIndexer.js";
+import {
+  VERIBLE_INDEX_BATCH_SIZE,
+  VeribleStaticIndexer,
+} from "../../dist/project/VeribleStaticIndexer.js";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -248,18 +251,24 @@ test("preserves order while indexing multiple native batches concurrently", asyn
     const nativePhases = phases.filter(
       (observation) => observation.phase === "verible-command",
     );
-    assert.equal(nativePhases.length, 3);
-    assert.deepEqual(
-      nativePhases
-        .map((observation) => observation.fileCount)
-        .sort((left, right) => left - right),
-      [1, 24, 24],
+    assert.equal(
+      nativePhases.length,
+      Math.ceil(files.length / VERIBLE_INDEX_BATCH_SIZE),
     );
+    assert.equal(
+      nativePhases.reduce((sum, observation) => sum + observation.fileCount, 0),
+      files.length,
+    );
+    assert.ok(nativePhases.every((observation) =>
+      observation.fileCount <= VERIBLE_INDEX_BATCH_SIZE));
     assert.deepEqual(
       nativePhases
         .map((observation) => observation.batchIndex)
         .sort((left, right) => left - right),
-      [0, 1, 2],
+      Array.from(
+        { length: nativePhases.length },
+        (_, index) => index,
+      ),
     );
     assert.equal(
       phases.filter((observation) => observation.phase === "cst-extract").length,

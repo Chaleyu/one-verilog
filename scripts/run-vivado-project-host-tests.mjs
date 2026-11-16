@@ -22,31 +22,6 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_VIVADO_PROJECT_VSIX");
-const defaultVeribleDirectory = process.platform === "win32"
-  ? join(
-    root,
-    ".research",
-    "tools",
-    "verible",
-    "verible-v0.0-4298-g085eef05-win64",
-  )
-  : process.platform === "darwin"
-    ? join(root, ".research", "tools", "verible-macos", "bin")
-    : join(
-      root,
-      ".research",
-      "tools",
-      "verible-linux",
-      "verible-v0.0-4298-g085eef05",
-      "bin",
-    );
-const veribleDirectory = process.env.HDL_VIVADO_VERIBLE_DIR
-  ?? defaultVeribleDirectory;
-const veribleSyntax = join(
-  veribleDirectory,
-  process.platform === "win32" ? "verible-verilog-syntax.exe" : "verible-verilog-syntax",
-);
-assert.ok(existsSync(veribleSyntax), `Real Verible syntax executable not found: ${veribleSyntax}`);
 const codeExecutable = findVsCodeExecutable();
 const temporary = mkdtempSync(join(tmpdir(), "one-verilog-vivado-project-"));
 const workspaceRoot = join(temporary, "workspace");
@@ -96,9 +71,6 @@ try {
   ].join("\n"));
   writeFileSync(workspaceFile, JSON.stringify({
     folders: [{ path: "other", name: "other" }],
-    settings: {
-      "hdlToolkit.verible.path": veribleDirectory,
-    },
   }, null, 2));
 
   if (!vsixPath) {
@@ -138,7 +110,6 @@ try {
       HDL_VIVADO_PROJECT_WORKSPACE: workspaceRoot,
       HDL_VIVADO_PROJECT_SOURCE: projectRoot,
       HDL_VIVADO_PROJECT_OUTPUT: output,
-      HDL_VIVADO_PROJECT_VERIBLE_DIR: veribleDirectory,
     },
     timeout: 180_000,
   });

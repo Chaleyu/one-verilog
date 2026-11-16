@@ -8,7 +8,7 @@ import type {
 } from "./VeribleCst";
 
 export type HdlLanguage = "verilog" | "systemverilog" | "vhdl";
-export type DeclarationKind = "module" | "entity" | "architecture";
+export type DeclarationKind = "module" | "interface" | "entity" | "architecture";
 export type ProjectDiagnosticSeverity = "error" | "warning" | "info";
 
 export type ProjectDiagnosticCode =
