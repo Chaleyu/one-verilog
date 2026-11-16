@@ -10,6 +10,7 @@ Local candidate focused on SystemVerilog projects; Windows/Linux re-verification
 - Embedded Verible `v0.0-4298-g085eef05` for macOS arm64. The first formatting, language-service, or project-index request extracts the bundled archive into the extension tool cache, so a clean Mac needs no external Verible installation; explicit paths and installed caches still take precedence.
 - Verified the real taxi SystemVerilog library (531 files) on macOS 1.146.0 with the embedded tool: all 531 sources indexed, 531 declarations (including 7 interfaces), 216 top-level module roots, and no interface-instance noise.
 - Pin-check output directory names now use an independent random UUID so separate service instances reusing deterministic ownership tokens cannot collide.
+- Clarified that ctags is not used. Slang remains an optional compile-validation backend using the existing shared compilation plan; its real core tests now run on macOS arm64 12.1.0 as well as Linux.
 
 ## 1.1.0 - 2026-11-16
 

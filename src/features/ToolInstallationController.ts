@@ -142,6 +142,7 @@ export class ToolInstallationController implements vscode.Disposable {
   private readonly commandDisposables: vscode.Disposable[] = [];
   private readonly embeddedArchives = new Map<string, string>();
   private readonly embeddedInstalls = new Map<string, Promise<void>>();
+  private readonly embeddedReady = new Set<string>();
   private activeOperation: ActiveOperation | undefined;
   private disposed = false;
 
@@ -426,9 +427,14 @@ export class ToolInstallationController implements vscode.Disposable {
 
   private async ensureEmbeddedTool(toolId: string): Promise<void> {
     const archivePath = this.embeddedArchives.get(toolId);
-    if (archivePath === undefined || this.disposed) return;
+    if (archivePath === undefined || this.disposed || this.embeddedReady.has(toolId)) {
+      return;
+    }
     const status = await this.installer.status(toolId);
-    if (status.verified) return;
+    if (status.verified) {
+      this.embeddedReady.add(toolId);
+      return;
+    }
     let pending = this.embeddedInstalls.get(toolId);
     if (pending === undefined) {
       pending = (async () => {
@@ -439,6 +445,7 @@ export class ToolInstallationController implements vscode.Disposable {
               `${toolId}: installed the embedded ${this.installer.platformKey} package into the local tool cache.`,
             );
           }
+          this.embeddedReady.add(toolId);
         } catch (error) {
           this.append(
             `${toolId}: embedded tool setup failed; falling back to the configured path or PATH: ${errorMessage(error)}`,

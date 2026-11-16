@@ -238,9 +238,13 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
   "hdlToolkit.validation.xvlog.enabled": true,
   "hdlToolkit.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
   "hdlToolkit.validation.iverilog.enabled": true,
-  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin"
+  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
+  "hdlToolkit.validation.slang.enabled": true,
+  "hdlToolkit.validation.slang.path": "/opt/homebrew/bin/slang"
 }
 ```
+
+Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 Slang，再启用 `hdlToolkit.validation.slang.enabled` 并给出可执行文件或目录；它使用与 Verible 相同的共享 filelist/include/define/top 编译计划。Slang 适合发现类型、参数、package/interface 和缺失模块等编译问题，不适合在工程上下文不完整时作为唯一诊断来源。
 
 每个后端还接受字符串数组形式的 `.args`。参数以 argv 传递，不经过 shell。源文件、filelist、include、define 和 work library 来自共享工程编译计划。会重复选择这些输入的参数会被后端拒绝。
 
@@ -256,7 +260,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
-| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | Fedora Linux 44 WSL，Slang 12.0.0+545f88b2e 真实核心及 Remote-WSL 98/98 Icarus/Slang 双后端宿主；其它宿主/平台未验 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.1.0 真实核心 2/2；Fedora Linux 44 WSL 12.0.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |

@@ -519,6 +519,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     top: string | undefined,
   ): Promise<void> {
     if (top === undefined || top.trim() === "") return;
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const runtime = this.runtimeFor(folder.uri);
+      const declarations = runtime?.manager.snapshot().declarations ?? [];
+      if (declarations.some((declaration) =>
+        declaration.name === top
+        && (declaration.kind === "module" || declaration.kind === "entity"))) {
+        break;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    }
     try {
       await this.setTop(folder.uri, top);
     } catch (error) {

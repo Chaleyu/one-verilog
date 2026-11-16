@@ -43,6 +43,22 @@ function relativePaths(root, files) {
       .replaceAll(path.sep, "/"));
 }
 
+test("does not treat deep per-component filelists as project roots", async () => {
+  const root = await projectRoot("nested-component-filelists");
+  await writeProjectFile(root, "rtl/root.sv", "module root; endmodule\n");
+  await writeProjectFile(root, "component/rtl/child.sv", "module child; endmodule\n");
+  await writeProjectFile(root, "component/rtl/parts.f", "rtl/root.sv\n");
+
+  const configuration = await loadNativeProjectConfiguration({ root });
+  const discovered = await discoverProjectSources({ root, configuration });
+
+  assert.deepEqual(configuration.compilerFilelists, []);
+  assert.deepEqual(
+    relativePaths(root, discovered.orderedSources).sort(),
+    ["component/rtl/child.sv", "rtl/root.sv"],
+  );
+});
+
 test("expands nested filelists in textual position without reordering sources", async () => {
   const root = await projectRoot("ordered-nested");
   const compileFilelist = await writeProjectFile(root, "compile.f", [

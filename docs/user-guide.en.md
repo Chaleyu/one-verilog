@@ -449,9 +449,19 @@ Enable the tools for the current workspace root in Settings, for example:
   "hdlToolkit.validation.xvlog.enabled": true,
   "hdlToolkit.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
   "hdlToolkit.validation.iverilog.enabled": true,
-  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin"
+  "hdlToolkit.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
+  "hdlToolkit.validation.slang.enabled": true,
+  "hdlToolkit.validation.slang.path": "/opt/homebrew/bin/slang"
 }
 ```
+
+Slang is an optional strict compile validator and is not embedded. Install it,
+enable `hdlToolkit.validation.slang.enabled`, and point
+`hdlToolkit.validation.slang.path` at the executable or its directory. It uses
+the same shared filelist/include/define/top compilation plan as Verible and is
+useful for type, parameter, package/interface and missing-module errors. Do
+not treat it as the only diagnostic source when the project context is
+incomplete.
 
 Each backend also accepts a string array in its `.args` setting. Arguments are
 passed as an argv array without a shell. Source files, filelists, include
@@ -481,7 +491,7 @@ The available adapters are:
 | `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
-| `slang` | Slang | Verilog, SystemVerilog | Compile only | Fedora Linux 44 WSL, Slang 12.0.0+545f88b2e real core and Remote-WSL 98/98 Icarus/Slang backend-host checks; other hosts/platforms unverified |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.1.0 real core 2/2; Fedora Linux 44 WSL 12.0.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
