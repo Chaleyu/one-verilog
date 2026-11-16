@@ -118,7 +118,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 扩展在资源管理器中提供两个视图：
 
 - **HDL Project Files** 按目录树显示已发现的源文件，并标明来源是扫描、编译器 filelist、`verible.filelist`，还是 VHDL library。
-- **HDL Static Hierarchy** 显示源码级声明和显式实例关系。工具栏的刷新图标会同时重建这两个视图。
+- **HDL Static Hierarchy** 以模块树显示源码级声明和显式实例关系；每个节点同时显示来源文件名，点击跳到对应源码位置。工具栏的刷新图标会同时重建这两个视图。
 
 工程发现优先使用原生配置：
 
@@ -133,8 +133,9 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 打开（或保存）Vivado `.xpr` 时，扩展会在本地解析工程 XML，不会启动 Vivado：
 
-- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并显示 **HDL Project Files**。
+- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并聚焦 **HDL Static Hierarchy** 模块树；**HDL Project Files** 同时刷新。
 - 工程 `DesignSrcs` 和 `SimulationSrcs` 中的 HDL 文件成为该根的显式源文件，优先级高于目录扫描；`Constrs` 中的 XDC 只记录，不参与 HDL 语法索引。
+- 模块树以工程 `TopModule` 为第一个根，并继续列出其它未被例化的顶层 module/entity；每个节点显示实例/模块名和来源文件名，点击跳到源码位置。这是与 Vivado 工程对应的静态模块层次，不是只显示一个顶层。
 - `$PPRDIR`、`$PSRCDIR`、`$PGENDIR` 会被解析为实际路径；未知变量会保留诊断并跳过对应条目。
 - `TopModule` 在索引完成后写为静态层次顶层；`IncludePath` 和 `VerilogDefines` 进入编译上下文。
 - 同一工程内的重复文件会去重；工程目录之外的 HDL 引用仍会索引，但会提示来源在根外。
@@ -143,7 +144,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 运行 **one-verilog: Initialize Project Configuration** 可以预览 `verible.filelist` 和 `vhdl_ls.toml` 的内容。预览打开为未命名文档，扩展不会覆盖已有文件，也不会主动保存。确认后使用 VS Code 常规保存操作创建文件。
 
-**Set Hierarchy Top** 为当前根选择和保存顶层声明，**Clear Hierarchy Top** 清除选择。只有名称在根内唯一时才能安全复用；有重名时请通过 Quick Pick 选择具体声明，API 调用应使用声明 ID。
+**Set Hierarchy Top** 为当前根选择和保存首选顶层声明，并把它排在模块树第一个根；其它未被例化的顶层模块仍会列出。**Clear Hierarchy Top** 清除选择。只有名称在根内唯一时才能安全复用；有重名时请通过 Quick Pick 选择具体声明，API 调用应使用声明 ID。
 
 层次树是静态源码模型。它不预处理宏，不展开 generate 分支，不选择 VHDL configuration，不执行 elaboration，也不承诺跨语言绑定。无法确定的关系会显示为 unresolved、ambiguous、conditional 或 cycle，扩展不会猜测。
 

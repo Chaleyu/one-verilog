@@ -392,32 +392,35 @@ export function buildHierarchy(
     };
   });
 
-  let roots: StaticDeclaration[];
-  if (topDeclarationId) {
-    const top = byId.get(topDeclarationId);
-    roots = top && (top.kind === "module" || top.kind === "entity") ? [top] : [];
-  } else {
-    const instantiated = new Set<string>();
-    for (const declaration of declarations) {
-      for (const instance of declaration.instances) {
-        if (!instance.typeName) continue;
-        for (const candidate of candidatesFor(
-          instance.typeName,
-          declaration.language,
-          instance.library,
-          declaration.libraryNames,
-        )) {
-          instantiated.add(candidate.id);
-        }
+  const instantiated = new Set<string>();
+  for (const declaration of declarations) {
+    for (const instance of declaration.instances) {
+      if (!instance.typeName) continue;
+      for (const candidate of candidatesFor(
+        instance.typeName,
+        declaration.language,
+        instance.library,
+        declaration.libraryNames,
+      )) {
+        instantiated.add(candidate.id);
       }
     }
-    roots = declarations.filter((declaration) =>
-      (declaration.kind === "module" || declaration.kind === "entity")
-      && !instantiated.has(declaration.id));
-    if (roots.length === 0) roots = declarations
-      .filter((declaration) => declaration.kind === "module" || declaration.kind === "entity")
-      .slice(0, 1);
   }
+  const topLevelRoots = declarations.filter((declaration) =>
+    (declaration.kind === "module" || declaration.kind === "entity")
+    && !instantiated.has(declaration.id));
+  const preferredTop = topDeclarationId ? byId.get(topDeclarationId) : undefined;
+  const roots: StaticDeclaration[] = preferredTop
+    && (preferredTop.kind === "module" || preferredTop.kind === "entity")
+    ? [
+      preferredTop,
+      ...topLevelRoots.filter((declaration) => declaration.id !== preferredTop.id),
+    ]
+    : topLevelRoots.length > 0
+      ? topLevelRoots
+      : declarations
+        .filter((declaration) => declaration.kind === "module" || declaration.kind === "entity")
+        .slice(0, 1);
 
   const nodes = roots.map((root): HierarchyNode => {
     const architecture = root.kind === "entity"

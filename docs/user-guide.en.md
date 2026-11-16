@@ -206,7 +206,9 @@ The extension contributes two views inside Explorer:
   tree. Each file shows whether it came from a scan, a compiler filelist,
   `verible.filelist`, or a VHDL library.
 - **HDL Static Hierarchy** displays source-level declarations and explicit
-  instance relationships. Select the refresh icon to reindex both views.
+  instance relationships as a module tree. Each node also shows its source
+  file name and opens the corresponding source location. Select the refresh
+  icon to reindex both views.
 
 Project discovery uses native configuration when it exists:
 
@@ -228,10 +230,16 @@ When a Vivado `.xpr` is opened or saved, the extension parses the project XML
 locally and never starts Vivado:
 
 - If the `.xpr` directory is not already a workspace root, the extension adds
-  it to the current multi-root workspace and reveals **HDL Project Files**.
+  it to the current multi-root workspace and focuses the **HDL Static
+  Hierarchy** module tree; **HDL Project Files** refreshes as well.
 - HDL files in `DesignSrcs` and `SimulationSrcs` become explicit sources for
   that root and take precedence over directory scanning. XDC files in
   `Constrs` are recorded but do not participate in HDL syntax indexing.
+- The module tree uses the project `TopModule` as its first root and keeps
+  other uninstantiated top modules/entities visible. Every node shows its
+  instance/module name, source file name, and opens the exact source location;
+  it is a static module hierarchy for the Vivado project, not a single-root
+  filter.
 - `$PPRDIR`, `$PSRCDIR`, and `$PGENDIR` are resolved to actual paths. Unknown
   variables produce a diagnostic and skip that entry.
 - `TopModule` becomes the stored static hierarchy top after indexing.
@@ -251,8 +259,9 @@ untitled document. Existing files are never overwritten, and the command does
 not save files. Review the preview and use VS Code's normal save operation if
 you want to create it.
 
-Use **Set Hierarchy Top** to choose a stored top declaration for a root.
-**Clear Hierarchy Top** removes that selection. Reusing a name is safe only
+Use **Set Hierarchy Top** to choose a stored preferred top declaration for a
+root; it becomes the first tree root while other uninstantiated top modules
+remain listed. **Clear Hierarchy Top** removes that selection. Reusing a name is safe only
 when it identifies one declaration; otherwise choose by the Quick Pick entry
 or use the declaration ID through the API.
 

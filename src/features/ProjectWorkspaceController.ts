@@ -41,7 +41,6 @@ import {
 } from "./ProjectTreeProvider";
 import {
   ProjectFileTreeDataProvider,
-  ProjectFilesRootItem,
   type ProjectFileTreeElement,
 } from "./ProjectFileTreeProvider";
 
@@ -418,15 +417,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       await this.applyVivadoProjectTop(folder, project.top);
       this.provider.refreshAll();
       this.filesProvider.refreshAll();
-      if (this.filesView && runtime) {
+      if (runtime) {
         try {
-          await this.filesView.reveal(
-            new ProjectFilesRootItem(runtime.manager, folder),
+          await this.view.reveal(
+            new ProjectRootItem(runtime.manager, folder),
             { expand: true, focus: true, select: true },
           );
-          await vscode.commands.executeCommand("hdlToolkit.projectFiles.focus");
+          await vscode.commands.executeCommand("hdlToolkit.project.focus");
         } catch (error) {
-          this.log(`Vivado project bound, but the project-files view could not be revealed: ${
+          this.log(`Vivado project bound, but the module tree could not be revealed: ${
             error instanceof Error ? error.message : String(error)
           }`);
         }

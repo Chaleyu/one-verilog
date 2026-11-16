@@ -102,7 +102,9 @@ exports.run = async function run() {
     assert.equal(hierarchy[0]?.label, "top");
     assert.match(hierarchy[0]?.children[0]?.label ?? "", /^u_child\b/u);
     assert.equal(hierarchy[0]?.children[0]?.instance?.typeName, "child");
-    checks.push("the Vivado TopModule becomes the static hierarchy top with real Verible syntax");
+    assert.ok(hierarchy.length >= 2, "The project-wide module tree must keep other top modules");
+    assert.ok(hierarchy.some((node) => node.label === "tb"), "The VHDL top-level entity must remain a tree root");
+    checks.push("the Vivado TopModule is the first root and the full module tree keeps other top modules with real Verible/VHDL syntax");
 
     const previews = await api.projects.initializePreviews(xprUri);
     assert.ok(previews.some((preview) => preview.content.includes("rtl/top.sv")));

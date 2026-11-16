@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+
+import { hierarchyTreeDescription } from "../project/HierarchyPresentation";
 import type { ProjectManager } from "../project/ProjectManager";
 import type {
   HierarchyNode,
@@ -70,9 +72,12 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
     this.contextValue = record.node.instance === undefined
       ? "hdlToolkit.projectDeclaration"
       : "hdlToolkit.projectInstance";
-    this.description = record.node.state === "resolved"
-      ? record.node.detail
-      : record.node.state;
+    const sourcePath = record.instance?.filePath ?? record.declaration?.filePath;
+    this.description = hierarchyTreeDescription(
+      record.node.state,
+      record.node.detail,
+      sourcePath,
+    );
     if (record.node.state !== "resolved") {
       this.iconPath = new vscode.ThemeIcon(
         record.node.state === "cycle" ? "sync"
@@ -84,7 +89,6 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
     } else {
       this.iconPath = new vscode.ThemeIcon(record.node.instance ? "symbol-method" : "symbol-module");
     }
-    const sourcePath = record.instance?.filePath ?? record.declaration?.filePath;
     const sourceSpan = record.instance?.nameSpan ?? record.declaration?.nameSpan;
     if (sourcePath && sourceSpan) {
       this.command = {

@@ -7,6 +7,7 @@ import {
   isVivadoProjectPath,
   parseVivadoProject,
 } from "../../dist/project/VivadoProject.js";
+import { hierarchyTreeDescription } from "../../dist/project/HierarchyPresentation.js";
 
 const projectDirectory = path.resolve("/tmp/vivado-example");
 const xprPath = path.join(projectDirectory, "blinky.xpr");
@@ -128,4 +129,16 @@ test("recognizes only .xpr project paths", () => {
   assert.equal(isVivadoProjectPath("/tmp/a.xpr"), true);
   assert.equal(isVivadoProjectPath("/tmp/a.XPR"), true);
   assert.equal(isVivadoProjectPath("/tmp/a.xdc"), false);
+});
+
+test("shows the source file next to a hierarchy node", () => {
+  assert.equal(
+    hierarchyTreeDescription("resolved", "module · verilog", "/project/top.sv"),
+    "module · verilog · top.sv",
+  );
+  assert.equal(
+    hierarchyTreeDescription("resolved", undefined, "/project/child.v"),
+    "child.v",
+  );
+  assert.equal(hierarchyTreeDescription("unresolved", "ambiguous"), "unresolved");
 });

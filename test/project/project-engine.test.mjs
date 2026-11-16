@@ -328,6 +328,22 @@ test("shows explicit hierarchy, duplicate ambiguity, cycles, and generate candid
   assert.ok(hierarchy.diagnostics.some((item) => item.code === "ambiguous-instance"));
 });
 
+test("keeps every uninstantiated top module while putting the selected top first", () => {
+  const declarations = [
+    declaration("top", "top", "module", "verilog", [instance("u_child", "child")]),
+    declaration("child", "child", "module", "verilog"),
+    declaration("spare-a", "spare_a", "module", "verilog"),
+    declaration("spare-b", "spare_b", "entity", "vhdl"),
+  ];
+  const hierarchy = buildHierarchy(declarations, "top");
+  assert.deepEqual(hierarchy.nodes.map((node) => node.label), [
+    "top",
+    "spare_a",
+    "spare_b",
+  ]);
+  assert.equal(hierarchy.nodes[0].children[0].instance?.typeName, "child");
+});
+
 test("does not bind an instance across SV and VHDL languages", () => {
   const hierarchy = buildHierarchy([
     declaration("sv-top", "top", "module", "systemverilog", [
