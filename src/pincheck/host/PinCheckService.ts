@@ -1133,8 +1133,11 @@ export class PinCheckService {
   ): OwnedPinCheckOutput {
     const token = this.createToken();
     const stamp = this.now().toISOString().replace(/[:.]/gu, "-");
+    // The ownership token is deterministic in tests and may repeat across
+    // service instances. The directory name needs independent uniqueness.
+    const directoryId = randomUUID();
     return createOwnedPinCheckOutput(
-      path.join(outputParentDirectory, `${prefix}-${stamp}-${token}`),
+      path.join(outputParentDirectory, `${prefix}-${stamp}-${directoryId}`),
       token as ReturnType<typeof randomUUID>,
     );
   }
