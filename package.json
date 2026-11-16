@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "publisher": "local",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -34,6 +34,11 @@
     "verible"
   ],
   "activationEvents": [
+    "workspaceContains:**/*.xpr",
+    "onLanguage:xml",
+    "onCommand:hdlToolkit.vivado.openProject",
+    "onCommand:hdlToolkit.vivado.clearProject",
+    "onCommand:hdlToolkit.vivado.openProjectFolder",
     "onCommand:hdlToolkit.showLog",
     "onCommand:hdlToolkit.doctor",
     "onCommand:hdlToolkit.restartLanguageServices",
@@ -257,6 +262,21 @@
       {
         "command": "hdlToolkit.initializeProject",
         "title": "%command.hdlToolkit.initializeProject.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.openProject",
+        "title": "%command.hdlToolkit.vivado.openProject.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.clearProject",
+        "title": "%command.hdlToolkit.vivado.clearProject.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.openProjectFolder",
+        "title": "%command.hdlToolkit.vivado.openProjectFolder.title%",
         "category": "one-verilog"
       },
       {
@@ -685,6 +705,12 @@
           "scope": "resource",
           "description": "%configuration.hdlToolkit.project.exclude.description%"
         },
+        "hdlToolkit.vivado.autoOpenProject": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.vivado.autoOpenProject.description%"
+        },
         "hdlToolkit.waveform.livePreviewDelayMs": {
           "type": "integer",
           "default": 180,
@@ -1068,9 +1094,10 @@
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
     "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
+    "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",
     "test:sva": "pnpm run compile && node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva/syntax.test.mjs test/sva-host/core.test.mjs",
     "test:sva-host": "pnpm run compile && node scripts/run-sva-host-tests.mjs",
     "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-ghdl.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs",
@@ -1093,7 +1120,7 @@
     "test:grammar": "node scripts/run-grammar-tests.mjs",
     "test:integration": "pnpm run compile && node scripts/run-integration-tests.mjs",
     "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
-    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
+    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:vivado-project-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
     "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
     "verify:vsix": "node scripts/verify-vsix.mjs"
   },

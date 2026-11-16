@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 - 2026-11-16
+
+Local candidate for the Vivado project workflow; Windows/Linux re-verification and full M5/M6 sign-off remain open.
+
+- Added automatic parsing of Vivado `.xpr` projects when they are opened or saved. The containing folder is added to the workspace when needed, the project's HDL sources and include/define options are bound to that root, and its `TopModule` becomes the static hierarchy top.
+- Added explicit Open Vivado Project, Clear Vivado Project Binding, and Open Project Folder commands plus the `hdlToolkit.vivado.autoOpenProject` setting.
+- The parser resolves `$PPRDIR`, `$PSRCDIR`, and `$PGENDIR`, deduplicates files, preserves project order, records XDC files without indexing them as HDL, and reports malformed XML, unknown variables, and sources outside the project directory. It never starts Vivado or writes project files.
+- Verified the workflow on macOS arm64 / VS Code 1.146.0 in both trusted (real Verible hierarchy) and restricted (source binding only) hosts, including folder addition, top selection, include/define propagation, initialization previews, clearing the binding, and folder removal.
+
 ## 1.0.4 - 2026-11-16
 
 Local repair candidate; Windows/Linux re-verification and full M5/M6 sign-off remain open.

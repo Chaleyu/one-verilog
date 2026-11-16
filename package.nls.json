@@ -100,5 +100,9 @@
   "configuration.hdlToolkit.validation.vcom.args.description": "Additional argv entries for vcom.",
   "configuration.hdlToolkit.validation.ghdl.enabled.description": "Enable the independent GHDL compile-only validation backend.",
   "configuration.hdlToolkit.validation.ghdl.path.description": "Explicit ghdl executable file or containing directory.",
-  "configuration.hdlToolkit.validation.ghdl.args.description": "Additional argv entries for GHDL. Work libraries and search paths are controlled by the shared compilation plan."
+  "configuration.hdlToolkit.validation.ghdl.args.description": "Additional argv entries for GHDL. Work libraries and search paths are controlled by the shared compilation plan.",
+  "command.hdlToolkit.vivado.openProject.title": "Open Vivado Project",
+  "command.hdlToolkit.vivado.clearProject.title": "Clear Vivado Project Binding",
+  "command.hdlToolkit.vivado.openProjectFolder.title": "Open Project Folder",
+  "configuration.hdlToolkit.vivado.autoOpenProject.description": "Parse a Vivado .xpr project when it opens, bind its HDL sources to the containing workspace folder, and reveal the project files view. Static parsing does not run Vivado."
 }

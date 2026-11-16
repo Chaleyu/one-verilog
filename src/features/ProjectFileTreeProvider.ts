@@ -24,6 +24,7 @@ function originLabel(source: ProjectSourceFile): string {
       ? source.libraryNames.join(", ")
       : "VHDL library";
   }
+  if (source.origin === "vivado-project") return "Vivado project";
   return "scan";
 }
 

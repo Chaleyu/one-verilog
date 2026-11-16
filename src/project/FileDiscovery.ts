@@ -272,9 +272,15 @@ export async function discoverProjectSources(
   const selectedVeribleFiles = hasVeribleConfiguration
     ? await veribleSources(options.configuration, root, diagnostics, options.signal)
     : [];
+  const explicitSources = options.configuration.explicitSources ?? [];
   const hasExplicitSelection = selectedVeribleFiles.length > 0
+    || explicitSources.length > 0
     || options.configuration.compilerFilelists.length > 0
     || options.configuration.vhdlLibraries.some((library) => library.files.length > 0);
+
+  for (const source of explicitSources) {
+    addSource(source);
+  }
 
   if (selectedVeribleFiles.length > 0) {
     for (const file of await includeConfiguredFiles(

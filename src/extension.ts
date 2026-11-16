@@ -100,6 +100,10 @@ export interface VerilogToolkitApi {
     readonly setTop: (resource: vscode.Uri | undefined, declaration: string) => Promise<void>;
     readonly clearTop: (resource?: vscode.Uri) => Promise<void>;
     readonly initializePreviews: (resource?: vscode.Uri) => Promise<readonly ProjectInitializationPreview[]>;
+    readonly openVivadoProject: (
+      uri: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["openVivadoProject"]>;
+    readonly clearVivadoProject: (resource?: vscode.Uri) => Promise<void>;
   };
   readonly generation: {
     readonly declarations: (resource?: vscode.Uri) => ReturnType<GenerationController["declarations"]>;
@@ -461,6 +465,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       setTop: (resource, declaration) => projects.setTop(resource, declaration),
       clearTop: (resource) => projects.clearTop(resource),
       initializePreviews: (resource) => projects.initializeProjectPreviews(resource),
+      openVivadoProject: (uri) => projects.openVivadoProject(uri),
+      clearVivadoProject: (resource) => projects.clearVivadoProject(resource),
     },
     generation: {
       declarations: (resource) => generation.declarations(resource),

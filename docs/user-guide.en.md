@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.0.4 local repair
+This guide describes the behavior of the `one-verilog` 1.1.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.0.4.vsix
+code --install-extension .\one-verilog-1.1.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -221,6 +221,29 @@ Project discovery uses native configuration when it exists:
 The scan skips `.git`, `.hg`, `.svn`, `node_modules`, `build`, `dist`, `out`,
 `coverage`, `.cache`, configured exclusions, and symbolic links. It stops at
 10,000 discovered source files and reports that the result is truncated.
+
+### Open a Vivado `.xpr` project
+
+When a Vivado `.xpr` is opened or saved, the extension parses the project XML
+locally and never starts Vivado:
+
+- If the `.xpr` directory is not already a workspace root, the extension adds
+  it to the current multi-root workspace and reveals **HDL Project Files**.
+- HDL files in `DesignSrcs` and `SimulationSrcs` become explicit sources for
+  that root and take precedence over directory scanning. XDC files in
+  `Constrs` are recorded but do not participate in HDL syntax indexing.
+- `$PPRDIR`, `$PSRCDIR`, and `$PGENDIR` are resolved to actual paths. Unknown
+  variables produce a diagnostic and skip that entry.
+- `TopModule` becomes the stored static hierarchy top after indexing.
+  `IncludePath` and `VerilogDefines` enter the compilation context.
+- Duplicate files are removed. HDL references outside the project directory
+  are still indexed, with a warning that they are outside the root.
+
+Set `hdlToolkit.vivado.autoOpenProject` to `false` to disable automatic
+parsing. Use **Open Vivado Project** to run it manually, or **Clear Vivado
+Project Binding** to return to native filelists and directory scanning. The
+project file is not modified, and no `verible.filelist` or `vhdl_ls.toml` is
+written.
 
 Run **one-verilog: Initialize Project Configuration** to generate preview
 content for `verible.filelist` and `vhdl_ls.toml`. A preview opens as an
@@ -616,6 +639,9 @@ already exposed by an editor menu or view toolbar.
 | `hdlToolkit.setTop` | Set Hierarchy Top |
 | `hdlToolkit.clearTop` | Clear Hierarchy Top |
 | `hdlToolkit.initializeProject` | Initialize Project Configuration |
+| `hdlToolkit.vivado.openProject` | Open Vivado Project |
+| `hdlToolkit.vivado.clearProject` | Clear Vivado Project Binding |
+| `hdlToolkit.vivado.openProjectFolder` | Open Project Folder |
 | `hdlToolkit.generateInstantiation` | Generate Instantiation |
 | `hdlToolkit.copyInstantiation` | Copy Instantiation |
 | `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
@@ -657,6 +683,7 @@ General tool, formatting, service, and project settings:
 | `hdlToolkit.languageServices.enabled` | `true` | Resource-scoped lazy language-service switch |
 | `hdlToolkit.tools.timeoutMs` | `10000` | Short formatter and tool-process timeout |
 | `hdlToolkit.project.exclude` | `[]` | Additional root-relative paths or globs excluded from discovery |
+| `hdlToolkit.vivado.autoOpenProject` | `true` | Parse `.xpr` files on open/save, add the folder, and bind project sources |
 | `hdlToolkit.waveform.livePreviewDelayMs` | `180` | Delay before a changed `.jwave` is rendered |
 | `hdlToolkit.waveform.skin` | `"auto"` | Layout skin: `auto`, `narrow`, `narrower`, or `narrowerer` |
 

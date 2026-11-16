@@ -390,23 +390,85 @@ exports.run = async () => {
     for(const language of ['verilog','systemverilog','vhdl']) {
       const text=language==='vhdl'?'signal flag : bit;':'wire flag;';
       const editing=await vscode.workspace.openTextDocument({language,content:text});
-      await vscode.window.showTextDocument(editing);
+      await vscode.window.showTextDocument(editing,{preview:false,preserveFocus:false});
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+      await new Promise(resolve=>setTimeout(resolve,150));
+      assert.equal(vscode.window.activeTextEditor?.document,editing,'Comment test editor must be active');
       await vscode.commands.executeCommand('editor.action.commentLine');
       assert.match(editing.getText(),language==='vhdl'?/^\s*--/u:/^\s*\/\//u);
       await vscode.commands.executeCommand('editor.action.commentLine');
       assert.equal(editing.getText(),text);
       const brackets=await vscode.workspace.openTextDocument({language,content:''});
       await vscode.window.showTextDocument(brackets);
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
       await vscode.commands.executeCommand('type',{text:'('});
       assert.equal(brackets.getText(),'()');
       const snippet=await vscode.workspace.openTextDocument({language,content:''});
       await vscode.window.showTextDocument(snippet);
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
       await vscode.commands.executeCommand('editor.action.insertSnippet',{langId:language,name:language==='vhdl'?'Entity':'Module'});
       assert.match(snippet.getText(),language==='vhdl'?/entity entity_name is[\s\S]*end entity entity_name;/u:/module module_name[\s\S]*endmodule/u);
       assert.doesNotMatch(snippet.getText(),/\$\{[0-9]+:/u);
       await vscode.commands.executeCommand('leaveSnippet');
       checks.push(`${language}: installed language comments toggle without changing content, parentheses auto-close and contributed snippet expands`);
     }
+    const vivadoRoot=path.join(path.dirname(root),'external-vivado');
+    fs.mkdirSync(path.join(vivadoRoot,'rtl'),{recursive:true});
+    fs.mkdirSync(path.join(vivadoRoot,'tb'),{recursive:true});
+    fs.writeFileSync(path.join(vivadoRoot,'rtl','top.sv'),'module top; child u_child(); endmodule\n');
+    fs.writeFileSync(path.join(vivadoRoot,'rtl','child.v'),'module child; endmodule\n');
+    fs.writeFileSync(path.join(vivadoRoot,'tb','tb.vhd'),'entity tb is end entity; architecture rtl of tb is begin end architecture;\n');
+    fs.writeFileSync(path.join(vivadoRoot,'demo.xpr'),[
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<Project Version="7">',
+      '  <Configuration><Option Name="Part" Val="xc7a35tcpg236-1"/></Configuration>',
+      '  <FileSets>',
+      '    <FileSet Name="sources_1" Type="DesignSrcs">',
+      '      <Config><Option Name="TopModule" Val="top"/></Config>',
+      '      <File Path="$PPRDIR/rtl/top.sv"/>',
+      '      <File Path="$PPRDIR/rtl/child.v"/>',
+      '    </FileSet>',
+      '    <FileSet Name="sim_1" Type="SimulationSrcs">',
+      '      <File Path="$PPRDIR/tb/tb.vhd"/>',
+      '    </FileSet>',
+      '  </FileSets>',
+      '</Project>',
+      '',
+    ].join('\n'));
+    const xprUri=vscode.Uri.file(path.join(vivadoRoot,'demo.xpr'));
+    const xprDocument=await vscode.workspace.openTextDocument(xprUri);
+    await vscode.window.showTextDocument(xprDocument);
+    const waitForProject=async(predicate)=>{
+      for(let attempt=0;attempt<100;attempt++) {
+        if(await predicate())return;
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
+      assert.fail('Vivado project did not bind within ten seconds');
+    };
+    await waitForProject(()=>vscode.workspace.workspaceFolders?.some(folder=>folder.uri.fsPath===vivadoRoot)??false);
+    await waitForProject(()=>{
+      const sources=extension.api.projects.sources(xprUri);
+      return sources.length===3 && sources.every(source=>source.origin==='vivado-project');
+    });
+    const vivadoSources=extension.api.projects.sources(xprUri);
+    assert.deepEqual(vivadoSources.map(source=>path.relative(vivadoRoot,source.path)).sort(),[
+      'rtl/child.v','rtl/top.sv','tb/tb.vhd',
+    ]);
+    const vivadoContext=extension.api.projects.compilationContext(xprUri);
+    assert.ok(vivadoContext);
+    assert.equal(vivadoContext.orderedSources.length,3);
+    assert.ok(vivadoContext.orderedSources.every(source=>source.origin==='vivado-project'));
+    const vivadoReport=extension.api.projects.reports().find(report=>report.root===xprUri.toString().replace(/\/demo\.xpr$/u,''));
+    assert.ok(vivadoReport);
+    assert.ok(['ready','missing-tool'].includes(vivadoReport.status),
+      `Restricted Vivado project status was ${vivadoReport.status}`);
+    assert.equal(vivadoReport.sources,3);
+    checks.push('opening a Vivado .xpr adds its folder and binds explicit HDL sources without running Vivado (syntax hierarchy waits for a trusted host)');
+    await extension.api.projects.clearVivadoProject(xprUri);
+    await waitForProject(()=>!extension.api.projects.sources(xprUri).some(source=>source.origin==='vivado-project'));
+    const addedIndex=vscode.workspace.workspaceFolders?.findIndex(folder=>folder.uri.fsPath===vivadoRoot)??-1;
+    if(addedIndex>=0)assert.equal(vscode.workspace.updateWorkspaceFolders(addedIndex,1),true);
+    checks.push('clearing the Vivado binding restores native discovery without deleting project files');
     report.passed=true;
   } catch(error) {report.error=error.stack??String(error);throw error;}
   finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}

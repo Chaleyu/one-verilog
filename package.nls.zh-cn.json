@@ -100,5 +100,9 @@
   "configuration.hdlToolkit.validation.vcom.args.description": "传给 vcom 的额外 argv 项。",
   "configuration.hdlToolkit.validation.ghdl.enabled.description": "启用独立的 GHDL 仅编译验证后端。",
   "configuration.hdlToolkit.validation.ghdl.path.description": "显式的 ghdl 可执行文件或所在目录。",
-  "configuration.hdlToolkit.validation.ghdl.args.description": "传给 GHDL 的额外 argv 项。工作库和搜索路径由共享编译计划控制。"
+  "configuration.hdlToolkit.validation.ghdl.args.description": "传给 GHDL 的额外 argv 项。工作库和搜索路径由共享编译计划控制。",
+  "command.hdlToolkit.vivado.openProject.title": "打开 Vivado 工程",
+  "command.hdlToolkit.vivado.clearProject.title": "清除 Vivado 工程绑定",
+  "command.hdlToolkit.vivado.openProjectFolder.title": "打开工程文件夹",
+  "configuration.hdlToolkit.vivado.autoOpenProject.description": "打开 Vivado .xpr 时解析工程，将其 HDL 源文件绑定到所在工作区文件夹，并显示工程文件视图。静态解析不会运行 Vivado。"
 }

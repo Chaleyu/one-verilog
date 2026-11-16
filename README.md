@@ -17,7 +17,7 @@ Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用
 [pincheck-zh]: docs/pincheck.zh-CN.md
 [pincheck-en]: docs/pincheck.en.md
 
-one-verilog 1.0.4 本地修复候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
+one-verilog 1.1.0 本地候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
 之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
 testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
 Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
@@ -37,6 +37,7 @@ snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式�
   端口、参数、显式实例和精确源位置
 - VHDL：通过打包 sidecar 提取 entity、generic、port、architecture、显式 entity
   实例及未解析项
+- Vivado `.xpr`：打开/保存时自动解析工程源文件、include/define 与顶层，加入所在文件夹并显示工程文件树；不启动 Vivado、不修改工程
 - Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
   引用/歧义/循环/generate 状态和源码位置跳转
 - `Initialize Project Configuration` 只在未命名文档中预览原生
@@ -298,7 +299,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`local.one-verilog`，1.0.4 修复候选产物名为 `one-verilog-1.0.4.vsix`。固定使用的
+`local.one-verilog`，1.1.0 候选产物名为 `one-verilog-1.1.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID

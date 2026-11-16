@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 1.0.4 本地修复候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.1.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-1.0.4.vsix
+code --install-extension .\one-verilog-1.1.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -128,6 +128,18 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 - 没有显式 filelist 或 library 选择时，扩展扫描根目录中的受支持 HDL 文件。
 
 扫描会跳过 `.git`、`.hg`、`.svn`、`node_modules`、`build`、`dist`、`out`、`coverage`、`.cache`、配置的排除项和符号链接。发现 10,000 个源文件后停止，并明确标记结果已截断。
+
+### 打开 Vivado `.xpr` 工程
+
+打开（或保存）Vivado `.xpr` 时，扩展会在本地解析工程 XML，不会启动 Vivado：
+
+- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并显示 **HDL Project Files**。
+- 工程 `DesignSrcs` 和 `SimulationSrcs` 中的 HDL 文件成为该根的显式源文件，优先级高于目录扫描；`Constrs` 中的 XDC 只记录，不参与 HDL 语法索引。
+- `$PPRDIR`、`$PSRCDIR`、`$PGENDIR` 会被解析为实际路径；未知变量会保留诊断并跳过对应条目。
+- `TopModule` 在索引完成后写为静态层次顶层；`IncludePath` 和 `VerilogDefines` 进入编译上下文。
+- 同一工程内的重复文件会去重；工程目录之外的 HDL 引用仍会索引，但会提示来源在根外。
+
+设置 `hdlToolkit.vivado.autoOpenProject` 为 `false` 可关闭自动解析。仍可用 **Open Vivado Project** 手动执行，或用 **Clear Vivado Project Binding** 回到原生 filelist 和目录扫描。工程文件本身不会被修改，也不会生成 `verible.filelist` 或 `vhdl_ls.toml`。
 
 运行 **one-verilog: Initialize Project Configuration** 可以预览 `verible.filelist` 和 `vhdl_ls.toml` 的内容。预览打开为未命名文档，扩展不会覆盖已有文件，也不会主动保存。确认后使用 VS Code 常规保存操作创建文件。
 
@@ -337,6 +349,9 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `hdlToolkit.setTop` | Set Hierarchy Top |
 | `hdlToolkit.clearTop` | Clear Hierarchy Top |
 | `hdlToolkit.initializeProject` | Initialize Project Configuration |
+| `hdlToolkit.vivado.openProject` | Open Vivado Project |
+| `hdlToolkit.vivado.clearProject` | Clear Vivado Project Binding |
+| `hdlToolkit.vivado.openProjectFolder` | Open Project Folder |
 | `hdlToolkit.generateInstantiation` | Generate Instantiation |
 | `hdlToolkit.copyInstantiation` | Copy Instantiation |
 | `hdlToolkit.insertInstantiationPreview` | Insert Instantiation Preview |
@@ -378,6 +393,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `hdlToolkit.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
 | `hdlToolkit.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
 | `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |
+| `hdlToolkit.vivado.autoOpenProject` | `true` | 打开/保存 `.xpr` 时自动解析工程、加入文件夹并绑定源文件 |
 | `hdlToolkit.waveform.livePreviewDelayMs` | `180` | `.jwave` 变化后等待多久重绘 |
 | `hdlToolkit.waveform.skin` | `"auto"` | 版式：`auto`、`narrow`、`narrower` 或 `narrowerer` |
 

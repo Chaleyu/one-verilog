@@ -28,7 +28,8 @@ export type ProjectDiagnosticCode =
   | "generate"
   | "cycle"
   | "cancelled"
-  | "limit";
+  | "limit"
+  | "vivado-project";
 
 export interface ProjectDiagnostic {
   readonly code: ProjectDiagnosticCode;
@@ -42,7 +43,7 @@ export interface ProjectDiagnostic {
 export interface ProjectSourceFile {
   readonly path: string;
   readonly language: HdlLanguage;
-  readonly origin: "scan" | "verible-filelist" | "vhdl-library" | "compiler-filelist";
+  readonly origin: "scan" | "verible-filelist" | "vhdl-library" | "compiler-filelist" | "vivado-project";
   readonly libraryNames?: readonly string[];
 }
 
@@ -137,6 +138,8 @@ export interface ProjectConfiguration {
   readonly veribleFilelist?: string;
   readonly vhdlConfiguration?: string;
   readonly veribleFiles?: readonly string[];
+  /** Authoritative sources from a parsed project file, such as a Vivado .xpr. */
+  readonly explicitSources?: readonly ProjectSourceFile[];
   readonly includeDirectories?: readonly string[];
   readonly defines?: readonly string[];
   readonly compilerFilelists: readonly CompilerFilelist[];

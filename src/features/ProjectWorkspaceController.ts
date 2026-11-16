@@ -28,12 +28,20 @@ import {
   type StaticProjectIndexer,
 } from "../project/VeribleStaticIndexer";
 import {
+  applyVivadoProjectConfiguration,
+  isVivadoProjectPath,
+  maxVivadoProjectFileBytes,
+  parseVivadoProject,
+  type VivadoProjectModel,
+} from "../project/VivadoProject";
+import {
   ProjectTreeDataProvider,
   ProjectRootItem,
   type ProjectTreeElement,
 } from "./ProjectTreeProvider";
 import {
   ProjectFileTreeDataProvider,
+  ProjectFilesRootItem,
   type ProjectFileTreeElement,
 } from "./ProjectFileTreeProvider";
 
@@ -65,6 +73,30 @@ function topStateKey(folder: vscode.WorkspaceFolder): string {
   return `hdlToolkit.project.top:${folder.uri.toString()}`;
 }
 
+function vivadoProjectStateKey(folder: vscode.WorkspaceFolder): string {
+  return `hdlToolkit.vivado.project:${folder.uri.toString()}`;
+}
+
+function isVivadoProjectModel(value: unknown): value is VivadoProjectModel {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<VivadoProjectModel>;
+  return typeof candidate.xprPath === "string"
+    && typeof candidate.projectDirectory === "string"
+    && typeof candidate.projectName === "string"
+    && Array.isArray(candidate.sources)
+    && Array.isArray(candidate.constraintFiles)
+    && Array.isArray(candidate.includeDirectories)
+    && Array.isArray(candidate.defines)
+    && Array.isArray(candidate.diagnostics);
+}
+
+function vivadoProjectSummary(project: VivadoProjectModel): string {
+  const verilog = project.sources.filter((source) =>
+    source.language === "verilog" || source.language === "systemverilog").length;
+  const vhdl = project.sources.length - verilog;
+  return `${String(project.sources.length)} HDL sources (${String(verilog)} Verilog/SystemVerilog, ${String(vhdl)} VHDL)`;
+}
+
 function contributesTreeView(
   context: vscode.ExtensionContext,
   viewId: string,
@@ -84,6 +116,8 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   private readonly roots = new Map<string, RootRuntime>();
   private readonly listeners: vscode.Disposable[] = [];
   private readonly commandSubscriptions: vscode.Disposable[] = [];
+  private readonly pendingVivadoProjects = new Set<string>();
+  private readonly vivadoFileStamps = new Map<string, string>();
   private disposed = false;
 
   public constructor(
@@ -129,6 +163,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         for (const runtime of this.roots.values()) void runtime.manager.refresh("workspace trust changed");
       }),
       vscode.workspace.onDidSaveTextDocument((document) => {
+        if (isVivadoProjectPath(document.uri.fsPath)) {
+          const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+          if (folder && this.vivadoProject(folder) !== undefined) {
+            void this.openVivadoProject(document.uri, "saved");
+          } else {
+            void this.maybeOpenVivadoProject(document.uri);
+          }
+          return;
+        }
         const runtime = this.runtimeFor(document.uri);
         if (runtime && [
           "verilog",
@@ -136,6 +179,16 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           "vhdl",
         ].includes(document.languageId)) {
           this.schedule(runtime, document.uri, { kind: "change", filePath: document.uri.fsPath });
+        }
+      }),
+      vscode.workspace.onDidOpenTextDocument((document) => {
+        if (isVivadoProjectPath(document.uri.fsPath)) {
+          void this.maybeOpenVivadoProject(document.uri);
+        }
+      }),
+      vscode.window.onDidChangeActiveTextEditor((editor) => {
+        if (editor && isVivadoProjectPath(editor.document.uri.fsPath)) {
+          void this.maybeOpenVivadoProject(editor.document.uri);
         }
       }),
       vscode.workspace.onDidRenameFiles((event) => {
@@ -167,6 +220,10 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     );
     if (this.filesView) this.listeners.push(this.filesView);
     this.reconcileRoots();
+    const active = vscode.window.activeTextEditor?.document.uri;
+    if (active && isVivadoProjectPath(active.fsPath)) {
+      void this.maybeOpenVivadoProject(active);
+    }
   }
 
   public reports(): readonly ProjectRootReport[] {
@@ -308,6 +365,172 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     }));
   }
 
+  /**
+   * Parse a Vivado .xpr project, make its folder available in the workspace,
+   * and bind the project's explicit HDL sources to that root.
+   */
+  public async openVivadoProject(
+    uri: vscode.Uri,
+    reason: "auto" | "command" | "saved" = "command",
+  ): Promise<VivadoProjectModel | undefined> {
+    if (!isVivadoProjectPath(uri.fsPath)) {
+      if (reason === "command") {
+        void vscode.window.showWarningMessage("Select a Vivado .xpr project file first.");
+      }
+      return undefined;
+    }
+    const key = uri.toString();
+    if (this.pendingVivadoProjects.has(key)) return undefined;
+    this.pendingVivadoProjects.add(key);
+    try {
+      const metadata = await fs.promises.stat(uri.fsPath);
+      if (!metadata.isFile()) throw new Error(`Not a regular file: ${uri.fsPath}`);
+      if (metadata.size > maxVivadoProjectFileBytes()) {
+        throw new Error(
+          `Vivado project is larger than the ${String(maxVivadoProjectFileBytes() / (1024 * 1024))} MiB safety limit.`,
+        );
+      }
+      const stamp = `${String(metadata.mtimeMs)}:${String(metadata.size)}`;
+      const existingFolder = vscode.workspace.getWorkspaceFolder(uri);
+      const existingProject = existingFolder === undefined
+        ? undefined
+        : this.vivadoProject(existingFolder);
+      if (
+        reason === "auto"
+        && existingProject?.xprPath === path.resolve(uri.fsPath)
+        && this.vivadoFileStamps.get(key) === stamp
+      ) {
+        return existingProject;
+      }
+      const text = await fs.promises.readFile(uri.fsPath, "utf8");
+      const project = parseVivadoProject(text.replace(/^\uFEFF/u, ""), uri.fsPath);
+      const folder = await this.ensureVivadoWorkspaceFolder(uri);
+      await this.context.workspaceState.update(vivadoProjectStateKey(folder), project);
+      this.vivadoFileStamps.set(key, stamp);
+      this.reconcileRoots();
+      let runtime = this.roots.get(folder.uri.toString());
+      if (!runtime) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 50));
+        this.reconcileRoots();
+        runtime = this.roots.get(folder.uri.toString());
+      }
+      if (runtime) await runtime.manager.refresh("Vivado project opened");
+      await this.applyVivadoProjectTop(folder, project.top);
+      this.provider.refreshAll();
+      this.filesProvider.refreshAll();
+      if (this.filesView && runtime) {
+        try {
+          await this.filesView.reveal(
+            new ProjectFilesRootItem(runtime.manager, folder),
+            { expand: true, focus: true, select: true },
+          );
+          await vscode.commands.executeCommand("hdlToolkit.projectFiles.focus");
+        } catch (error) {
+          this.log(`Vivado project bound, but the project-files view could not be revealed: ${
+            error instanceof Error ? error.message : String(error)
+          }`);
+        }
+      }
+      const summary = `Vivado project ${project.projectName}: ${vivadoProjectSummary(project)}${
+        project.part === undefined ? "" : `, part ${project.part}`
+      }.`;
+      this.log(`${summary} Folder: ${folder.uri.fsPath}`);
+      if (reason === "command") {
+        void vscode.window.showInformationMessage(summary);
+      } else {
+        void vscode.window.setStatusBarMessage(summary, 5000);
+      }
+      return project;
+    } catch (error) {
+      const message = `Unable to open the Vivado project: ${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      this.log(message);
+      void vscode.window.showErrorMessage(message);
+      return undefined;
+    } finally {
+      this.pendingVivadoProjects.delete(key);
+    }
+  }
+
+  public async clearVivadoProject(uri?: vscode.Uri): Promise<void> {
+    const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+    const folder = target === undefined
+      ? this.runtimeFor()?.folder ?? this.singleRoot()?.folder
+      : vscode.workspace.getWorkspaceFolder(target);
+    if (!folder) {
+      void vscode.window.showWarningMessage("No Vivado project binding to clear in this workspace.");
+      return;
+    }
+    await this.context.workspaceState.update(vivadoProjectStateKey(folder), undefined);
+    const runtime = this.runtimeFor(folder.uri);
+    if (runtime) await runtime.manager.refresh("Vivado project cleared");
+    this.provider.refreshAll();
+    this.filesProvider.refreshAll();
+    void vscode.window.showInformationMessage(
+      `Cleared the Vivado project binding for ${folder.name}. Source discovery returns to native filelists and scanning.`,
+    );
+  }
+
+  private vivadoProject(folder: vscode.WorkspaceFolder): VivadoProjectModel | undefined {
+    const stored = this.context.workspaceState.get<unknown>(vivadoProjectStateKey(folder));
+    return isVivadoProjectModel(stored) ? stored : undefined;
+  }
+
+  private async maybeOpenVivadoProject(uri: vscode.Uri): Promise<void> {
+    const enabled = vscode.workspace
+      .getConfiguration("hdlToolkit", uri)
+      .get<boolean>("vivado.autoOpenProject", true);
+    if (!enabled) return;
+    await this.openVivadoProject(uri, "auto");
+  }
+
+  private async ensureVivadoWorkspaceFolder(
+    uri: vscode.Uri,
+  ): Promise<vscode.WorkspaceFolder> {
+    const existing = vscode.workspace.getWorkspaceFolder(uri);
+    if (existing) return existing;
+    const directory = path.dirname(uri.fsPath);
+    const folderUri = uri.with({
+      path: path.posix.dirname(uri.path),
+      query: "",
+      fragment: "",
+    });
+    const folderName = path.posix.basename(folderUri.path);
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const accepted = vscode.workspace.updateWorkspaceFolders(
+      folders.length,
+      0,
+      { uri: folderUri, name: folderName },
+    );
+    if (!accepted) {
+      throw new Error(`VS Code declined to add the project folder: ${directory}`);
+    }
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      const folder = vscode.workspace.getWorkspaceFolder(folderUri);
+      if (folder) return folder;
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`Timed out waiting for the project folder: ${directory}`);
+  }
+
+  private async applyVivadoProjectTop(
+    folder: vscode.WorkspaceFolder,
+    top: string | undefined,
+  ): Promise<void> {
+    if (top === undefined || top.trim() === "") return;
+    try {
+      await this.setTop(folder.uri, top);
+    } catch (error) {
+      const message = `Vivado top '${top}' was not found in the indexed sources of ${folder.name}: ${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      this.log(message);
+      void vscode.window.showWarningMessage(message);
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -398,12 +621,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     manager = new ProjectManager({
       root: folder.uri.fsPath,
       ownsScanPath,
-      configuration: (signal) => loadNativeProjectConfiguration({
-        root: folder.uri.fsPath,
-        ownsScanPath,
-        exclude: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
-        signal,
-      }),
+      configuration: async (signal) => {
+        const base = await loadNativeProjectConfiguration({
+          root: folder.uri.fsPath,
+          ownsScanPath,
+          exclude: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
+          signal,
+        });
+        return applyVivadoProjectConfiguration(base, this.vivadoProject(folder));
+      },
       exclude: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
       explicitVeribleDirectory: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string>("verible.path", ""),
       timeoutMs: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<number>("tools.timeoutMs", 10_000),
@@ -560,6 +786,34 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           );
         }
         return previews;
+      }),
+      vscode.commands.registerCommand("hdlToolkit.vivado.openProject", async (
+        resource?: vscode.Uri,
+      ) => {
+        const target = resource
+          ?? (isVivadoProjectPath(vscode.window.activeTextEditor?.document.uri.fsPath ?? "")
+            ? vscode.window.activeTextEditor?.document.uri
+            : undefined);
+        if (!target) {
+          void vscode.window.showWarningMessage(
+            "Open or select a Vivado .xpr project file before running this command.",
+          );
+          return undefined;
+        }
+        return await this.openVivadoProject(target, "command");
+      }),
+      vscode.commands.registerCommand("hdlToolkit.vivado.clearProject", async (
+        resource?: vscode.Uri,
+      ) => {
+        await this.clearVivadoProject(resource);
+      }),
+      vscode.commands.registerCommand("hdlToolkit.vivado.openProjectFolder", async () => {
+        const folder = this.runtimeFor()?.folder ?? this.singleRoot()?.folder;
+        if (!folder) {
+          void vscode.window.showWarningMessage("No project folder is open.");
+          return;
+        }
+        await vscode.commands.executeCommand("revealFileInOS", folder.uri);
       }),
     );
   }
