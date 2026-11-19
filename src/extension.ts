@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { promisify } from "node:util";
 import * as vscode from "vscode";
 import { FormatCoordinator } from "./format/FormatCoordinator";
 import {
@@ -39,6 +41,7 @@ import { LanguageClientManager, type LanguageServiceReport } from "./lsp/Languag
 import type { SvaControllerCommandHandlers } from "./sva-host/types";
 import type {
   HierarchyNode,
+  ParsedDesignFile,
   ProjectCompilationContext,
   ProjectSourceFile,
 } from "./project/ProjectTypes";
@@ -84,6 +87,50 @@ let validationController: ValidationController | undefined;
 let vivadoCompletionController: VivadoCompletionController | undefined;
 let waveformController: WaveformController | undefined;
 let declarationCache: DeclarationCache | undefined;
+let extensionContext: vscode.ExtensionContext | undefined;
+const execFileAsync = promisify(execFile);
+const DECLARATION_CACHE_FILE = "declaration-cache.json";
+
+function loadDeclarationCache(context: vscode.ExtensionContext): DeclarationCache {
+  const cache = new DeclarationCache({
+    maxEntries: 8_192,
+    toolVersion: String(context.extension.packageJSON.version),
+  });
+  try {
+    const file = path.join(context.globalStorageUri.fsPath, DECLARATION_CACHE_FILE);
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as {
+      readonly toolVersion?: string;
+      readonly entries?: readonly {
+        readonly path: string;
+        readonly stamp: { readonly mtimeMs?: number; readonly size?: number; readonly hash?: string };
+        readonly value: unknown;
+      }[];
+    };
+    if (parsed.toolVersion !== String(context.extension.packageJSON.version)) return cache;
+    for (const entry of parsed.entries ?? []) {
+      if (typeof entry.path !== "string" || entry.value === undefined) continue;
+      cache.put(entry.path, entry.stamp, entry.value as ParsedDesignFile);
+    }
+  } catch {
+    // A missing or stale cache is an expected cold start.
+  }
+  return cache;
+}
+
+function saveDeclarationCache(context: vscode.ExtensionContext, cache: DeclarationCache | undefined): void {
+  if (cache === undefined) return;
+  try {
+    fs.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
+    const file = path.join(context.globalStorageUri.fsPath, DECLARATION_CACHE_FILE);
+    fs.writeFileSync(file, `${JSON.stringify({
+      version: 1,
+      toolVersion: String(context.extension.packageJSON.version),
+      entries: cache.entries(),
+    })}\n`, "utf8");
+  } catch {
+    // A read-only or full storage area must not break activation/deactivation.
+  }
+}
 
 export interface VerilogToolkitApi {
   readonly logUri?: vscode.Uri;
@@ -325,6 +372,7 @@ async function showDiagnosticsMarkdown(content: string): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
+  extensionContext = context;
   outputChannel = vscode.window.createOutputChannel("one-verilog");
   const channel = outputChannel;
   const log = (message: string): void => {
@@ -365,10 +413,12 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   log("Language services start lazily per workspace root and language family.");
 
   coordinator.registerFormattingProviders(context);
-  declarationCache = new DeclarationCache({
-    maxEntries: 8_192,
-    toolVersion: String(context.extension.packageJSON.version),
-  });
+  declarationCache = loadDeclarationCache(context);
+  const cacheTimer = setInterval(() => {
+    saveDeclarationCache(context, declarationCache);
+  }, 30_000);
+  cacheTimer.unref();
+  context.subscriptions.push({ dispose: () => clearInterval(cacheTimer) });
   projectController = new ProjectWorkspaceController(
     context,
     channel,
@@ -490,6 +540,80 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         `Vivado validation: ${String(completed.length)} completed, ${String(failed.length)} failed.`,
       );
       return outcomes;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.project.runAffectedTest", async () => {
+      const affected = projects.affectedTestbenches();
+      if (affected.length === 0) {
+        void vscode.window.showInformationMessage(
+          "No testbench depends on the active file through resolved static instances.",
+        );
+        return false;
+      }
+      const selected = await vscode.window.showQuickPick(
+        affected.map((item) => ({
+          label: item.name,
+          description: item.chainText,
+          detail: item.filePath,
+          item,
+        })),
+        { title: "Run affected testbench", placeHolder: "Select a testbench to compile and run" },
+      );
+      if (!selected) return false;
+      const preview = await generation.previewSimulationTask({
+        declarationId: selected.item.declarationId,
+        resource: vscode.Uri.file(selected.item.filePath),
+      });
+      if (!preview) return false;
+      let template: { readonly tasks?: readonly {
+        readonly label: string;
+        readonly command: string;
+        readonly args?: readonly string[];
+        readonly options?: { readonly cwd?: string };
+      }[] };
+      try {
+        template = JSON.parse(preview.content) as typeof template;
+      } catch (error) {
+        void vscode.window.showErrorMessage(
+          `Simulation task preview is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return false;
+      }
+      const tasks = template.tasks ?? [];
+      if (tasks.length === 0) {
+        void vscode.window.showWarningMessage("The simulation task preview contains no tasks.");
+        return false;
+      }
+      for (const item of tasks) {
+        const execution = new vscode.Task(
+          { type: "one-verilog-simulation", task: item.label },
+          vscode.TaskScope.Workspace,
+          item.label,
+          "one-verilog",
+          new vscode.ProcessExecution(
+            item.command,
+            [...(item.args ?? [])],
+            item.options?.cwd === undefined ? {} : { cwd: item.options.cwd },
+          ),
+          [],
+        );
+        execution.presentationOptions = {
+          reveal: vscode.TaskRevealKind.Always,
+          panel: vscode.TaskPanelKind.Dedicated,
+          clear: true,
+        };
+        const running = await vscode.tasks.executeTask(execution);
+        await new Promise<void>((resolve) => {
+          const listener = vscode.tasks.onDidEndTask((event) => {
+            if (event.execution !== running) return;
+            listener.dispose();
+            resolve();
+          });
+        });
+      }
+      void vscode.window.showInformationMessage(
+        `Affected testbench ${selected.item.name} finished. Review the terminal output.`,
+      );
+      return true;
     }),
     vscode.commands.registerCommand("hdlToolkit.project.generateAffectedTestTask", async () => {
       const affected = projects.affectedTestbenches();
@@ -640,6 +764,45 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         `VCD schematic waveform opened (${String(converted.signalCount)} signals, ${String(converted.steps)} columns${
           converted.truncated ? ", truncated" : ""
         }).`,
+      );
+      return report;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.waveform.openFst", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".fst")) {
+        void vscode.window.showWarningMessage("Open a .fst file first.");
+        return undefined;
+      }
+      const directory = context.globalStorageUri.fsPath;
+      await fs.promises.mkdir(directory, { recursive: true });
+      const vcdPath = path.join(directory, `fst-preview-${String(Date.now())}.vcd`);
+      try {
+        await execFileAsync("fst2vcd", [editor.document.uri.fsPath, vcdPath], {
+          timeout: 30_000,
+          maxBuffer: 64 * 1024 * 1024,
+        });
+      } catch (error) {
+        void vscode.window.showWarningMessage(
+          `FST conversion requires GTKWave's fst2vcd on PATH: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return undefined;
+      }
+      const text = await fs.promises.readFile(vcdPath, "utf8");
+      const parsed = parseVcd(text);
+      if (parsed.document === undefined) {
+        void vscode.window.showWarningMessage(
+          `fst2vcd produced an unreadable VCD: ${parsed.diagnostics[0]?.message ?? "unknown error"}`,
+        );
+        return undefined;
+      }
+      const converted = convertVcdToJwave(parsed.document, {
+        title: path.basename(editor.document.uri.fsPath),
+      });
+      const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
+      await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+      const report = await waveform.open(vscode.Uri.file(target));
+      void vscode.window.showInformationMessage(
+        `FST converted via fst2vcd and opened as a schematic waveform (${String(converted.signalCount)} signals).`,
       );
       return report;
     }),
@@ -798,6 +961,9 @@ export async function deactivate(): Promise<void> {
   await languageClientManager?.shutdown();
   languageClientManager = undefined;
   waveformController?.dispose();
+  if (extensionContext !== undefined) {
+    saveDeclarationCache(extensionContext, declarationCache);
+  }
   declarationCache?.clear();
   declarationCache = undefined;
   waveformController = undefined;

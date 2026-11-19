@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 - 2026-11-19
+
+- Added **Run Affected Testbench**, which builds the existing simulation tasks.json preview and executes its process tasks through the VS Code Task API (Icarus/GHDL commands must be on PATH).
+- Added **Open FST via fst2vcd**, using GTKWave's external `fst2vcd` converter and the existing schematic VCD waveform path. FST parsing is not reimplemented in the extension; the command reports a clear message when fst2vcd is unavailable.
+- Persisted the declaration cache under extension global storage with a 30-second write, tool-version invalidation and a safe cold-start fallback. This is a session-to-session incremental cache, not a guarantee of a specific speedup.
+- Single-VSIX policy remains: only `artifacts/offline/one-verilog-1.7.0.vsix` is retained.
+
 ## 1.6.0 - 2026-11-19
 
 - Changed the extension publisher/author identity to `chale`; the installed extension ID is now **chale.one-verilog**. Existing `local.one-verilog` installations must be uninstalled or will coexist as a separate extension.

@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -42,6 +42,7 @@
     "onCommand:hdlToolkit.vivado.showProjectSummary",
     "onCommand:hdlToolkit.project.showTestImpact",
     "onCommand:hdlToolkit.project.generateAffectedTestTask",
+    "onCommand:hdlToolkit.project.runAffectedTest",
     "onCommand:hdlToolkit.project.exportHierarchy",
     "onCommand:hdlToolkit.vivado.auditProject",
     "onCommand:hdlToolkit.vivado.showCompileDatabase",
@@ -53,6 +54,7 @@
     "onCommand:hdlToolkit.showLog",
     "onCommand:hdlToolkit.waveform.showVcd",
     "onCommand:hdlToolkit.waveform.openVcdWaveform",
+    "onCommand:hdlToolkit.waveform.openFst",
     "onCommand:hdlToolkit.validation.showReport",
     "onCommand:hdlToolkit.validation.createBaseline",
     "onCommand:hdlToolkit.validation.showNewDiagnostics",
@@ -263,6 +265,11 @@
         "category": "one-verilog"
       },
       {
+        "command": "hdlToolkit.waveform.openFst",
+        "title": "%command.hdlToolkit.waveform.openFst.title%",
+        "category": "one-verilog"
+      },
+      {
         "command": "hdlToolkit.waveform.openVcdWaveform",
         "title": "%command.hdlToolkit.waveform.openVcdWaveform.title%",
         "category": "one-verilog"
@@ -301,6 +308,11 @@
       {
         "command": "hdlToolkit.project.exportHierarchy",
         "title": "%command.hdlToolkit.project.exportHierarchy.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.project.runAffectedTest",
+        "title": "%command.hdlToolkit.project.runAffectedTest.title%",
         "category": "one-verilog"
       },
       {

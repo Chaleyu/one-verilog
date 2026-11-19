@@ -142,6 +142,26 @@ exports.run = async function run() {
     assert.ok(hierarchy.some((node) => node.label === "tb"), "The VHDL top-level entity must remain a tree root");
     checks.push("the Vivado TopModule is the first root and the full module tree keeps other top modules with real Verible/VHDL syntax");
 
+    const repair = await api.projects.showVivadoRepairTcl(xprUri);
+    assert.ok(repair, "Vivado repair preview is missing");
+    assert.equal(repair.empty, true, "The default repair preview must be inert");
+    assert.equal(repair.destructive, false);
+    checks.push("the default repair Tcl preview is inert and never modifies the project");
+
+    const blockDesigns = await api.projects.showBlockDesignSummaries(xprUri);
+    assert.deepEqual(blockDesigns, []);
+    checks.push("a project without .bd files reports an empty block-design summary");
+
+    const hierarchyDocument = await api.projects.exportHierarchyDocumentation(xprUri);
+    assert.match(hierarchyDocument ?? "", /flowchart TD/u);
+    assert.match(hierarchyDocument ?? "", /## Ports/u);
+    checks.push("hierarchy documentation renders Mermaid and the port table");
+
+    const summary = await api.projects.showVivadoProjectSummary(xprUri);
+    assert.equal(summary?.projectName, "demo");
+    assert.deepEqual(summary?.blockDesignFiles, []);
+    checks.push("the read-only project summary includes the recorded Vivado artifacts");
+
     const veribleStatus = await api.tools.status("verible");
     assert.equal(veribleStatus.verified, true, "Embedded Verible must be verified");
     assert.equal(veribleStatus.active?.version, "v0.0-4298-g085eef05");
