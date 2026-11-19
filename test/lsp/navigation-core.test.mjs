@@ -299,3 +299,176 @@ test('SV interface instances retain their type and port navigation',()=>{
   assert.equal(at(top,'clk;',[top,bus])[0]?.source.uri,bus.uri);
   assert.equal(top.symbols.some(symbol=>symbol.kind==='modport'),false);
 });
+
+test('SV package explicit and wildcard re-exports resolve members through the exporting package',()=>{
+  const base=parse('package base_pkg; parameter WIDTH=8; function automatic int clamp(input int value); return value; endfunction endpackage','file:///p/base_pkg.sv');
+  const derived=parse('package derived_pkg; import base_pkg::*; export base_pkg::*; endpackage','file:///p/derived_pkg.sv');
+  const explicit=parse('module top; import derived_pkg::WIDTH; localparam SIZE=WIDTH; endmodule');
+  assert.equal(at(explicit,'WIDTH;',[explicit,base,derived])[0]?.source.uri,base.uri);
+  const wildcard=parse('module top; import derived_pkg::*; localparam SIZE=clamp(WIDTH); endmodule');
+  assert.equal(at(wildcard,'WIDTH',[wildcard,base,derived])[0]?.symbol.name,'WIDTH');
+  assert.equal(at(wildcard,'WIDTH',[wildcard,base,derived])[0]?.source.uri,base.uri);
+  assert.equal(at(wildcard,'clamp',[wildcard,base,derived])[0]?.symbol.kind,'function');
+  assert.deepEqual(derived.imports.map(entry=>`${entry.kind}:${entry.packageName}::${entry.member}`),
+    ['import:base_pkg::*','export:base_pkg::*']);
+});
+
+test('SV explicit export aliases re-export a single imported member',()=>{
+  const base=parse('package base_pkg; parameter WIDTH=8; parameter OTHER=2; endpackage','file:///p/base_pkg.sv');
+  const alias=parse('package alias_pkg; import base_pkg::WIDTH; export base_pkg::WIDTH; endpackage','file:///p/alias_pkg.sv');
+  const top=parse('module top; import alias_pkg::WIDTH; localparam SIZE=WIDTH; localparam BAD=OTHER; endmodule');
+  assert.equal(at(top,'WIDTH;',[top,base,alias])[0]?.source.uri,base.uri);
+  assert.deepEqual(at(top,'OTHER',[top,base,alias]),[]);
+});
+
+test('SV package scope indexes parameters typedefs structs enums functions tasks classes and nested packages',()=>{
+  const pkg=parse('package all_pkg; parameter WIDTH=8; localparam DEPTH=2; typedef logic [7:0] byte_t; typedef struct packed { logic valid; } packet_t; typedef enum logic [1:0] { IDLE, BUSY } state_t; function automatic int clamp(input int value); return value; endfunction task reset(); endtask class handler; endclass package inner_pkg; parameter INNER=1; endpackage endpackage','file:///p/all_pkg.sv');
+  const body=pkg.symbols.find(symbol=>symbol.kind==='package'&&symbol.name==='all_pkg')?.bodyScope;
+  assert.notEqual(body,undefined);
+  for(const [kind,name] of [['parameter','WIDTH'],['parameter','DEPTH'],['type','byte_t'],['type','packet_t'],['function','clamp'],['task','reset'],['class','handler'],['package','inner_pkg']]){
+    const symbol=pkg.symbols.find(candidate=>candidate.name===name&&candidate.kind===kind);
+    assert.equal(symbol?.scope,body,`${kind}:${name}`);
+  }
+  assert.deepEqual(pkg.symbols.filter(symbol=>symbol.kind==='enumMember').map(symbol=>symbol.name),['IDLE','BUSY']);
+  const top=parse('module top; import all_pkg::*; packet_t packet; state_t state; localparam SIZE=WIDTH+DEPTH+INNER; assign out=packet.valid; initial state=BUSY; endmodule');
+  assert.equal(at(top,'valid;',[top,pkg])[0]?.symbol.start,pkg.text.indexOf('valid;'));
+  assert.equal(at(top,'valid;',[top,pkg])[0]?.source.uri,pkg.uri);
+  assert.equal(at(top,'BUSY;',[top,pkg])[0]?.symbol.kind,'enumMember');
+  assert.equal(at(top,'BUSY;',[top,pkg])[0]?.source.uri,pkg.uri);
+  assert.equal(at(top,'state_t',[top,pkg])[0]?.symbol.name,'state_t');
+  const nested=parse('module nested; localparam VALUE=all_pkg::inner_pkg::INNER; endmodule');
+  assert.equal(at(nested,'INNER;',[nested,pkg])[0]?.source.uri,pkg.uri);
+  const qualified=parse('module qualified; localparam VALUE=all_pkg::clamp(1); endmodule');
+  assert.equal(at(qualified,'clamp',[qualified,pkg])[0]?.symbol.kind,'function');
+  const viaImport=parse('module via_import; import all_pkg::*; localparam VALUE=inner_pkg::INNER; endmodule');
+  assert.equal(at(viaImport,'INNER;',[viaImport,pkg])[0]?.source.uri,pkg.uri);
+});
+
+test('SV local declarations still win over exported wildcard imports',()=>{
+  const first=parse('package first; parameter WIDTH=8; endpackage','file:///p/first.sv');
+  const second=parse('package second; parameter WIDTH=16; endpackage','file:///p/second.sv');
+  const both=parse('package both; export first::*; export second::*; endpackage','file:///p/both.sv');
+  const ambiguous=parse('module top; import both::*; localparam SIZE=WIDTH; endmodule');
+  assert.equal(at(ambiguous,'WIDTH;',[ambiguous,first,second,both]).length,2);
+  const local=parse('module top; import both::*; parameter WIDTH=4; localparam SIZE=WIDTH; endmodule');
+  assert.equal(at(local,'WIDTH;',[local,first,second,both])[0]?.source.uri,local.uri);
+});
+
+test('SV exported package members stay inside the caller-scoped project',()=>{
+  const base=parse('package base; parameter WIDTH=8; endpackage','file:///other/base.sv');
+  const derived=parse('package derived; export base::*; endpackage','file:///other/derived.sv');
+  const top=parse('module top; import derived::*; localparam SIZE=WIDTH; endmodule','file:///root/top.sv');
+  assert.deepEqual(at(top,'WIDTH;',[top]),[]);
+  assert.equal(at(top,'WIDTH;',[top,base,derived])[0]?.symbol.name,'WIDTH');
+});
+
+test('SV imports apply to class scopes without leaking to sibling design units',()=>{
+  const pkg=parse('package cfg; parameter WIDTH=8; endpackage','file:///p/cfg.sv');
+  const file=parse('class C; import cfg::WIDTH; function int f(); return WIDTH; endfunction endclass module top; localparam SIZE=WIDTH; endmodule');
+  const classReference=file.text.indexOf('WIDTH;');
+  assert.equal(resolveNavigationSymbol(file,classReference,[file,pkg])[0]?.source.uri,pkg.uri);
+  assert.deepEqual(resolveNavigationSymbol(file,file.text.lastIndexOf('WIDTH;'),[file,pkg]),[]);
+});
+
+test('SV interface-typed ports link to the interface body and resolve members',()=>{
+  const file=parse('interface bus_if; logic [7:0] data; logic clk; endinterface module top(bus_if bus); assign out=bus.data; endmodule');
+  const port=file.symbols.find(symbol=>symbol.name==='bus');
+  const iface=file.symbols.find(symbol=>symbol.kind==='interface');
+  assert.equal(port?.kind,'interfacePort');
+  assert.equal(port?.typeName,'bus_if');
+  assert.equal(port?.bodyScope,iface?.bodyScope);
+  assert.equal(file.symbols.some(symbol=>symbol.kind==='instance'),false);
+  const member=at(file,'data;')[0]?.symbol;
+  assert.equal(member?.kind,'variable');
+  assert.equal(member?.start,file.text.indexOf('data;'));
+});
+
+test('SV cross-file interface-typed ports resolve members without elaboration',()=>{
+  const bus=parse('interface bus_if; logic [7:0] data; endinterface','file:///p/bus_if.sv');
+  const top=parse('module top(bus_if bus); assign out=bus.data; endmodule','file:///p/top.sv');
+  assert.equal(top.symbols.find(symbol=>symbol.name==='bus')?.typeName,'bus_if');
+  assert.equal(at(top,'data;',[top,bus])[0]?.source.uri,bus.uri);
+});
+
+test('SV interface ports declared before the interface still link to its body',()=>{
+  const file=parse('module top(bus_if first, bus_if second); assign out=second.data; endmodule interface bus_if; logic data; endinterface');
+  assert.deepEqual(file.symbols.filter(symbol=>symbol.kind==='interfacePort').map(symbol=>symbol.name),['first','second']);
+  const reference=file.text.indexOf('data',file.text.indexOf('second.'));
+  assert.equal(resolveNavigationSymbol(file,reference,[file])[0]?.symbol.start,file.text.lastIndexOf('data;'));
+});
+
+test('SV modport member scopes record direction members without leaking ports or instances',()=>{
+  const file=parse('interface bus_if; logic clk; logic [7:0] data; modport master (input clk, output data); endinterface module top(bus_if bus); assign a=bus.master.clk; assign b=bus.master.data; endmodule');
+  const iface=file.symbols.find(symbol=>symbol.kind==='interface');
+  const master=file.symbols.find(symbol=>symbol.kind==='modport'&&symbol.name==='master');
+  const modportScope=file.scopes[master.bodyScope];
+  assert.equal(modportScope.kind,'modport');
+  assert.equal(modportScope.parent,iface?.bodyScope);
+  assert.deepEqual(modportScope.members?.map(member=>`${member.kind}:${member.name}:${member.scope}`),
+    [`modportMember:clk:${master.bodyScope}`,`modportMember:data:${master.bodyScope}`]);
+  assert.match(modportScope.members?.[0].declaration??'',/input clk/u);
+  assert.deepEqual(file.symbols.filter(symbol=>['port','instance','modportMember'].includes(symbol.kind)),[]);
+  const member=at(file,'clk;')[0]?.symbol;
+  assert.equal(member?.kind,'modportMember');
+  assert.equal(member?.name,'clk');
+  assert.equal(at(file,'data;')[0]?.symbol.kind,'modportMember');
+});
+
+test('SV modport-qualified interface ports resolve only their listed members',()=>{
+  const file=parse('interface bus_if; logic clk; logic [7:0] data; modport master (input clk); endinterface module top(bus_if.master bus); assign a=bus.clk; assign b=bus.data; endmodule');
+  const port=file.symbols.find(symbol=>symbol.name==='bus');
+  assert.equal(port?.kind,'interfacePort');
+  assert.match(port?.typeName??'',/bus_if.*master/u);
+  assert.equal(at(file,'clk;')[0]?.symbol.kind,'modportMember');
+  assert.deepEqual(at(file,'data;'),[]);
+});
+
+test('SV modport member names inside the declaration still point at the interface signals',()=>{
+  const file=parse('interface bus_if; logic [7:0] data; modport master (input data); endinterface');
+  assert.equal(resolveNavigationSymbol(file,file.text.lastIndexOf('data'),[file])[0]?.symbol.kind,'variable');
+  assert.equal(resolveNavigationSymbol(file,file.text.lastIndexOf('data'),[file])[0]?.symbol.start,file.text.indexOf('data'));
+});
+
+test('SV virtual interface variables and ports resolve interface members',()=>{
+  const file=parse('interface bus_if; logic clk; endinterface module top; virtual bus_if vif; virtual interface bus_if vif2; assign a=vif.clk; assign b=vif2.clk; endmodule');
+  const iface=file.symbols.find(symbol=>symbol.kind==='interface');
+  const virtuals=file.symbols.filter(symbol=>symbol.kind==='virtualInterface');
+  assert.deepEqual(virtuals.map(symbol=>`${symbol.name}:${symbol.typeName}`),['vif:bus_if','vif2:bus_if']);
+  assert.ok(virtuals.every(symbol=>symbol.bodyScope===iface?.bodyScope));
+  assert.equal(at(file,'clk;')[0]?.symbol.kind,'variable');
+  assert.equal(at(file,'clk;')[0]?.symbol.start,file.text.indexOf('clk;'));
+});
+
+test('SV virtual interface port declarations are indexed as virtual interfaces',()=>{
+  const file=parse('interface bus_if; logic clk; endinterface module top(virtual bus_if vif); assign a=vif.clk; endmodule');
+  const vif=file.symbols.find(symbol=>symbol.name==='vif');
+  assert.equal(vif?.kind,'virtualInterface');
+  assert.equal(vif?.typeName,'bus_if');
+  assert.equal(at(file,'clk;')[0]?.symbol.kind,'variable');
+});
+
+test('SV import and export clauses in comments strings and macros are ignored',()=>{
+  const file=parse('// import ghost::WIDTH;\n/* export ghost::*; */\n`define IMP import ghost_macro::WIDTH;\ninitial $display("import ghost_string::WIDTH");\nmodule top; import real_pkg::WIDTH; endmodule');
+  assert.deepEqual(file.imports.map(entry=>`${entry.kind}:${entry.packageName}::${entry.member}`),['import:real_pkg::WIDTH']);
+  const fixed=parse('// bus_if ghost; /* modport master (input clk); */\nmodule top; logic clk; endmodule');
+  assert.deepEqual(fixed.symbols.map(symbol=>`${symbol.kind}:${symbol.name}`),['module:top','variable:clk']);
+});
+
+test('SV modport import directions are member declarers, not import clauses',()=>{
+  const file=parse('interface bus_if; logic clk; import cfg::WIDTH; modport master (import task drive, input clk); endinterface');
+  assert.deepEqual(file.imports.map(entry=>`${entry.packageName}::${entry.member}`),['cfg::WIDTH']);
+});
+
+test('SV package-qualified completion offers package members including exported ones',()=>{
+  const pkg=parse('package cfg; parameter WIDTH=8; typedef struct packed { logic valid; } packet_t; function int clamp(input int a); return a; endfunction endpackage','file:///p/cfg.sv');
+  const derived=parse('package derived; import cfg::*; export cfg::*; endpackage','file:///p/derived.sv');
+  const widget=parse('module WIDGET; endmodule','file:///p/widget.sv');
+  const caller=parse('module top; localparam X=derived::WI\nendmodule');
+  const offset=caller.text.indexOf('derived::WI')+'derived::WI'.length;
+  const results=completeModuleNames(caller,offset,[caller,pkg,derived,widget]);
+  assert.deepEqual(results.map(item=>item.symbol.name),['WIDTH']);
+  assert.equal(results[0].source.uri,pkg.uri);
+  const structCaller=parse('module top; localparam X=cfg::pack\nendmodule');
+  const structOffset=structCaller.text.indexOf('cfg::pack')+'cfg::pack'.length;
+  assert.deepEqual(completeModuleNames(structCaller,structOffset,[structCaller,pkg]).map(item=>item.symbol.name),['packet_t']);
+});

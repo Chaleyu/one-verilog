@@ -13,8 +13,15 @@ export interface SourceScope {
   readonly start: number;
   end: number;
   readonly name?: string;
+  /** File/container kinds plus the source-level "modport" member scope. */
   readonly kind: string;
   readonly linkedType?: string;
+  /**
+   * Members indexed for this scope but deliberately kept out of the file-level symbol list.
+   * Modport scopes use this for "modportMember" symbols so their direction lists never leak
+   * into interface ports, instances or wildcard imports.
+   */
+  readonly members?: readonly SourceSymbol[];
 }
 
 export interface SourceSymbol {
@@ -24,6 +31,11 @@ export interface SourceSymbol {
   readonly scope: number;
   readonly declarationStart: number;
   readonly declarationEnd: number;
+  /**
+   * Declaration kind. In addition to module-level kinds this may be
+   * "modportMember" (member of a modport scope), "interfacePort" (a port whose
+   * type is an interface declared in the same file) or "virtualInterface".
+   */
   readonly kind: string;
   readonly declaration: string;
   readonly documentation: string;
@@ -46,6 +58,8 @@ export interface SourceImport {
   readonly offset: number;
   readonly packageName: string;
   readonly member: string;
+  /** Verilog/SystemVerilog direction of the clause; omitted for VHDL use clauses. */
+  readonly kind?: "import" | "export";
 }
 
 export interface SymbolTarget {
