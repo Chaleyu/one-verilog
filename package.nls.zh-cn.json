@@ -3,6 +3,8 @@
   "command.hdlToolkit.showLog.title": "显示日志",
   "command.hdlToolkit.doctor.title": "运行诊断",
   "command.hdlToolkit.refreshHierarchy.title": "刷新静态层次",
+  "command.hdlToolkit.refactor.previewRename.title": "预览安全 HDL 重命名",
+  "command.hdlToolkit.project.showTestImpact.title": "显示 HDL 测试影响",
   "command.hdlToolkit.setTop.title": "设置层次顶层",
   "command.hdlToolkit.clearTop.title": "清除层次顶层",
   "command.hdlToolkit.initializeProject.title": "初始化工程配置",
@@ -103,6 +105,9 @@
   "configuration.hdlToolkit.validation.ghdl.args.description": "传给 GHDL 的额外 argv 项。工作库和搜索路径由共享编译计划控制。",
   "command.hdlToolkit.vivado.openProject.title": "打开 Vivado 工程",
   "command.hdlToolkit.vivado.clearProject.title": "清除 Vivado 工程绑定",
+  "command.hdlToolkit.vivado.showProjectSummary.title": "显示 Vivado 工程摘要",
+  "command.hdlToolkit.vivado.auditProject.title": "审计 Vivado 工程漂移",
+  "command.hdlToolkit.vivado.showCompileDatabase.title": "显示 Vivado 编译数据库",
   "command.hdlToolkit.vivado.openProjectFolder.title": "打开工程文件夹",
   "configuration.hdlToolkit.vivado.autoOpenProject.description": "打开 Vivado .xpr 时解析工程，将其 HDL 源文件绑定到所在工作区文件夹，并显示工程文件视图。静态解析不会运行 Vivado。"
 }

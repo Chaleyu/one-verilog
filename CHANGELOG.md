@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 - 2026-11-19
+
+Local candidate for the first six priority planning items. All new Vivado and impact commands are read-only previews unless the user explicitly confirms a rename.
+
+- Added a read-only Vivado project drift audit: recorded HDL/constraint/IP/block-design entries, missing and outside-root files, untracked HDL, duplicate/case-conflict groups, and parser diagnostics. It never starts Vivado or modifies the `.xpr`.
+- Added a deterministic Vivado compile database: ordered HDL sources, filesets/libraries, include directories, defines, top/part, plain filelist, and Slang argv fragments. Constraints, IP and block designs are never presented as HDL.
+- Extended the `.xpr` parser and project tree to record `.xci` IP, `.bd` block designs and generated-product sources; the project summary shows those counts and marks generated sources.
+- Added reverse dependency and test-impact analysis over the static module graph. `Show HDL Test Impact` reports the testbench chains that depend on the active file, while preserving unresolved/ambiguous edges as uncertainty.
+- Added a preview-first safe rename planner and `Preview Safe HDL Rename`: module/interface/package/type/port/parameter/variable edits are proposed only when the navigation resolver proves identity; ambiguous, macro-generated and unsupported targets are refused. The user must confirm before a `WorkspaceEdit` is applied; stale previews abort.
+- Extended SystemVerilog navigation to index interface modports (including multi-item clauses) without inventing member ports; package/macro navigation and interface instances remain covered.
+- Added the remaining ten-item backlog to the development plan, with P1/P2/P3/P4/P6/P7 prioritized.
+- The embedded Verible path, optional Slang backend and no-ctags decision are unchanged.
+
 ## 1.2.0 - 2026-11-16
 
 Local candidate focused on SystemVerilog projects; Windows/Linux re-verification and full M5/M6 sign-off remain open.

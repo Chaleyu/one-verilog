@@ -17,6 +17,14 @@ export interface VivadoProjectSource {
   readonly fileSet: string;
   readonly fileSetType?: string;
   readonly library?: string;
+  /** True when the source lives under the generated-products directory. */
+  readonly generated?: boolean;
+}
+
+export interface VivadoProjectArtifact {
+  readonly path: string;
+  readonly fileSet: string;
+  readonly kind: "ip" | "block-design";
 }
 
 export interface VivadoProjectModel {
@@ -27,6 +35,8 @@ export interface VivadoProjectModel {
   readonly top?: string;
   readonly sources: readonly VivadoProjectSource[];
   readonly constraintFiles: readonly string[];
+  readonly ipFiles?: readonly VivadoProjectArtifact[];
+  readonly blockDesignFiles?: readonly VivadoProjectArtifact[];
   readonly includeDirectories: readonly string[];
   readonly defines: readonly string[];
   readonly diagnostics: readonly ProjectDiagnostic[];
@@ -279,6 +289,11 @@ export function parseVivadoProject(
   const sourceKeys = new Set<string>();
   const constraintFiles: string[] = [];
   const constraintKeys = new Set<string>();
+  const ipFiles: VivadoProjectArtifact[] = [];
+  const ipKeys = new Set<string>();
+  const blockDesignFiles: VivadoProjectArtifact[] = [];
+  const blockDesignKeys = new Set<string>();
+  const generatedDirectory = path.join(projectDirectory, `${projectName}.gen`);
   const includeDirectories: string[] = [];
   const includeKeys = new Set<string>();
   const defines: string[] = [];
@@ -348,13 +363,34 @@ export function parseVivadoProject(
         diagnostics.push(diagnostic("vivado-project", "warning", `Unresolved file path variable: ${rawPath}`, resolvedXprPath));
         continue;
       }
+      const extension = path.extname(resolved).toLowerCase();
       const language = languageForPath(resolved);
       if (language === undefined) {
-        if (path.extname(resolved).toLowerCase() === ".xdc") {
+        if (extension === ".xdc") {
           const key = canonicalPath(resolved);
           if (!constraintKeys.has(key)) {
             constraintKeys.add(key);
             constraintFiles.push(resolved);
+          }
+        } else if (extension === ".xci") {
+          const key = canonicalPath(resolved);
+          if (!ipKeys.has(key)) {
+            ipKeys.add(key);
+            ipFiles.push({
+              path: resolved,
+              fileSet: currentFileSet?.name ?? "sources",
+              kind: "ip",
+            });
+          }
+        } else if (extension === ".bd") {
+          const key = canonicalPath(resolved);
+          if (!blockDesignKeys.has(key)) {
+            blockDesignKeys.add(key);
+            blockDesignFiles.push({
+              path: resolved,
+              fileSet: currentFileSet?.name ?? "sources",
+              kind: "block-design",
+            });
           }
         }
         continue;
@@ -376,6 +412,7 @@ export function parseVivadoProject(
         fileSet: currentFileSet?.name ?? "sources",
         ...(currentFileSet?.type === undefined ? {} : { fileSetType: currentFileSet.type }),
         ...(language === "vhdl" ? { library: currentLibrary ?? "defaultlib" } : {}),
+        ...(isWithinRoot(generatedDirectory, resolved) ? { generated: true } : {}),
       });
       continue;
     }
@@ -426,6 +463,8 @@ export function parseVivadoProject(
     ...((designTop ?? otherTop) === undefined ? {} : { top: designTop ?? otherTop }),
     sources,
     constraintFiles,
+    ipFiles,
+    blockDesignFiles,
     includeDirectories,
     defines,
     diagnostics,
@@ -472,6 +511,7 @@ export function applyVivadoProjectConfiguration(
     ...(source.language === "vhdl"
       ? { libraryNames: [source.library ?? "defaultlib"] }
       : {}),
+    ...(source.generated === true ? { generated: true } : {}),
   }));
   return {
     ...base,

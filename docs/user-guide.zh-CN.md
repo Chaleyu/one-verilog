@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 1.2.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.3.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-1.2.0.vsix
+code --install-extension .\one-verilog-1.3.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -147,6 +147,19 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 **Set Hierarchy Top** 为当前根选择和保存首选顶层声明，并把它排在模块树第一个根；其它未被例化的顶层模块仍会列出。**Clear Hierarchy Top** 清除选择。只有名称在根内唯一时才能安全复用；有重名时请通过 Quick Pick 选择具体声明，API 调用应使用声明 ID。
 
 层次树是静态源码模型。它不预处理宏，不展开 generate 分支，不选择 VHDL configuration，不执行 elaboration，也不承诺跨语言绑定。无法确定的关系会显示为 unresolved、ambiguous、conditional 或 cycle，扩展不会猜测。
+
+### 审计、编译数据库与测试影响
+
+绑定 `.xpr` 后，命令面板提供以下只读命令：
+
+- **Show Vivado Project Summary**：以 JSON 显示已绑定工程的源文件、约束、IP、Block Design、include/define 和诊断；生成目录中的源会标记为 generated。
+- **Audit Vivado Project Drift**：对比 `.xpr` 记录与磁盘，列出缺失文件、根外文件、未加入工程的 HDL、重复/大小写冲突；只读，不启动 Vivado，不修改 `.xpr`。
+- **Show Vivado Compile Database**：生成只读的编译数据库、filelist 和 Slang argv 片段，保留工程文件顺序、fileset、library、include、define、top 和 part；`.xdc`、`.xci`、`.bd` 不会冒充 HDL。
+- **Show HDL Test Impact**：对当前源文件反向查找依赖它的 testbench，并显示最短依赖链；只使用静态实例关系，不把 unresolved/ambiguous 当作已解析。
+
+### 安全重命名预览
+
+**Preview Safe HDL Rename** 先要求目标声明能被导航解析器唯一确认，再生成跨文件预览。模块、interface、package、type、port、parameter、variable 等受支持；宏生成内容、同名歧义、function/task/struct field 等无法保守证明的目标会被拒绝。确认预览后才应用 `WorkspaceEdit`，不会自动保存；预览期间文件内容变化会中止应用。VHDL 重命名当前拒绝，不猜测。
 
 ## 生成 HDL 文本
 

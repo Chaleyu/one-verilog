@@ -104,6 +104,21 @@ export interface VerilogToolkitApi {
       uri: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["openVivadoProject"]>;
     readonly clearVivadoProject: (resource?: vscode.Uri) => Promise<void>;
+    readonly showVivadoProjectSummary: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["showVivadoProjectSummary"]>;
+    readonly showTestImpact: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["showTestImpact"]>;
+    readonly auditVivadoProject: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["auditVivadoProject"]>;
+    readonly showVivadoCompileDatabase: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["showVivadoCompileDatabase"]>;
+    readonly previewRename: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["previewRename"]>;
   };
   readonly generation: {
     readonly declarations: (resource?: vscode.Uri) => ReturnType<GenerationController["declarations"]>;
@@ -467,6 +482,13 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       initializePreviews: (resource) => projects.initializeProjectPreviews(resource),
       openVivadoProject: (uri) => projects.openVivadoProject(uri),
       clearVivadoProject: (resource) => projects.clearVivadoProject(resource),
+      showVivadoProjectSummary: (resource) =>
+        projects.showVivadoProjectSummary(resource),
+      showTestImpact: (resource) => projects.showTestImpact(resource),
+      auditVivadoProject: (resource) => projects.auditVivadoProject(resource),
+      showVivadoCompileDatabase: (resource) =>
+        projects.showVivadoCompileDatabase(resource),
+      previewRename: (resource) => projects.previewRename(resource),
     },
     generation: {
       declarations: (resource) => generation.declarations(resource),

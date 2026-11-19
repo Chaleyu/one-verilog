@@ -69,6 +69,26 @@ test("parses Vivado design, simulation, VHDL and constraint entries", () => {
   assert.deepEqual(model.diagnostics, []);
 });
 
+test("recognizes IP, block design and generated sources", () => {
+  const xml = projectXml(`<FileSet Name="sources_1" Type="DesignSrcs">
+    <File Path="$PPRDIR/ip/fifo.xci"/>
+    <File Path="$PPRDIR/bd/system.bd"/>
+    <File Path="$PGENDIR/sources_1/ip/fifo/synth/fifo.v"/>
+  </FileSet>`);
+  const model = parseVivadoProject(xml, xprPath);
+  assert.deepEqual(model.ipFiles?.map((file) => path.relative(projectDirectory, file.path)), [
+    "ip/fifo.xci",
+  ]);
+  assert.deepEqual(model.blockDesignFiles?.map((file) => path.relative(projectDirectory, file.path)), [
+    "bd/system.bd",
+  ]);
+  assert.ok(model.sources.some((source) =>
+    source.path.endsWith("blinky.gen/sources_1/ip/fifo/synth/fifo.v")
+    && source.generated === true));
+  assert.ok(model.sources.every((source) =>
+    !source.path.endsWith("fifo.xci") && !source.path.endsWith("system.bd")));
+});
+
 test("resolves PSRCDIR and reports unresolved variables without dropping other sources", () => {
   const xml = projectXml().replace(
     '<File Path="$PPRDIR/rtl/child.v">',

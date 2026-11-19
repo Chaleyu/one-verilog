@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.2.0 local
+This guide describes the behavior of the `one-verilog` 1.3.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.2.0.vsix
+code --install-extension .\one-verilog-1.3.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -274,6 +274,34 @@ The hierarchy is a static source model. It does not preprocess macros, expand
 generate branches, select a VHDL configuration, run elaboration, or promise
 cross-language binding. Those states are labeled as unresolved, ambiguous,
 conditional, or cyclic instead of being guessed.
+
+### Audit, compile database, and test impact
+
+After a `.xpr` is bound, the command palette provides these read-only commands:
+
+- **Show Vivado Project Summary** — JSON view of recorded sources, constraints,
+  IP, block designs, include/define paths, and diagnostics; generated sources
+  are marked.
+- **Audit Vivado Project Drift** — compares recorded entries with disk and
+  lists missing, outside-root, untracked HDL, duplicate, and case-conflict
+  entries. It never starts Vivado or modifies the `.xpr`.
+- **Show Vivado Compile Database** — renders a read-only compile database,
+  filelist, and Slang argv fragments while preserving project order, fileset,
+  library, include, define, top, and part. `.xdc`, `.xci`, and `.bd` are never
+  emitted as HDL.
+- **Show HDL Test Impact** — reverse-searches the static instance graph for
+  testbenches that depend on the active file and displays the shortest chain.
+  Unresolved and ambiguous edges remain uncertainty, not resolved children.
+
+### Safe rename preview
+
+**Preview Safe HDL Rename** first requires a uniquely resolved target
+declaration, then produces a cross-file preview. Module, interface, package,
+type, port, parameter, and variable targets are supported. Macro-generated
+content, same-name ambiguity, functions/tasks, and struct fields are refused
+rather than guessed. A `WorkspaceEdit` is applied only after explicit
+confirmation, is never saved automatically, and aborts if a previewed file
+changes. VHDL rename is currently refused.
 
 ## Generate HDL text
 

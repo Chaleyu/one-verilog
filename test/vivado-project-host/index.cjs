@@ -105,6 +105,26 @@ exports.run = async function run() {
     assert.deepEqual(context.defines, ["WIDTH=8", "DEBUG"]);
     checks.push("project include paths and defines reach the compilation context");
 
+    const audit = await api.projects.auditVivadoProject(xprUri);
+    assert.ok(audit, "Vivado drift audit is missing");
+    assert.equal(audit.counts.recorded, 3);
+    assert.equal(audit.counts.missing, 0);
+    assert.equal(audit.counts.untracked, 0);
+    assert.equal(audit.top, "top");
+    checks.push("the read-only xpr drift audit sees the recorded sources and no untracked HDL");
+
+    const database = await api.projects.showVivadoCompileDatabase(xprUri);
+    assert.ok(database, "Vivado compile database is missing");
+    assert.equal(database.top, "top");
+    assert.deepEqual(database.files.map((file) => path.relative(projectRoot, file.path)), [
+      "rtl/top.sv",
+      "rtl/child.v",
+      "tb/tb.vhd",
+    ]);
+    assert.deepEqual(database.includeDirectories, [path.join(projectRoot, "rtl", "include")]);
+    assert.deepEqual(database.defines, ["WIDTH=8", "DEBUG"]);
+    checks.push("the read-only compile database preserves xpr order, top, includes and defines");
+
     const projectReport = api.projects.reports()
       .find((item) => item.root === folderUriString(projectRoot));
     assert.ok(projectReport);

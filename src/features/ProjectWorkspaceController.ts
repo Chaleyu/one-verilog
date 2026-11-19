@@ -28,6 +28,26 @@ import {
   type StaticProjectIndexer,
 } from "../project/VeribleStaticIndexer";
 import {
+  analyzeImpact,
+  type AffectedTestbench,
+} from "../project/ImpactAnalysis";
+import {
+  auditVivadoProject,
+  type VivadoProjectAuditReport,
+} from "../project/VivadoProjectAudit";
+import {
+  buildVivadoCompileArgvFragments,
+  buildVivadoCompileDatabase,
+  renderVivadoCompileFilelist,
+  type VivadoCompileDatabase,
+} from "../project/VivadoCompileDatabase";
+import { parseNavigationSource } from "../navigation/NavigationIndex";
+import type { NavigationSource } from "../navigation/SourceModel";
+import {
+  planRename,
+  type RenamePlan,
+} from "../refactor/RenamePlanner";
+import {
   applyVivadoProjectConfiguration,
   isVivadoProjectPath,
   maxVivadoProjectFileBytes,
@@ -93,7 +113,18 @@ function vivadoProjectSummary(project: VivadoProjectModel): string {
   const verilog = project.sources.filter((source) =>
     source.language === "verilog" || source.language === "systemverilog").length;
   const vhdl = project.sources.length - verilog;
-  return `${String(project.sources.length)} HDL sources (${String(verilog)} Verilog/SystemVerilog, ${String(vhdl)} VHDL)`;
+  const generated = project.sources.filter((source) => source.generated === true).length;
+  const parts = [
+    `${String(project.sources.length)} HDL sources (${String(verilog)} Verilog/SystemVerilog, ${String(vhdl)} VHDL)`,
+  ];
+  if (generated > 0) parts.push(`${String(generated)} generated`);
+  if ((project.ipFiles?.length ?? 0) > 0) {
+    parts.push(`${String(project.ipFiles?.length)} IP`);
+  }
+  if ((project.blockDesignFiles?.length ?? 0) > 0) {
+    parts.push(`${String(project.blockDesignFiles?.length)} block design`);
+  }
+  return parts.join(", ");
 }
 
 function contributesTreeView(
@@ -452,6 +483,387 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     }
   }
 
+  /**
+   * Read-only reverse-dependency view for the active file or an explicit URI.
+   * Reports the testbenches that depend on the changed declarations.
+   */
+  public async showTestImpact(
+    resource?: vscode.Uri,
+  ): Promise<readonly AffectedTestbench[] | undefined> {
+    const runtime = this.runtimeFor(resource) ?? this.singleRoot();
+    if (!runtime) {
+      void vscode.window.showWarningMessage("No HDL project root is available.");
+      return undefined;
+    }
+    const target = resource ?? vscode.window.activeTextEditor?.document.uri;
+    if (!target) {
+      void vscode.window.showWarningMessage(
+        "Open an HDL file before running Test Impact.",
+      );
+      return undefined;
+    }
+    if (runtime.manager.snapshot().status !== "ready") {
+      await runtime.manager.refresh("test impact analysis");
+    }
+    const snapshot = runtime.manager.snapshot();
+    const analysis = analyzeImpact(snapshot.declarations);
+    const changed = analysis.declarationsInFile(target.fsPath);
+    const affected = analysis.affectedTestbenchesByFile(target.fsPath);
+    const unresolved = analysis.edges.filter((edge) => edge.outcome === "unresolved").length;
+    const ambiguous = analysis.edges.filter((edge) => edge.outcome === "ambiguous").length;
+    const lines = [
+      "# HDL Test Impact",
+      "",
+      `Changed file: \`${path.relative(runtime.folder.uri.fsPath, target.fsPath) || target.fsPath}\``,
+      `Changed declarations: ${String(changed.length)}`,
+      `Affected testbenches: ${String(affected.length)}`,
+      "",
+    ];
+    if (changed.length > 0) {
+      lines.push("## Changed declarations", "");
+      for (const declaration of changed) {
+        lines.push(`- \`${declaration.name}\` (${declaration.kind})`);
+      }
+      lines.push("");
+    }
+    if (affected.length === 0) {
+      lines.push(
+        "No testbench depends on this file through resolved static instances.",
+        "",
+      );
+    } else {
+      lines.push("## Affected testbenches", "");
+      for (const testbench of affected) {
+        lines.push(
+          `- \`${testbench.name}\` — ${path.relative(runtime.folder.uri.fsPath, testbench.filePath)}`,
+          `  - ${testbench.chainText}`,
+        );
+      }
+      lines.push("");
+    }
+    lines.push(
+      "## Static-model limits",
+      "",
+      `- unresolved instance edges: ${String(unresolved)}`,
+      `- ambiguous instance edges: ${String(ambiguous)}`,
+      "- source-level only; generate/elaboration and simulation coverage are not inferred.",
+    );
+    const document = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content: lines.join("\n"),
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return affected;
+  }
+
+  /**
+   * Preview a conservative rename using the parsed navigation model. Never
+   * writes: the caller must explicitly apply the preview after reviewing it.
+   */
+  public async previewRename(
+    resource?: vscode.Uri,
+  ): Promise<RenamePlan | undefined> {
+    const editor = vscode.window.activeTextEditor;
+    const targetUri = resource ?? editor?.document.uri;
+    if (!targetUri || !editor || editor.document.uri.toString() !== targetUri.toString()) {
+      void vscode.window.showWarningMessage(
+        "Open the declaration to rename in the active editor first.",
+      );
+      return undefined;
+    }
+    const runtime = this.runtimeFor(targetUri) ?? this.singleRoot();
+    if (!runtime) {
+      void vscode.window.showWarningMessage("No HDL project root is available.");
+      return undefined;
+    }
+    const language = editor.document.languageId;
+    if (language !== "verilog" && language !== "systemverilog" && language !== "vhdl") {
+      void vscode.window.showWarningMessage(
+        "Rename preview is available for Verilog, SystemVerilog and VHDL documents.",
+      );
+      return undefined;
+    }
+    const offset = editor.document.offsetAt(editor.selection.active);
+    const targetSource = parseNavigationSource(
+      targetUri.toString(),
+      editor.document.getText(),
+      language,
+    );
+    const token = targetSource.tokens.find((item) =>
+      item.identifier && item.start <= offset && offset < item.end);
+    if (!token) {
+      void vscode.window.showWarningMessage(
+        "Place the cursor on a declaration or identifier before renaming.",
+      );
+      return undefined;
+    }
+    const newName = await vscode.window.showInputBox({
+      prompt: `Rename ${token.text} to`,
+      value: token.text,
+      validateInput: (value) => {
+        if (value.trim() === "") return "Enter a non-empty identifier.";
+        if (value === token.text) return "The new name is unchanged.";
+        return undefined;
+      },
+    });
+    if (newName === undefined || newName === token.text) return undefined;
+
+    if (runtime.manager.snapshot().status !== "ready") {
+      await runtime.manager.refresh("rename preview");
+    }
+    const snapshot = runtime.manager.snapshot();
+    const sources: NavigationSource[] = [];
+    const texts = new Map<string, string>();
+    for (const sourceFile of snapshot.sources) {
+      const sourceLanguage = sourceFile.language === "vhdl"
+        ? "vhdl" as const
+        : sourceFile.language === "systemverilog"
+          ? "systemverilog" as const
+          : "verilog" as const;
+      const uri = vscode.Uri.file(sourceFile.path).toString();
+      let text: string | undefined;
+      if (editor.document.uri.toString() === uri) {
+        text = editor.document.getText();
+      } else {
+        try {
+          text = await fs.promises.readFile(sourceFile.path, "utf8");
+        } catch {
+          continue;
+        }
+      }
+      if (text === undefined) continue;
+      texts.set(uri, text);
+      sources.push(parseNavigationSource(uri, text, sourceLanguage));
+    }
+    const plan = planRename({
+      sources,
+      target: {
+        uri: targetUri.toString(),
+        name: token.text,
+        offset: token.start,
+      },
+      newName,
+    });
+    if (!plan.ok) {
+      const detail = plan.refusal.candidates?.length
+        ? ` Candidates: ${plan.refusal.candidates.map((item) => item.declaration).join("; ")}`
+        : "";
+      void vscode.window.showWarningMessage(
+        `Rename refused: ${plan.refusal.message}.${detail}`,
+      );
+      return plan;
+    }
+    const lines = [
+      "# Rename Preview",
+      "",
+      `\`${plan.preview.oldName}\` → \`${plan.preview.newName}\``,
+      "",
+      plan.preview.summary,
+      "",
+    ];
+    for (const file of plan.preview.files) {
+      lines.push(`## ${file.uri}`, "");
+      const text = texts.get(file.uri) ?? "";
+      for (const edit of file.edits) {
+        const line = text.slice(0, edit.start).split("\n").length;
+        lines.push(
+          `- line ${String(line)}: \`${edit.oldText}\` → \`${edit.newText}\` (${edit.kind})`,
+        );
+      }
+      lines.push("");
+    }
+    const previewDocument = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content: lines.join("\n"),
+    });
+    await vscode.window.showTextDocument(previewDocument, { preview: true });
+    const decision = await vscode.window.showWarningMessage(
+      `Apply rename to ${String(plan.preview.fileCount)} file(s)?`,
+      { modal: true },
+      "Apply Rename",
+    );
+    if (decision !== "Apply Rename") return plan;
+    const workspaceEdit = new vscode.WorkspaceEdit();
+    const changedFiles = new Set<string>();
+    for (const file of plan.preview.files) {
+      const text = texts.get(file.uri);
+      if (text === undefined) continue;
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(file.uri));
+      if (document.getText() !== text) {
+        changedFiles.add(file.uri);
+      }
+      for (const edit of file.edits) {
+        workspaceEdit.replace(
+          document.uri,
+          new vscode.Range(
+            document.positionAt(edit.start),
+            document.positionAt(edit.end),
+          ),
+          edit.newText,
+        );
+      }
+    }
+    if (changedFiles.size > 0) {
+      void vscode.window.showWarningMessage(
+        `Rename preview is stale for ${String(changedFiles.size)} file(s). Review the files and run the preview again.`,
+      );
+      return plan;
+    }
+    const applied = await vscode.workspace.applyEdit(workspaceEdit);
+    void vscode.window.showInformationMessage(
+      applied
+        ? `Rename applied to ${String(plan.preview.editCount)} edit(s). Review and save the affected files.`
+        : "Rename was not applied.",
+    );
+    return plan;
+  }
+
+  /** Read-only drift audit of the bound Vivado project against disk. */
+  public async auditVivadoProject(
+    resource?: vscode.Uri,
+  ): Promise<VivadoProjectAuditReport | undefined> {
+    const project = this.boundVivadoProject(resource);
+    if (!project) return undefined;
+    const report = auditVivadoProject(project);
+    const lines = [
+      "# Vivado Project Drift Audit",
+      "",
+      `Project: \`${project.projectName}\``,
+      `Top: ${project.top ?? "unknown"}`,
+      `Part: ${project.part ?? "unknown"}`,
+      "",
+      `- recorded entries: ${String(report.counts.recorded)}`,
+      `- HDL sources: ${String(report.counts.hdl)}`,
+      `- constraints: ${String(report.counts.constraints)}`,
+      `- IP files: ${String(report.counts.ip)}`,
+      `- block designs: ${String(report.counts.blockDesign)}`,
+      `- missing: ${String(report.counts.missing)}`,
+      `- outside root: ${String(report.counts.outsideRoot)}`,
+      `- untracked HDL: ${String(report.counts.untracked)}`,
+      "",
+    ];
+    const appendEntries = (title: string, entries: readonly { path: string }[]): void => {
+      if (entries.length === 0) return;
+      lines.push(`## ${title}`, "");
+      for (const entry of entries) lines.push(`- \`${entry.path}\``);
+      lines.push("");
+    };
+    appendEntries("Missing", report.missing);
+    appendEntries("Outside root", report.outsideRoot);
+    if (report.untracked.length > 0) {
+      lines.push("## Untracked HDL", "");
+      for (const filePath of report.untracked) lines.push(`- \`${filePath}\``);
+      lines.push("");
+    }
+    if (report.diagnostics.length > 0) {
+      lines.push("## Diagnostics", "");
+      for (const item of report.diagnostics) {
+        lines.push(`- ${item.severity}: ${item.message}`);
+      }
+      lines.push("");
+    }
+    lines.push(
+      "This audit is read-only. It does not start Vivado or modify the .xpr.",
+    );
+    const document = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content: lines.join("\n"),
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return report;
+  }
+
+  /** Read-only compile database and filelist derived from the bound Vivado project. */
+  public async showVivadoCompileDatabase(
+    resource?: vscode.Uri,
+  ): Promise<VivadoCompileDatabase | undefined> {
+    const project = this.boundVivadoProject(resource);
+    if (!project) return undefined;
+    const database = buildVivadoCompileDatabase(project);
+    const filelist = renderVivadoCompileFilelist(database);
+    const argv = buildVivadoCompileArgvFragments(database);
+    const content = [
+      "# Vivado Compile Database",
+      "",
+      `Project: \`${project.projectName}\``,
+      `Top: ${database.top ?? "unknown"}`,
+      "",
+      "## Filelist",
+      "",
+      "```text",
+      filelist.trimEnd(),
+      "```",
+      "",
+      "## Slang argv fragments",
+      "",
+      "```json",
+      JSON.stringify(argv, null, 2),
+      "```",
+      "",
+      "## JSON",
+      "",
+      "```json",
+      JSON.stringify(database, null, 2),
+      "```",
+      "",
+    ].join("\n");
+    const document = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content,
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return database;
+  }
+
+  private boundVivadoProject(
+    resource?: vscode.Uri,
+  ): VivadoProjectModel | undefined {
+    const folder = resource === undefined
+      ? this.runtimeFor()?.folder ?? this.singleRoot()?.folder
+      : vscode.workspace.getWorkspaceFolder(resource);
+    const project = folder === undefined ? undefined : this.vivadoProject(folder);
+    if (!project) {
+      void vscode.window.showWarningMessage(
+        "No Vivado .xpr project is bound to this workspace. Run Open Vivado Project first.",
+      );
+    }
+    return project;
+  }
+
+  /** Read-only JSON view of the bound Vivado project, including IP/BD artifacts. */
+  public async showVivadoProjectSummary(
+    resource?: vscode.Uri,
+  ): Promise<VivadoProjectModel | undefined> {
+    const folder = resource === undefined
+      ? this.runtimeFor()?.folder ?? this.singleRoot()?.folder
+      : vscode.workspace.getWorkspaceFolder(resource);
+    const project = folder === undefined ? undefined : this.vivadoProject(folder);
+    if (!project) {
+      void vscode.window.showWarningMessage(
+        "No Vivado .xpr project is bound to this workspace. Run Open Vivado Project first.",
+      );
+      return undefined;
+    }
+    const document = await vscode.workspace.openTextDocument({
+      language: "json",
+      content: `${JSON.stringify({
+        xprPath: project.xprPath,
+        projectName: project.projectName,
+        part: project.part,
+        top: project.top,
+        sources: project.sources,
+        constraintFiles: project.constraintFiles,
+        ipFiles: project.ipFiles ?? [],
+        blockDesignFiles: project.blockDesignFiles ?? [],
+        includeDirectories: project.includeDirectories,
+        defines: project.defines,
+        diagnostics: project.diagnostics,
+      }, null, 2)}\n`,
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return project;
+  }
+
   public async clearVivadoProject(uri?: vscode.Uri): Promise<void> {
     const target = uri ?? vscode.window.activeTextEditor?.document.uri;
     const folder = target === undefined
@@ -753,6 +1165,12 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           await this.revealTop(runtime.folder.uri);
         }
       }),
+      vscode.commands.registerCommand("hdlToolkit.project.showTestImpact", async (
+        resource?: vscode.Uri,
+      ) => this.showTestImpact(resource)),
+      vscode.commands.registerCommand("hdlToolkit.refactor.previewRename", async (
+        resource?: vscode.Uri,
+      ) => this.previewRename(resource)),
       vscode.commands.registerCommand("hdlToolkit.clearTop", async () => {
         await this.clearTop();
         this.provider.refreshAll();
@@ -817,6 +1235,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       ) => {
         await this.clearVivadoProject(resource);
       }),
+      vscode.commands.registerCommand("hdlToolkit.vivado.showProjectSummary", async (
+        resource?: vscode.Uri,
+      ) => this.showVivadoProjectSummary(resource)),
+      vscode.commands.registerCommand("hdlToolkit.vivado.auditProject", async (
+        resource?: vscode.Uri,
+      ) => this.auditVivadoProject(resource)),
+      vscode.commands.registerCommand("hdlToolkit.vivado.showCompileDatabase", async (
+        resource?: vscode.Uri,
+      ) => this.showVivadoCompileDatabase(resource)),
       vscode.commands.registerCommand("hdlToolkit.vivado.openProjectFolder", async () => {
         const folder = this.runtimeFor()?.folder ?? this.singleRoot()?.folder;
         if (!folder) {

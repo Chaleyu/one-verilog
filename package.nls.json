@@ -3,6 +3,8 @@
   "command.hdlToolkit.showLog.title": "Show Log",
   "command.hdlToolkit.doctor.title": "Doctor",
   "command.hdlToolkit.refreshHierarchy.title": "Refresh Static Hierarchy",
+  "command.hdlToolkit.refactor.previewRename.title": "Preview Safe HDL Rename",
+  "command.hdlToolkit.project.showTestImpact.title": "Show HDL Test Impact",
   "command.hdlToolkit.setTop.title": "Set Hierarchy Top",
   "command.hdlToolkit.clearTop.title": "Clear Hierarchy Top",
   "command.hdlToolkit.initializeProject.title": "Initialize Project Configuration",
@@ -103,6 +105,9 @@
   "configuration.hdlToolkit.validation.ghdl.args.description": "Additional argv entries for GHDL. Work libraries and search paths are controlled by the shared compilation plan.",
   "command.hdlToolkit.vivado.openProject.title": "Open Vivado Project",
   "command.hdlToolkit.vivado.clearProject.title": "Clear Vivado Project Binding",
+  "command.hdlToolkit.vivado.showProjectSummary.title": "Show Vivado Project Summary",
+  "command.hdlToolkit.vivado.auditProject.title": "Audit Vivado Project Drift",
+  "command.hdlToolkit.vivado.showCompileDatabase.title": "Show Vivado Compile Database",
   "command.hdlToolkit.vivado.openProjectFolder.title": "Open Project Folder",
   "configuration.hdlToolkit.vivado.autoOpenProject.description": "Parse a Vivado .xpr project when it opens, bind its HDL sources to the containing workspace folder, and reveal the project files view. Static parsing does not run Vivado."
 }

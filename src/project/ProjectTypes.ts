@@ -45,6 +45,8 @@ export interface ProjectSourceFile {
   readonly language: HdlLanguage;
   readonly origin: "scan" | "verible-filelist" | "vhdl-library" | "compiler-filelist" | "vivado-project";
   readonly libraryNames?: readonly string[];
+  /** Vivado generated-product source (for example a generated IP wrapper). */
+  readonly generated?: boolean;
 }
 
 export interface StaticInstance {

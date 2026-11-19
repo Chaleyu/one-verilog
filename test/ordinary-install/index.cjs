@@ -395,8 +395,10 @@ exports.run = async () => {
       await new Promise(resolve=>setTimeout(resolve,150));
       assert.equal(vscode.window.activeTextEditor?.document,editing,'Comment test editor must be active');
       await vscode.commands.executeCommand('editor.action.commentLine');
+      await new Promise(resolve=>setTimeout(resolve,250));
       assert.match(editing.getText(),language==='vhdl'?/^\s*--/u:/^\s*\/\//u);
       await vscode.commands.executeCommand('editor.action.commentLine');
+      await new Promise(resolve=>setTimeout(resolve,100));
       assert.equal(editing.getText(),text);
       const brackets=await vscode.workspace.openTextDocument({language,content:''});
       await vscode.window.showTextDocument(brackets);
