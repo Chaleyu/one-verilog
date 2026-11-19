@@ -245,3 +245,57 @@ test('SV indexed struct and instance arrays resolve member declarations',()=>{
   assert.equal(at(top,'valid;',[top,child])[0]?.symbol.start,top.text.indexOf('valid;'));
   assert.equal(at(top,'clk;',[top,child])[0]?.source.uri,child.uri);
 });
+
+test('SV modport declarations are interface-scoped symbols with hover declaration text',()=>{
+  const bus=parse('interface bus_if;\n  logic clk, data;\n  // master drives the shared bus\n  modport master (input clk, output data);\n  modport slave (input data), monitor (input clk, data);\nendinterface','file:///p/bus_if.sv');
+  const iface=bus.symbols.find(symbol=>symbol.kind==='interface');
+  const master=at(bus,'master')[0]?.symbol;
+  assert.equal(master?.kind,'modport');
+  assert.equal(master?.name,'master');
+  assert.equal(master?.scope,iface?.bodyScope);
+  assert.equal(master?.declarationStart,bus.text.indexOf('modport master'));
+  assert.equal(bus.text.slice(master.declarationStart,master.declarationEnd).trim(),master?.declaration);
+  assert.equal(master?.declaration,'modport master (input clk, output data);');
+  assert.equal(master?.documentation,'master drives the shared bus');
+  for(const name of ['slave','monitor']){
+    const symbol=bus.symbols.find(candidate=>candidate.name===name);
+    assert.equal(symbol?.kind,'modport',name);
+    assert.equal(symbol?.declaration,'modport slave (input data), monitor (input clk, data);',name);
+  }
+  assert.equal(bus.symbols.some(symbol=>symbol.name==='modport'),false);
+  const top=parse('module top; bus_if.master mp; endmodule','file:///p/top.sv');
+  const reference=resolveNavigationSymbol(top,top.text.indexOf('master'),[top,bus]);
+  assert.equal(reference[0]?.source.uri,bus.uri);
+  assert.equal(reference[0]?.symbol.kind,'modport');
+  assert.match(reference[0]?.symbol.declaration??'',/modport master/u);
+});
+
+test('SV modport member directions and names are not indexed as ports variables or instances',()=>{
+  const file=parse('interface bus_if; logic clk; modport master (input clk, output logic [7:0] ready, import task drive); modport passive (input clk); endinterface');
+  assert.deepEqual(file.symbols.map(symbol=>`${symbol.kind}:${symbol.name}`),[
+    'interface:bus_if','variable:clk','modport:master','modport:passive',
+  ]);
+  assert.deepEqual(file.symbols.filter(symbol=>['port','instance'].includes(symbol.kind)),[]);
+  assert.equal(at(file,'clk')[0]?.symbol.kind,'variable');
+});
+
+test('SV package members and macros still resolve after modport indexing',()=>{
+  const pkg=parse('package cfg; parameter WIDTH=8; endpackage','file:///p/cfg.sv');
+  const file=parse('`define WIDTH_DEFAULT 4\ninterface bus_if; logic clk; modport master (input clk); endinterface\nmodule top; import cfg::WIDTH; localparam SIZE=WIDTH; localparam DFLT=`WIDTH_DEFAULT; assign out=UNKNOWN_MACRO_BODY; endmodule','file:///p/top.sv');
+  assert.equal(at(file,'WIDTH;',[file,pkg])[0]?.source.uri,pkg.uri);
+  const macro=at(file,'WIDTH_DEFAULT;',[file,pkg])[0]?.symbol;
+  assert.equal(macro?.kind,'macro');
+  assert.equal(macro?.declaration,'`define WIDTH_DEFAULT 4');
+  assert.equal(at(file,'clk;')[0]?.symbol.kind,'variable');
+});
+
+test('SV interface instances retain their type and port navigation',()=>{
+  const bus=parse('interface bus_if(input logic clk); modport master (input clk); endinterface','file:///p/bus_if.sv');
+  const top=parse('module top; bus_if dut(.clk(clock)); assign out=dut.clk; endmodule','file:///p/top.sv');
+  const instance=top.symbols.find(symbol=>symbol.kind==='instance'&&symbol.name==='dut');
+  assert.equal(instance?.typeName,'bus_if');
+  assert.equal(at(top,'bus_if',[top,bus])[0]?.symbol.kind,'interface');
+  assert.equal(at(top,'clk(clock)',[top,bus])[0]?.source.uri,bus.uri);
+  assert.equal(at(top,'clk;',[top,bus])[0]?.source.uri,bus.uri);
+  assert.equal(top.symbols.some(symbol=>symbol.kind==='modport'),false);
+});

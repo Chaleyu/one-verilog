@@ -141,6 +141,30 @@ export function parseVerilogNavigation(uri: string, text: string, language: Navi
       }
       continue;
     }
+    // Modport declarations belong to their interface: index the modport name and skip the
+    // member list so directions such as `input clk` never become interface ports or instances.
+    if (word === "modport" && scopes[scope(token.start)].kind === "interface") {
+      const owner = scope(token.start);
+      let end = index + 1;
+      while (end < tokens.length && tokens[end].text !== ";") {
+        if (["(", "[", "{"].includes(tokens[end].text)) end = matching(tokens, end);
+        end += 1;
+      }
+      if (tokens[end]?.text !== ";") continue;
+      for (let item = index + 1; item < end;) {
+        const name = tokens[item];
+        if (!name?.identifier || KEYWORDS.has(name.text)) break;
+        add(name, "modport", owner, token.start, tokens[end].end);
+        let cursor = item + 1;
+        while (cursor < end && tokens[cursor].text !== ",") {
+          if (["(", "[", "{"].includes(tokens[cursor].text)) cursor = matching(tokens, cursor);
+          cursor += 1;
+        }
+        item = cursor + 1;
+      }
+      index = end;
+      continue;
+    }
     if (["struct", "union", "enum"].includes(word)) {
       let open = index + 1;
       while (open < tokens.length && !["{", ";"].includes(tokens[open].text)) open += 1;
