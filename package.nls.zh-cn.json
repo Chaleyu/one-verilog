@@ -18,6 +18,7 @@
   "command.hdlToolkit.setTop.title": "设置层次顶层",
   "command.hdlToolkit.clearTop.title": "清除层次顶层",
   "command.hdlToolkit.initializeProject.title": "初始化工程配置",
+  "command.hdlToolkit.generateIpInstantiation.title": "生成 Vivado IP 例化",
   "command.hdlToolkit.generateInstantiation.title": "生成实例化代码",
   "command.hdlToolkit.copyInstantiation.title": "复制实例化代码",
   "command.hdlToolkit.insertInstantiationPreview.title": "插入实例化预览",

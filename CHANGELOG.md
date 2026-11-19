@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 - 2026-11-19
+
+- Added **Generate Vivado IP Instantiation**: reads `.veo`/`.vho` templates, strips comments, extracts `.port(...)` or `port => ...` connections, prompts for the instance name, and opens a preview. This is a rewritten, preview-first adaptation of the MIT `1391074994/Verilog-Hdl-Format` workflow; missing ports are never invented.
+- Added `docs/reference-reuse.md` with pinned reference revisions, licenses, reuse rules and the next upstream targets. Local pinned checkouts are kept in an ignored workspace directory and are never committed or packaged.
+- Single-VSIX policy remains: only `artifacts/offline/one-verilog-1.8.0.vsix` is retained.
+
 ## 1.7.0 - 2026-11-19
 
 - Added **Run Affected Testbench**, which builds the existing simulation tasks.json preview and executes its process tasks through the VS Code Task API (Icarus/GHDL commands must be on PATH).

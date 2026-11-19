@@ -14,6 +14,16 @@ are generated into `dist/pincheck/xlsx/THIRD_PARTY_LICENSES.txt` and
 `dist/pincheck/xlsx/bundle-provenance.json`. The extension does not require
 Python or a separate spreadsheet application to read XLSX files.
 
+## Verilog-Hdl-Format workflow reference
+
+The Vivado IP `.veo`/`.vho` template reader (`src/generation/IpTemplate.ts`) is a
+rewritten, preview-first adaptation of the template-reading workflow in
+[1391074994/Verilog-Hdl-Format](https://github.com/1391074994/Verilog-Hdl-Format)
+(MIT, version `3.6.20250620`, inspected at commit
+`8ff3fc50fbaaa57e2ac5977ee695a54a342670ba`). No upstream extension entry point,
+clipboard side effect, or webview is copied. The original project and its MIT
+license remain with its authors; see `docs/reference-reuse.md`.
+
 ## Embedded Verible (macOS arm64)
 
 `resources/embedded-tools/darwin-arm64/verible.tar.gz` contains the official

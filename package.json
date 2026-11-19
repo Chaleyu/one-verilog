@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -43,6 +43,7 @@
     "onCommand:hdlToolkit.project.showTestImpact",
     "onCommand:hdlToolkit.project.generateAffectedTestTask",
     "onCommand:hdlToolkit.project.runAffectedTest",
+    "onCommand:hdlToolkit.generateIpInstantiation",
     "onCommand:hdlToolkit.project.exportHierarchy",
     "onCommand:hdlToolkit.vivado.auditProject",
     "onCommand:hdlToolkit.vivado.showCompileDatabase",
@@ -385,6 +386,11 @@
       {
         "command": "hdlToolkit.vivado.showProjectSummary",
         "title": "%command.hdlToolkit.vivado.showProjectSummary.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.generateIpInstantiation",
+        "title": "%command.hdlToolkit.generateIpInstantiation.title%",
         "category": "one-verilog"
       },
       {

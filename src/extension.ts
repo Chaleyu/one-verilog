@@ -52,6 +52,7 @@ import type {
   ValidationCompilationContext as ValidationHostCompilationContext,
   ValidationHostRoot,
 } from "./validation-host/types";
+import { parseIpTemplate, renderIpTemplate } from "./generation/IpTemplate";
 import { parseVcd } from "./waveform/vcd/VcdParser";
 import { convertVcdToJwave } from "./waveform/vcd/VcdToJwave";
 import {
@@ -540,6 +541,62 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         `Vivado validation: ${String(completed.length)} completed, ${String(failed.length)} failed.`,
       );
       return outcomes;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.generateIpInstantiation", async () => {
+      const active = vscode.window.activeTextEditor?.document.uri;
+      const activeTemplate = active !== undefined
+        && /\.(?:veo|vho)$/iu.test(active.fsPath)
+        ? active
+        : undefined;
+      let target = activeTemplate;
+      if (target === undefined) {
+        const found = await vscode.workspace.findFiles("**/*.{veo,vho}", "**/{node_modules,.git}/**", 100);
+        if (found.length === 0) {
+          void vscode.window.showWarningMessage(
+            "No .veo or .vho template was found in this workspace. Open one or generate the IP output products in Vivado first.",
+          );
+          return undefined;
+        }
+        if (found.length === 1) {
+          target = found[0];
+        } else {
+          const selected = await vscode.window.showQuickPick(
+            found.map((uri) => ({ label: path.basename(uri.fsPath), detail: uri.fsPath, uri })),
+            { title: "Select Vivado IP instantiation template" },
+          );
+          target = selected?.uri;
+        }
+      }
+      if (target === undefined) return undefined;
+      const text = await fs.promises.readFile(target.fsPath, "utf8");
+      const template = parseIpTemplate(text, target.fsPath);
+      const instanceName = await vscode.window.showInputBox({
+        prompt: `Instance name for ${template.moduleName}`,
+        value: template.defaultInstanceName ?? `${template.moduleName}_inst`,
+        validateInput: (value) => /^[A-Za-z_][A-Za-z0-9_$]*$/u.test(value.trim())
+          ? undefined
+          : "Enter a valid Verilog/VHDL identifier.",
+      });
+      if (instanceName === undefined) return undefined;
+      let rendered;
+      try {
+        rendered = renderIpTemplate(template, instanceName);
+      } catch (error) {
+        void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+        return undefined;
+      }
+      const document = await vscode.workspace.openTextDocument({
+        language: template.language === "vhdl" ? "vhdl" : "systemverilog",
+        content: `${rendered.content}\n`,
+      });
+      await vscode.window.showTextDocument(document, { preview: true });
+      for (const diagnostic of template.diagnostics) {
+        void vscode.window.showWarningMessage(diagnostic);
+      }
+      void vscode.window.showInformationMessage(
+        `IP template ${path.basename(target.fsPath)} opened as ${rendered.instanceName}. Review before use.`,
+      );
+      return rendered;
     }),
     vscode.commands.registerCommand("hdlToolkit.project.runAffectedTest", async () => {
       const affected = projects.affectedTestbenches();
