@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
+const { focusEditorGroup, runDocumentCommand, showAndFocus } = require('../host/focus.cjs');
 const {activateExtensionFromRoot} = require('../host/assert-extension-root.cjs');
 
 exports.run = async () => {
@@ -387,19 +388,16 @@ exports.run = async () => {
     assert.ok(spiRendered.render?.svg.startsWith('<svg'));
     extension.api.waveform.close(spiUri);
     checks.push('public SPI template opens as unsaved JSON; saved .jwave uses bundled schema and actual renderer');
-    await vscode.commands.executeCommand('workbench.action.closePanel');
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     for(const language of ['verilog','systemverilog','vhdl']) {
       const text=language==='vhdl'?'signal flag : bit;':'wire flag;';
       const editing=await vscode.workspace.openTextDocument({language,content:text});
-      await vscode.window.showTextDocument(editing,{preview:false,preserveFocus:false});
-      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-      await new Promise(resolve=>setTimeout(resolve,150));
-      assert.equal(vscode.window.activeTextEditor?.document,editing,'Comment test editor must be active');
-      await vscode.commands.executeCommand('editor.action.commentLine');
-      await new Promise(resolve=>setTimeout(resolve,250));
+      await showAndFocus(editing);
+      await runDocumentCommand('editor.action.commentLine', editing,
+        (current)=>language==='vhdl'?/^\s*--/u.test(current):/^\s*\/\//u.test(current));
       assert.match(editing.getText(),language==='vhdl'?/^\s*--/u:/^\s*\/\//u);
-      await vscode.commands.executeCommand('editor.action.commentLine');
-      await new Promise(resolve=>setTimeout(resolve,100));
+      await runDocumentCommand('editor.action.commentLine', editing,
+        (current)=>current===text);
       assert.equal(editing.getText(),text);
       const brackets=await vscode.workspace.openTextDocument({language,content:''});
       await vscode.window.showTextDocument(brackets);

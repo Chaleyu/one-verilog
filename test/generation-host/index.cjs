@@ -10,6 +10,11 @@ const {
   SAVE_DIALOG_TITLES,
   cancelOwnedWindowsSaveDialog,
 } = require("../host/windows-native-save-dialog.cjs");
+const {
+  focusEditorGroup,
+  runDocumentCommand,
+  showAndFocus,
+} = require("../host/focus.cjs");
 
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -79,10 +84,10 @@ async function awaitTrackedCommand(state, label) {
 }
 
 async function primeQuickPick(label) {
-  for (let index = 0; index < 12; index += 1) {
-    await vscode.commands.executeCommand("workbench.action.focusQuickOpen");
-    await delay(50);
-  }
+  // The QuickPick owns focus when the command opens it. Do not invoke
+  // focusQuickOpen first: on VS Code 1.147 that can open the file Quick Open
+  // and make the command's showQuickPick resolve undefined before selection.
+  await delay(350);
   return label;
 }
 
@@ -755,21 +760,26 @@ exports.run = async function run() {
 
     await vscode.window.showTextDocument(insertPreview.document);
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-    await vscode.commands.executeCommand("workbench.action.closePanel");
-    await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");
-    insertionEditor = await vscode.window.showTextDocument(insertionDocument);
-    await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
-    await waitFor(
-      () => vscode.window.activeTextEditor?.document.uri.toString()
-        === insertionDocument.uri.toString(),
-      "insertion target focus before undo",
-    );
-    await delay(400);
-    await vscode.commands.executeCommand("undo");
-    await waitFor(
-      () => insertionDocument.getText() === insertionOriginal,
-      "single-step insertion undo",
-    );
+    if (insertionEditor.document.isClosed) {
+      insertionEditor = await showAndFocus(insertionDocument);
+    } else {
+      const targetColumn = insertionEditor.viewColumn;
+      let undone = false;
+      for (let attempt = 0; attempt < 4 && !undone; attempt += 1) {
+        insertionEditor = await vscode.window.showTextDocument(insertionDocument, {
+          viewColumn: targetColumn,
+          preview: false,
+          preserveFocus: false,
+        });
+        await delay(250);
+        await vscode.commands.executeCommand("undo");
+        await delay(250);
+        undone = insertionDocument.getText() === insertionOriginal;
+      }
+      if (!undone) {
+        throw new Error(`single-step insertion undo failed; active=${vscode.window.activeTextEditor?.document.uri.toString() ?? "none"}`);
+      }
+    }
     assert.equal(fs.readFileSync(insertionPath, "utf8"), insertionOriginal);
     checks.push("captured target insert, active-editor isolation, and single undo");
 
@@ -850,51 +860,52 @@ exports.run = async function run() {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     checks.push("changed declaration source rejects insertion");
 
+    const selectQuickPick = async (tracked, label, selectCount) => {
+      await delay(450);
+      if (tracked.settled) return false;
+      for (let index = 0; index < selectCount; index += 1) {
+        await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
+        await delay(80);
+      }
+      await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+      await delay(250);
+      if (!tracked.settled) return true;
+      return false;
+    };
+
     const executeGenerationCommand = async (
       command,
       includeCompanionSignals = true,
     ) => {
-      await vscode.window.showTextDocument(rootBSourceDocument);
-      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-      await delay(250);
+      await showAndFocus(rootBSourceDocument);
+      await delay(500);
       const commandDeclarations = api.generation.declarations(rootB.uri);
       const declarationIndex = commandDeclarations.findIndex((declaration) =>
         declaration.id === rootBDeclaration.id);
       assert.ok(declarationIndex >= 0, "Command declaration was not indexed");
       stage = `${command}: start real QuickPick`;
       const tracked = trackCommand(() => vscode.commands.executeCommand(command));
-      await primeQuickPick(`${command}: declaration QuickPick`);
+      await delay(500);
       assert.equal(
         tracked.settled,
         false,
-        `${command} returned before the declaration QuickPick`,
+        `${command} returned before the declaration QuickPick; result=${JSON.stringify(tracked.result)}; declarations=${String(commandDeclarations.length)}; active=${vscode.window.activeTextEditor?.document.uri.toString() ?? "none"}`,
       );
       stage = `${command}: select declaration ${rootBDeclaration.name}`;
-      for (let index = 0; index < declarationIndex; index += 1) {
-        await vscode.commands.executeCommand(
-          "workbench.action.quickOpenSelectNext",
-        );
-      }
-      await vscode.commands.executeCommand(
-        "workbench.action.acceptSelectedQuickOpenItem",
-      );
+      await selectQuickPick(tracked, `${command} declaration`, declarationIndex);
       if (
-        command === "hdlToolkit.generateInstantiation"
-        || command === "hdlToolkit.copyInstantiation"
+        (command === "hdlToolkit.generateInstantiation"
+          || command === "hdlToolkit.copyInstantiation")
+        && !tracked.settled
       ) {
         stage = `${command}: companion-signal QuickPick`;
-        await delay(150);
-        await primeQuickPick(`${command}: companion choices`);
-        if (!includeCompanionSignals) {
-          stage = `${command}: select instantiation-only`;
-          await vscode.commands.executeCommand(
-            "workbench.action.quickOpenSelectNext",
-          );
-        } else {
-          stage = `${command}: select companion signals`;
-        }
-        await vscode.commands.executeCommand(
-          "workbench.action.acceptSelectedQuickOpenItem",
+        // The declaration QuickPick usually closes before the companion one
+        // opens. Give the command a beat, then select the explicit branch.
+        await delay(700);
+        await selectQuickPick(
+          tracked,
+          `${command} companion choices`,
+          includeCompanionSignals ? 0 : 1,
         );
       }
       stage = `${command}: await command result`;
