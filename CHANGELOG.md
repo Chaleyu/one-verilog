@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 - 2026-11-20
+
+- Added VHDL xsim task generation: `xvhdl -> xelab -> xsim`, alongside the existing Verilog `xvlog` chain.
+- Added `xvlogPath`, `xvhdlPath`, `xelabPath`, and `xsimPath` settings for **Run Affected Testbench** and generated tasks, complementing the Icarus/GHDL paths.
+- Single-VSIX policy remains: only `artifacts/offline/one-verilog-2.1.0.vsix` is retained.
+
 ## 2.0.0 - 2026-11-19
 
 - Marked the ten-item development backlog as feature-complete at the core/command level, with explicit external-tool boundaries: native FST parsing and automatic simulator installation are not included; FST uses GTKWave `fst2vcd`, and simulators must be installed or configured.

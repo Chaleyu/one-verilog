@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 2.0.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 2.1.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-2.0.0.vsix
+code --install-extension .\one-verilog-2.1.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -273,7 +273,7 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 | `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
-| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.1.0 真实核心 2/2；Fedora Linux 44 WSL 12.0.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.1.0 真实核心 2/2；Fedora Linux 44 WSL 12.1.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
@@ -464,7 +464,7 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
 - Verilator 5.052 已在 Fedora Linux WSL 完成三项真实核心检查；不宣称 VS Code 宿主或其它平台的运行时验收。
-- Slang 12.0.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
+- Slang 12.1.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
 - Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
 - macOS arm64 的当前候选 `d5a85ef…` 已在 VS Code 1.145.2 / 1.146.0 完成隔离安装宿主 37 项、generation-host 25 项、waveform 22 项、constraints 6 项 API、LSP 18+7 项、integration 以及 en/zh-cn 清单验收，并用真实 macOS 归档安装 Verible 与 VHDL-LS。macOS 原生保存／取消、系统剪贴板、Vivado、SVA 与 pincheck host 仍未验收，不宣称完整 macOS 支持。固定 `f0c5bbcc` VSIX 的 Fedora Linux 44 Remote-WSL normal 与清理失败场景证据仍保留。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。

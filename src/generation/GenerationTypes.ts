@@ -70,6 +70,7 @@ export interface SimulationToolPaths {
   readonly vvp?: string;
   readonly ghdl?: string;
   readonly xvlog?: string;
+  readonly xvhdl?: string;
   readonly xelab?: string;
   readonly xsim?: string;
 }

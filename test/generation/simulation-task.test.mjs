@@ -172,8 +172,11 @@ test("generates a Vivado xvlog/xelab/xsim chain and refuses VHDL", () => {
     top: "Top",
     files: ["rtl/top.vhd"],
   });
-  assert.equal(vhdl.ok, false);
-  assert.ok(vhdl.diagnostics.some((item) => item.code === "unsupported-language"));
+  assert.equal(vhdl.ok, true);
+  assert.deepEqual(
+    JSON.parse(vhdl.content).tasks.map((task) => task.command),
+    ["xvhdl", "xelab", "xsim"],
+  );
 });
 
 test("uses explicit Icarus and GHDL executable paths", () => {

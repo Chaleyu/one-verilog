@@ -110,13 +110,6 @@ function validate(options: SimulationTaskOptions): readonly ReturnType<typeof ge
       "args",
     ));
   }
-  if (options.toolchain === "vivado" && options.language === "vhdl") {
-    diagnostics.push(generationError(
-      "unsupported-language",
-      "Vivado xsim task generation currently supports Verilog/SystemVerilog only.",
-      "toolchain",
-    ));
-  }
   return diagnostics;
 }
 
@@ -142,8 +135,43 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
   const files = [...options.files];
   if (options.toolchain === "vivado") {
     const snapshot = `${top}_sim`;
-    const compile = `Compile ${top} (xvlog)`;
+    const vhdl = options.language === "vhdl";
+    const compile = `Compile ${top} (${vhdl ? "xvhdl" : "xvlog"})`;
     const elaborate = `Elaborate ${top} (xelab)`;
+    if (vhdl) {
+      return [
+        {
+          label: compile,
+          type: "process",
+          command: options.toolPaths?.xvhdl ?? "xvhdl",
+          args: [...files],
+          ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+          problemMatcher: [],
+          presentation: { reveal: "always", panel: "dedicated", clear: true },
+        },
+        {
+          label: elaborate,
+          type: "process",
+          command: options.toolPaths?.xelab ?? "xelab",
+          args: ["-debug", "typical", "-s", snapshot, top],
+          ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+          dependsOn: compile,
+          problemMatcher: [],
+          presentation: { reveal: "always", panel: "dedicated", clear: true },
+        },
+        {
+          label: `Simulate ${top}`,
+          type: "process",
+          command: options.toolPaths?.xsim ?? "xsim",
+          args: [snapshot, "-runall"],
+          ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+          dependsOn: elaborate,
+          problemMatcher: [],
+          group: "test",
+          presentation: { reveal: "always", panel: "dedicated", clear: true },
+        },
+      ];
+    }
     return [
       {
         label: compile,

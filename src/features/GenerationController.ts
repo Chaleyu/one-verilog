@@ -602,6 +602,14 @@ export class GenerationController implements vscode.Disposable {
         ? {} : { vvp: configuration.get<string>("simulation.vvpPath", "").trim() }),
       ...(configuration.get<string>("simulation.ghdlPath", "").trim() === ""
         ? {} : { ghdl: configuration.get<string>("simulation.ghdlPath", "").trim() }),
+      ...(configuration.get<string>("simulation.xvlogPath", "").trim() === ""
+        ? {} : { xvlog: configuration.get<string>("simulation.xvlogPath", "").trim() }),
+      ...(configuration.get<string>("simulation.xvhdlPath", "").trim() === ""
+        ? {} : { xvhdl: configuration.get<string>("simulation.xvhdlPath", "").trim() }),
+      ...(configuration.get<string>("simulation.xelabPath", "").trim() === ""
+        ? {} : { xelab: configuration.get<string>("simulation.xelabPath", "").trim() }),
+      ...(configuration.get<string>("simulation.xsimPath", "").trim() === ""
+        ? {} : { xsim: configuration.get<string>("simulation.xsimPath", "").trim() }),
     };
     const generated = generateSimulationTaskForDeclaration(
       selection.declaration,
