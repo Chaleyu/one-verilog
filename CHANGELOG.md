@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 - 2026-11-19
+
+- Extended `Generate Vivado IP Instantiation` parsing: balanced parameter blocks, separate Verilog parameters from ports, VHDL generic-map/port-map extraction, and inline-comment stripping. Added four focused tests including the VHDL default instance name.
+- Added a configurable simulation toolchain. `auto` keeps Icarus/GHDL; `iverilog`, `ghdl`, and `vivado` are explicit choices. `vivado` emits an xvlog/xelab/xsim task chain for Verilog/SystemVerilog and refuses VHDL rather than pretending xsim support.
+- Single-VSIX policy remains: only `artifacts/offline/one-verilog-1.9.0.vsix` is retained.
+
 ## 1.8.0 - 2026-11-19
 
 - Added **Generate Vivado IP Instantiation**: reads `.veo`/`.vho` templates, strips comments, extracts `.port(...)` or `port => ...` connections, prompts for the instance name, and opens a preview. This is a rewritten, preview-first adaptation of the MIT `1391074994/Verilog-Hdl-Format` workflow; missing ports are never invented.

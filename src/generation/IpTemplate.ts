@@ -51,42 +51,92 @@ function stripComments(text: string, language: IpTemplateLanguage): string {
     .join("\n");
 }
 
+function withoutVerilogParameters(body: string): string {
+  const hash = body.indexOf("#");
+  if (hash < 0) return body;
+  const open = body.indexOf("(", hash + 1);
+  if (open < 0) return body;
+  const close = matchingParen(body, open);
+  return close < 0 ? body : `${body.slice(0, hash)}${body.slice(close + 1)}`;
+}
+
 function parseVerilogPorts(body: string): readonly IpTemplatePort[] {
   const ports: IpTemplatePort[] = [];
   const pattern = /\.(\w+)\s*\(\s*([^)]*?)\s*\)/gu;
-  for (const match of body.matchAll(pattern)) {
+  for (const match of withoutVerilogParameters(body).matchAll(pattern)) {
     ports.push({ name: match[1], expression: match[2].trim() });
   }
   return ports;
+}
+
+function matchingParen(text: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "(") depth += 1;
+    if (text[index] === ")" && --depth === 0) return index;
+  }
+  return -1;
+}
+
+function blockAfter(text: string, keyword: RegExp): string | undefined {
+  const match = keyword.exec(text);
+  if (match === null) return undefined;
+  const open = text.indexOf("(", match.index + match[0].length);
+  if (open < 0) return undefined;
+  const close = matchingParen(text, open);
+  return close < 0 ? undefined : text.slice(open + 1, close);
+}
+
+function splitTopLevel(text: string): readonly string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === "(" || character === "[" || character === "{") depth += 1;
+    else if (character === ")" || character === "]" || character === "}") depth -= 1;
+    else if (character === "," && depth === 0) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter((part) => part !== "");
+}
+
+function parseVerilogParameters(body: string): readonly IpTemplateParameter[] {
+  const block = blockAfter(body, /#\s*/u);
+  if (block === undefined) return [];
+  return splitTopLevel(block).flatMap((entry) => {
+    const match = /^\.?([A-Za-z_]\w*)\s*\(([\s\S]*)\)$/u.exec(entry);
+    return match === null ? [] : [{ name: match[1], value: match[2].trim() }];
+  });
+}
+
+function parseVhdlGenerics(body: string): readonly IpTemplateParameter[] {
+  const block = blockAfter(body, /generic\s+map/iu);
+  if (block === undefined) return [];
+  return splitTopLevel(block).flatMap((entry) => {
+    const match = /^([A-Za-z_]\w*)\s*=>\s*([\s\S]*)$/u.exec(entry);
+    return match === null ? [] : [{ name: match[1], value: match[2].trim() }];
+  });
 }
 
 function parseVhdlPorts(body: string): readonly IpTemplatePort[] {
-  const ports: IpTemplatePort[] = [];
-  const pattern = /(\w+)\s*=>\s*([^,;)]*)/gu;
-  for (const match of body.matchAll(pattern)) {
-    if (match[1].toLowerCase() === "port") continue;
-    ports.push({ name: match[1], expression: match[2].trim() });
-  }
-  return ports;
-}
-
-function parseParameters(body: string): readonly IpTemplateParameter[] {
-  const parameters: IpTemplateParameter[] = [];
-  const pattern = /\.(\w+)\s*\(\s*([^)]*?)\s*\)/gu;
-  for (const match of body.matchAll(pattern)) {
-    // Parameter assignments are only recognized inside the #(...) header.
-    const before = body.slice(0, match.index);
-    const hash = before.lastIndexOf("#");
-    if (hash < 0 || before.slice(hash).includes(";")) continue;
-    parameters.push({ name: match[1], value: match[2].trim() });
-  }
-  return parameters;
+  const block = blockAfter(body, /port\s+map/iu);
+  if (block === undefined) return [];
+  return splitTopLevel(block).flatMap((entry) => {
+    const match = /^([A-Za-z_]\w*)\s*=>\s*([\s\S]*)$/u.exec(entry);
+    return match === null ? [] : [{ name: match[1], expression: match[2].trim() }];
+  });
 }
 
 /** Extract the default instance name after a module/entity type token. */
 function defaultInstanceName(body: string): string | undefined {
   const verilog = /\b(?:module|entity)\s+\w+\s*(?:#\s*\([^)]*\)\s*)?(\w+)\s*\(/iu.exec(body);
   if (verilog) return verilog[1];
+  const vhdl = /^\s*(\w+)\s*:\s*(?:entity|component)\b[\s\S]*?\b(\w+)\s*$/imu.exec(body);
+  if (vhdl) return vhdl[1];
   const bare = /^\s*(\w+)\s+(\w+)\s*\(/mu.exec(body);
   return bare?.[2];
 }
@@ -100,7 +150,7 @@ export function parseIpTemplate(
   const body = stripComments(text, language);
   const diagnostics: string[] = [];
   const ports = language === "vhdl" ? parseVhdlPorts(body) : parseVerilogPorts(body);
-  const parameters = language === "vhdl" ? [] : parseParameters(body);
+  const parameters = language === "vhdl" ? parseVhdlGenerics(body) : parseVerilogParameters(body);
   const defaultName = defaultInstanceName(body);
   if (ports.length === 0) {
     diagnostics.push("No port connections were found in the template; the preview preserves the template text.");

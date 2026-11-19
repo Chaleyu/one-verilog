@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 1.8.0 local
+This guide describes the behavior of the `one-verilog` 1.9.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-1.8.0.vsix
+code --install-extension .\one-verilog-1.9.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

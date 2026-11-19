@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 1.8.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 1.9.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-1.8.0.vsix
+code --install-extension .\one-verilog-1.9.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。

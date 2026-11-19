@@ -110,6 +110,13 @@ function validate(options: SimulationTaskOptions): readonly ReturnType<typeof ge
       "args",
     ));
   }
+  if (options.toolchain === "vivado" && options.language === "vhdl") {
+    diagnostics.push(generationError(
+      "unsupported-language",
+      "Vivado xsim task generation currently supports Verilog/SystemVerilog only.",
+      "toolchain",
+    ));
+  }
   return diagnostics;
 }
 
@@ -133,6 +140,48 @@ function customTask(options: SimulationTaskOptions): VsCodeTask {
 function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
   const top = options.top.trim();
   const files = [...options.files];
+  if (options.toolchain === "vivado") {
+    const snapshot = `${top}_sim`;
+    const compile = `Compile ${top} (xvlog)`;
+    const elaborate = `Elaborate ${top} (xelab)`;
+    return [
+      {
+        label: compile,
+        type: "process",
+        command: "xvlog",
+        args: [
+          ...(options.language === "systemverilog" ? ["--sv"] : []),
+          ...(options.includeDirectories ?? []).flatMap((directory) => ["-i", directory]),
+          ...(options.defines ?? []).flatMap((definition) => ["-d", definition]),
+          ...files,
+        ],
+        ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+        problemMatcher: [],
+        presentation: { reveal: "always", panel: "dedicated", clear: true },
+      },
+      {
+        label: elaborate,
+        type: "process",
+        command: "xelab",
+        args: ["-debug", "typical", "-s", snapshot, top],
+        ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+        dependsOn: compile,
+        problemMatcher: [],
+        presentation: { reveal: "always", panel: "dedicated", clear: true },
+      },
+      {
+        label: `Simulate ${top}`,
+        type: "process",
+        command: "xsim",
+        args: [snapshot, "-runall"],
+        ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
+        dependsOn: elaborate,
+        problemMatcher: [],
+        group: "test",
+        presentation: { reveal: "always", panel: "dedicated", clear: true },
+      },
+    ];
+  }
   if (options.language === "vhdl") {
     const groups = groupVhdlSources(options);
     const analyzeTasks: VsCodeTask[] = [];

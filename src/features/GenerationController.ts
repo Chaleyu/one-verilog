@@ -15,6 +15,7 @@ import {
   type GenerationLanguage,
   type HdlTestbenchOptions,
   type InstantiationOptions,
+  type SimulationToolchain,
   type MigrationPreview,
   type MigrationPreviewEntry,
 } from "../generation";
@@ -591,6 +592,9 @@ export class GenerationController implements vscode.Disposable {
       ]);
       return undefined;
     }
+    const configuredToolchain = vscode.workspace
+      .getConfiguration("hdlToolkit", selection.folder.uri)
+      .get<SimulationToolchain>("generation.simulationToolchain", "auto");
     const generated = generateSimulationTaskForDeclaration(
       selection.declaration,
       files,
@@ -600,6 +604,7 @@ export class GenerationController implements vscode.Disposable {
         defines: context.defines,
         sourceLibraries,
         topLibrary: topLibraries[0],
+        ...(configuredToolchain === "auto" ? {} : { toolchain: configuredToolchain }),
       },
     );
     if (!generated.ok) {

@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -1182,6 +1182,18 @@
           "default": [],
           "scope": "resource",
           "description": "%configuration.hdlToolkit.validation.ghdl.args.description%"
+        },
+        "hdlToolkit.generation.simulationToolchain": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "iverilog",
+            "ghdl",
+            "vivado"
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.generation.simulationToolchain.description%"
         }
       }
     },

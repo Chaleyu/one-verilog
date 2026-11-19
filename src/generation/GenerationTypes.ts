@@ -63,8 +63,12 @@ export interface HdlTestbenchOptions extends InstantiationOptions {
 
 export type SimulationLanguage = "verilog" | "systemverilog" | "vhdl";
 
+export type SimulationToolchain = "auto" | "iverilog" | "ghdl" | "vivado";
+
 export interface SimulationTaskOptions {
   readonly language: SimulationLanguage;
+  /** Defaults to the language's existing Icarus/GHDL behavior. */
+  readonly toolchain?: SimulationToolchain;
   readonly top: string;
   readonly files: readonly string[];
   /** Native VHDL library assignment for each path in `files`. */

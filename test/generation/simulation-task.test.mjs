@@ -143,3 +143,35 @@ test("requires sources and a top instead of emitting a runnable-looking template
   assert.ok(generated.diagnostics.some((item) => item.member === "top"));
   assert.ok(generated.diagnostics.some((item) => item.member === "files"));
 });
+
+test("generates a Vivado xvlog/xelab/xsim chain and refuses VHDL", () => {
+  const generated = generateSimulationTask({
+    language: "systemverilog",
+    toolchain: "vivado",
+    top: "top",
+    files: ["${workspaceFolder}/rtl/top.sv"],
+    includeDirectories: ["${workspaceFolder}/include"],
+    defines: ["FEATURE=1"],
+  });
+  assert.equal(generated.ok, true, JSON.stringify(generated.diagnostics));
+  const template = JSON.parse(generated.content);
+  assert.deepEqual(template.tasks.map((task) => task.command), ["xvlog", "xelab", "xsim"]);
+  assert.deepEqual(template.tasks[0].args.slice(0, 5), [
+    "--sv",
+    "-i",
+    "${workspaceFolder}/include",
+    "-d",
+    "FEATURE=1",
+  ]);
+  assert.deepEqual(template.tasks[1].args, ["-debug", "typical", "-s", "top_sim", "top"]);
+  assert.deepEqual(template.tasks[1].dependsOn, "Compile top (xvlog)");
+  assert.deepEqual(template.tasks[2].args, ["top_sim", "-runall"]);
+  const vhdl = generateSimulationTask({
+    language: "vhdl",
+    toolchain: "vivado",
+    top: "Top",
+    files: ["rtl/top.vhd"],
+  });
+  assert.equal(vhdl.ok, false);
+  assert.ok(vhdl.diagnostics.some((item) => item.code === "unsupported-language"));
+});

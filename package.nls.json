@@ -58,6 +58,7 @@
   "view.hdlToolkit.vivadoHelpView.name": "Command Reference",
   "view.hdlToolkit.project.name": "HDL Static Hierarchy",
   "view.hdlToolkit.projectFiles.name": "HDL Project Files",
+  "configuration.hdlToolkit.generation.simulationToolchain.description": "Simulation task toolchain. auto uses Icarus for Verilog/SystemVerilog and GHDL for VHDL; vivado generates xvlog/xelab/xsim tasks for Verilog/SystemVerilog.",
   "configuration.hdlToolkit.verible.path.description": "Directory containing Verible executables including verible-verilog-format and verible-verilog-syntax. Leave empty to search PATH. An invalid configured directory is reported without fallback.",
   "configuration.hdlToolkit.verible.formatArgs.description": "Allowed Verible style flags as separate argv entries. Flagfiles are expanded safely: one --flag=value or boolean flag per line, blank lines and # comments; no nested files or meta flags; 64 KiB total.",
   "configuration.hdlToolkit.verible.serverArgs.description": "Arguments for the per-workspace-root Verible language server, passed without a shell. Changing this setting restarts the affected service.",
