@@ -48,6 +48,19 @@ import {
   type RenamePlan,
 } from "../refactor/RenamePlanner";
 import {
+  planAddPort,
+  type AddPortPlan,
+} from "../refactor/AddPortPlanner";
+import { renderHierarchyMarkdown } from "../project/HierarchyExport";
+import {
+  buildVivadoRepairTcl,
+  type VivadoRepairTclPlan,
+} from "../project/VivadoRepairTcl";
+import {
+  parseVivadoBlockDesign,
+  renderVivadoBlockDesignMarkdown,
+} from "../project/VivadoBlockDesign";
+import {
   applyVivadoProjectConfiguration,
   isVivadoProjectPath,
   maxVivadoProjectFileBytes,
@@ -483,6 +496,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     }
   }
 
+  /** Testbenches that depend on a file, without opening a report. */
+  public affectedTestbenches(
+    resource?: vscode.Uri,
+  ): readonly AffectedTestbench[] {
+    const runtime = this.runtimeFor(resource) ?? this.singleRoot();
+    const target = resource ?? vscode.window.activeTextEditor?.document.uri;
+    if (!runtime || !target) return [];
+    return analyzeImpact(runtime.manager.snapshot().declarations)
+      .affectedTestbenchesByFile(target.fsPath);
+  }
+
   /**
    * Read-only reverse-dependency view for the active file or an explicit URI.
    * Reports the testbenches that depend on the changed declarations.
@@ -554,6 +578,86 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     });
     await vscode.window.showTextDocument(document, { preview: true });
     return affected;
+  }
+
+  /**
+   * Preview adding one ANSI port to the active module/interface. Instance
+   * connections are deliberately not guessed; the user must review them.
+   */
+  public async previewAddPort(): Promise<AddPortPlan | undefined> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      void vscode.window.showWarningMessage("Open a module/interface declaration first.");
+      return undefined;
+    }
+    const language = editor.document.languageId;
+    if (language !== "verilog" && language !== "systemverilog") {
+      void vscode.window.showWarningMessage("Add Port currently supports Verilog/SystemVerilog ANSI headers.");
+      return undefined;
+    }
+    const portText = await vscode.window.showInputBox({
+      prompt: "ANSI port declaration, e.g. input logic ready",
+      placeHolder: "input logic ready",
+      validateInput: (value) => value.trim() === "" ? "Enter a port declaration." : undefined,
+    });
+    if (portText === undefined || portText.trim() === "") return undefined;
+    const parsed = parseNavigationSource(
+      editor.document.uri.toString(),
+      editor.document.getText(),
+      language,
+    );
+    const offset = editor.document.offsetAt(editor.selection.active);
+    const plan = planAddPort({
+      source: parsed,
+      declarationOffset: offset,
+      portText,
+    });
+    if (!plan.ok) {
+      void vscode.window.showWarningMessage(`Add Port refused: ${plan.refusal.message}`);
+      return plan;
+    }
+    const content = [
+      "# Add Port Preview",
+      "",
+      plan.preview.summary,
+      "",
+      "## Warning",
+      "",
+      ...plan.preview.warnings.map((warning) => `- ${warning}`),
+      "",
+      "```systemverilog",
+      editor.document.getText().slice(0, plan.preview.edit.start)
+        + plan.preview.edit.newText
+        + editor.document.getText().slice(plan.preview.edit.end),
+      "```",
+    ].join("\n");
+    const preview = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content,
+    });
+    await vscode.window.showTextDocument(preview, { preview: true });
+    const decision = await vscode.window.showWarningMessage(
+      "Apply the port declaration edit? Instance connections still need manual review.",
+      { modal: true },
+      "Apply Port Edit",
+    );
+    if (decision !== "Apply Port Edit") return plan;
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(
+      editor.document.uri,
+      new vscode.Range(
+        editor.document.positionAt(plan.preview.edit.start),
+        editor.document.positionAt(plan.preview.edit.end),
+      ),
+      plan.preview.edit.newText,
+    );
+    const applied = await vscode.workspace.applyEdit(edit);
+    void vscode.window.showInformationMessage(
+      applied
+        ? "Port declaration added. Review and connect every instance manually."
+        : "Port edit was not applied.",
+    );
+    return plan;
   }
 
   /**
@@ -718,6 +822,131 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     return plan;
   }
 
+  /** Render the static hierarchy and port table as a read-only Markdown document. */
+  public async exportHierarchyDocumentation(
+    resource?: vscode.Uri,
+  ): Promise<string | undefined> {
+    const runtime = this.runtimeFor(resource) ?? this.singleRoot();
+    if (!runtime) {
+      void vscode.window.showWarningMessage("No HDL project root is available.");
+      return undefined;
+    }
+    if (runtime.manager.snapshot().status !== "ready") {
+      await runtime.manager.refresh("hierarchy documentation export");
+    }
+    const snapshot = runtime.manager.snapshot();
+    const content = renderHierarchyMarkdown(
+      runtime.manager.hierarchy(),
+      snapshot.declarations,
+      {
+        title: `HDL Hierarchy — ${runtime.folder.name}`,
+        root: runtime.folder.uri.fsPath,
+        includePorts: true,
+      },
+    );
+    const document = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content,
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return content;
+  }
+
+  /** Review-only Tcl repair preview from the current drift audit. */
+  public async showVivadoRepairTcl(
+    resource?: vscode.Uri,
+  ): Promise<VivadoRepairTclPlan | undefined> {
+    const project = this.boundVivadoProject(resource);
+    if (!project) return undefined;
+    const audit = auditVivadoProject(project);
+    const addFileSet = project.sources[0]?.fileSet ?? "sources_1";
+    let addFiles: readonly string[] = [];
+    if (audit.untracked.length > 0) {
+      const include = await vscode.window.showInformationMessage(
+        `The audit found ${String(audit.untracked.length)} HDL file(s) on disk that are not recorded in the .xpr. Include an add_files suggestion in the review-only Tcl preview?`,
+        { modal: true },
+        "Include Suggestions",
+        "No-op Preview",
+      );
+      if (include === "Include Suggestions") addFiles = audit.untracked;
+    }
+    const plan = buildVivadoRepairTcl({
+      projectDirectory: project.projectDirectory,
+      ...(project.xprPath === undefined ? {} : { xprPath: project.xprPath }),
+      projectName: project.projectName,
+      ...(project.part === undefined ? {} : { part: project.part }),
+      ...(project.top === undefined ? {} : { top: project.top }),
+      entries: audit.entries,
+      diagnostics: project.diagnostics,
+    }, addFiles.length === 0 ? {} : {
+      addFiles,
+      addFileSet,
+    });
+    const content = [
+      "# Vivado Repair Tcl Preview",
+      "",
+      plan.explanation,
+      "",
+      "```tcl",
+      plan.script.trimEnd(),
+      "```",
+      "",
+      "## Blocked items",
+      "",
+      ...(plan.blocked.length === 0
+        ? ["- none"]
+        : plan.blocked.map((item) => `- ${item.path}: ${item.reason} — ${item.message}`)),
+      "",
+      "## Notes",
+      "",
+      ...(plan.notes.length === 0 ? ["- none"] : plan.notes.map((note) => `- ${note}`)),
+      "",
+      "This preview is never executed and does not modify the .xpr.",
+    ].join("\n");
+    const document = await vscode.workspace.openTextDocument({ language: "markdown", content });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return plan;
+  }
+
+  /** Read and summarize recorded .bd block designs without executing Vivado. */
+  public async showBlockDesignSummaries(
+    resource?: vscode.Uri,
+  ): Promise<readonly string[]> {
+    const project = this.boundVivadoProject(resource);
+    if (!project) return [];
+    const files = project.blockDesignFiles ?? [];
+    if (files.length === 0) {
+      void vscode.window.showInformationMessage("This Vivado project records no .bd block designs.");
+      return [];
+    }
+    const sections: string[] = [
+      `# Block Design Summary — ${project.projectName}`,
+      "",
+      "Read-only JSON summary; connectivity is not claimed.",
+      "",
+    ];
+    for (const file of files) {
+      let text = "";
+      try {
+        text = await fs.promises.readFile(file.path, "utf8");
+      } catch (error) {
+        sections.push(
+          `## ${path.basename(file.path)}`,
+          "",
+          `Unable to read: ${error instanceof Error ? error.message : String(error)}`,
+          "",
+        );
+        continue;
+      }
+      const summary = parseVivadoBlockDesign(text, { filePath: file.path });
+      sections.push(renderVivadoBlockDesignMarkdown(summary), "");
+    }
+    const content = sections.join("\n");
+    const document = await vscode.workspace.openTextDocument({ language: "markdown", content });
+    await vscode.window.showTextDocument(document, { preview: true });
+    return files.map((file) => file.path);
+  }
+
   /** Read-only drift audit of the bound Vivado project against disk. */
   public async auditVivadoProject(
     resource?: vscode.Uri,
@@ -813,6 +1042,16 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     });
     await vscode.window.showTextDocument(document, { preview: true });
     return database;
+  }
+
+  /** Root key for a bound Vivado project, used by cross-feature commands. */
+  public vivadoRootKey(resource?: vscode.Uri): string | undefined {
+    const folder = resource === undefined
+      ? this.runtimeFor()?.folder ?? this.singleRoot()?.folder
+      : vscode.workspace.getWorkspaceFolder(resource);
+    return folder === undefined || this.vivadoProject(folder) === undefined
+      ? undefined
+      : folder.uri.toString();
   }
 
   private boundVivadoProject(
@@ -1165,12 +1404,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           await this.revealTop(runtime.folder.uri);
         }
       }),
+      vscode.commands.registerCommand("hdlToolkit.project.exportHierarchy", async (
+        resource?: vscode.Uri,
+      ) => this.exportHierarchyDocumentation(resource)),
       vscode.commands.registerCommand("hdlToolkit.project.showTestImpact", async (
         resource?: vscode.Uri,
       ) => this.showTestImpact(resource)),
       vscode.commands.registerCommand("hdlToolkit.refactor.previewRename", async (
         resource?: vscode.Uri,
       ) => this.previewRename(resource)),
+      vscode.commands.registerCommand("hdlToolkit.refactor.previewAddPort", async () =>
+        this.previewAddPort()),
       vscode.commands.registerCommand("hdlToolkit.clearTop", async () => {
         await this.clearTop();
         this.provider.refreshAll();
@@ -1241,6 +1485,12 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       vscode.commands.registerCommand("hdlToolkit.vivado.auditProject", async (
         resource?: vscode.Uri,
       ) => this.auditVivadoProject(resource)),
+      vscode.commands.registerCommand("hdlToolkit.vivado.previewRepairTcl", async (
+        resource?: vscode.Uri,
+      ) => this.showVivadoRepairTcl(resource)),
+      vscode.commands.registerCommand("hdlToolkit.vivado.showBlockDesigns", async (
+        resource?: vscode.Uri,
+      ) => this.showBlockDesignSummaries(resource)),
       vscode.commands.registerCommand("hdlToolkit.vivado.showCompileDatabase", async (
         resource?: vscode.Uri,
       ) => this.showVivadoCompileDatabase(resource)),

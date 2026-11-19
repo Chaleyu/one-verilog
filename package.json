@@ -2,12 +2,12 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "local",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.147.0"
   },
   "capabilities": {
     "untrustedWorkspaces": {
@@ -41,10 +41,20 @@
     "onCommand:hdlToolkit.vivado.openProjectFolder",
     "onCommand:hdlToolkit.vivado.showProjectSummary",
     "onCommand:hdlToolkit.project.showTestImpact",
+    "onCommand:hdlToolkit.project.generateAffectedTestTask",
+    "onCommand:hdlToolkit.project.exportHierarchy",
     "onCommand:hdlToolkit.vivado.auditProject",
     "onCommand:hdlToolkit.vivado.showCompileDatabase",
+    "onCommand:hdlToolkit.vivado.runLint",
+    "onCommand:hdlToolkit.vivado.previewRepairTcl",
+    "onCommand:hdlToolkit.vivado.showBlockDesigns",
     "onCommand:hdlToolkit.refactor.previewRename",
+    "onCommand:hdlToolkit.refactor.previewAddPort",
     "onCommand:hdlToolkit.showLog",
+    "onCommand:hdlToolkit.waveform.showVcd",
+    "onCommand:hdlToolkit.validation.showReport",
+    "onCommand:hdlToolkit.validation.createBaseline",
+    "onCommand:hdlToolkit.validation.showNewDiagnostics",
     "onCommand:hdlToolkit.doctor",
     "onCommand:hdlToolkit.restartLanguageServices",
     "onCommand:hdlToolkit.refreshHierarchy",
@@ -237,6 +247,26 @@
         "category": "one-verilog"
       },
       {
+        "command": "hdlToolkit.validation.showReport",
+        "title": "%command.hdlToolkit.validation.showReport.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.validation.createBaseline",
+        "title": "%command.hdlToolkit.validation.createBaseline.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.validation.showNewDiagnostics",
+        "title": "%command.hdlToolkit.validation.showNewDiagnostics.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.waveform.showVcd",
+        "title": "%command.hdlToolkit.waveform.showVcd.title%",
+        "category": "one-verilog"
+      },
+      {
         "command": "hdlToolkit.showLog",
         "title": "%command.hdlToolkit.showLog.title%",
         "category": "one-verilog"
@@ -253,8 +283,23 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "hdlToolkit.refactor.previewAddPort",
+        "title": "%command.hdlToolkit.refactor.previewAddPort.title%",
+        "category": "one-verilog"
+      },
+      {
         "command": "hdlToolkit.refactor.previewRename",
         "title": "%command.hdlToolkit.refactor.previewRename.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.project.exportHierarchy",
+        "title": "%command.hdlToolkit.project.exportHierarchy.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.project.generateAffectedTestTask",
+        "title": "%command.hdlToolkit.project.generateAffectedTestTask.title%",
         "category": "one-verilog"
       },
       {
@@ -287,6 +332,21 @@
       {
         "command": "hdlToolkit.vivado.clearProject",
         "title": "%command.hdlToolkit.vivado.clearProject.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.previewRepairTcl",
+        "title": "%command.hdlToolkit.vivado.previewRepairTcl.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.showBlockDesigns",
+        "title": "%command.hdlToolkit.vivado.showBlockDesigns.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.vivado.runLint",
+        "title": "%command.hdlToolkit.vivado.runLint.title%",
         "category": "one-verilog"
       },
       {
@@ -1124,13 +1184,13 @@
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
     "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",
     "test:sva": "pnpm run compile && node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva/syntax.test.mjs test/sva-host/core.test.mjs",
     "test:sva-host": "pnpm run compile && node scripts/run-sva-host-tests.mjs",
-    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-ghdl.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs",
+    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-ghdl.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs test/validation/diagnostics-report.test.mjs",
     "test:validation-slang": "pnpm run compile && node --test test/validation/real-slang.test.mjs",
     "test:validation-verilator": "pnpm run compile && node --test test/validation/real-verilator.test.mjs",
     "test:validation-host": "pnpm run compile && node scripts/run-validation-host-tests.mjs",
@@ -1143,6 +1203,7 @@
     "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
     "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs test/pincheck/xlsx.test.mjs",
     "test:pincheck-host": "pnpm run compile && node scripts/run-pincheck-host-tests.mjs",
+    "test:waveform-vcd": "pnpm run compile && node --test test/waveform/vcd-parser.test.mjs",
     "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
     "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
     "test:waveform-hold": "pnpm run compile && node scripts/run-waveform-tests.mjs --hold",
@@ -1156,7 +1217,7 @@
   },
   "devDependencies": {
     "@types/node": "24.10.1",
-    "@types/vscode": "1.90.0",
+    "@types/vscode": "1.146.0",
     "@vscode/vsce": "4.1.0",
     "esbuild": "0.25.12",
     "js-yaml": "4.1.1",

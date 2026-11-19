@@ -42,10 +42,22 @@ import type {
 } from "./project/ProjectTypes";
 import type { ProjectInitializationPreview } from "./project/ProjectInitialization";
 import { VeribleStaticIndexer } from "./project/VeribleStaticIndexer";
+import { DeclarationCache } from "./project/DeclarationCache";
 import type {
   ValidationCompilationContext as ValidationHostCompilationContext,
   ValidationHostRoot,
 } from "./validation-host/types";
+import { parseVcd } from "./waveform/vcd/VcdParser";
+import {
+  createBaseline,
+  createDiagnosticsReport,
+  filterAgainstBaseline,
+  parseBaseline,
+  renderMarkdown as renderDiagnosticsMarkdown,
+  serializeBaseline,
+  type DiagnosticsInputDiagnostic,
+  type DiagnosticsReport,
+} from "./validation/DiagnosticsReport";
 import {
   WaveformController,
   type WaveformExportFormat,
@@ -68,6 +80,7 @@ let toolInstallationController: ToolInstallationController | undefined;
 let validationController: ValidationController | undefined;
 let vivadoCompletionController: VivadoCompletionController | undefined;
 let waveformController: WaveformController | undefined;
+let declarationCache: DeclarationCache | undefined;
 
 export interface VerilogToolkitApi {
   readonly logUri?: vscode.Uri;
@@ -110,6 +123,18 @@ export interface VerilogToolkitApi {
     readonly showTestImpact: (
       resource?: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["showTestImpact"]>;
+    readonly affectedTestbenches: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["affectedTestbenches"]>;
+    readonly exportHierarchyDocumentation: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["exportHierarchyDocumentation"]>;
+    readonly showVivadoRepairTcl: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["showVivadoRepairTcl"]>;
+    readonly showBlockDesignSummaries: (
+      resource?: vscode.Uri,
+    ) => ReturnType<ProjectWorkspaceController["showBlockDesignSummaries"]>;
     readonly auditVivadoProject: (
       resource?: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["auditVivadoProject"]>;
@@ -119,6 +144,7 @@ export interface VerilogToolkitApi {
     readonly previewRename: (
       resource?: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["previewRename"]>;
+    readonly previewAddPort: () => ReturnType<ProjectWorkspaceController["previewAddPort"]>;
   };
   readonly generation: {
     readonly declarations: (resource?: vscode.Uri) => ReturnType<GenerationController["declarations"]>;
@@ -248,6 +274,53 @@ async function validationInputForRoot(
   };
 }
 
+const DIAGNOSTICS_BASELINE_KEY = "hdlToolkit.validation.baseline";
+
+function collectWorkspaceDiagnostics(): DiagnosticsInputDiagnostic[] {
+  const severity = (value: vscode.DiagnosticSeverity): "error" | "warning" | "information" | "hint" => {
+    switch (value) {
+      case vscode.DiagnosticSeverity.Error: return "error";
+      case vscode.DiagnosticSeverity.Warning: return "warning";
+      case vscode.DiagnosticSeverity.Information: return "information";
+      default: return "hint";
+    }
+  };
+  const code = (value: vscode.Diagnostic["code"]): string | undefined => {
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    return value === undefined ? undefined : String(value.value);
+  };
+  return vscode.languages.getDiagnostics().flatMap(([uri, diagnostics]) =>
+    diagnostics.map((diagnostic) => ({
+      source: diagnostic.source ?? "vscode",
+      filePath: uri.fsPath,
+      line: diagnostic.range.start.line + 1,
+      column: diagnostic.range.start.character + 1,
+      endLine: diagnostic.range.end.line + 1,
+      endColumn: diagnostic.range.end.character + 1,
+      severity: severity(diagnostic.severity),
+      ...(code(diagnostic.code) === undefined ? {} : { code: code(diagnostic.code) }),
+      message: diagnostic.message,
+    })));
+}
+
+function workspaceDiagnosticsReport(): DiagnosticsReport {
+  return createDiagnosticsReport({
+    diagnostics: collectWorkspaceDiagnostics(),
+    tool: {
+      name: "one-verilog",
+      version: vscode.extensions.getExtension("local.one-verilog")?.packageJSON.version as string | undefined,
+    },
+  });
+}
+
+async function showDiagnosticsMarkdown(content: string): Promise<void> {
+  const document = await vscode.workspace.openTextDocument({
+    language: "markdown",
+    content,
+  });
+  await vscode.window.showTextDocument(document, { preview: true });
+}
+
 export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   outputChannel = vscode.window.createOutputChannel("one-verilog");
   const channel = outputChannel;
@@ -289,11 +362,15 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   log("Language services start lazily per workspace root and language family.");
 
   coordinator.registerFormattingProviders(context);
+  declarationCache = new DeclarationCache({
+    maxEntries: 8_192,
+    toolVersion: String(context.extension.packageJSON.version),
+  });
   projectController = new ProjectWorkspaceController(
     context,
     channel,
     log,
-    () => new VeribleStaticIndexer(resolveInstalledTool),
+    () => new VeribleStaticIndexer(resolveInstalledTool, declarationCache),
   );
   const projects = projectController;
   ucfConversionController = new UcfConversionFeature(projects, log);
@@ -395,6 +472,143 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       await services.restart(vscode.window.activeTextEditor?.document.uri);
       return services.reports();
     }),
+    vscode.commands.registerCommand("hdlToolkit.vivado.runLint", async () => {
+      const rootKey = projects.vivadoRootKey();
+      if (rootKey === undefined) {
+        void vscode.window.showWarningMessage(
+          "Bind a Vivado .xpr project before running project lint.",
+        );
+        return [];
+      }
+      const outcomes = await validationCommands.runAll(rootKey);
+      const failed = outcomes.filter((outcome) => outcome.state === "failed");
+      const completed = outcomes.filter((outcome) => outcome.state === "completed");
+      void vscode.window.showInformationMessage(
+        `Vivado validation: ${String(completed.length)} completed, ${String(failed.length)} failed.`,
+      );
+      return outcomes;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.project.generateAffectedTestTask", async () => {
+      const affected = projects.affectedTestbenches();
+      if (affected.length === 0) {
+        void vscode.window.showInformationMessage(
+          "No testbench depends on the active file through resolved static instances.",
+        );
+        return undefined;
+      }
+      const selected = await vscode.window.showQuickPick(
+        affected.map((item) => ({
+          label: item.name,
+          description: item.chainText,
+          detail: item.filePath,
+          item,
+        })),
+        { title: "Affected testbenches", placeHolder: "Select a testbench for a simulation task preview" },
+      );
+      if (!selected) return undefined;
+      return generation.previewSimulationTask({
+        declarationId: selected.item.declarationId,
+        resource: vscode.Uri.file(selected.item.filePath),
+      });
+    }),
+    vscode.commands.registerCommand("hdlToolkit.validation.showReport", async () => {
+      const report = workspaceDiagnosticsReport();
+      await showDiagnosticsMarkdown(renderDiagnosticsMarkdown(report));
+      return report;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.validation.createBaseline", async () => {
+      const report = workspaceDiagnosticsReport();
+      const baseline = createBaseline(report.diagnostics, {
+        root: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+      });
+      await context.workspaceState.update(
+        DIAGNOSTICS_BASELINE_KEY,
+        serializeBaseline(baseline),
+      );
+      void vscode.window.showInformationMessage(
+        `Diagnostics baseline saved with ${String(baseline.entries.length)} entr${baseline.entries.length === 1 ? "y" : "ies"}.`,
+      );
+      return baseline;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.validation.showNewDiagnostics", async () => {
+      const stored = context.workspaceState.get<string>(DIAGNOSTICS_BASELINE_KEY);
+      if (stored === undefined) {
+        void vscode.window.showWarningMessage(
+          "No diagnostics baseline is stored. Run Create Diagnostics Baseline first.",
+        );
+        return undefined;
+      }
+      const parsed = parseBaseline(stored);
+      if (!parsed.ok) {
+        void vscode.window.showErrorMessage(
+          `Stored diagnostics baseline is invalid: ${parsed.errors.join(" ")}`,
+        );
+        return undefined;
+      }
+      const report = workspaceDiagnosticsReport();
+      const filtered = filterAgainstBaseline(report.diagnostics, parsed.baseline);
+      const newReport = createDiagnosticsReport({
+        diagnostics: filtered.new,
+        backends: report.backends,
+        tool: report.tool,
+      });
+      await showDiagnosticsMarkdown([
+        "# New Diagnostics Since Baseline",
+        "",
+        `- current: ${String(filtered.counts.current)}`,
+        `- baseline: ${String(filtered.counts.baseline)}`,
+        `- new: ${String(filtered.counts.new)}`,
+        `- resolved: ${String(filtered.counts.resolved)}`,
+        `- unchanged: ${String(filtered.counts.unchanged)}`,
+        "",
+        renderDiagnosticsMarkdown(newReport),
+      ].join("\n"));
+      return filtered;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.waveform.showVcd", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
+        void vscode.window.showWarningMessage("Open a .vcd file first.");
+        return undefined;
+      }
+      const parsed = parseVcd(editor.document.getText());
+      const document = parsed.document;
+      const lines = [
+        "# VCD Summary",
+        "",
+        `File: \`${editor.document.uri.fsPath}\``,
+        `Valid: ${parsed.ok ? "yes" : "no"}`,
+        `Timescale: ${document?.header.timescale?.text ?? "unknown"}`,
+        `Signals: ${String(document?.signals().length ?? 0)}`,
+        `Time steps: ${String(document?.times().length ?? 0)}`,
+        `Changes: see signal table`,
+        `Truncated: ${document?.truncated ? "yes" : "no"}`,
+        "",
+        "## Signals",
+        "",
+        "| Name | Width | Type | Changes |",
+        "| --- | ---: | --- | ---: |",
+      ];
+      for (const signal of document?.signals().slice(0, 500) ?? []) {
+        lines.push(`| ${signal.name.replaceAll("|", "\|")} | ${String(signal.width)} | ${signal.type} | ${String(document?.changes(signal).length ?? 0)} |`);
+      }
+      if ((document?.signals().length ?? 0) > 500) {
+        lines.push("", "Signal table truncated at 500 entries.");
+      }
+      if (parsed.diagnostics.length > 0) {
+        lines.push("", "## Diagnostics", "");
+        for (const item of parsed.diagnostics.slice(0, 50)) {
+          lines.push(`- ${item.severity}: ${item.message} (line ${String(item.line)})`);
+        }
+      }
+      lines.push("", "This view is read-only. FST/waveform-panel rendering is not claimed by this command.");
+      const preview = await vscode.workspace.openTextDocument({
+        language: "markdown",
+        content: lines.join("\n"),
+      });
+      await vscode.window.showTextDocument(preview, { preview: true });
+      return parsed;
+    }),
     vscode.commands.registerCommand("hdlToolkit.showLog", () => channel.show(true)),
     vscode.commands.registerCommand("hdlToolkit.doctor", async () => {
       try {
@@ -485,10 +699,17 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       showVivadoProjectSummary: (resource) =>
         projects.showVivadoProjectSummary(resource),
       showTestImpact: (resource) => projects.showTestImpact(resource),
+      affectedTestbenches: (resource) => projects.affectedTestbenches(resource),
+      exportHierarchyDocumentation: (resource) =>
+        projects.exportHierarchyDocumentation(resource),
+      showVivadoRepairTcl: (resource) => projects.showVivadoRepairTcl(resource),
+      showBlockDesignSummaries: (resource) =>
+        projects.showBlockDesignSummaries(resource),
       auditVivadoProject: (resource) => projects.auditVivadoProject(resource),
       showVivadoCompileDatabase: (resource) =>
         projects.showVivadoCompileDatabase(resource),
       previewRename: (resource) => projects.previewRename(resource),
+      previewAddPort: () => projects.previewAddPort(),
     },
     generation: {
       declarations: (resource) => generation.declarations(resource),
@@ -543,6 +764,8 @@ export async function deactivate(): Promise<void> {
   await languageClientManager?.shutdown();
   languageClientManager = undefined;
   waveformController?.dispose();
+  declarationCache?.clear();
+  declarationCache = undefined;
   waveformController = undefined;
   svaController?.dispose();
   svaController = undefined;

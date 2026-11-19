@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 import {
@@ -20,6 +20,10 @@ import {
   parseVeribleCst,
   type VeribleCstExport,
 } from "./VeribleCst";
+import {
+  DeclarationCache,
+  type DeclarationFileStamp,
+} from "./DeclarationCache";
 
 export const VERIBLE_INDEX_BATCH_SIZE = 8;
 export const VERIBLE_INDEX_MAX_CONCURRENT_BATCHES = 3;
@@ -120,6 +124,7 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
 
   public constructor(
     private readonly resolveTool?: ToolResolutionProvider,
+    private readonly cache?: DeclarationCache<ParsedDesignFile>,
   ) {}
 
   public async indexFiles(
@@ -127,13 +132,31 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
     context: StaticIndexContext,
   ): Promise<StaticIndexResult> {
     cancelled(context.signal);
-    const verilogFiles = files
-      .map((file, inputIndex) => ({ file, inputIndex }))
-      .filter(({ file }) =>
-        file.language === "verilog" || file.language === "systemverilog"
-      );
     const parsedFilesByInputIndex: Array<ParsedDesignFile | undefined> =
       new Array(files.length);
+    const stampsByInputIndex = new Map<number, DeclarationFileStamp>();
+    const verilogFiles: VerilogIndexEntry[] = [];
+    for (const [inputIndex, file] of files.entries()) {
+      if (file.language !== "verilog" && file.language !== "systemverilog") continue;
+      if (this.cache !== undefined) {
+        try {
+          const metadata = await stat(file.path);
+          const stamp: DeclarationFileStamp = {
+            mtimeMs: metadata.mtimeMs,
+            size: metadata.size,
+          };
+          const cached = this.cache.get(file.path, stamp);
+          if (cached !== undefined) {
+            parsedFilesByInputIndex[inputIndex] = cached;
+            continue;
+          }
+          stampsByInputIndex.set(inputIndex, stamp);
+        } catch {
+          // A missing or unreadable file is reported by the normal index path.
+        }
+      }
+      verilogFiles.push({ file, inputIndex });
+    }
     const orderedParsedFiles = (): ParsedDesignFile[] =>
       parsedFilesByInputIndex.filter(
         (file): file is ParsedDesignFile => file !== undefined,
@@ -327,6 +350,12 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       }
       truncated ||= outcome.truncated;
       diagnostics.push(...outcome.diagnostics);
+    }
+    if (this.cache !== undefined) {
+      for (const [inputIndex, stamp] of stampsByInputIndex) {
+        const parsed = parsedFilesByInputIndex[inputIndex];
+        if (parsed !== undefined) this.cache.put(parsed.filePath, stamp, parsed);
+      }
     }
     return {
       files: linkVhdlArchitectures(orderedParsedFiles()),

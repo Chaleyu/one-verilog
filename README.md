@@ -8,8 +8,7 @@
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
 
-离线实机测试包放在仓库的 `artifacts/offline/`，历史 VSIX 保留在
-`artifacts/archive/`。安装插件本身无需 Node.js、pnpm、Python 或网络连接；
+离线实机测试包放在仓库的 `artifacts/offline/`；按当前交付策略只保留这一份当前 VSIX，旧版本不保留。安装插件本身无需 Node.js、pnpm、Python 或网络连接；
 Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用户指南。
 
 [user-guide-zh]: docs/user-guide.zh-CN.md
@@ -17,7 +16,7 @@ Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用
 [pincheck-zh]: docs/pincheck.zh-CN.md
 [pincheck-en]: docs/pincheck.en.md
 
-one-verilog 1.3.0 本地候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
+one-verilog 1.4.0 本地候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
 之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
 testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
 Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
@@ -215,7 +214,7 @@ VHDL 使用 VHDL-LS。配置从文件所属的工作区根读取，多根同名�
 Verible 目录需另含 `verible-verilog-ls`。VHDL-LS 的
 `hdlToolkit.vhdlLs.path` 是**可执行文件路径**，留空查找 PATH；显式无效路径
 不回退、不下载。当前真实验收固定 Verible `v0.0-4298-g085eef05` 与 VHDL-LS
-`0.88.0`，已在 Windows x64 / VS Code 1.144.0 与 macOS arm64 / VS Code 1.146.0 实测；远端及其他平台尚未实测。
+`0.88.0`，已在 Windows x64 / VS Code 1.144.0 与 macOS arm64 / VS Code 1.147.0 实测；远端及其他平台尚未实测。
 
 工程使用原生 `verible.filelist`、`.rules.verible_lint` 和 `vhdl_ls.toml`。
 修改这些文件或工具路径、serverArgs、enabled 设置，会重启受影响的客户端。
@@ -300,7 +299,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`local.one-verilog`，1.3.0 候选产物名为 `one-verilog-1.3.0.vsix`。固定使用的
+`local.one-verilog`，1.4.0 候选产物名为 `one-verilog-1.4.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID

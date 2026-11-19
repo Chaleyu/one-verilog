@@ -757,12 +757,13 @@ exports.run = async function run() {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");
     insertionEditor = await vscode.window.showTextDocument(insertionDocument);
+    await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
     await waitFor(
       () => vscode.window.activeTextEditor?.document.uri.toString()
         === insertionDocument.uri.toString(),
       "insertion target focus before undo",
     );
-    await delay(100);
+    await delay(400);
     await vscode.commands.executeCommand("undo");
     await waitFor(
       () => insertionDocument.getText() === insertionOriginal,
@@ -853,6 +854,8 @@ exports.run = async function run() {
       includeCompanionSignals = true,
     ) => {
       await vscode.window.showTextDocument(rootBSourceDocument);
+      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+      await delay(250);
       const commandDeclarations = api.generation.declarations(rootB.uri);
       const declarationIndex = commandDeclarations.findIndex((declaration) =>
         declaration.id === rootBDeclaration.id);

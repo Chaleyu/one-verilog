@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 - 2026-11-19
+
+Minimum supported VS Code is now **1.147.0**. This batch completes the ten-item planning backlog at the core/command level; the remaining product-level limits are listed per item in the development plan.
+
+- P1: added review-only Vivado repair Tcl generation with opt-in add/remove/top/compile-order commands; default plan is inert. `Preview Vivado Repair Tcl` can suggest adding untracked HDL after explicit confirmation.
+- P2: added `Run Vivado Project Lint`, which runs the existing validation backends against the bound xpr root; added the compile database/filelist/Slang argv preview.
+- P3: modport/indexing already added in 1.3.0; package/macro navigation and interface-instance regressions remain covered.
+- P4: added `Show HDL Test Impact` and `Generate Affected Test Task`; the latter creates the existing simulation-task preview for a selected affected testbench.
+- P5: added a bounded VCD parser and `Show VCD Summary` (signals, widths, timescale, diagnostics, change counts). FST parsing, VCD waveform-panel rendering and automatic simulation execution are still not claimed.
+- P6: added `Preview Safe HDL Rename` and `Preview Add HDL Port`; rename is identity-checked and preview-first, add-port edits the ANSI declaration only and never guesses instance connections. VHDL and complex interface/package cases remain refused.
+- P7: added `.bd`/`.xci`/generated recognition, project summary, and `Show Block Design Summary` (static JSON summary, no connectivity claim).
+- P8: added diagnostic dedupe/sort, workspace report, baseline create/new-only views, Markdown/SARIF/JUnit renderers.
+- P9: added `Export HDL Hierarchy Documentation` with Mermaid, DOT, port table and unresolved/ambiguous/cycle annotations.
+- P10: added a bounded file-level declaration cache and wired it into the Verible indexer; unchanged files reuse parsed declarations for the current session. Persistent cross-session caching and 30-sample performance evidence remain open.
+
 ## 1.3.0 - 2026-11-19
 
 Local candidate for the first six priority planning items. All new Vivado and impact commands are read-only previews unless the user explicitly confirms a rename.
