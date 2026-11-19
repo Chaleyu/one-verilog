@@ -14,6 +14,16 @@ are generated into `dist/pincheck/xlsx/THIRD_PARTY_LICENSES.txt` and
 `dist/pincheck/xlsx/bundle-provenance.json`. The extension does not require
 Python or a separate spreadsheet application to read XLSX files.
 
+## FST reader reference and fixtures
+
+The native FST reader under `src/waveform/fst/` is an original TypeScript
+implementation. Its format behavior was cross-checked against the
+BSD-3-Clause [`fst-reader`](https://crates.io/crates/fst-reader/0.17.1) crate
+and [wellen](https://github.com/ekiwi/wellen) inputs; no GPL GTKWave code was
+copied. Test fixtures `test1.vcd.fst`, `test1.vcd`, and
+`nvc-shortstring.fst` are from wellen's BSD-3-Clause test inputs. Exact URLs
+and SHA-256 values are in `test/fixtures/waveform/PROVENANCE.md`.
+
 ## Verilog-Hdl-Format workflow reference
 
 The Vivado IP `.veo`/`.vho` template reader (`src/generation/IpTemplate.ts`) is a

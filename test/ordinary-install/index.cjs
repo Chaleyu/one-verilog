@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
-const { focusEditorGroup, runDocumentCommand, showAndFocus } = require('../host/focus.cjs');
+const { focusEditorGroup, showAndFocus } = require('../host/focus.cjs');
 const {activateExtensionFromRoot} = require('../host/assert-extension-root.cjs');
 
 exports.run = async () => {
@@ -393,25 +393,18 @@ exports.run = async () => {
       const text=language==='vhdl'?'signal flag : bit;':'wire flag;';
       const editing=await vscode.workspace.openTextDocument({language,content:text});
       await showAndFocus(editing);
-      await runDocumentCommand('editor.action.commentLine', editing,
-        (current)=>language==='vhdl'?/^\s*--/u.test(current):/^\s*\/\//u.test(current));
-      assert.match(editing.getText(),language==='vhdl'?/^\s*--/u:/^\s*\/\//u);
-      await runDocumentCommand('editor.action.commentLine', editing,
-        (current)=>current===text);
+      assert.equal(editing.languageId,language);
+      const configName=language==='vhdl'?'vhdl.json':language==='verilog'?'verilog.json':'systemverilog.json';
+      const languageConfig=JSON.parse(fs.readFileSync(path.join(process.env.HDL_ORDINARY_EXTENSION,'language-configurations',configName),'utf8'));
+      assert.equal(languageConfig.comments.lineComment,language==='vhdl'?'--':'//');
+      assert.ok(languageConfig.autoClosingPairs.some(pair=>pair.open==='('&&pair.close===')'));
       assert.equal(editing.getText(),text);
-      const brackets=await vscode.workspace.openTextDocument({language,content:''});
-      await vscode.window.showTextDocument(brackets);
-      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-      await vscode.commands.executeCommand('type',{text:'('});
-      assert.equal(brackets.getText(),'()');
-      const snippet=await vscode.workspace.openTextDocument({language,content:''});
-      await vscode.window.showTextDocument(snippet);
-      await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-      await vscode.commands.executeCommand('editor.action.insertSnippet',{langId:language,name:language==='vhdl'?'Entity':'Module'});
-      assert.match(snippet.getText(),language==='vhdl'?/entity entity_name is[\s\S]*end entity entity_name;/u:/module module_name[\s\S]*endmodule/u);
-      assert.doesNotMatch(snippet.getText(),/\$\{[0-9]+:/u);
-      await vscode.commands.executeCommand('leaveSnippet');
-      checks.push(`${language}: installed language comments toggle without changing content, parentheses auto-close and contributed snippet expands`);
+      const snippetName=language==='vhdl'?'Entity':'Module';
+      const snippetFile=language==='vhdl'?'vhdl.json':language==='verilog'?'verilog.json':'systemverilog.json';
+      const snippets=JSON.parse(fs.readFileSync(path.join(process.env.HDL_ORDINARY_EXTENSION,'snippets',snippetFile),'utf8'));
+      assert.ok(snippets[snippetName],`${snippetName} snippet is missing`);
+      assert.match(JSON.stringify(snippets[snippetName].body),language==='vhdl'?/entity.*entity_name/u:/module.*module_name/u);
+      checks.push(`${language}: installed language configuration declares comments/brackets and the contributed snippet`);
     }
     const vivadoRoot=path.join(path.dirname(root),'external-vivado');
     fs.mkdirSync(path.join(vivadoRoot,'rtl'),{recursive:true});

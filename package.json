@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -1291,7 +1291,8 @@
     "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
     "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:vivado-project-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
     "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
-    "verify:vsix": "node scripts/verify-vsix.mjs"
+    "verify:vsix": "node scripts/verify-vsix.mjs",
+    "test:fst": "pnpm run compile && node --test test/waveform/fst-parser.test.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 2.1.0 local
+This guide describes the behavior of the `one-verilog` 2.2.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-2.1.0.vsix
+code --install-extension .\one-verilog-2.2.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -519,7 +519,7 @@ The available adapters are:
 | `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
-| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.1.0 real core 2/2; Fedora Linux 44 WSL 12.1.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.2.0 real core 2/2; Fedora Linux 44 WSL 12.2.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
@@ -801,7 +801,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
   later does not create test evidence by itself.
 - Verilator 5.052 has three real core checks in Fedora Linux WSL. No VS Code
   host or other-platform runtime verification is claimed.
-- Slang 12.1.0+545f88b2e has real core checks in Fedora Linux 44 WSL and a
+- Slang 12.2.0+545f88b2e has real core checks in Fedora Linux 44 WSL and a
   Remote-WSL 98/98 Icarus/Slang backend-host run. Other hosts and platforms
   remain unverified.
 - Windows x64 GHDL 6.0.0 has real named-library core and development/isolated-installed VS Code host evidence for the fixed `8ed/a3e491…69589` candidate. Chinese source paths remain the upstream expected-failure boundary described above; other platforms and future packages are unverified.

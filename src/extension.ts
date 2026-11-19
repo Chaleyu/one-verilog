@@ -55,6 +55,8 @@ import type {
 import { parseIpTemplate, renderIpTemplate } from "./generation/IpTemplate";
 import { parseVcd } from "./waveform/vcd/VcdParser";
 import { convertVcdToJwave } from "./waveform/vcd/VcdToJwave";
+import { parseFst } from "./waveform/fst/FstParser";
+import { convertFstToJwave } from "./waveform/fst/FstToJwave";
 import {
   createBaseline,
   createDiagnosticsReport,
@@ -832,6 +834,30 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       }
       const directory = context.globalStorageUri.fsPath;
       await fs.promises.mkdir(directory, { recursive: true });
+      const bytes = await fs.promises.readFile(editor.document.uri.fsPath);
+      const native = parseFst(new Uint8Array(bytes));
+      if (native.ok && native.document !== undefined) {
+        const converted = convertFstToJwave(native.document, {
+          title: path.basename(editor.document.uri.fsPath),
+        });
+        const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
+        await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+        const report = await waveform.open(vscode.Uri.file(target));
+        void vscode.window.showInformationMessage(
+          `FST parsed natively and opened as a schematic waveform (${String(converted.signalCount)} signals, ${String(converted.steps)} columns).`,
+        );
+        return report;
+      }
+      const unsupported = native.diagnostics.some((item) =>
+        item.code === "unsupported-header"
+        || item.code === "unsupported-hierarchy"
+        || item.code === "unsupported-compression");
+      if (!unsupported) {
+        void vscode.window.showWarningMessage(
+          `FST could not be parsed: ${native.diagnostics[0]?.message ?? "unknown error"}`,
+        );
+        return undefined;
+      }
       const vcdPath = path.join(directory, `fst-preview-${String(Date.now())}.vcd`);
       try {
         await execFileAsync("fst2vcd", [editor.document.uri.fsPath, vcdPath], {
@@ -840,7 +866,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         });
       } catch (error) {
         void vscode.window.showWarningMessage(
-          `FST conversion requires GTKWave's fst2vcd on PATH: ${error instanceof Error ? error.message : String(error)}`,
+          `FST is unsupported by the native reader (${native.diagnostics[0]?.message ?? "unknown format"}) and fst2vcd is unavailable: ${error instanceof Error ? error.message : String(error)}`,
         );
         return undefined;
       }
@@ -859,7 +885,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
       const report = await waveform.open(vscode.Uri.file(target));
       void vscode.window.showInformationMessage(
-        `FST converted via fst2vcd and opened as a schematic waveform (${String(converted.signalCount)} signals).`,
+        `FST converted via external fst2vcd fallback and opened as a schematic waveform (${String(converted.signalCount)} signals).`,
       );
       return report;
     }),

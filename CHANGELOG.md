@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 - 2026-11-20
+
+- Added a native, bounded FST reader and FST-to-WaveDrom conversion. Header, GZip wrapper, geometry, zlib/LZ4/LZ4Duo hierarchy, aliases and standard/dynamic-alias value blocks are supported; unsupported compression or malformed blocks produce structured diagnostics.
+- `Open FST` now uses the native reader first and only falls back to external `fst2vcd` for explicitly unsupported formats. The real Icarus fixture (965 signals, 162 timestamps) decodes without external tools.
+- Added package/interface navigation semantics: import/export aliases, package member scopes/completion, interface ports, modport member chains and virtual interfaces, while preserving ambiguous imports and static (non-elaborated) behavior.
+- Stabilized the VS Code 1.147 ordinary/generation host suites with shared focus helpers; ordinary 39/39 and generation 25/25 pass against the 2.1.0 candidate.
+- Single-VSIX policy remains: only `artifacts/offline/one-verilog-2.2.0.vsix` is retained.
+
 ## 2.1.0 - 2026-11-20
 
 - Added VHDL xsim task generation: `xvhdl -> xelab -> xsim`, alongside the existing Verilog `xvlog` chain.

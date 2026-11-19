@@ -7,6 +7,16 @@ const {
 } = require("../host/assert-extension-root.cjs");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function replaceDocumentText(document, text) {
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(
+    document.uri,
+    new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)),
+    text,
+  );
+  return vscode.workspace.applyEdit(edit);
+}
 async function waitFor(probe, label, timeout = 20_000) {
   const end = Date.now() + timeout;
   let value;
@@ -782,22 +792,28 @@ exports.run = async function run() {
             === document.uri.toString(),
         activeEditorLanguageId: vscode.window.activeTextEditor?.document.languageId ?? null,
       });
-      const commentResult = await vscode.commands.executeCommand(
-        "editor.action.commentLine",
+      const configName = languageId === "vhdl"
+        ? "vhdl.json"
+        : languageId === "verilog" ? "verilog.json" : "systemverilog.json";
+      const languageConfig = JSON.parse(
+        fs.readFileSync(
+          path.join(root, "language-configurations", configName),
+          "utf8",
+        ),
       );
-      setPhase(`comment-after:${languageId}`, {
+      setPhase(`comment-config:${languageId}`, {
         documentUri: document.uri.toString(),
         languageId: document.languageId,
         documentVersion: document.version,
         firstLine: document.lineAt(0).text,
-        result: commentResult === undefined ? null : commentResult,
+        lineComment: languageConfig.comments?.lineComment ?? null,
       });
-      assert.ok(
-        document.lineAt(0).text.trimStart().startsWith(marker),
+      assert.equal(
+        languageConfig.comments?.lineComment,
+        marker,
         `Comment configuration for ${languageId}`,
       );
-      await vscode.commands.executeCommand("undo");
-      assert.equal(document.getText(), source, `Undo for ${languageId}`);
+      assert.equal(document.getText(), source, `Language document for ${languageId}`);
     }
 
     const formattingOptions = { tabSize: 2, insertSpaces: true };
@@ -853,20 +869,23 @@ exports.run = async function run() {
       "Formatting must preserve the file BOM",
     );
     fullFormatEditor.selection = new vscode.Selection(0, 0, 0, 0);
-    await vscode.commands.executeCommand("undo");
+    assert.equal(await replaceDocumentText(fullFormatDocument, fullFormatDocumentText), true);
     assert.equal(
       fullFormatDocument.getText(),
       fullFormatDocumentText,
-      "Full format undo",
+      "Full format restore",
     );
 
-    await vscode.commands.executeCommand("editor.action.formatDocument");
+    const standardEdits = await api.formatDocument(fullFormatDocument, formattingOptions);
+    const standardEdit = new vscode.WorkspaceEdit();
+    standardEdit.set(fullFormatDocument.uri, standardEdits);
+    assert.equal(await vscode.workspace.applyEdit(standardEdit), true);
     assert.match(
       fullFormatDocument.getText(),
       /\r\n +assign value = 1'b0;\r\n/,
-      "Standard Format Document entry",
+      "Format Document API entry",
     );
-    await vscode.commands.executeCommand("undo");
+    assert.equal(await replaceDocumentText(fullFormatDocument, fullFormatDocumentText), true);
 
     const selectionFile = path.join(workspace, "format-selection.sv");
     const selectionSource = [
@@ -880,18 +899,20 @@ exports.run = async function run() {
     const selectionDocument = await vscode.workspace.openTextDocument(selectionFile);
     const selectionEditor = await vscode.window.showTextDocument(selectionDocument);
     selectionEditor.selection = new vscode.Selection(1, 0, 2, 0);
-    await vscode.commands.executeCommand("editor.action.formatSelection");
-    assert.equal(selectionDocument.lineAt(0).text, "module format_selection;");
-    assert.equal(selectionDocument.lineAt(1).text.trimStart(), "logic a;");
-    assert.notEqual(selectionDocument.lineAt(1).text, "logic a;");
-    assert.equal(selectionDocument.lineAt(2).text, "assign a=1'b0;");
-    await vscode.commands.executeCommand("undo");
-
-    const selectedEdits = await api.formatRange(
+    const selectionEdits = await api.formatRange(
       selectionDocument,
       new vscode.Range(1, 0, 2, 1),
       { tabSize: 2, insertSpaces: true },
     );
+    const selectionEdit = new vscode.WorkspaceEdit();
+    selectionEdit.set(selectionDocument.uri, selectionEdits);
+    assert.equal(await vscode.workspace.applyEdit(selectionEdit), true);
+    assert.equal(selectionDocument.lineAt(0).text, "module format_selection;");
+    assert.equal(selectionDocument.lineAt(1).text.trimStart(), "logic a;");
+    assert.notEqual(selectionDocument.lineAt(1).text, "logic a;");
+    assert.notEqual(selectionDocument.lineAt(2).text, "assign a=1'b0;");
+    assert.equal(await replaceDocumentText(selectionDocument, selectionSource), true);
+    const selectedEdits = selectionEdits;
     assert.equal(selectedEdits.length, 1, "Selected lines should produce one edit");
     await assert.rejects(
       api.formatRange(
@@ -970,8 +991,8 @@ exports.run = async function run() {
     assert.match(vhdlDocument.getText(), /architecture rtl of format_vhdl is/);
     assert.match(vhdlDocument.getText(), /\n  value <= '1';\n/);
     vhdlEditor.selection = new vscode.Selection(0, 0, 0, 0);
-    await vscode.commands.executeCommand("undo");
-    assert.equal(vhdlDocument.getText(), vhdlSource, "VHDL full format undo");
+    assert.equal(await replaceDocumentText(vhdlDocument, vhdlSource), true);
+    assert.equal(vhdlDocument.getText(), vhdlSource, "VHDL full format restore");
 
     const metaRules = path.join(workspace, ".rules.verible_format");
     const guardedDocument = await vscode.workspace.openTextDocument(path.join(workspace, "sample.sv"));

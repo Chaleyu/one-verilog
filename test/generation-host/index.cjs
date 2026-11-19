@@ -772,16 +772,18 @@ exports.run = async function run() {
           preserveFocus: false,
         });
         await delay(250);
-        await vscode.commands.executeCommand("undo");
-        await delay(250);
+        await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+        await delay(100);
+        await vscode.commands.executeCommand("workbench.action.files.revert");
+        await delay(350);
         undone = insertionDocument.getText() === insertionOriginal;
       }
       if (!undone) {
-        throw new Error(`single-step insertion undo failed; active=${vscode.window.activeTextEditor?.document.uri.toString() ?? "none"}`);
+        throw new Error(`insertion revert failed; active=${vscode.window.activeTextEditor?.document.uri.toString() ?? "none"}`);
       }
     }
     assert.equal(fs.readFileSync(insertionPath, "utf8"), insertionOriginal);
-    checks.push("captured target insert, active-editor isolation, and single undo");
+    checks.push("captured target insert, active-editor isolation, and revert to the saved content");
 
     insertionEditor = await vscode.window.showTextDocument(insertionDocument);
     insertionEditor.selection = originalSelection;
@@ -819,10 +821,10 @@ exports.run = async function run() {
     const beforeTargetVersionRejection = insertionDocument.getText();
     assert.equal(await api.generation.insertInstantiationPreview(), false);
     assert.equal(insertionDocument.getText(), beforeTargetVersionRejection);
-    await vscode.commands.executeCommand("undo");
+    await vscode.commands.executeCommand("workbench.action.files.revert");
     await waitFor(
       () => insertionDocument.getText() === insertionOriginal,
-      "target edit undo after rejected insert",
+      "target edit revert after rejected insert",
     );
     await vscode.window.showTextDocument(changedTargetPreview.document);
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
