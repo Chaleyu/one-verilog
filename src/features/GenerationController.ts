@@ -592,9 +592,17 @@ export class GenerationController implements vscode.Disposable {
       ]);
       return undefined;
     }
-    const configuredToolchain = vscode.workspace
-      .getConfiguration("hdlToolkit", selection.folder.uri)
+    const configuration = vscode.workspace.getConfiguration("hdlToolkit", selection.folder.uri);
+    const configuredToolchain = configuration
       .get<SimulationToolchain>("generation.simulationToolchain", "auto");
+    const toolPaths = {
+      ...(configuration.get<string>("simulation.iverilogPath", "").trim() === ""
+        ? {} : { iverilog: configuration.get<string>("simulation.iverilogPath", "").trim() }),
+      ...(configuration.get<string>("simulation.vvpPath", "").trim() === ""
+        ? {} : { vvp: configuration.get<string>("simulation.vvpPath", "").trim() }),
+      ...(configuration.get<string>("simulation.ghdlPath", "").trim() === ""
+        ? {} : { ghdl: configuration.get<string>("simulation.ghdlPath", "").trim() }),
+    };
     const generated = generateSimulationTaskForDeclaration(
       selection.declaration,
       files,
@@ -605,6 +613,7 @@ export class GenerationController implements vscode.Disposable {
         sourceLibraries,
         topLibrary: topLibraries[0],
         ...(configuredToolchain === "auto" ? {} : { toolchain: configuredToolchain }),
+        ...(Object.keys(toolPaths).length === 0 ? {} : { toolPaths }),
       },
     );
     if (!generated.ok) {

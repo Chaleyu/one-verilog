@@ -148,7 +148,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       {
         label: compile,
         type: "process",
-        command: "xvlog",
+        command: options.toolPaths?.xvlog ?? "xvlog",
         args: [
           ...(options.language === "systemverilog" ? ["--sv"] : []),
           ...(options.includeDirectories ?? []).flatMap((directory) => ["-i", directory]),
@@ -162,7 +162,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       {
         label: elaborate,
         type: "process",
-        command: "xelab",
+        command: options.toolPaths?.xelab ?? "xelab",
         args: ["-debug", "typical", "-s", snapshot, top],
         ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
         dependsOn: compile,
@@ -172,7 +172,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       {
         label: `Simulate ${top}`,
         type: "process",
-        command: "xsim",
+        command: options.toolPaths?.xsim ?? "xsim",
         args: [snapshot, "-runall"],
         ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
         dependsOn: elaborate,
@@ -193,7 +193,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       analyzeTasks.push({
         label,
         type: "process",
-        command: "ghdl",
+        command: options.toolPaths?.ghdl ?? "ghdl",
         args: [
           "-a",
           ...(group.library === "work" ? [] : [`--work=${group.library}`]),
@@ -213,7 +213,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       {
         label: elaborate,
         type: "process",
-        command: "ghdl",
+        command: options.toolPaths?.ghdl ?? "ghdl",
         args: [
           "-e",
           ...(topLibrary === "work" ? [] : [`--work=${topLibrary}`]),
@@ -227,7 +227,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
       {
         label: `Simulate ${top}`,
         type: "process",
-        command: "ghdl",
+        command: options.toolPaths?.ghdl ?? "ghdl",
         args: [
           "-r",
           ...(topLibrary === "work" ? [] : [`--work=${topLibrary}`]),
@@ -249,7 +249,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
     {
       label: `Compile ${top}`,
       type: "process",
-      command: "iverilog",
+      command: options.toolPaths?.iverilog ?? "iverilog",
       args: [
         options.language === "systemverilog" ? "-g2012" : "-g2005",
         ...(options.includeDirectories ?? []).map((directory) =>
@@ -269,7 +269,7 @@ function defaultTasks(options: SimulationTaskOptions): readonly VsCodeTask[] {
     {
       label,
       type: "process",
-      command: "vvp",
+      command: options.toolPaths?.vvp ?? "vvp",
       args: [output],
       ...(options.cwd ? { options: { cwd: options.cwd } } : {}),
       dependsOn: `Compile ${top}`,

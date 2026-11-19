@@ -65,10 +65,21 @@ export type SimulationLanguage = "verilog" | "systemverilog" | "vhdl";
 
 export type SimulationToolchain = "auto" | "iverilog" | "ghdl" | "vivado";
 
+export interface SimulationToolPaths {
+  readonly iverilog?: string;
+  readonly vvp?: string;
+  readonly ghdl?: string;
+  readonly xvlog?: string;
+  readonly xelab?: string;
+  readonly xsim?: string;
+}
+
 export interface SimulationTaskOptions {
   readonly language: SimulationLanguage;
   /** Defaults to the language's existing Icarus/GHDL behavior. */
   readonly toolchain?: SimulationToolchain;
+  /** Optional explicit executable paths; missing entries use PATH names. */
+  readonly toolPaths?: SimulationToolPaths;
   readonly top: string;
   readonly files: readonly string[];
   /** Native VHDL library assignment for each path in `files`. */

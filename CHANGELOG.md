@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 - 2026-11-19
+
+- Marked the ten-item development backlog as feature-complete at the core/command level, with explicit external-tool boundaries: native FST parsing and automatic simulator installation are not included; FST uses GTKWave `fst2vcd`, and simulators must be installed or configured.
+- Added `hdlToolkit.simulation.iverilogPath`, `vvpPath`, and `ghdlPath` so **Run Affected Testbench** works with explicit tool locations instead of PATH alone.
+- Retained the `chale` publisher, `^1.147.0` engine, persistent declaration cache, xsim task chain and reference-reuse matrix.
+- Single-VSIX policy: only `artifacts/offline/one-verilog-2.0.0.vsix` is retained.
+
 ## 1.9.0 - 2026-11-19
 
 - Extended `Generate Vivado IP Instantiation` parsing: balanced parameter blocks, separate Verilog parameters from ports, VHDL generic-map/port-map extraction, and inline-comment stripping. Added four focused tests including the VHDL default instance name.

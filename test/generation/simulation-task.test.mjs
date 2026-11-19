@@ -175,3 +175,23 @@ test("generates a Vivado xvlog/xelab/xsim chain and refuses VHDL", () => {
   assert.equal(vhdl.ok, false);
   assert.ok(vhdl.diagnostics.some((item) => item.code === "unsupported-language"));
 });
+
+test("uses explicit Icarus and GHDL executable paths", () => {
+  const verilog = generateSimulationTask({
+    language: "verilog",
+    top: "top",
+    files: ["top.v"],
+    toolPaths: { iverilog: "/opt/iverilog", vvp: "/opt/vvp" },
+  });
+  assert.equal(verilog.ok, true);
+  const verilogTasks = JSON.parse(verilog.content).tasks;
+  assert.deepEqual(verilogTasks.map((task) => task.command), ["/opt/iverilog", "/opt/vvp"]);
+  const vhdl = generateSimulationTask({
+    language: "vhdl",
+    top: "Top",
+    files: ["top.vhd"],
+    toolPaths: { ghdl: "/opt/ghdl" },
+  });
+  assert.equal(vhdl.ok, true);
+  assert.ok(JSON.parse(vhdl.content).tasks.every((task) => task.command === "/opt/ghdl"));
+});
