@@ -13,7 +13,7 @@ exports.run = async () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(process.env.HDL_LSP_ROOT, "package.json")));
     const extensionId = `${manifest.publisher}.${manifest.name}`;
     const extension = vscode.extensions.getExtension(extensionId);
-    assert.equal(extension?.id, "local.one-verilog");
+    assert.equal(extension?.id, "chale.one-verilog");
     const extensionRoot = process.env.HDL_LSP_EXTENSION_ROOT;
     assert.ok(extensionRoot, "HDL_LSP_EXTENSION_ROOT is required");
     assert.equal(

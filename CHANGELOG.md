@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 - 2026-11-19
+
+- Changed the extension publisher/author identity to `chale`; the installed extension ID is now **chale.one-verilog**. Existing `local.one-verilog` installations must be uninstalled or will coexist as a separate extension.
+- Added **Open VCD as Waveform**: a bounded VCD-to-WaveDrom conversion opens the existing waveform panel with a schematic one-column-per-timestamp view. This is not an analog timing reconstruction; FST and automatic simulation runs remain open.
+- Kept the single-VSIX policy: only `artifacts/offline/one-verilog-1.6.0.vsix` is retained.
+
+## 1.5.0 - 2026-11-19
+
+- Added bounded VCD-to-WaveDrom conversion and **Open VCD as Waveform**, which opens the existing waveform panel from a `.vcd` file. It is a schematic one-column-per-timestamp view, not an analog timing reconstruction.
+- Added **Show VCD Summary** for signal/timescale/diagnostic inspection without opening the panel.
+- The VCD parser and conversion cores are covered by 23 focused tests; FST parsing, automatic simulation execution and full native waveform-probe linkage remain future work.
+
 ## 1.4.0 - 2026-11-19
 
 Minimum supported VS Code is now **1.147.0**. This batch completes the ten-item planning backlog at the core/command level; the remaining product-level limits are listed per item in the development plan.

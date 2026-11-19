@@ -3,6 +3,7 @@
   "command.hdlToolkit.validation.showReport.title": "Show Diagnostics Report",
   "command.hdlToolkit.validation.createBaseline.title": "Create Diagnostics Baseline",
   "command.hdlToolkit.validation.showNewDiagnostics.title": "Show New Diagnostics",
+  "command.hdlToolkit.waveform.openVcdWaveform.title": "Open VCD as Waveform",
   "command.hdlToolkit.waveform.showVcd.title": "Show VCD Summary",
   "command.hdlToolkit.showLog.title": "Show Log",
   "command.hdlToolkit.doctor.title": "Doctor",

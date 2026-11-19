@@ -134,7 +134,7 @@ exports.run = async function run() {
     setPhase("extension-discovery");
     const extension = vscode.extensions.getExtension(extensionId);
     assert.ok(extension, `Development extension not found: ${extensionId}`);
-    assert.equal(extension.id, "local.one-verilog");
+    assert.equal(extension.id, "chale.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
     assert.equal(extension.packageJSON.displayName, "one-verilog");
     assert.equal(

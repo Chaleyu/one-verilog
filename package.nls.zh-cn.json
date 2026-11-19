@@ -3,6 +3,7 @@
   "command.hdlToolkit.validation.showReport.title": "显示诊断报告",
   "command.hdlToolkit.validation.createBaseline.title": "创建诊断基线",
   "command.hdlToolkit.validation.showNewDiagnostics.title": "显示新增诊断",
+  "command.hdlToolkit.waveform.openVcdWaveform.title": "以波形打开 VCD",
   "command.hdlToolkit.waveform.showVcd.title": "显示 VCD 摘要",
   "command.hdlToolkit.showLog.title": "显示日志",
   "command.hdlToolkit.doctor.title": "运行诊断",

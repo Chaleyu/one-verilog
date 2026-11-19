@@ -210,7 +210,7 @@ exports.run = async function run() {
     const extensionId = `${manifest.publisher}.${manifest.name}`;
     const extension = vscode.extensions.getExtension(extensionId);
     assert.ok(extension, `Extension not found: ${extensionId}`);
-    assert.equal(extension.id, "local.one-verilog");
+    assert.equal(extension.id, "chale.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
     assert.equal(extension.packageJSON.displayName, "one-verilog");
     const expectedExtensionRoot =
@@ -755,6 +755,7 @@ exports.run = async function run() {
 
     await vscode.window.showTextDocument(insertPreview.document);
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await vscode.commands.executeCommand("workbench.action.closePanel");
     await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");
     insertionEditor = await vscode.window.showTextDocument(insertionDocument);
     await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");

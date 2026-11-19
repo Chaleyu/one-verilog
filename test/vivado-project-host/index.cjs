@@ -43,7 +43,7 @@ exports.run = async function run() {
     assert.ok(output, "HDL_VIVADO_PROJECT_OUTPUT is required");
     assert.equal(vscode.workspace.isTrusted, true, "The Vivado host suite needs a trusted workspace");
     const extension = await activateExtensionFromRoot({
-      extensionId: "local.one-verilog",
+      extensionId: "chale.one-verilog",
       extensionRoot,
     });
     const api = extension.api;

@@ -147,8 +147,8 @@ export async function inspectVsix(vsixPath, expectedVersion) {
       await readFile(path.join(extensionRoot, "package.json"), "utf8"),
     );
     const id = `${String(packageJson.publisher)}.${String(packageJson.name)}`;
-    if (id !== "local.one-verilog") {
-      throw new Error(`VSIX id is ${id}; expected local.one-verilog.`);
+    if (id !== "chale.one-verilog") {
+      throw new Error(`VSIX id is ${id}; expected chale.one-verilog.`);
     }
     if (packageJson.version !== expectedVersion) {
       throw new Error(

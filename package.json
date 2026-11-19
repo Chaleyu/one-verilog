@@ -2,8 +2,8 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "1.4.0",
-  "publisher": "local",
+  "version": "1.6.0",
+  "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -52,6 +52,7 @@
     "onCommand:hdlToolkit.refactor.previewAddPort",
     "onCommand:hdlToolkit.showLog",
     "onCommand:hdlToolkit.waveform.showVcd",
+    "onCommand:hdlToolkit.waveform.openVcdWaveform",
     "onCommand:hdlToolkit.validation.showReport",
     "onCommand:hdlToolkit.validation.createBaseline",
     "onCommand:hdlToolkit.validation.showNewDiagnostics",
@@ -259,6 +260,11 @@
       {
         "command": "hdlToolkit.validation.showNewDiagnostics",
         "title": "%command.hdlToolkit.validation.showNewDiagnostics.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.waveform.openVcdWaveform",
+        "title": "%command.hdlToolkit.waveform.openVcdWaveform.title%",
         "category": "one-verilog"
       },
       {
@@ -1203,7 +1209,7 @@
     "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
     "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs test/pincheck/xlsx.test.mjs",
     "test:pincheck-host": "pnpm run compile && node scripts/run-pincheck-host-tests.mjs",
-    "test:waveform-vcd": "pnpm run compile && node --test test/waveform/vcd-parser.test.mjs",
+    "test:waveform-vcd": "pnpm run compile && node --test test/waveform/vcd-parser.test.mjs test/waveform/vcd-to-jwave.test.mjs",
     "test:waveform": "pnpm run compile && node scripts/run-waveform-tests.mjs",
     "test:waveform-host": "pnpm run compile && node scripts/run-waveform-tests.mjs --host",
     "test:waveform-hold": "pnpm run compile && node scripts/run-waveform-tests.mjs --hold",
@@ -1230,5 +1236,6 @@
     "vscode-languageclient": "9.0.1",
     "wavedrom": "3.7.0",
     "yauzl": "3.4.0"
-  }
+  },
+  "author": "chale"
 }

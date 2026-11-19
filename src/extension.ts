@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { FormatCoordinator } from "./format/FormatCoordinator";
 import {
@@ -48,6 +50,7 @@ import type {
   ValidationHostRoot,
 } from "./validation-host/types";
 import { parseVcd } from "./waveform/vcd/VcdParser";
+import { convertVcdToJwave } from "./waveform/vcd/VcdToJwave";
 import {
   createBaseline,
   createDiagnosticsReport,
@@ -308,7 +311,7 @@ function workspaceDiagnosticsReport(): DiagnosticsReport {
     diagnostics: collectWorkspaceDiagnostics(),
     tool: {
       name: "one-verilog",
-      version: vscode.extensions.getExtension("local.one-verilog")?.packageJSON.version as string | undefined,
+      version: vscode.extensions.getExtension("chale.one-verilog")?.packageJSON.version as string | undefined,
     },
   });
 }
@@ -608,6 +611,37 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       });
       await vscode.window.showTextDocument(preview, { preview: true });
       return parsed;
+    }),
+    vscode.commands.registerCommand("hdlToolkit.waveform.openVcdWaveform", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
+        void vscode.window.showWarningMessage("Open a .vcd file first.");
+        return undefined;
+      }
+      const parsed = parseVcd(editor.document.getText());
+      if (parsed.document === undefined) {
+        void vscode.window.showWarningMessage(
+          `VCD could not be parsed: ${parsed.diagnostics[0]?.message ?? "unknown error"}`,
+        );
+        return undefined;
+      }
+      const converted = convertVcdToJwave(parsed.document, {
+        title: path.basename(editor.document.uri.fsPath),
+      });
+      const directory = context.globalStorageUri.fsPath;
+      await fs.promises.mkdir(directory, { recursive: true });
+      const target = path.join(
+        directory,
+        `vcd-preview-${String(Date.now())}.jwave`,
+      );
+      await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+      const report = await waveform.open(vscode.Uri.file(target));
+      void vscode.window.showInformationMessage(
+        `VCD schematic waveform opened (${String(converted.signalCount)} signals, ${String(converted.steps)} columns${
+          converted.truncated ? ", truncated" : ""
+        }).`,
+      );
+      return report;
     }),
     vscode.commands.registerCommand("hdlToolkit.showLog", () => channel.show(true)),
     vscode.commands.registerCommand("hdlToolkit.doctor", async () => {

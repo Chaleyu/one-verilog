@@ -87,7 +87,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
 
   const inspection = await inspectExtensionPackageBytes(
     pinned.bytes,
-    "local.one-verilog",
+    "chale.one-verilog",
     acceptedFixture.version,
   );
   assert.equal(inspection.sha256, pinned.sha256);
@@ -101,7 +101,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
   const packageJson = JSON.parse(
     await readFile(path.join(destination, "package.json"), "utf8"),
   );
-  assert.equal(`${packageJson.publisher}.${packageJson.name}`, "local.one-verilog");
+  assert.equal(`${packageJson.publisher}.${packageJson.name}`, "chale.one-verilog");
   assert.equal(packageJson.version, acceptedFixture.version);
   await access(path.join(destination, "dist", "validation", "index.js"));
   assert.equal(extraction.extractedFiles, acceptedFixture.extractedFiles);

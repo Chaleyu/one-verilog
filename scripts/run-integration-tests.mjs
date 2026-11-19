@@ -280,7 +280,7 @@ try {
     ),
     `${JSON.stringify({
       ...report,
-      extensionId: "local.one-verilog",
+      extensionId: "chale.one-verilog",
       installedFrom: vsixHost?.sourceVsixPath,
       extensionSource,
       diagnostics,

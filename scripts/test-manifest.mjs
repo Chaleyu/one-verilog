@@ -43,7 +43,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 121, "Expected 121 localized manifest strings");
+assert.equal(nlsReferences.length, 122, "Expected 122 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -81,7 +81,7 @@ const displayBrand = "one-verilog";
 assert.equal(manifest.name, "one-verilog");
 assert.match(manifest.name, /^[a-z0-9][a-z0-9-]*$/i, "VSIX name must be a dot-free slug");
 assert.equal(manifest.displayName, displayBrand);
-assert.equal(`${manifest.publisher}.${manifest.name}`, "local.one-verilog");
+assert.equal(`${manifest.publisher}.${manifest.name}`, "chale.one-verilog");
 assert.equal(contributes.configuration?.title, "hdlToolkit");
 assert.ok(
   contributes.commands?.every((command) => command.category === displayBrand),

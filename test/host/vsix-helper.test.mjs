@@ -162,7 +162,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   const physicalRoot = join(fixtureRoot, "physical");
   const linkedRoot = join(fixtureRoot, "linked");
   const extensionsDir = join(physicalRoot, "extensions");
-  const extensionName = "local.one-verilog-0.6.0";
+  const extensionName = "chale.one-verilog-0.6.0";
   const extensionRoot = join(extensionsDir, extensionName);
   const outsideRoot = join(fixtureRoot, "outside");
   const outsideLink = join(extensionsDir, "outside-link");
@@ -201,7 +201,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   const linkedExtensionRoot = join(linkedExtensionsDir, extensionName);
   const installed = validateInstalledVsixExtension({
     extensionsDir: linkedExtensionsDir,
-    expectedId: "local.one-verilog",
+    expectedId: "chale.one-verilog",
     expectedVersion: "0.6.0",
     expectedRoot: linkedExtensionRoot,
   });
@@ -217,7 +217,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   assert.throws(
     () => validateInstalledVsixExtension({
       extensionsDir: linkedExtensionsDir,
-      expectedId: "local.one-verilog",
+      expectedId: "chale.one-verilog",
       expectedVersion: "0.6.0",
       expectedRoot: outsideRoot,
     }),
@@ -257,7 +257,7 @@ test("installs the accepted VSIX into one owned isolated host", async (t) => {
   assert.equal(dirname(host.extensionsDir), host.temporaryRoot);
   assert.equal(dirname(host.userDataDir), host.temporaryRoot);
   assert.equal(dirname(host.extensionRoot), resolve(host.extensionsDir));
-  assert.equal(host.extensionId, "local.one-verilog");
+  assert.equal(host.extensionId, "chale.one-verilog");
   assert.equal(host.version, acceptedFixture.version);
   assert.equal(host.sourceVsixPath, resolve(acceptedFixture.path));
   assert.equal(

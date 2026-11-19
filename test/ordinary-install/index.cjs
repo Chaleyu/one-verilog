@@ -8,7 +8,7 @@ exports.run = async () => {
   const checks=[];
   const report={passed:false,checks,vscodeVersion:vscode.version,workspaceTrusted:vscode.workspace.isTrusted};
   try {
-    const extension=await activateExtensionFromRoot({extensionId:'local.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
+    const extension=await activateExtensionFromRoot({extensionId:'chale.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
     assert.ok(extension);
     const setting=vscode.workspace.getConfiguration('hdlToolkit');
     for(const key of ['verible.path','vhdlLs.path']) {
@@ -387,6 +387,7 @@ exports.run = async () => {
     assert.ok(spiRendered.render?.svg.startsWith('<svg'));
     extension.api.waveform.close(spiUri);
     checks.push('public SPI template opens as unsaved JSON; saved .jwave uses bundled schema and actual renderer');
+    await vscode.commands.executeCommand('workbench.action.closePanel');
     for(const language of ['verilog','systemverilog','vhdl']) {
       const text=language==='vhdl'?'signal flag : bit;':'wire flag;';
       const editing=await vscode.workspace.openTextDocument({language,content:text});

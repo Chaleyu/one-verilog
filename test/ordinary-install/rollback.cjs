@@ -7,7 +7,7 @@ exports.run=async()=>{
   const checks=[];
   const report={passed:false,checks,vscodeVersion:vscode.version,workspaceTrusted:vscode.workspace.isTrusted,installations:[]};
   try {
-    const extension=await activateExtensionFromRoot({extensionId:'local.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
+    const extension=await activateExtensionFromRoot({extensionId:'chale.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
     const api=extension.api.tools;
     assert.equal((await api.status('vhdl-ls')).active,undefined);
     const install=async(version)=>{

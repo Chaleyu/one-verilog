@@ -82,7 +82,7 @@ exports.run = async function run() {
         extensionRoot: expectedExtensionRoot,
       })
       : { extension, api: await extension.activate() };
-    assert.equal(extension.id, "local.one-verilog");
+    assert.equal(extension.id, "chale.one-verilog");
     assert.equal(extension.packageJSON.displayName, "one-verilog");
     assert.equal(extension.packageJSON.version, manifest.version);
     api = activated.api;

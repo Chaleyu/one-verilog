@@ -605,7 +605,7 @@ const packagedManifest = JSON.parse(
 );
 assert.equal(packagedManifest.name, "one-verilog");
 assert.equal(packagedManifest.displayName, "one-verilog");
-assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "local.one-verilog");
+assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "chale.one-verilog");
 for (const [name, entry] of entries) {
   if (!textExtensions.test(name)) {
     continue;
