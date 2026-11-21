@@ -1,8 +1,8 @@
 import { open } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { completeHdl, type HdlCompletionKind } from "../navigation/HdlCompletion";
 import { parseNavigationSource, resolveNavigationSymbol } from "../navigation/NavigationIndex";
-import { completeModuleNames } from "../navigation/ModuleCompletion";
 import type { NavigationLanguage, NavigationSource, SymbolTarget } from "../navigation/SourceModel";
 import { discoverProjectSources } from "../project/FileDiscovery";
 import { loadNativeProjectConfiguration } from "../project/NativeProjectConfiguration";
@@ -12,6 +12,30 @@ const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
 const LANGUAGES = new Set(["verilog", "systemverilog", "vhdl"]);
 const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh,vhd,vhdl}";
+const COMPLETION_KINDS: Readonly<Record<HdlCompletionKind, vscode.CompletionItemKind>> = {
+  module: vscode.CompletionItemKind.Module,
+  interface: vscode.CompletionItemKind.Interface,
+  program: vscode.CompletionItemKind.Module,
+  package: vscode.CompletionItemKind.Module,
+  port: vscode.CompletionItemKind.Field,
+  signal: vscode.CompletionItemKind.Variable,
+  parameter: vscode.CompletionItemKind.Constant,
+  instance: vscode.CompletionItemKind.Variable,
+  modport: vscode.CompletionItemKind.Property,
+  modportMember: vscode.CompletionItemKind.Field,
+  type: vscode.CompletionItemKind.Struct,
+  function: vscode.CompletionItemKind.Function,
+  task: vscode.CompletionItemKind.Method,
+  variable: vscode.CompletionItemKind.Variable,
+  constant: vscode.CompletionItemKind.Constant,
+  unknown: vscode.CompletionItemKind.Text,
+};
+/** Local scope members are preferred over global modules and the least specific kinds. */
+const COMPLETION_SORT_PRIORITY: Readonly<Record<HdlCompletionKind, number>> = {
+  parameter: 0, port: 1, modport: 2, modportMember: 3, signal: 4, variable: 5,
+  instance: 6, type: 7, function: 8, task: 9, constant: 10,
+  module: 11, interface: 12, program: 13, package: 14, unknown: 15,
+};
 
 interface RootCache {
   readonly generation: number;
@@ -45,7 +69,7 @@ export class NavigationController implements vscode.Disposable {
       vscode.languages.registerCompletionItemProvider(selector.filter(item => item.language !== "vhdl"), {
         provideCompletionItems: (document, position, token) => this.services.hasNavigationCapability(document, "completion")
           ? undefined : this.completion(document, position, token),
-      }),
+      }, ".", ":"),
       watcher, watcher.onDidCreate(uri => this.invalidate(uri)), watcher.onDidChange(uri => this.invalidate(uri)),
       watcher.onDidDelete(uri => this.invalidate(uri)),
       configurationWatcher,
@@ -89,14 +113,17 @@ export class NavigationController implements vscode.Disposable {
   private async completion(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.CompletionItem[]> {
     const sources = await this.sources(document, token);
     if (!sources.length) return [];
-    return completeModuleNames(sources[0], document.offsetAt(position), sources).map(({ source, symbol }) => {
-      const item = new vscode.CompletionItem(symbol.name, vscode.CompletionItemKind.Module);
-      item.detail = `Source index · ${path.basename(vscode.Uri.parse(source.uri).fsPath)}`;
+    const wordRange = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_$]*/u);
+    return completeHdl(sources[0], document.offsetAt(position), sources).map(({ target: { source, symbol }, kind }) => {
+      const item = new vscode.CompletionItem(symbol.name, COMPLETION_KINDS[kind]);
+      // Stable ordering independent of provider/project enumeration order.
+      item.sortText = `${String(COMPLETION_SORT_PRIORITY[kind]).padStart(2, "0")}${symbol.name}`;
+      item.detail = `${kind} · Source index · ${path.basename(vscode.Uri.parse(source.uri).fsPath)}`;
       const description = new vscode.MarkdownString();
       description.appendCodeblock(symbol.declaration.slice(0, 8_000), source.language);
       if (symbol.documentation) description.appendText(`\n${symbol.documentation}`);
       item.documentation = description;
-      item.range = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_$]*/u);
+      if (wordRange) item.range = wordRange;
       return item;
     });
   }

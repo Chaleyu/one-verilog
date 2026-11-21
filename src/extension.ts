@@ -13,6 +13,7 @@ import {
   ProjectWorkspaceController,
   type ProjectRootReport,
 } from "./features/ProjectWorkspaceController";
+import { registerProjectContextTool } from "./features/ProjectContextTool";
 import {
   UcfConversionFeature,
   type UcfConversionFeatureHandlers,
@@ -429,6 +430,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     () => new VeribleStaticIndexer(resolveInstalledTool, declarationCache),
   );
   const projects = projectController;
+  const projectContextTool = registerProjectContextTool(projects);
+  if (projectContextTool) context.subscriptions.push(projectContextTool);
   ucfConversionController = new UcfConversionFeature(projects, log);
   const ucf = ucfConversionController;
   const ucfHandlers = ucf.handlers();

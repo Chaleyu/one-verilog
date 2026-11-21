@@ -1,6 +1,6 @@
 # one-verilog User Guide
 
-This guide describes the behavior of the `one-verilog` 2.2.0 local
+This guide describes the behavior of the `one-verilog` 2.3.0 local
 candidate in VS Code. Use the commands and settings that appear in the
 installed extension, and keep the workspace under source control while you try
 preview, generation, and export features.
@@ -49,7 +49,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-2.2.0.vsix
+code --install-extension .\one-verilog-2.3.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -176,13 +176,17 @@ limits are logged. Valid native language-service results take precedence.
 References, Outline, semantic completion and Rename still depend on advertised
 backend capabilities.
 
-Starting with 1.0.2, typing a module-name prefix at the start of a Verilog or
-SystemVerilog line offers module/interface/program names labelled `Source index`
-and their source filename, without external tools or filelists. Suggestions show
-the actual declaration; they do not generate instances or perform semantic
-analysis. Same-name sources remain separate. Comments, strings, macro directives
-and member access do not receive these suggestions. An available native
-completion provider takes precedence.
+Local completion now covers Verilog/SystemVerilog module/interface/program names,
+ports, signals, parameters, instances, types, functions, and tasks in the current
+scope; interface/modport/instance members after `.`, and package members after
+`::` (including exported aliases). Suggestions show the actual declaration and
+never generate instances or perform elaboration. Comments, strings, macro
+directives, numeric/time literals, and unresolved qualifiers are not guessed.
+`.` and `:` are additional trigger characters. Once the suggest list is open, Tab
+acceptance is controlled by VS Code's `editor.tabCompletion` and suggest
+settings; the extension does not override the editor Tab key. Verible LS currently
+does not advertise completion, so local completion serves Verilog/SystemVerilog;
+VHDL remains served by VHDL-LS.
 
 - Verible supplies definitions, references, Document Symbols, and diagnostics
   according to its own support. Advanced UVM semantics, hover, and
@@ -202,6 +206,22 @@ open-document services.
 Disable `hdlToolkit.languageServices.enabled` for a workspace root to stop its
 language clients. Project editing and the bundled VHDL formatter remain
 available where their own restrictions allow them.
+
+## Copilot Chat project context
+
+With GitHub Copilot Chat installed and enabled, the extension registers a
+read-only Language Model Tool named `one_verilog_project_context`, with the
+prompt reference `projectContext`. In Copilot Chat Agent/tool mode, type
+`#projectContext` to let the model read the current HDL root, top, declaration
+ports/parameters/instances, static hierarchy, and compilation context; an agent
+may also invoke it when needed. The tool is read-only and bounded, starts no
+external process, and returns an explanatory result instead of guessing when no
+root or an ambiguous multi-root selection exists.
+
+This is not Copilot's inline Tab completion and does not take over or modify
+Copilot ghost text. The extension does not implement `vscode.lm`-generated inline
+completion; Copilot's own Tab suggestions remain under Copilot's control. See
+[Copilot Chat project context](copilot-chat.md).
 
 ## Configure and browse a project
 
@@ -519,7 +539,7 @@ The available adapters are:
 | `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
-| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.2.0 real core 2/2; Fedora Linux 44 WSL 12.2.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.3.0 real core 2/2; Fedora Linux 44 WSL 12.3.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
@@ -801,7 +821,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
   later does not create test evidence by itself.
 - Verilator 5.052 has three real core checks in Fedora Linux WSL. No VS Code
   host or other-platform runtime verification is claimed.
-- Slang 12.2.0+545f88b2e has real core checks in Fedora Linux 44 WSL and a
+- Slang 12.3.0+545f88b2e has real core checks in Fedora Linux 44 WSL and a
   Remote-WSL 98/98 Icarus/Slang backend-host run. Other hosts and platforms
   remain unverified.
 - Windows x64 GHDL 6.0.0 has real named-library core and development/isolated-installed VS Code host evidence for the fixed `8ed/a3e491…69589` candidate. Chinese source paths remain the upstream expected-failure boundary described above; other platforms and future packages are unverified.

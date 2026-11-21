@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -107,7 +107,8 @@
     "onLanguage:ucf",
     "onLanguage:verilog",
     "onLanguage:systemverilog",
-    "onLanguage:vhdl"
+    "onLanguage:vhdl",
+    "onLanguageModelTool:one_verilog_project_context"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -587,6 +588,35 @@
         "title": "%command.hdlToolkit.vivadoHelp.toggleLanguage.title%",
         "category": "one-verilog",
         "icon": "$(globe)"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "one_verilog_project_context",
+        "toolReferenceName": "projectContext",
+        "displayName": "one-verilog Project Context",
+        "userDescription": "Read the active one-verilog HDL project root, static declarations, hierarchy, and compilation context.",
+        "modelDescription": "Return a compact, deterministic, read-only summary of the one-verilog HDL project that contains the active editor or the optional `resource`: project root/name/index status, top declaration, bounded declaration details (kind, file, ports, parameters, instances), static hierarchy names, and compilation context (filelists, defines, include directories, diagnostics). Use this before answering questions about HDL project structure, module ports, hierarchy, or build configuration. The tool never runs external processes and never modifies files.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "resource": {
+              "type": "string",
+              "description": "Optional absolute path or URI of an HDL file or folder inside a workspace project root. Defaults to the active editor, then to the only workspace root."
+            },
+            "maxDeclarations": {
+              "type": "number",
+              "description": "Maximum declarations to include (1-200, default 60)."
+            },
+            "includeDiagnostics": {
+              "type": "boolean",
+              "description": "Include warnings and informational diagnostics in addition to errors."
+            }
+          },
+          "additionalProperties": false
+        },
+        "when": "chatSessionType == local",
+        "canBeReferencedInPrompt": true
       }
     ],
     "viewsContainers": {
@@ -1256,13 +1286,13 @@
     "test:manifest": "node scripts/test-manifest.mjs",
     "test:locale-host": "pnpm run compile && node scripts/run-locale-host-tests.mjs",
     "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/unit/bundle-provenance.test.mjs test/lsp/root-boundary.test.mjs test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/remote/ownership.test.mjs test/remote/wsl-host-adapter.test.mjs",
-    "test:navigation": "pnpm run compile && node --test test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs",
+    "test:navigation": "pnpm run compile && node --test test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/navigation/hdl-completion.test.mjs",
     "test:navigation-performance": "pnpm run compile && node scripts/test-navigation-performance.mjs",
     "test:ordinary-install": "node scripts/run-ordinary-install-tests.mjs",
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
     "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/project-context.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 - 2026-11-22
+
+- Expanded local Verilog/SystemVerilog completion from module names to ports, signals, parameters, instances, types, functions, tasks, `.` member chains (interface/modport/instance), and `pkg::` package members. Added `.`/`:` triggers and deterministic kind/sort metadata; still source-level and conservative.
+- Added the read-only `one_verilog_project_context` Copilot Chat Language Model Tool (`#projectContext`) with bounded project/declaration/hierarchy/compilation context. It never runs external processes or modifies files, and is not an inline Tab/ghost-text provider.
+- Documented that Tab acceptance remains VS Code's `editor.tabCompletion` behavior and that Copilot's own inline completion is not modified.
 ## 2.2.0 - 2026-11-20
 
 - Added a native, bounded FST reader and FST-to-WaveDrom conversion. Header, GZip wrapper, geometry, zlib/LZ4/LZ4Duo hierarchy, aliases and standard/dynamic-alias value blocks are supported; unsupported compression or malformed blocks produce structured diagnostics.

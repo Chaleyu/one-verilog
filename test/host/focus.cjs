@@ -25,18 +25,22 @@ async function focusEditorGroup() {
 }
 
 async function showAndFocus(document, viewColumn = vscode.ViewColumn.One) {
-  const editor = await vscode.window.showTextDocument(document, {
-    viewColumn,
-    preview: false,
-    preserveFocus: false,
-  });
-  await focusEditorGroup();
-  await waitFor(
-    () => vscode.window.activeTextEditor?.document.uri.toString()
-      === document.uri.toString(),
-    `active editor ${document.uri.toString()}`,
-  );
-  return editor;
+  let editor;
+  const deadline = Date.now() + 10_000;
+  for (let attempt = 0; Date.now() < deadline; attempt += 1) {
+    editor = await vscode.window.showTextDocument(document, {
+      viewColumn,
+      preview: false,
+      preserveFocus: false,
+    });
+    await focusEditorGroup();
+    if (!editor.document.isClosed) editor.show(editor.viewColumn);
+    await delay(200);
+    if (vscode.window.activeTextEditor?.document.uri.toString()
+      === document.uri.toString()) return editor;
+    await delay(300);
+  }
+  throw new Error(`Timed out: active editor ${document.uri.toString()}; actual=${vscode.window.activeTextEditor?.document.uri.toString() ?? "none"}; groups=${String(vscode.window.tabGroups.all.length)}`);
 }
 
 /**
