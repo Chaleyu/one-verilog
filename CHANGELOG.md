@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.0 - 2026-11-30
+
+- The project hierarchy view now mirrors a Vivado project tree when an `.xpr` is bound: Design Sources (header group, top file, instance tree), Constraints, and Simulation Sources grouped by file set. IP and block-design nodes are opaque `(IP)` / `(Block Design)` leaves; their internals are never invented.
+- Without an `.xpr`, the same view falls back to the static instance hierarchy. Empty projects remain empty instead of receiving placeholder rows.
+- Vivado file-set records and the static HDL index are merged in a pure tree model; physical files remain in the separate Project Files view.
 ## 2.3.0 - 2026-11-22
 
 - Expanded local Verilog/SystemVerilog completion from module names to ports, signals, parameters, instances, types, functions, tasks, `.` member chains (interface/modport/instance), and `pkg::` package members. Added `.`/`:` triggers and deterministic kind/sort metadata; still source-level and conservative.

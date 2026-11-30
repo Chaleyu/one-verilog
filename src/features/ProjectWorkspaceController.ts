@@ -385,7 +385,11 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   public async revealTop(resource?: vscode.Uri): Promise<void> {
     const runtime = this.runtimeFor(resource) ?? this.singleRoot();
     if (!runtime) return;
-    await this.view.reveal(new ProjectRootItem(runtime.manager, runtime.folder), {
+    await this.view.reveal(new ProjectRootItem(
+      runtime.manager,
+      runtime.folder,
+      this.vivadoProject(runtime.folder),
+    ), {
       expand: true,
       focus: true,
       select: true,
@@ -464,7 +468,11 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       if (runtime) {
         try {
           await this.view.reveal(
-            new ProjectRootItem(runtime.manager, folder),
+            new ProjectRootItem(
+              runtime.manager,
+              folder,
+              this.vivadoProject(folder),
+            ),
             { expand: true, focus: true, select: true },
           );
           await vscode.commands.executeCommand("hdlToolkit.project.focus");
@@ -1115,6 +1123,13 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     await this.context.workspaceState.update(vivadoProjectStateKey(folder), undefined);
     const runtime = this.runtimeFor(folder.uri);
     if (runtime) await runtime.manager.refresh("Vivado project cleared");
+    this.provider.setProjects([...this.roots.values()].map(({ manager, folder: rootFolder }) => ({
+      manager,
+      folder: rootFolder,
+      ...(this.vivadoProject(rootFolder) === undefined
+        ? {}
+        : { vivado: this.vivadoProject(rootFolder) }),
+    })));
     this.provider.refreshAll();
     this.filesProvider.refreshAll();
     void vscode.window.showInformationMessage(
@@ -1227,7 +1242,13 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         created.push(runtime);
       }
     }
-    this.provider.setProjects([...this.roots.values()].map(({ manager, folder }) => ({ manager, folder })));
+    this.provider.setProjects([...this.roots.values()].map(({ manager, folder }) => ({
+      manager,
+      folder,
+      ...(this.vivadoProject(folder) === undefined
+        ? {}
+        : { vivado: this.vivadoProject(folder) }),
+    })));
     this.filesProvider.setProjects(
       [...this.roots.values()].map(({ manager, folder }) => ({ manager, folder })),
     );
