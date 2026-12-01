@@ -113,6 +113,7 @@
   "configuration.hdlToolkit.validation.slang.enabled.description": "启用独立的 Slang 仅编译后端。除非已在此主机上明确测试，否则运行时验证仍视为未验证。",
   "configuration.hdlToolkit.validation.slang.path.description": "显式的 slang 可执行文件或所在目录。",
   "configuration.hdlToolkit.validation.slang.args.description": "传给 Slang 的额外 argv 项。",
+  "configuration.hdlToolkit.validation.slang.autoEnable.description": "当配置了 slang 可执行文件或 PATH 中能找到 slang 时，自动启用 Slang 仅编译后端以执行保存时语法检查。Slang 本身仍为可选工具。",
   "configuration.hdlToolkit.validation.xvhdl.enabled.description": "启用独立的 Vivado xvhdl 仅编译验证后端。",
   "configuration.hdlToolkit.validation.xvhdl.path.description": "显式的 xvhdl 或 xvhdl.bat 可执行文件或所在目录。",
   "configuration.hdlToolkit.validation.xvhdl.args.description": "传给 xvhdl 的额外 argv 项。文件列表和工作库由共享编译计划控制。",

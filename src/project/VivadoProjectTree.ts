@@ -39,7 +39,7 @@ export interface ProjectTreeModelNode {
   readonly language?: string;
   readonly hierarchy?: HierarchyNode;
   /** IP or block-design uses an opaque leaf; its internals are not elaborated. */
-  readonly artifact?: "IP" | "Block Design";
+  readonly artifact?: "IP" | "Block Design" | "Netlist";
   readonly children: readonly ProjectTreeModelNode[];
 }
 
@@ -230,7 +230,7 @@ function hierarchyRootChildren(
 
 function hierarchyNode(
   node: HierarchyNode,
-  artifacts: ReadonlyMap<string, "IP" | "Block Design">,
+  artifacts: ReadonlyMap<string, "IP" | "Block Design" | "Netlist">,
 ): ProjectTreeModelNode {
   const typeName = node.instance?.typeName ?? "";
   const artifact = artifacts.get(typeName)
@@ -246,7 +246,9 @@ function hierarchyNode(
       label,
       description: artifact === "IP"
         ? "IP source; internals are not statically elaborated"
-        : "Block design; internals are not statically elaborated",
+        : artifact === "Netlist"
+          ? "Netlist source; internals are not statically elaborated"
+          : "Block design; internals are not statically elaborated",
       ...(node.instance === undefined ? {} : { hierarchy: node }),
       artifact,
       children: [],
@@ -270,8 +272,8 @@ function hierarchyNodes(
 
 function artifactNames(
   project: VivadoProjectModel,
-): ReadonlyMap<string, "IP" | "Block Design"> {
-  const result = new Map<string, "IP" | "Block Design">();
+): ReadonlyMap<string, "IP" | "Block Design" | "Netlist"> {
+  const result = new Map<string, "IP" | "Block Design" | "Netlist">();
   for (const artifact of project.ipFiles ?? []) {
     const name = path.basename(artifact.path, path.extname(artifact.path));
     if (name !== "") result.set(name, "IP");
@@ -280,13 +282,17 @@ function artifactNames(
     const name = path.basename(artifact.path, path.extname(artifact.path));
     if (name !== "") result.set(name, "Block Design");
   }
+  for (const artifact of project.netlistFiles ?? []) {
+    const name = path.basename(artifact.path, path.extname(artifact.path));
+    if (name !== "") result.set(name, "Netlist");
+  }
   return result;
 }
 
 function unrepresentedArtifacts(
   project: VivadoProjectModel,
   hierarchy: readonly HierarchyNode[],
-): readonly { path: string; kind: "IP" | "Block Design" }[] {
+): readonly { path: string; kind: "IP" | "Block Design" | "Netlist" }[] {
   const represented = new Set<string>();
   const visit = (nodes: readonly HierarchyNode[]): void => {
     for (const node of nodes) {
@@ -295,7 +301,7 @@ function unrepresentedArtifacts(
     }
   };
   visit(hierarchy);
-  const result: { path: string; kind: "IP" | "Block Design" }[] = [];
+  const result: { path: string; kind: "IP" | "Block Design" | "Netlist" }[] = [];
   for (const artifact of project.ipFiles ?? []) {
     const name = path.basename(artifact.path, path.extname(artifact.path));
     if (!represented.has(name)) result.push({ path: artifact.path, kind: "IP" });
@@ -304,7 +310,12 @@ function unrepresentedArtifacts(
     const name = path.basename(artifact.path, path.extname(artifact.path));
     if (!represented.has(name)) result.push({ path: artifact.path, kind: "Block Design" });
   }
-  const rank = (kind: "IP" | "Block Design"): number => kind === "IP" ? 0 : 1;
+  for (const artifact of project.netlistFiles ?? []) {
+    const name = path.basename(artifact.path, path.extname(artifact.path));
+    if (!represented.has(name)) result.push({ path: artifact.path, kind: "Netlist" });
+  }
+  const rank = (kind: "IP" | "Block Design" | "Netlist"): number =>
+    kind === "IP" ? 0 : kind === "Netlist" ? 1 : 2;
   return result.sort((left, right) => rank(left.kind) - rank(right.kind)
     || left.path.localeCompare(right.path));
 }
@@ -362,7 +373,7 @@ function fileModel(
 }
 
 function artifactNode(
-  artifact: { readonly path: string; readonly kind: "IP" | "Block Design" },
+  artifact: { readonly path: string; readonly kind: "IP" | "Block Design" | "Netlist" },
 ): ProjectTreeModelNode {
   return {
     kind: "artifact",
@@ -371,7 +382,9 @@ function artifactNode(
     path: artifact.path,
     description: artifact.kind === "IP"
       ? "IP source; internals are not statically elaborated"
-      : "Block design; internals are not statically elaborated",
+      : artifact.kind === "Netlist"
+        ? "Netlist source; internals are not statically elaborated"
+        : "Block design; internals are not statically elaborated",
     artifact: artifact.kind,
     children: [],
   };

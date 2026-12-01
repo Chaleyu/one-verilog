@@ -135,6 +135,15 @@ export class NavigationController implements vscode.Disposable {
     const { source, symbol } = results[0];
     const markdown = new vscode.MarkdownString();
     markdown.appendCodeblock(symbol.declaration.slice(0, 8_000), source.language);
+    const dimensions = [...symbol.declaration.matchAll(/\[[^\]]+\]/gu)]
+      .map((match) => match[0]);
+    if (dimensions.length > 0) {
+      markdown.appendMarkdown(`\n\nDimensions: \`${[...new Set(dimensions)].slice(0, 8).join(" ")}\``);
+    }
+    const overrides = /#\s*\(([\s\S]*?)\)/u.exec(symbol.declaration)?.[1]?.trim();
+    if (overrides !== undefined && overrides.length > 0) {
+      markdown.appendMarkdown(`\n\nInstance parameter overrides: \`${overrides.slice(0, 500)}\``);
+    }
     if (symbol.documentation) markdown.appendText(`\n${symbol.documentation}`);
     markdown.appendText(`\n${path.basename(vscode.Uri.parse(source.uri).fsPath)}`);
     const word = document.getWordRangeAtPosition(position, /\\[^\s]+|[A-Za-z_$][A-Za-z0-9_$]*/u);

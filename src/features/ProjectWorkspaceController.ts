@@ -161,6 +161,8 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   private readonly commandSubscriptions: vscode.Disposable[] = [];
   private readonly pendingVivadoProjects = new Set<string>();
   private readonly vivadoFileStamps = new Map<string, string>();
+  private selectedTreeItem: ProjectTreeElement | undefined;
+  private revealTimer: NodeJS.Timeout | undefined;
   private disposed = false;
 
   public constructor(
@@ -184,6 +186,12 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       this.view,
       this.provider,
       this.filesProvider,
+      this.view.onDidChangeSelection((event) => {
+        this.selectedTreeItem = event.selection[0];
+      }),
+      vscode.window.onDidChangeActiveTextEditor((editor) => {
+        if (editor !== undefined) this.scheduleReveal(editor.document.uri);
+      }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.reconcileRoots(true)),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (
@@ -336,6 +344,23 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     return snapshot.status === "ready" || snapshot.status === "missing-tool"
       ? runtime.manager.compilationContext()
       : undefined;
+  }
+
+  /** Top source declaration selected for the static hierarchy. */
+  public topDeclaration(resource?: vscode.Uri): StaticDeclaration | undefined {
+    this.reconcileRoots();
+    const runtime = this.runtimeFor(resource) ?? this.singleRoot();
+    if (!runtime) return undefined;
+    const topId = runtime.manager.topDeclarationId();
+    return topId === undefined ? undefined : runtime.manager.declaration(topId);
+  }
+
+  /** Constraint files recorded by the bound Vivado project. */
+  public vivadoConstraintFiles(resource?: vscode.Uri): readonly string[] {
+    this.reconcileRoots();
+    const runtime = this.runtimeFor(resource);
+    if (!runtime) return [];
+    return this.vivadoProject(runtime.folder)?.constraintFiles ?? [];
   }
 
   public async refresh(resource?: vscode.Uri): Promise<readonly ProjectRootReport[]> {
@@ -1207,9 +1232,34 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     }
   }
 
+  private scheduleReveal(uri: vscode.Uri): void {
+    if (this.disposed) return;
+    if (this.revealTimer !== undefined) clearTimeout(this.revealTimer);
+    this.revealTimer = setTimeout(() => {
+      this.revealTimer = undefined;
+      void this.revealFileInTree(uri);
+    }, 150);
+    this.revealTimer.unref?.();
+  }
+
+  private async revealFileInTree(uri: vscode.Uri): Promise<void> {
+    if (this.disposed || !this.view.visible) return;
+    const item = this.provider.findItemForFile(uri);
+    if (item === undefined) return;
+    try {
+      await this.view.reveal(item, { expand: true, focus: false, select: false });
+    } catch (error) {
+      this.log(`Project tree reveal failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.revealTimer !== undefined) {
+      clearTimeout(this.revealTimer);
+      this.revealTimer = undefined;
+    }
     for (const subscription of [...this.listeners, ...this.commandSubscriptions].reverse()) {
       subscription.dispose();
     }
@@ -1390,6 +1440,22 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           selection: new vscode.Range(position, position),
           preview: true,
         });
+      }),
+      vscode.commands.registerCommand("hdlToolkit.project.jumpToSelected", async () => {
+        const selected = this.selectedTreeItem;
+        if (selected === undefined) {
+          void vscode.window.showInformationMessage("Select a project-tree node first.");
+          return;
+        }
+        const command = selected.command;
+        if (command === undefined) {
+          void vscode.window.showInformationMessage("The selected tree node has no source location.");
+          return;
+        }
+        await vscode.commands.executeCommand(
+          command.command,
+          ...(command.arguments ?? []),
+        );
       }),
       vscode.commands.registerCommand("hdlToolkit.refreshHierarchy", async () => {
         const report = await this.refresh();

@@ -113,6 +113,7 @@
   "configuration.hdlToolkit.validation.slang.enabled.description": "Enable the independent Slang compile-only backend. Runtime verification remains unverified until explicitly tested on this host.",
   "configuration.hdlToolkit.validation.slang.path.description": "Explicit slang executable file or containing directory.",
   "configuration.hdlToolkit.validation.slang.args.description": "Additional argv entries for Slang.",
+  "configuration.hdlToolkit.validation.slang.autoEnable.description": "Auto-enable the Slang compile-only backend for on-save syntax checking when a slang executable is configured or found on PATH. Slang itself remains optional.",
   "configuration.hdlToolkit.validation.xvhdl.enabled.description": "Enable the independent Vivado xvhdl compile-only validation backend.",
   "configuration.hdlToolkit.validation.xvhdl.path.description": "Explicit xvhdl or xvhdl.bat executable file or containing directory.",
   "configuration.hdlToolkit.validation.xvhdl.args.description": "Additional argv entries for xvhdl. Filelists and work libraries are controlled by the shared compilation plan.",

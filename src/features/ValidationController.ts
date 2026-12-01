@@ -1,3 +1,4 @@
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
@@ -53,6 +54,29 @@ export interface ValidationControllerOptions {
     resource?: vscode.Uri,
   ) => void;
   readonly log?: (message: string) => void;
+}
+
+function slangExecutableAvailable(configuredPath: string): boolean {
+  const executable = process.platform === "win32" ? "slang.exe" : "slang";
+  if (configuredPath.trim() !== "") {
+    const candidate = path.resolve(configuredPath.trim());
+    try {
+      if (fs.statSync(candidate).isDirectory()) {
+        return fs.existsSync(path.join(candidate, executable));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const search = (process.env.PATH ?? process.env.Path ?? "").split(path.delimiter);
+  return search.some((directory) => {
+    try {
+      return fs.existsSync(path.join(directory, executable));
+    } catch {
+      return false;
+    }
+  });
 }
 
 export class ValidationController implements vscode.Disposable {
@@ -323,9 +347,19 @@ export class ValidationController implements vscode.Disposable {
     } else {
       args = rawArgs;
     }
+    const slangSetting = validationBackendSettingKey("slang", "enabled");
+    const inspected = configuration.inspect<boolean>(slangSetting);
+    const explicitlyDisabled = inspected?.globalValue === false
+      || inspected?.workspaceValue === false
+      || inspected?.workspaceFolderValue === false;
+    const autoSlang = backendId === "slang"
+      && !explicitlyDisabled
+      && configuration.get<boolean>("validation.slang.autoEnable", true);
+    const configuredPath = typeof rawPath === "string" ? rawPath : "";
     return {
-      enabled: rawEnabled === true,
-      path: typeof rawPath === "string" ? rawPath : "",
+      enabled: rawEnabled === true
+        || (autoSlang && slangExecutableAvailable(configuredPath)),
+      path: configuredPath,
       args,
       problems,
     };

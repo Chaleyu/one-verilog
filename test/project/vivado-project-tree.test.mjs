@@ -108,3 +108,15 @@ test("IP and block-design artifacts are opaque and are not invented as hierarchy
   assert.equal(design.children[1].children.length,0);
   assert.equal(design.children[2].children.length,0);
 });
+
+test("netlist artifacts are opaque and marked as Netlist",()=>{
+  const nodes=buildProjectTree({
+    root:"/project",snapshot:snapshot([declaration("top","/project/rtl/top.sv")],null),hierarchy:[],
+    project:project({sources:[{path:"/project/rtl/top.sv",language:"systemverilog",fileSet:"sources_1",fileSetType:"DesignSrcs"}],constraintFiles:[],ipFiles:[],blockDesignFiles:[],netlistFiles:[{path:"/project/netlist/filter.dcp",fileSet:"sources_1",kind:"netlist"}]}),
+  });
+  const labels=nodes[0].children.map((node)=>node.label);
+  assert.ok(labels.includes("filter.dcp (Netlist)"));
+  const netlist=nodes[0].children.find((node)=>node.label==="filter.dcp (Netlist)");
+  assert.equal(netlist.artifact,"Netlist");
+  assert.equal(netlist.children.length,0);
+});

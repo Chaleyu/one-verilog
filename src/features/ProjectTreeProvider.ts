@@ -100,7 +100,16 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
         sourcePath,
       );
     if (model?.artifact !== undefined) {
-      this.iconPath = new vscode.ThemeIcon("package");
+      this.iconPath = new vscode.ThemeIcon(
+        "package",
+        new vscode.ThemeColor(model.artifact === "Block Design" ? "charts.orange" : "charts.purple"),
+      );
+    } else if (record.instance?.elaboration === "conditional"
+      || record.instance?.origin === "generate") {
+      this.iconPath = new vscode.ThemeIcon(
+        "circle-slash",
+        new vscode.ThemeColor("disabledForeground"),
+      );
     } else if (record.node.state !== "resolved") {
       this.iconPath = new vscode.ThemeIcon(
         record.node.state === "cycle" ? "sync"
@@ -136,6 +145,15 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
       record.instance?.origin === "generate"
         ? "Generate region: static CST candidate only; elaboration is not inferred."
         : undefined,
+      record.instance !== undefined && record.instance.parameterBindings.length > 0
+        ? `Parameter overrides: \`${record.instance.parameterBindings.map((binding) =>
+          `${binding.name ?? `#${String(binding.position)}`}=${binding.expression.text}`).join(", ")}\``
+        : undefined,
+      record.instance !== undefined && record.instance.connections.length > 0
+        ? `Connections: \`${record.instance.connections.slice(0, 12).map((connection) =>
+          `${connection.portName ?? `#${String(connection.position)}`}=${connection.expression.text}`).join(", ")}${record.instance.connections.length > 12 ? ", …" : ""}\``
+        : undefined,
+      declarationWidth(record.declaration),
       model?.artifact === undefined
         ? undefined
         : `${model.artifact} internals are not statically elaborated.`,
@@ -173,13 +191,14 @@ export class ProjectModelItem extends vscode.TreeItem {
         arguments: [this.resourceUri, 0, 0],
       };
     }
-    this.iconPath = new vscode.ThemeIcon(
-      model.kind === "section" || model.kind === "group"
-        ? model.kind === "section" ? "library" : "folder"
-        : model.artifact !== undefined
-          ? "package"
-          : "file-code",
-    );
+    this.iconPath = model.artifact !== undefined
+      ? new vscode.ThemeIcon(
+        "package",
+        new vscode.ThemeColor(model.artifact === "Block Design" ? "charts.orange" : "charts.purple"),
+      )
+      : new vscode.ThemeIcon(
+        model.kind === "section" ? "library" : model.kind === "group" ? "folder" : "file-code",
+      );
     this.tooltip = new vscode.MarkdownString([
       `**${model.label}**`,
       "",
@@ -228,6 +247,13 @@ function instanceRecord(
     instance: node.instance,
     parentFile,
   };
+}
+
+function declarationWidth(declaration: StaticDeclaration | undefined): string | undefined {
+  if (declaration === undefined) return undefined;
+  const text = [declaration.ports.map((port) => port.typeText ?? "").join(" "), declaration.parameters.map((parameter) => parameter.typeText ?? "").join(" ")].join(" ");
+  const widths = [...text.matchAll(/\[[^\]]+\]/gu)].map((match) => match[0]);
+  return widths.length === 0 ? undefined : `Dimensions: \`${[...new Set(widths)].slice(0, 8).join(" ")}\``;
 }
 
 function folderFor(item: ProjectHierarchyItem): vscode.WorkspaceFolder {
@@ -288,6 +314,37 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
     }
     rootItem.update();
     this.changed.fire(rootItem);
+  }
+
+  /** Find the currently rendered tree item whose source file is `uri`. */
+  public findItemForFile(uri: vscode.Uri): ProjectTreeElement | undefined {
+    const target = path.resolve(uri.fsPath);
+    const seen = new Set<string>();
+    const visit = (item: ProjectTreeElement): ProjectTreeElement | undefined => {
+      if (seen.has(item.id ?? "")) return undefined;
+      seen.add(item.id ?? "");
+      if (item instanceof ProjectModelItem
+        && item.model.path !== undefined
+        && path.resolve(item.model.path) === target) return item;
+      if (item instanceof ProjectHierarchyItem) {
+        const candidates = [
+          item.record.model?.path,
+          item.record.instance?.filePath,
+          item.record.declaration?.filePath,
+        ].filter((value): value is string => value !== undefined);
+        if (candidates.some((value) => path.resolve(value) === target)) return item;
+      }
+      for (const child of this.getChildren(item)) {
+        const found = visit(child);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    for (const root of this.rootItems.values()) {
+      const found = visit(root);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   public getTreeItem(element: ProjectTreeElement): vscode.TreeItem {

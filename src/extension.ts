@@ -14,6 +14,7 @@ import {
   type ProjectRootReport,
 } from "./features/ProjectWorkspaceController";
 import { registerProjectContextTool } from "./features/ProjectContextTool";
+import { ConstraintNavigationController } from "./features/ConstraintNavigationController";
 import {
   UcfConversionFeature,
   type UcfConversionFeatureHandlers,
@@ -78,6 +79,7 @@ import {
 } from "./waveform/host";
 
 let outputChannel: vscode.OutputChannel | undefined;
+let constraintNavigationController: ConstraintNavigationController | undefined;
 let formatCoordinator: FormatCoordinator | undefined;
 let ucfConversionController: UcfConversionFeature | undefined;
 let generationController: GenerationController | undefined;
@@ -430,6 +432,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     () => new VeribleStaticIndexer(resolveInstalledTool, declarationCache),
   );
   const projects = projectController;
+  constraintNavigationController = new ConstraintNavigationController(projects, log);
+  context.subscriptions.push(constraintNavigationController);
   const projectContextTool = registerProjectContextTool(projects);
   if (projectContextTool) context.subscriptions.push(projectContextTool);
   ucfConversionController = new UcfConversionFeature(projects, log);
@@ -1067,6 +1071,8 @@ export async function deactivate(): Promise<void> {
   toolInstallationController = undefined;
   generationController?.dispose();
   generationController = undefined;
+  constraintNavigationController?.dispose();
+  constraintNavigationController = undefined;
   projectController?.dispose();
   projectController = undefined;
   formatCoordinator?.dispose();

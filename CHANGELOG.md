@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0 - 2026-12-01
+
+- Added F7 navigation from the selected project-tree node to its source/instantiation line, automatic tree reveal when switching editors without changing the editor's horizontal scroll, and tree tooltips with instance parameter overrides and connection values.
+- Added XDC top-port navigation and hover for `PACKAGE_PIN`, `IOSTANDARD`, and `create_clock`; constraints are parsed statically from the bound `.xpr` files, never executed as Tcl.
+- Added netlist artifacts and purple IP/netlist labels, gray conditional/generate candidates, and optional automatic Slang validation-on-save when a configured/PATH Slang executable is available.
+- Project tree remains Vivado-style and falls back to instance hierarchy without an `.xpr`; empty projects remain empty.
 ## 2.4.0 - 2026-11-30
 
 - The project hierarchy view now mirrors a Vivado project tree when an `.xpr` is bound: Design Sources (header group, top file, instance tree), Constraints, and Simulation Sources grouped by file set. IP and block-design nodes are opaque `(IP)` / `(Block Design)` leaves; their internals are never invented.

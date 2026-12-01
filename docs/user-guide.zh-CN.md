@@ -1,6 +1,6 @@
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 2.4.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 2.5.0 本地候选在 VS Code 中的实际行为。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,7 +29,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-2.4.0.vsix
+code --install-extension .\one-verilog-2.5.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -103,7 +103,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 内置导航保留同名候选，不对歧义任意选择目标；它不执行预处理、宏展开或完整语义 elaboration。单文件只解析该文档，工程索引每个文件最多 2 MiB、每根最多 5,000 个文件及 32 MiB 源码，超限信息写入日志。原生语言服务的有效结果优先；引用、大纲、语义补全与重命名仍以服务器公布的能力为准。
 
-本地补全现在覆盖 Verilog/SystemVerilog 的 module/interface/program、当前作用域的端口、信号、参数、实例、类型、函数和任务；在 `.` 后补全 interface/modport/实例成员，在 `::` 后补全 package 成员（含 export 别名）。建议展示实际声明，不自动生成例化或执行 elaboration；同名来源分别保留。注释、字符串、宏指令、数字/时间字面量和未解析的限定符处不提供猜测。`.` 和 `:` 是额外触发字符。补全列表出现后，Tab 接受行为由 VS Code 的 `editor.tabCompletion` 与 suggest 设置控制，扩展不覆盖编辑器 Tab。Verible LS 当前未公布 completion，本地补全负责 Verilog/SystemVerilog；VHDL 仍由 VHDL-LS 提供。
+本地补全现在覆盖 Verilog/SystemVerilog 的 module/interface/program、当前作用域的端口、信号、参数、实例、类型、函数和任务；在 `.` 后补全 interface/modport/实例成员，在 `::` 后补全 package 成员（含 export 别名）。hover 会额外显示声明维度、实例参数覆盖；绑定 `.xpr` 后，顶层端口的 Ctrl+click 可跳到 XDC，hover 显示 `PACKAGE_PIN`、`IOSTANDARD` 和 `create_clock`。建议展示实际声明，不自动生成例化或执行 elaboration；同名来源分别保留。注释、字符串、宏指令、数字/时间字面量和未解析的限定符处不提供猜测。`.` 和 `:` 是额外触发字符。补全列表出现后，Tab 接受行为由 VS Code 的 `editor.tabCompletion` 与 suggest 设置控制，扩展不覆盖编辑器 Tab。Verible LS 当前未公布 completion，本地补全负责 Verilog/SystemVerilog；VHDL 仍由 VHDL-LS 提供。
 
 - Verible 按其自身能力提供定义、引用、文档符号和诊断。高级 UVM 语义、hover 和 SystemVerilog rename 不做保证。
 - VHDL-LS 提供定义、引用、补全、文档符号、hover，并在 `prepareRename` 成功时提供 rename。
@@ -128,6 +128,8 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 - **Simulation Sources**：按 `.xpr` 的 `sim_1` 等 file set 分组，显示仿真源文件。
 
 没有 `.xpr` 时，同一视图直接显示源码索引得到的实例层级；工程为空时不生成占位节点。XPR 只提供源文件、top、file set、约束和 IP/BD 记录，模块实例层级来自 HDL 静态索引，不做 elaboration。物理文件列表仍由 **Project Files** 视图提供。
+
+在树中选中节点按 **F7** 跳到对应源文件/实例行；切换编辑器时树会自动定位到对应文件节点，且不改变编辑器的横向滚动。实例 tooltip 显示参数覆盖和连接；IP、netlist、Block Design 为 opaque 节点，conditional/generate 候选使用灰色图标。
 
 ## 配置与浏览工程
 
@@ -289,7 +291,7 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 | `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
-| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.4.0 真实核心 2/2；Fedora Linux 44 WSL 12.4.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.5.0 真实核心 2/2；Fedora Linux 44 WSL 12.5.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
@@ -343,6 +345,10 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 `hdlToolkit.vivado.language` 可以选择 `auto`、英文或简体中文。Auto 跟随 VS Code 显示语言。只有经过校验的上游中文文本才会显示，缺失时使用英文源。
 
 字符串、braced literal 和注释上下文不会出现补全或悬停。该功能只读取静态参考数据，不解析完整 Tcl 语义，不执行命令，不访问 AMD，不调用 MCP 服务，也不会悄悄创建源文件。
+
+## 保存时 Slang 语法检查
+
+验证后端已有 Slang。默认 `hdlToolkit.validation.slang.autoEnable` 为 `true`：当配置了 `hdlToolkit.validation.slang.path` 或 PATH 中能找到 `slang` 时，保存 HDL 自动运行 Slang 并发布 Problems/编辑器标记；找不到工具时不会自动启用，避免错误风暴。显式把 `hdlToolkit.validation.slang.enabled` 设为 `false` 可关闭；也可用同一设置手动启用。Slang 仍是可选外部工具，扩展不内置它。
 
 ## 安装、验证、缓存与回退工具
 
@@ -480,7 +486,7 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
 - 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
 - Verilator 5.052 已在 Fedora Linux WSL 完成三项真实核心检查；不宣称 VS Code 宿主或其它平台的运行时验收。
-- Slang 12.4.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
+- Slang 12.5.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
 - Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
 - macOS arm64 的当前候选 `d5a85ef…` 已在 VS Code 1.145.2 / 1.146.0 完成隔离安装宿主 37 项、generation-host 25 项、waveform 22 项、constraints 6 项 API、LSP 18+7 项、integration 以及 en/zh-cn 清单验收，并用真实 macOS 归档安装 Verible 与 VHDL-LS。macOS 原生保存／取消、系统剪贴板、Vivado、SVA 与 pincheck host 仍未验收，不宣称完整 macOS 支持。固定 `f0c5bbcc` VSIX 的 Fedora Linux 44 Remote-WSL normal 与清理失败场景证据仍保留。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。

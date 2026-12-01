@@ -24,7 +24,7 @@ export interface VivadoProjectSource {
 export interface VivadoProjectArtifact {
   readonly path: string;
   readonly fileSet: string;
-  readonly kind: "ip" | "block-design";
+  readonly kind: "ip" | "block-design" | "netlist";
 }
 
 export interface VivadoProjectModel {
@@ -37,6 +37,7 @@ export interface VivadoProjectModel {
   readonly constraintFiles: readonly string[];
   readonly ipFiles?: readonly VivadoProjectArtifact[];
   readonly blockDesignFiles?: readonly VivadoProjectArtifact[];
+  readonly netlistFiles?: readonly VivadoProjectArtifact[];
   readonly includeDirectories: readonly string[];
   readonly defines: readonly string[];
   readonly diagnostics: readonly ProjectDiagnostic[];
@@ -293,6 +294,8 @@ export function parseVivadoProject(
   const ipKeys = new Set<string>();
   const blockDesignFiles: VivadoProjectArtifact[] = [];
   const blockDesignKeys = new Set<string>();
+  const netlistFiles: VivadoProjectArtifact[] = [];
+  const netlistKeys = new Set<string>();
   const generatedDirectory = path.join(projectDirectory, `${projectName}.gen`);
   const includeDirectories: string[] = [];
   const includeKeys = new Set<string>();
@@ -392,6 +395,16 @@ export function parseVivadoProject(
               kind: "block-design",
             });
           }
+        } else if ([".edif", ".edn", ".edf", ".dcp", ".vqm"].includes(extension)) {
+          const key = canonicalPath(resolved);
+          if (!netlistKeys.has(key)) {
+            netlistKeys.add(key);
+            netlistFiles.push({
+              path: resolved,
+              fileSet: currentFileSet?.name ?? "sources",
+              kind: "netlist",
+            });
+          }
         }
         continue;
       }
@@ -465,6 +478,7 @@ export function parseVivadoProject(
     constraintFiles,
     ipFiles,
     blockDesignFiles,
+    ...(netlistFiles.length === 0 ? {} : { netlistFiles }),
     includeDirectories,
     defines,
     diagnostics,
