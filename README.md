@@ -5,6 +5,14 @@
 - [中文用户指南][user-guide-zh]
 - [English user guide][user-guide-en]
 - 管脚检查：[中文][pincheck-zh] / [English][pincheck-en]
+- [更新日志 / Changelog][changelog]
+
+## 版本号
+
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。当前处于 0.y.z 初始开发阶段：
+PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏性变更；1.0.0 作为
+首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，历史记录见
+[CHANGELOG.md][changelog]。
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
 
@@ -15,9 +23,10 @@ Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用
 [user-guide-en]: docs/user-guide.en.md
 [pincheck-zh]: docs/pincheck.zh-CN.md
 [pincheck-en]: docs/pincheck.en.md
+[changelog]: CHANGELOG.md
 
-one-verilog 2.6.0 本地候选是面向 VS Code 的 HDL 编辑扩展。M5-W 在 M5 生成工作流
-之上加入离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
+one-verilog 0.1.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
+当前基线提供 M5-W 的离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
 testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
 Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
 snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式化。
@@ -299,7 +308,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，2.6.0 候选产物名为 `one-verilog-2.6.0.vsix`。固定使用的
+`chale.one-verilog`，0.1.0 产物名为 `one-verilog-0.1.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
