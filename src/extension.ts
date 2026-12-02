@@ -15,6 +15,7 @@ import {
 } from "./features/ProjectWorkspaceController";
 import { registerProjectContextTool } from "./features/ProjectContextTool";
 import { ConstraintNavigationController } from "./features/ConstraintNavigationController";
+import { SignalTraceController } from "./features/SignalTraceController";
 import {
   UcfConversionFeature,
   type UcfConversionFeatureHandlers,
@@ -80,6 +81,7 @@ import {
 
 let outputChannel: vscode.OutputChannel | undefined;
 let constraintNavigationController: ConstraintNavigationController | undefined;
+let signalTraceController: SignalTraceController | undefined;
 let formatCoordinator: FormatCoordinator | undefined;
 let ucfConversionController: UcfConversionFeature | undefined;
 let generationController: GenerationController | undefined;
@@ -415,7 +417,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   log(`Extension version: ${String(context.extension.packageJSON.version)}`);
   log(`VS Code version: ${vscode.version}`);
   log(`Extension host: ${process.platform}/${process.arch}`);
-  log("Formatting providers loaded: Verilog, SystemVerilog, VHDL.");
+  log("Formatting providers loaded: Verilog, SystemVerilog.");
   log("Language services start lazily per workspace root and language family.");
 
   coordinator.registerFormattingProviders(context);
@@ -434,6 +436,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   const projects = projectController;
   constraintNavigationController = new ConstraintNavigationController(projects, log);
   context.subscriptions.push(constraintNavigationController);
+  signalTraceController = new SignalTraceController(projects);
+  context.subscriptions.push(signalTraceController);
   const projectContextTool = registerProjectContextTool(projects);
   if (projectContextTool) context.subscriptions.push(projectContextTool);
   ucfConversionController = new UcfConversionFeature(projects, log);
@@ -584,9 +588,15 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         value: template.defaultInstanceName ?? `${template.moduleName}_inst`,
         validateInput: (value) => /^[A-Za-z_][A-Za-z0-9_$]*$/u.test(value.trim())
           ? undefined
-          : "Enter a valid Verilog/VHDL identifier.",
+          : "Enter a valid Verilog identifier.",
       });
       if (instanceName === undefined) return undefined;
+      if (template.language === "vhdl") {
+        void vscode.window.showWarningMessage(
+          "VHDL IP instantiation templates are not supported. Use a Verilog .veo template or view the .vho file with syntax highlighting only.",
+        );
+        return undefined;
+      }
       let rendered;
       try {
         rendered = renderIpTemplate(template, instanceName);
@@ -595,7 +605,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         return undefined;
       }
       const document = await vscode.workspace.openTextDocument({
-        language: template.language === "vhdl" ? "vhdl" : "systemverilog",
+        language: "systemverilog",
         content: `${rendered.content}\n`,
       });
       await vscode.window.showTextDocument(document, { preview: true });
@@ -1073,6 +1083,8 @@ export async function deactivate(): Promise<void> {
   generationController = undefined;
   constraintNavigationController?.dispose();
   constraintNavigationController = undefined;
+  signalTraceController?.dispose();
+  signalTraceController = undefined;
   projectController?.dispose();
   projectController = undefined;
   formatCoordinator?.dispose();

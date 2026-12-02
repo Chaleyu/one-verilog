@@ -35,7 +35,6 @@ let vsixHost;
 try {
   mkdirSync(otherRoot, { recursive: true });
   mkdirSync(join(projectRoot, "rtl", "include"), { recursive: true });
-  mkdirSync(join(projectRoot, "tb"), { recursive: true });
   writeFileSync(join(projectRoot, "rtl", "top.sv"), [
     "module top;",
     "  child u_child();",
@@ -43,11 +42,6 @@ try {
     "",
   ].join("\n"));
   writeFileSync(join(projectRoot, "rtl", "child.v"), "module child; endmodule\n");
-  writeFileSync(join(projectRoot, "tb", "tb.vhd"), [
-    "entity tb is end entity;",
-    "architecture rtl of tb is begin end architecture;",
-    "",
-  ].join("\n"));
   writeFileSync(join(projectRoot, "demo.xpr"), [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<Project Version="7">',
@@ -61,9 +55,6 @@ try {
     '      </Config>',
     '      <File Path="$PPRDIR/rtl/top.sv"/>',
     '      <File Path="$PPRDIR/rtl/child.v"/>',
-    '    </FileSet>',
-    '    <FileSet Name="sim_1" Type="SimulationSrcs">',
-    '      <File Path="$PPRDIR/tb/tb.vhd"/>',
     '    </FileSet>',
     '  </FileSets>',
     '</Project>',

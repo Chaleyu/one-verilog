@@ -31,27 +31,10 @@ writeFileSync(path.join(workspace,'aggregates.sv'),[
   'packet_t packet; state_t state;', 'child first(.clk(a)), second(.clk(b));',
   'assign out=packet.data; initial state=BUSY;', 'endmodule\n',
 ].join('\n'));
-writeFileSync(path.join(workspace,'child.vhd'),'entity child_vhdl is port(clk: in bit); end entity;\n');
-writeFileSync(path.join(workspace,'child with spaces.vhd'),'entity spaced_child is end entity;\n');
-writeFileSync(path.join(workspace,'top.vhd'),'entity top is end entity; architecture rtl of top is begin dut: entity work.child_vhdl port map(clk=>clock); end architecture;\n');
-writeFileSync(path.join(workspace,'settings.vhd'),'package settings is constant WIDTH: integer := 8; end package;\n');
-writeFileSync(path.join(workspace,'format.vhd'),"entity format_vhdl is\nend entity;\narchitecture rtl of format_vhdl is\nbegin\n    value <= '1';\nend architecture;\n");
+writeFileSync(path.join(workspace,'child with spaces.sv'),'module spaced_child; endmodule\n');
 writeFileSync(path.join(workspace,'timing.xdc'),'cre\ncreate_clock -\n');
 writeFileSync(path.join(workspace,'pins.ucf'),'NET "clk" LOC = "L14" | IOSTANDARD = LVCMOS33;\n');
 writeFileSync(path.join(workspace,'wave.jwave'),JSON.stringify({signal:[{name:'clk',wave:'p...'},{name:'req',wave:'01..'}]}));
-writeFileSync(path.join(workspace,'records.vhd'),[
-  'entity records is end entity;', 'architecture rtl of records is',
-  'type packet_t is record data: integer; end record;', 'type state_t is (IDLE, BUSY);',
-  'signal packet: packet_t; signal state: state_t;', 'begin packet.data <= 1; state <= BUSY; end architecture;\n',
-].join('\n'));
-writeFileSync(path.join(workspace,'scoped.vhd'),[
-  'use work.settings.all;', 'entity scoped is end entity;', 'architecture rtl of scoped is',
-  'constant SIZE: integer := WIDTH;', 'signal value: integer;',
-  'function plus(a, b: integer) return integer is variable sum: integer;',
-  'begin sum := a + b; return sum; end function;', 'begin',
-  'p1: process is variable value: integer; begin value := plus(1,2); wait; end process;',
-  'p2: process begin value <= 2; wait; end process;', 'end architecture;\n',
-].join('\n'));
 writeFileSync(path.join(workspace,'pin_top.v'),"module pin_top(output led); assign led=1'b1; endmodule\n");
 writeFileSync(path.join(workspace,'pins.csv'),'port,package_pin,direction,kind,iostandard,bank\nled,U16,output,io,LVCMOS33,35\n');
 writeFileSync(path.join(workspace,'pincheck.json'),JSON.stringify({schema_version:1,part:'xc7a35tcpg236-1',

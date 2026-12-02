@@ -282,12 +282,7 @@ test("port table lists module, direction, name, type/width, language, and source
     port("dout", { direction: "output", typeText: "logic [7:0]" }),
     port("io"),
   ], "/root/rtl/top.sv");
-  const core = declaration("core", "core", "entity", "vhdl", [
-    port("a", { direction: "input", typeText: "std_logic" }),
-    port("nasty", { direction: "inout", typeText: "logic | wire" }),
-  ], "/root/rtl/vhdl/core.vhd");
-
-  const absolute = renderPortTable([top, core]);
+  const absolute = renderPortTable([top]);
   const lines = absolute.trimEnd().split("\n");
   assert.equal(
     lines[0],
@@ -299,12 +294,8 @@ test("port table lists module, direction, name, type/width, language, and source
   assert.ok(lines.includes("| top | inout | mem | logic [3:0] [0:15] | systemverilog | /root/rtl/top.sv |"));
   assert.ok(lines.includes("| top | output | dout | logic [7:0] | systemverilog | /root/rtl/top.sv |"));
   assert.ok(lines.includes("| top | — | io | — | systemverilog | /root/rtl/top.sv |"));
-  assert.ok(lines.includes("| core | input | a | std_logic | vhdl | /root/rtl/vhdl/core.vhd |"));
-  assert.ok(lines.includes("| core | inout | nasty | logic \\| wire | vhdl | /root/rtl/vhdl/core.vhd |"));
-
-  const relative = renderPortTable([top, core], { root: "/root" });
+  const relative = renderPortTable([top], { root: "/root" });
   assert.ok(relative.includes("| top | input | clk | logic | systemverilog | rtl/top.sv |"));
-  assert.ok(relative.includes("| core | input | a | std_logic | vhdl | rtl/vhdl/core.vhd |"));
   assert.equal(
     renderPortTable([top], { root: "/root", absolutePaths: true }),
     renderPortTable([top]),

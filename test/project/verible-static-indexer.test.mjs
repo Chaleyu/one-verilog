@@ -172,12 +172,12 @@ test("indexes real Verible CSTs with accurate UTF-16 source locations", async ()
   );
 });
 
-test("preserves caller file order across mixed VHDL and Verilog inputs", async () => {
+test("preserves caller file order across Verilog and SystemVerilog inputs", async () => {
   const firstPath = path.join(tempRoot, "order_first.sv");
-  const secondPath = path.join(tempRoot, "order_second.vhd");
-  const thirdPath = path.join(tempRoot, "order_third.v");
+  const secondPath = path.join(tempRoot, "order_second.v");
+  const thirdPath = path.join(tempRoot, "order_third.sv");
   await writeFile(firstPath, "module order_first; endmodule\n");
-  await writeFile(secondPath, "entity order_second is end entity;\n");
+  await writeFile(secondPath, "module order_second; endmodule\n");
   await writeFile(thirdPath, "module order_third; endmodule\n");
   const indexer = new VeribleStaticIndexer();
   try {
@@ -189,12 +189,12 @@ test("preserves caller file order across mixed VHDL and Verilog inputs", async (
       },
       {
         path: secondPath,
-        language: "vhdl",
+        language: "verilog",
         origin: "scan",
       },
       {
         path: thirdPath,
-        language: "verilog",
+        language: "systemverilog",
         origin: "scan",
       },
     ], {
@@ -207,8 +207,8 @@ test("preserves caller file order across mixed VHDL and Verilog inputs", async (
       result.files.map((file) => path.basename(file.filePath)),
       [
         "order_first.sv",
-        "order_second.vhd",
-        "order_third.v",
+        "order_second.v",
+        "order_third.sv",
       ],
     );
   } finally {
@@ -433,45 +433,10 @@ test("rejects when abort arrives at the final Verilog CST observation", async ()
   }
 });
 
-test("rejects when abort arrives at the final VHDL parse observation", async () => {
-  const filePath = path.join(tempRoot, "last_vhdl_cancel.vhd");
-  await writeFile(filePath, "entity last_vhdl_cancel is end entity;\n");
-  const controller = new AbortController();
-  const indexer = new VeribleStaticIndexer();
-  try {
-    await assert.rejects(
-      indexer.indexFiles([{
-        path: filePath,
-        language: "vhdl",
-        origin: "scan",
-      }], {
-        root: tempRoot,
-        explicitVeribleDirectory: executableDirectory,
-        timeoutMs: 10_000,
-        nativeToolsAllowed: true,
-        signal: controller.signal,
-        onPhase: (observation) => {
-          if (observation.phase === "vhdl-parse" && observation.succeeded) {
-            controller.abort("cancel after final VHDL observation");
-          }
-        },
-      }),
-      /cancel/i,
-    );
-  } finally {
-    indexer.dispose();
-  }
-});
-
 test("preserves successful observation callback error identity", async () => {
   const verilogPath = path.join(tempRoot, "observer_error_verilog.sv");
-  const vhdlPath = path.join(tempRoot, "observer_error_vhdl.vhd");
   await writeFile(verilogPath, "module observer_error_verilog; endmodule\n");
-  await writeFile(vhdlPath, "entity observer_error_vhdl is end entity;\n");
-  const errors = [
-    new Error("observer failed on successful JSON observation"),
-    new Error("observer failed on successful VHDL observation"),
-  ];
+  const error = new Error("observer failed on successful JSON observation");
   const indexer = new VeribleStaticIndexer();
   try {
     await assert.rejects(
@@ -486,29 +451,11 @@ test("preserves successful observation callback error identity", async () => {
         nativeToolsAllowed: true,
         onPhase: (observation) => {
           if (observation.phase === "json-decode" && observation.succeeded) {
-            throw errors[0];
+            throw error;
           }
         },
       }),
-      (error) => error === errors[0],
-    );
-    await assert.rejects(
-      indexer.indexFiles([{
-        path: vhdlPath,
-        language: "vhdl",
-        origin: "scan",
-      }], {
-        root: tempRoot,
-        explicitVeribleDirectory: executableDirectory,
-        timeoutMs: 10_000,
-        nativeToolsAllowed: true,
-        onPhase: (observation) => {
-          if (observation.phase === "vhdl-parse" && observation.succeeded) {
-            throw errors[1];
-          }
-        },
-      }),
-      (error) => error === errors[1],
+      (thrown) => thrown === error,
     );
   } finally {
     indexer.dispose();
@@ -648,26 +595,7 @@ test("honors cancellation before starting a native index", async () => {
   }
 });
 
-test("reports a missing syntax tool without failing the VHDL index", async () => {
-  const filePath = path.join(tempRoot, "only.vhd");
-  await writeFile(filePath, "entity only is end entity;\n");
-  const indexer = new VeribleStaticIndexer();
-  try {
-    const result = await indexer.indexFiles([{
-      path: filePath,
-      language: "vhdl",
-      origin: "scan",
-    }], {
-      root: tempRoot,
-      explicitVeribleDirectory: path.join(tempRoot, "missing"),
-      timeoutMs: 10_000,
-      nativeToolsAllowed: false,
-    });
-    assert.equal(result.files[0].declarations[0].name, "only");
-    assert.equal(result.unavailable, undefined);
-  } finally {
-    indexer.dispose();
-  }
+test("reports a missing syntax tool without inventing indexed sources", async () => {
   const svPath = path.join(tempRoot, "only.sv");
   await writeFile(svPath, "module only; endmodule\n");
   const missingIndexer = new VeribleStaticIndexer();
@@ -684,65 +612,9 @@ test("reports a missing syntax tool without failing the VHDL index", async () =>
     });
     assert.equal(result.unavailable, true);
     assert.ok(result.diagnostics.some((item) => item.code === "missing-tool"));
+    assert.equal(result.files.length, 0);
     assert.match(await readFile(svPath, "utf8"), /module only/);
   } finally {
     missingIndexer.dispose();
-  }
-
-  const mixedIndexer = new VeribleStaticIndexer();
-  try {
-    const result = await mixedIndexer.indexFiles([
-      {
-        path: svPath,
-        language: "systemverilog",
-        origin: "scan",
-      },
-      {
-        path: filePath,
-        language: "vhdl",
-        origin: "vhdl-library",
-        libraryNames: ["defaultlib"],
-      },
-    ], {
-      root: tempRoot,
-      explicitVeribleDirectory: path.join(tempRoot, "missing"),
-      timeoutMs: 10_000,
-      nativeToolsAllowed: true,
-    });
-    assert.equal(result.unavailable, true);
-    assert.ok(result.diagnostics.some((item) => item.code === "missing-tool"));
-    assert.equal(result.files.length, 1);
-    assert.equal(result.files[0].language, "vhdl");
-    assert.equal(result.files[0].declarations[0].name, "only");
-  } finally {
-    mixedIndexer.dispose();
-  }
-
-  const restrictedIndexer = new VeribleStaticIndexer();
-  try {
-    const result = await restrictedIndexer.indexFiles([
-      {
-        path: svPath,
-        language: "systemverilog",
-        origin: "scan",
-      },
-      {
-        path: filePath,
-        language: "vhdl",
-        origin: "vhdl-library",
-        libraryNames: ["defaultlib"],
-      },
-    ], {
-      root: tempRoot,
-      explicitVeribleDirectory: executableDirectory,
-      timeoutMs: 10_000,
-      nativeToolsAllowed: false,
-    });
-    assert.equal(result.unavailable, true);
-    assert.equal(result.files.length, 1);
-    assert.equal(result.files[0].language, "vhdl");
-    assert.equal(result.files[0].declarations[0].name, "only");
-  } finally {
-    restrictedIndexer.dispose();
   }
 });

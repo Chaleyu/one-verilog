@@ -25,16 +25,10 @@ const verible = process.env.HDL_INTEGRATION_VERIBLE_DIR
     root,
     ".research/tools/verible/verible-v0.0-4298-g085eef05-win64",
   );
-const vhdl = process.env.VHDL_LS_EXECUTABLE
-  ?? join(
-    root,
-    ".research/tools/vhdl-ls/vhdl_ls-x86_64-pc-windows-msvc/bin/vhdl_ls.exe",
-  );
 const executableSuffix = process.platform === "win32" ? ".exe" : "";
 const codeExecutable = findVsCodeExecutable();
 for (const file of [
   join(verible, `verible-verilog-ls${executableSuffix}`),
-  vhdl,
 ]) {
   assert.ok(existsSync(file), `Real tool required: ${file}`);
 }
@@ -47,10 +41,10 @@ const packageManifest = JSON.parse(
 const tempRoot = mkdtempSync(join(tmpdir(), "hdl-lsp-host-"));
 const workspace = join(tempRoot, "multi.code-workspace");
 const output = join(tempRoot, "result.json");
-const folders = ["sv-a", "sv-b", "vhdl-a", "vhdl-b"];
+const folders = ["sv-a", "sv-b"];
 for (const folder of folders) {
   cpSync(
-    join(root, "test/fixtures/lsp", folder.startsWith("sv") ? "sv" : "vhdl"),
+    join(root, "test/fixtures/lsp", "sv"),
     join(tempRoot, folder),
     { recursive: true },
   );
@@ -59,7 +53,6 @@ writeFileSync(workspace, JSON.stringify({
   folders: folders.map((name) => ({ path: name })),
   settings: {
     "hdlToolkit.verible.path": verible,
-    "hdlToolkit.vhdlLs.path": vhdl,
     "hdlToolkit.languageServices.enabled": true,
     "files.enableTrash": false,
   },

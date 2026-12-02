@@ -111,7 +111,6 @@ Files adapted:
 - `snippets/systemverilog.json`
 - `language-configurations/verilog.json`
 - `language-configurations/systemverilog.json`
-- `language-configurations/vhdl.json`
 
 Source:
 
@@ -170,55 +169,7 @@ software is granted. This software is provided "as is" without
 express or implied warranty, and with no claim as to its
 suitability for any purpose.
 
-## g2384/VHDLFormatter
-
-Component: g2384/VHDLFormatter 2.8
-
-Files used:
-
-- `third_party/vhdl-formatter/upstream/VHDLFormatter.ts`
-- `third_party/vhdl-formatter/upstream/VHDLFormatter.js`
-- `third_party/vhdl-formatter/upstream/LICENSE`
-
-Source:
-
-- https://github.com/g2384/VHDLFormatter
-- Fixed tag: `v2.8`
-- Fixed commit: `f199f14308f7c0270f06087177417b6c3c2be4ef`
-- Archive SHA-256:
-  `5b4c7152cdb0cc07fc1960270baae4a7a6ad0480a664b8c94cefe8b043da9b48`
-
-The copied upstream TypeScript and JavaScript files are unmodified. The
-extension runs the generated JavaScript in a dedicated worker and validates
-protected VHDL text before returning output. Exact file hashes and local
-adapter paths are recorded in `third_party/vhdl-formatter/PROVENANCE.json` and
-the top-level `third_party/PROVENANCE.json`.
-
-License: MIT
-
-MIT License
-
-Copyright (c) 2018
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-## Vivado completion data
+# Vivado completion data
 
 Component: Gladtbam/vivado-completion 0.2.0
 

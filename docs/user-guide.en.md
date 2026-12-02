@@ -1,6 +1,9 @@
 # one-verilog User Guide
 
-This guide describes the behavior of `one-verilog` 0.1.0 in VS Code (version
+> Since 0.2.0, VHDL is limited to `.vhd/.vhdl` file association and TextMate syntax highlighting. VHDL formatting, VHDL-LS, VHDL project parsing, VHDL generation, and VHDL validation are removed; older sections below are historical.
+
+
+This guide describes the behavior of `one-verilog` 0.2.0 in VS Code (version
 reset under Semantic Versioning on 2026-12-02). Use the commands and settings
 that appear in the installed extension, and keep the workspace under source
 control while you try
@@ -50,7 +53,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.1.0.vsix
+code --install-extension .\one-verilog-0.2.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -237,6 +240,10 @@ After a Vivado `.xpr` is opened or bound, **Project Hierarchy** uses the Vivado-
 Without an `.xpr`, the same view shows the source-index instance hierarchy directly. An empty project produces no placeholder nodes. The `.xpr` supplies source files, top, file sets, constraints, and IP/BD records; the instance tree comes from the static HDL index and is not elaborated. The physical file tree remains available in **Project Files**.
 
 Select a tree node and press **F7** to jump to its source/instantiation line. Switching editors reveals the matching file node without changing the editor's horizontal scroll. Instance tooltips show parameter overrides and connections; IP, netlist, and block-design nodes are opaque, and conditional/generate candidates use a gray icon. Inactive `ifdef` instances are retained as gray `[inactive ifdef]` ghosts; the active branch still comes from source/CST, with macros from the `.xpr`, filelists, or project configuration. Ghosts are read-only and never elaborated.
+
+## Signal trace and port arrows
+
+Verilog/SystemVerilog instantiations show direction inlay hints: input `←`, output `→`, inout `↔`, with `●` for parameter overrides. Click a hint or run **one-verilog: Show Signal Trace** to open the cross-hierarchy panel. Disable hints with `hdlToolkit.signalTrace.inlayHints`. See [Signal Trace](signal-trace.md) for limits.
 
 ## Configure and browse a project
 

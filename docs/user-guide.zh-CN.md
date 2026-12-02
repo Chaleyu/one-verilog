@@ -1,6 +1,8 @@
+> 0.2.0 起：VHDL 仅保留 `.vhd/.vhdl` 文件关联和 TextMate 语法高亮。VHDL 格式化、VHDL-LS、VHDL 工程解析、VHDL 生成和 VHDL 校验已移除；本文后续较早段落中的这些描述属于历史记录。
+
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 0.1.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 0.2.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -29,14 +31,14 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.1.0.vsix
+code --install-extension .\one-verilog-0.2.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
 
-离线安装时，将 VSIX 复制到测试机后执行上述步骤即可。插件内含界面资源、WaveDrom、内置 VHDL 格式化器、语言客户端和 XLSX 解析依赖，无需另外安装 Node.js、pnpm 或 Python。
+离线安装时，将 VSIX 复制到测试机后执行上述步骤即可。插件内含界面资源、WaveDrom、Verible 语言客户端和 XLSX 解析依赖，无需另外安装 Node.js、pnpm 或 Python。
 
-Verible、VHDL-LS、Vivado 和各编译器不包含在 VSIX 中。完全离线使用时，先在测试机安装所需工具，再通过插件设置指定路径，并运行 Doctor 检查。只有显式执行工具安装命令才会下载工具；激活插件不会自动下载。管脚检查的 Check／Prepare 不运行 Vivado，Query／Run 需要已安装的 Vivado 和可信工作区。
+Verible、Vivado 和各编译器不包含在 VSIX 中。完全离线使用时，先在测试机安装所需工具，再通过插件设置指定路径，并运行 Doctor 检查。只有显式执行工具安装命令才会下载工具；激活插件不会自动下载。管脚检查的 Check／Prepare 不运行 Vivado，Query／Run 需要已安装的 Vivado 和可信工作区。
 
 ## 文件类型与基础编辑
 
@@ -44,7 +46,7 @@ Verible、VHDL-LS、Vivado 和各编译器不包含在 VSIX 中。完全离线�
 |---|---|---|
 | `.v`、`.vh`、`.vl` | `verilog` | 语法高亮、注释与括号编辑、折叠、片段 |
 | `.sv`、`.svh` | `systemverilog` | 语法高亮、注释与括号编辑、折叠、片段 |
-| `.vhd`、`.vhdl` | `vhdl` | 语法高亮、`--` 注释、括号、折叠、片段 |
+| `.vhd`、`.vhdl` | `vhdl` | 仅 TextMate 语法高亮 |
 | `.jwave` | `json` | 严格 WaveJSON 风格 JSON 编辑、schema 帮助、诊断、内置 JSON 格式化、波形预览 |
 | `.tcl`、`.xdc`、`.sdc` | `tcl`、`xdc`、`sdc` | Vivado 功能启用时提供命令、选项补全与悬停 |
 | `.ucf` | `ucf` | UCF 转 XDC 预览和显式保存流程；不提供专用 UCF grammar |
@@ -97,7 +99,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 语言服务与导航
 
-语言服务按工作区根和语言族懒启动。Verilog 与 SystemVerilog 共用一个 Verible LS，VHDL 使用 VHDL-LS。多根工作区为每个根分别保存客户端和诊断。扩展移除了语言服务器自带的格式化能力，由上一节的格式化行为负责。
+语言服务按工作区根和语言族懒启动。Verilog 与 SystemVerilog 使用 Verible LS；VHDL 不再启动语言服务。多根工作区为每个根分别保存客户端和诊断。扩展移除了语言服务器自带的格式化能力，由上一节的格式化行为负责。
 
 在目标根中打开 HDL 文档后，使用 VS Code 常规的转到定义和悬停。内置源码导航无需外部工具或手写工程清单，支持普通文件夹内未打开的模块/entity、端口、参数和局部声明，并显示声明及相邻注释。未保存的修改也会更新结果；不同工作区根的同名模块不会混用。受限工作区中也可使用这项只读功能。
 
@@ -130,6 +132,10 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 没有 `.xpr` 时，同一视图直接显示源码索引得到的实例层级；工程为空时不生成占位节点。XPR 只提供源文件、top、file set、约束和 IP/BD 记录，模块实例层级来自 HDL 静态索引，不做 elaboration。物理文件列表仍由 **Project Files** 视图提供。
 
 在树中选中节点按 **F7** 跳到对应源文件/实例行；切换编辑器时树会自动定位到对应文件节点，且不改变编辑器的横向滚动。实例 tooltip 显示参数覆盖和连接；IP、netlist、Block Design 为 opaque 节点，conditional/generate 候选使用灰色图标。 未激活的 `ifdef` 分支会以灰色 `[inactive ifdef]` 幽灵节点保留在层级中，active 分支仍来自源码/CST；宏值来自 `.xpr`、filelist 或工程配置。幽灵节点只用于阅读，不参与 elaboration。
+
+## 信号追溯与端口箭头
+
+Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输入 `←`、输出 `→`、inout `↔`；参数覆盖旁显示 `●`。提示可点击，打开跨层信号追溯面板；也可以通过 **one-verilog: Show Signal Trace** 命令运行。设置 `hdlToolkit.signalTrace.inlayHints` 可关闭提示。详细边界见 [信号追溯](signal-trace.md)。
 
 ## 配置与浏览工程
 
@@ -431,7 +437,6 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 | `hdlToolkit.verible.path` | 空 | Verible 可执行目录；空时使用验证缓存和 `PATH` |
 | `hdlToolkit.verible.formatArgs` | `[]` | 额外允许的 Verible 样式参数 |
 | `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 参数；变化后重启受影响根 |
-| `hdlToolkit.vhdlLs.path` | 空 | VHDL-LS 可执行文件；空时使用验证缓存和 `PATH` |
 | `hdlToolkit.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
 | `hdlToolkit.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
 | `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |

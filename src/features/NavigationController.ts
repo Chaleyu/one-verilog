@@ -10,8 +10,8 @@ import { LanguageClientManager } from "../lsp/LanguageClientManager";
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
-const LANGUAGES = new Set(["verilog", "systemverilog", "vhdl"]);
-const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh,vhd,vhdl}";
+const LANGUAGES = new Set(["verilog", "systemverilog"]);
+const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh}";
 const COMPLETION_KINDS: Readonly<Record<HdlCompletionKind, vscode.CompletionItemKind>> = {
   module: vscode.CompletionItemKind.Module,
   interface: vscode.CompletionItemKind.Interface,
@@ -56,7 +56,7 @@ export class NavigationController implements vscode.Disposable {
       hover: (document, position, token) => this.hover(document, position, token),
     });
     const watcher = vscode.workspace.createFileSystemWatcher(SOURCE_GLOB);
-    const configurationWatcher = vscode.workspace.createFileSystemWatcher("**/{verible.filelist,vhdl_ls.toml,*.f,*.fl}");
+    const configurationWatcher = vscode.workspace.createFileSystemWatcher("**/{verible.filelist,*.f,*.fl}");
     this.subscriptions.push(
       vscode.languages.registerDefinitionProvider(selector, {
         provideDefinition: (document, position, token) => this.services.hasNavigationCapability(document, "definition")
@@ -66,7 +66,7 @@ export class NavigationController implements vscode.Disposable {
         provideHover: (document, position, token) => this.services.hasNavigationCapability(document, "hover")
           ? undefined : this.hover(document, position, token),
       }),
-      vscode.languages.registerCompletionItemProvider(selector.filter(item => item.language !== "vhdl"), {
+      vscode.languages.registerCompletionItemProvider(selector, {
         provideCompletionItems: (document, position, token) => this.services.hasNavigationCapability(document, "completion")
           ? undefined : this.completion(document, position, token),
       }, ".", ":"),

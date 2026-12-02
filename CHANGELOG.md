@@ -9,6 +9,13 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.2.0 - 2026-12-02
+
+- Kept VHDL only as a TextMate syntax-highlighted language. Removed VHDL formatting, VHDL-LS, VHDL project parsing, VHDL generation, VHDL validation settings/backends, VHDL snippets/language configuration and VHDL tool installation paths.
+- Added Signal Trace for Verilog/SystemVerilog: instantiation port hints with input ←, output →, inout ↔, parameter ●, renamed-connection detection, and a cross-hierarchy trace panel. The hints and trace are static source-index results; no elaboration or simulation.
+
+
+
 ## Unreleased
 
 ## 0.1.0 - 2026-12-02

@@ -122,8 +122,6 @@ interface MigrationSourceCandidate {
  * - mshr-h/vscode-verilog-hdl-support contributes the language-server and
  *   formatter keys listed here.
  * - hankhsu1996/vscode-better-systemverilog-syntax contributes no settings.
- * - VHDL-LS/rust_hdl has no VS Code package.json in the source archive and is
- *   documented as a language server; no extension keys are inferred from it.
  * A source is read only when this explicit preview command runs.
  */
 const SUPPORTED_MIGRATION_SOURCES: readonly MigrationSource[] = [
@@ -151,12 +149,6 @@ const SUPPORTED_MIGRATION_SOURCES: readonly MigrationSource[] = [
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     transform: deriveVeribleDirectory,
   },
-  {
-    sourceKey: "verilog.languageServer.rustHdl.path",
-    targetKey: "hdlToolkit.vhdlLs.path",
-    evidence: "mshr-h/vscode-verilog-hdl-support package.json",
-    transform: requireString,
-  },
 ];
 
 const UNSUPPORTED_MIGRATION_SOURCES: readonly UnsupportedMigrationSource[] = [
@@ -173,22 +165,10 @@ const UNSUPPORTED_MIGRATION_SOURCES: readonly UnsupportedMigrationSource[] = [
       "The old formatter arguments are one shell-like string and are not safely convertible to hdlToolkit.verible.formatArgs.",
   },
   {
-    sourceKey: "verilog.languageServer.rustHdl.arguments",
-    evidence: "mshr-h/vscode-verilog-hdl-support package.json",
-    reason:
-      "The new VHDL-LS integration has no equivalent configurable server argument setting.",
-  },
-  {
     sourceKey: "verilog.languageServer.veribleVerilogLs.enabled",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     reason:
       "The old switch controls only Verible, while hdlToolkit.languageServices.enabled controls both language-service families.",
-  },
-  {
-    sourceKey: "verilog.languageServer.rustHdl.enabled",
-    evidence: "mshr-h/vscode-verilog-hdl-support package.json",
-    reason:
-      "The old switch controls only VHDL-LS, while hdlToolkit.languageServices.enabled controls both language-service families.",
   },
 ];
 
@@ -248,15 +228,11 @@ function fileNameBase(name: string): string {
 }
 
 function extensionFor(language: GenerationLanguage): string {
-  return language === "vhdl" ? ".vhd" : language === "systemverilog" ? ".sv" : ".v";
+  return language === "systemverilog" ? ".sv" : ".v";
 }
 
 function untitledLanguage(language: GenerationLanguage): string {
-  return language === "systemverilog"
-    ? "systemverilog"
-    : language === "vhdl"
-      ? "vhdl"
-      : "verilog";
+  return language === "systemverilog" ? "systemverilog" : "verilog";
 }
 
 function diagnosticsText(
@@ -299,7 +275,8 @@ export class GenerationController implements vscode.Disposable {
     if (!folder) return [];
     return this.projects.declarations(folder.uri)
       .filter((declaration) =>
-        declaration.kind === "module" || declaration.kind === "entity");
+        declaration.language !== "vhdl"
+        && (declaration.kind === "module" || declaration.kind === "entity"));
   }
 
   public async previewInstantiation(
@@ -478,6 +455,7 @@ export class GenerationController implements vscode.Disposable {
   ): Promise<GeneratedPreview | undefined> {
     const selection = await this.selectDeclaration(invocation);
     if (!selection) return undefined;
+    if (!this.ensureSupportedGenerationLanguage(selection)) return undefined;
     const generated = generateHdlTestbench(selection.declaration, {
       ...invocation.testbench,
       lineEnding:
@@ -509,6 +487,7 @@ export class GenerationController implements vscode.Disposable {
   ): Promise<GeneratedPreview | undefined> {
     const selection = await this.selectDeclaration(invocation);
     if (!selection) return undefined;
+    if (!this.ensureSupportedGenerationLanguage(selection)) return undefined;
     const context = this.projects.compilationContext(selection.folder.uri);
     if (!context) {
       await this.reportGenerationFailure("Generate Simulation Task", [
@@ -530,9 +509,7 @@ export class GenerationController implements vscode.Disposable {
     }
 
     const languageSources = context.orderedSources.filter((source) =>
-      selection.declaration.language === "vhdl"
-        ? source.language === "vhdl"
-        : source.language !== "vhdl");
+      source.language !== "vhdl");
     if (languageSources.length === 0) {
       await this.reportGenerationFailure("Generate Simulation Task", [
         generationError(
@@ -555,7 +532,6 @@ export class GenerationController implements vscode.Disposable {
         || diagnostic.code === "unsupported-option"
         || diagnostic.code === "compiler-filelist"
         || diagnostic.code === "filelist"
-        || diagnostic.code === "vhdl-library"
         || diagnostic.code === "unresolved-include"
         || diagnostic.code === "macro-unresolved";
     });
@@ -573,39 +549,26 @@ export class GenerationController implements vscode.Disposable {
 
     const files = languageSources.map((source) =>
       taskPath(selection.folder.uri.fsPath, source.path));
-    const sourceLibraries = selection.declaration.language === "vhdl"
-      ? Object.fromEntries(languageSources.map((source, index) => [
-        files[index],
-        source.libraryNames ?? [],
-      ]))
-      : undefined;
-    const topSource = languageSources.find((source) =>
-      sameFsPath(source.path, selection.declaration.filePath));
-    const topLibraries = topSource?.libraryNames ?? [];
-    if (topLibraries.length > 1) {
+    const configuration = vscode.workspace.getConfiguration("hdlToolkit", selection.folder.uri);
+    const configuredToolchain = configuration
+      .get<SimulationToolchain>("generation.simulationToolchain", "auto");
+    if (configuredToolchain === "ghdl") {
       await this.reportGenerationFailure("Generate Simulation Task", [
         generationError(
-          "incomplete-compilation-context",
-          `${selection.declaration.name} belongs to multiple VHDL libraries in the indexed project. No top library was guessed.`,
+          "unsupported-language",
+          "GHDL/VHDL simulation tasks are no longer generated by this extension. Select the Icarus or Vivado toolchain for Verilog/SystemVerilog.",
           "language",
         ),
       ]);
       return undefined;
     }
-    const configuration = vscode.workspace.getConfiguration("hdlToolkit", selection.folder.uri);
-    const configuredToolchain = configuration
-      .get<SimulationToolchain>("generation.simulationToolchain", "auto");
     const toolPaths = {
       ...(configuration.get<string>("simulation.iverilogPath", "").trim() === ""
         ? {} : { iverilog: configuration.get<string>("simulation.iverilogPath", "").trim() }),
       ...(configuration.get<string>("simulation.vvpPath", "").trim() === ""
         ? {} : { vvp: configuration.get<string>("simulation.vvpPath", "").trim() }),
-      ...(configuration.get<string>("simulation.ghdlPath", "").trim() === ""
-        ? {} : { ghdl: configuration.get<string>("simulation.ghdlPath", "").trim() }),
       ...(configuration.get<string>("simulation.xvlogPath", "").trim() === ""
         ? {} : { xvlog: configuration.get<string>("simulation.xvlogPath", "").trim() }),
-      ...(configuration.get<string>("simulation.xvhdlPath", "").trim() === ""
-        ? {} : { xvhdl: configuration.get<string>("simulation.xvhdlPath", "").trim() }),
       ...(configuration.get<string>("simulation.xelabPath", "").trim() === ""
         ? {} : { xelab: configuration.get<string>("simulation.xelabPath", "").trim() }),
       ...(configuration.get<string>("simulation.xsimPath", "").trim() === ""
@@ -618,8 +581,6 @@ export class GenerationController implements vscode.Disposable {
         includeDirectories: context.includeDirectories.map((directory) =>
           taskPath(selection.folder.uri.fsPath, directory)),
         defines: context.defines,
-        sourceLibraries,
-        topLibrary: topLibraries[0],
         ...(configuredToolchain === "auto" ? {} : { toolchain: configuredToolchain }),
         ...(Object.keys(toolPaths).length === 0 ? {} : { toolPaths }),
       },
@@ -775,7 +736,6 @@ export class GenerationController implements vscode.Disposable {
         "chipsalliance/verible package.json",
         "mshr-h/vscode-verilog-hdl-support package.json",
         "hankhsu1996/vscode-better-systemverilog-syntax package.json contributes no configuration",
-        "VHDL-LS/rust_hdl archive contains no VS Code package.json; no extension keys were inferred",
       ],
       ...preview,
     }, null, 2)}\n`;
@@ -887,6 +847,7 @@ export class GenerationController implements vscode.Disposable {
   ): Promise<GeneratedInstantiation | undefined> {
     const selection = await this.selectDeclaration(invocation);
     if (!selection) return undefined;
+    if (!this.ensureSupportedGenerationLanguage(selection)) return undefined;
     const lineEnding =
       invocation.instantiation?.lineEnding
       ?? this.preferredLineEnding(selection.folder);
@@ -1031,6 +992,17 @@ export class GenerationController implements vscode.Disposable {
     });
   }
 
+  private ensureSupportedGenerationLanguage(
+    selection: DeclarationSelection,
+  ): boolean {
+    if (selection.declaration.language !== "vhdl") return true;
+    const message =
+      `${selection.declaration.name} is a VHDL declaration. VHDL formatting, generation and validation are not supported by this extension; only VHDL syntax highlighting is available.`;
+    this.log(`Generation refused: ${message}`);
+    void vscode.window.showWarningMessage(message);
+    return false;
+  }
+
   private async selectDeclaration(
     invocation: GenerationInvocation,
   ): Promise<DeclarationSelection | undefined> {
@@ -1046,7 +1018,8 @@ export class GenerationController implements vscode.Disposable {
     }
     let declarations = this.projects.declarations(folder.uri)
       .filter((declaration) =>
-        declaration.kind === "module" || declaration.kind === "entity");
+        declaration.language !== "vhdl"
+        && (declaration.kind === "module" || declaration.kind === "entity"));
     if (declarations.length === 0) {
       this.reportUnavailableDeclaration(folder, invocation.declarationName ?? invocation.declarationId);
       return undefined;
@@ -1087,7 +1060,7 @@ export class GenerationController implements vscode.Disposable {
         })),
         {
           title: `Generate from ${folder.name}`,
-          placeHolder: "Choose a module or VHDL entity declaration",
+          placeHolder: "Choose a module declaration",
           matchOnDescription: true,
         },
       );

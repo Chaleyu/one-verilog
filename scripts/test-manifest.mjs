@@ -43,7 +43,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 134, "Expected 134 localized manifest strings");
+assert.equal(nlsReferences.length, 124, "Expected 124 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -92,7 +92,6 @@ assert.ok(manifest.scripts?.package, "package script must exist");
 assert.ok(manifest.scripts?.["test:grammar"], "grammar test script must exist");
 assert.ok(manifest.scripts?.["test:integration"], "integration test script must exist");
 assert.ok(manifest.scripts?.["test:verible"], "real Verible test script must exist");
-assert.ok(manifest.scripts?.["test:vhdl"], "VHDL formatter test script must exist");
 assert.ok(manifest.scripts?.["test:project"], "project test script must exist");
 assert.ok(manifest.scripts?.["test:generation"], "generation test script must exist");
 assert.ok(
@@ -207,11 +206,6 @@ assert.match(
   manifest.scripts?.check,
   /test:waveform-host/,
   "the check aggregate must include the waveform host suite",
-);
-assert.match(
-  manifest.scripts?.["test:project"],
-  /test\/project\/vhdl-source\.test\.mjs/,
-  "project tests must include the VHDL source model",
 );
 assert.match(
   manifest.scripts?.["test:project"],
@@ -344,7 +338,7 @@ const waveformEditorMenu = contributes.menus?.["editor/title"]?.find(
 );
 assert.equal(waveformEditorMenu?.when, "resourceExtname == .jwave");
 const editableHdlWhen =
-  "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/";
+  "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/";
 const editorContextMenus = contributes.menus?.["editor/context"];
 assert.ok(
   editorContextMenus?.some((item) =>
@@ -524,7 +518,6 @@ assert.equal(configuration?.["hdlToolkit.verible.path"]?.type, "string");
 assert.equal(configuration?.["hdlToolkit.verible.formatArgs"]?.type, "array");
 assert.equal(configuration?.["hdlToolkit.tools.timeoutMs"]?.default, 10000);
 assert.equal(configuration?.["hdlToolkit.verible.serverArgs"]?.type, "array");
-assert.equal(configuration?.["hdlToolkit.vhdlLs.path"]?.type, "string");
 assert.equal(configuration?.["hdlToolkit.languageServices.enabled"]?.default, true);
 assert.equal(configuration?.["hdlToolkit.project.exclude"]?.type, "array");
 assert.equal(configuration?.["hdlToolkit.waveform.livePreviewDelayMs"]?.default, 180);
@@ -595,9 +588,6 @@ for (const backend of [
   "iverilog",
   "verilator",
   "slang",
-  "xvhdl",
-  "vcom",
-  "ghdl",
 ]) {
   assert.equal(
     configuration?.[`hdlToolkit.validation.${backend}.enabled`]?.type,
@@ -624,13 +614,13 @@ for (const backend of [
 const expectedLanguages = new Map([
   ["verilog", [".v", ".vh", ".vl"]],
   ["systemverilog", [".sv", ".svh"]],
-  ["vhdl", [".vhd", ".vhdl"]],
 ]);
 
 for (const [languageId, extensions] of expectedLanguages) {
   const language = contributes.languages?.find((item) => item.id === languageId);
   assert.ok(language, `missing language contribution: ${languageId}`);
   assert.deepEqual(language.extensions, extensions, `${languageId} extensions`);
+  assert.ok(language.configuration, `${languageId} language configuration`);
 
   const configuration = await readJson(language.configuration.replace(/^\.\//, ""));
   assert.ok(configuration.comments?.lineComment, `${languageId} line comment`);
@@ -654,6 +644,22 @@ for (const [languageId, extensions] of expectedLanguages) {
     `${languageId} contains an unescaped HDL system task`,
   );
 }
+
+const vhdlLanguage = contributes.languages?.find((item) => item.id === "vhdl");
+assert.ok(vhdlLanguage, "missing VHDL syntax-highlighting language contribution");
+assert.deepEqual(vhdlLanguage.extensions, [".vhd", ".vhdl"], "VHDL extensions");
+assert.equal(vhdlLanguage.configuration, undefined, "VHDL language configuration must be removed");
+assert.equal(
+  contributes.snippets?.some((item) => item.language === "vhdl"),
+  false,
+  "VHDL snippets must be removed",
+);
+const vhdlGrammarContribution = contributes.grammars?.find((item) => item.language === "vhdl");
+assert.ok(vhdlGrammarContribution, "missing VHDL grammar contribution");
+const vhdlGrammar = await readJson(vhdlGrammarContribution.path.replace(/^\.\//, ""));
+assert.equal(vhdlGrammar.scopeName, vhdlGrammarContribution.scopeName, "VHDL grammar scope");
+assert.ok(vhdlGrammar.patterns?.length > 0, "VHDL grammar patterns");
+validateInternalIncludes(vhdlGrammar);
 
 const systemVerilog = await readJson("syntaxes/systemverilog.tmLanguage.json");
 assert.equal(JSON.stringify(systemVerilog).includes("contextKind"), false);

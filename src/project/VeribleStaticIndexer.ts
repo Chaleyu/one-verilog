@@ -7,10 +7,6 @@ import {
 } from "../core/ToolResolver";
 import { ToolRunError, ToolRunner } from "../core/ToolRunner";
 import { declarationsFromModules } from "./StaticProjectIndex";
-import {
-  linkVhdlArchitectures,
-  parseVhdlDesignFile,
-} from "./VhdlProjectModel";
 import type {
   ParsedDesignFile,
   ProjectDiagnostic,
@@ -42,8 +38,7 @@ export type StaticIndexPhase =
   | "verible-command"
   | "json-decode"
   | "file-read"
-  | "cst-extract"
-  | "vhdl-parse";
+  | "cst-extract";
 
 export interface StaticIndexPhaseObservation {
   readonly phase: StaticIndexPhase;
@@ -162,76 +157,17 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
         (file): file is ParsedDesignFile => file !== undefined,
       );
     const diagnostics: ProjectDiagnostic[] = [];
-    for (const [inputIndex, file] of files.entries()) {
-      if (file.language !== "vhdl") continue;
-      cancelled(context.signal);
-      const readStartedAt = performance.now();
-      let source = "";
-      let readError: unknown;
-      let readFailed = false;
-      try {
-        source = await readFile(file.path, "utf8");
-      } catch (error) {
-        readError = error;
-        readFailed = true;
-      }
-      observeAndCheck(context, {
-        phase: "file-read",
-        durationMs: elapsedMilliseconds(readStartedAt),
-        fileCount: 1,
-        filePath: file.path,
-        succeeded: !readFailed,
-      }, context.signal);
-      if (readFailed) {
-        diagnostics.push(diagnostic(
-          "parse-error",
-          `${file.path}: ${readError instanceof Error ? readError.message : String(readError)}`,
-          file.path,
-        ));
-        continue;
-      }
-      const parseStartedAt = performance.now();
-      let parsedFile: ParsedDesignFile | undefined;
-      let parseError: unknown;
-      let parseFailed = false;
-      try {
-        const parsed = parseVhdlDesignFile(source, file.path);
-        parsedFile = {
-          ...parsed,
-          libraryNames: file.libraryNames ?? [],
-        };
-      } catch (error) {
-        parseError = error;
-        parseFailed = true;
-      }
-      observeAndCheck(context, {
-        phase: "vhdl-parse",
-        durationMs: elapsedMilliseconds(parseStartedAt),
-        fileCount: 1,
-        filePath: file.path,
-        succeeded: !parseFailed,
-      }, context.signal);
-      if (parseFailed) {
-        diagnostics.push(diagnostic(
-          "parse-error",
-          `${file.path}: ${parseError instanceof Error ? parseError.message : String(parseError)}`,
-          file.path,
-        ));
-        continue;
-      }
-      parsedFilesByInputIndex[inputIndex] = parsedFile;
-    }
     if (verilogFiles.length === 0) {
       cancelled(context.signal);
       return {
-        files: linkVhdlArchitectures(orderedParsedFiles()),
+        files: orderedParsedFiles(),
         diagnostics,
         truncated: false,
       };
     }
     if (!context.nativeToolsAllowed) {
       return {
-        files: linkVhdlArchitectures(orderedParsedFiles()),
+        files: orderedParsedFiles(),
         diagnostics: [
           ...diagnostics,
           diagnostic(
@@ -256,7 +192,7 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
     const executable = resolution.executable;
     if (!executable) {
       return {
-        files: linkVhdlArchitectures(orderedParsedFiles()),
+        files: orderedParsedFiles(),
         diagnostics: [
           ...diagnostics,
           diagnostic(
@@ -358,7 +294,7 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       }
     }
     return {
-      files: linkVhdlArchitectures(orderedParsedFiles()),
+      files: orderedParsedFiles(),
       diagnostics,
       truncated,
     };

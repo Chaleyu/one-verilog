@@ -20,18 +20,6 @@ const VERIBLE_FORMATTER = "verible-verilog-format";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const FORMAT_FLAGS_FILE = ".rules.verible_format";
 
-export interface VhdlFormattingOptions {
-  readonly tabSize: number;
-  readonly insertSpaces: boolean;
-  readonly timeoutMs?: number;
-  readonly signal?: AbortSignal;
-}
-
-export type VhdlTextFormatter = (
-  text: string,
-  options: VhdlFormattingOptions,
-) => Promise<string>;
-
 export type FormattingErrorCode =
   | "cancelled"
   | "empty-output"
@@ -40,9 +28,9 @@ export type FormattingErrorCode =
   | "outside-selection"
   | "tool-failure"
   | "tool-missing"
+  | "unsupported-language"
   | "unsupported-scheme"
-  | "untrusted-workspace"
-  | "vhdl-formatter-missing";
+  | "untrusted-workspace";
 
 export class FormattingError extends Error {
   public readonly name = "FormattingError";
@@ -64,9 +52,6 @@ export interface DoctorReport {
     readonly source?: string;
     readonly version?: string;
     readonly diagnostic?: string;
-  };
-  readonly vhdlFormatter: {
-    readonly status: "available" | "missing";
   };
 }
 
@@ -94,17 +79,13 @@ export class FormatCoordinator implements vscode.Disposable {
   private readonly gate = new FormatTaskGate();
   private readonly activeRequests = new Map<string, ActiveDocumentRequest>();
   private nextRequestId = 1;
-  private vhdlFormatterOverride: VhdlTextFormatter | undefined;
-  private vhdlFormatterLoaded = false;
 
   public constructor(
     private readonly log: (message: string) => void,
     options: {
-      readonly vhdlFormatter?: VhdlTextFormatter;
       readonly resolveTool?: ToolResolutionProvider;
     } = {},
   ) {
-    this.vhdlFormatterOverride = options.vhdlFormatter;
     this.resolveTool = options.resolveTool;
   }
 
@@ -137,10 +118,6 @@ export class FormatCoordinator implements vscode.Disposable {
           ) => this.formatRange(document, range, options, token),
         },
       ),
-      vscode.languages.registerDocumentFormattingEditProvider("vhdl", {
-        provideDocumentFormattingEdits: (document, options, token) =>
-          this.formatDocument(document, options, token),
-      }),
     );
   }
 
@@ -149,6 +126,7 @@ export class FormatCoordinator implements vscode.Disposable {
     formattingOptions: vscode.FormattingOptions,
     token: vscode.CancellationToken,
   ): Promise<vscode.TextEdit[]> {
+    this.assertSupportedLanguage(document);
     const sourceText = document.getText();
     const sourceVersion = document.version;
     if (!this.hasFormattableContent(sourceText)) {
@@ -157,19 +135,12 @@ export class FormatCoordinator implements vscode.Disposable {
 
     const requestContext = this.beginRequest(document, token);
     try {
-      const formatted = document.languageId === "vhdl"
-        ? await this.formatVhdlText(
-          sourceText,
-          formattingOptions,
-          requestContext.signal,
-          document.uri,
-        )
-        : await this.formatVeribleText(
-          document,
-          sourceText,
-          formattingOptions,
-          requestContext.signal,
-        );
+      const formatted = await this.formatVeribleText(
+        document,
+        sourceText,
+        formattingOptions,
+        requestContext.signal,
+      );
       if (!this.isCurrentDocument(
         document,
         sourceVersion,
@@ -183,7 +154,7 @@ export class FormatCoordinator implements vscode.Disposable {
       if (this.isCancellation(error, token, requestContext.signal)) {
         return [];
       }
-      throw this.toUserError(error, document.languageId === "vhdl" ? "VHDL formatter" : "Verible");
+      throw this.toUserError(error, "Verible");
     } finally {
       this.endRequest(document, requestContext);
     }
@@ -195,6 +166,7 @@ export class FormatCoordinator implements vscode.Disposable {
     formattingOptions: vscode.FormattingOptions,
     token: vscode.CancellationToken,
   ): Promise<vscode.TextEdit[]> {
+    this.assertSupportedLanguage(document);
     const sourceText = document.getText();
     const sourceVersion = document.version;
     if (!this.hasFormattableContent(sourceText)) {
@@ -345,9 +317,6 @@ export class FormatCoordinator implements vscode.Disposable {
       host: `${process.platform}/${process.arch}`,
       workspaceTrusted,
       verible,
-      vhdlFormatter: {
-        status: this.getVhdlFormatter() === undefined ? "missing" : "available",
-      },
     };
     this.logDoctorReport(report);
     return report;
@@ -419,39 +388,6 @@ export class FormatCoordinator implements vscode.Disposable {
         },
       ),
     );
-  }
-
-  private async formatVhdlText(
-    sourceText: string,
-    formattingOptions: vscode.FormattingOptions,
-    signal: AbortSignal,
-    resource: vscode.Uri,
-  ): Promise<string> {
-    const formatter = this.getVhdlFormatter();
-    if (formatter === undefined) {
-      throw new FormattingError(
-        "vhdl-formatter-missing",
-        "The VHDL formatter is not available in this build. The source was left unchanged.",
-      );
-    }
-    const configuration = this.readConfiguration(resource);
-    const formatted = await this.gate.run(
-      signal,
-      configuration.timeoutMs,
-      async (operationSignal) => formatter(sourceText, {
-        tabSize: formattingOptions.tabSize,
-        insertSpaces: formattingOptions.insertSpaces,
-        timeoutMs: configuration.timeoutMs,
-        signal: operationSignal,
-      }),
-    );
-    if (!formatted || formatted.trim().length === 0) {
-      throw new FormattingError(
-        "empty-output",
-        "The VHDL formatter returned empty output. The source was left unchanged.",
-      );
-    }
-    return formatted;
   }
 
   private createFullDocumentEdits(
@@ -531,6 +467,18 @@ export class FormatCoordinator implements vscode.Disposable {
       && position.character >= 0
       && position.character <= document.lineAt(position.line).text.length
     );
+  }
+
+  private assertSupportedLanguage(document: vscode.TextDocument): void {
+    if (
+      document.languageId !== "verilog"
+      && document.languageId !== "systemverilog"
+    ) {
+      throw new FormattingError(
+        "unsupported-language",
+        "This extension formats Verilog and SystemVerilog documents only. VHDL documents keep syntax highlighting but are not formatted.",
+      );
+    }
   }
 
   private hasFormattableContent(text: string): boolean {
@@ -630,29 +578,6 @@ export class FormatCoordinator implements vscode.Disposable {
       });
   }
 
-  private getVhdlFormatter(): VhdlTextFormatter | undefined {
-    if (this.vhdlFormatterLoaded) {
-      return this.vhdlFormatterOverride;
-    }
-    this.vhdlFormatterLoaded = true;
-    try {
-      const module: unknown = require("./VhdlFormatter");
-      const candidate = module as { readonly formatVhdl?: unknown };
-      if (typeof candidate.formatVhdl === "function") {
-        this.vhdlFormatterOverride =
-          candidate.formatVhdl as VhdlTextFormatter;
-      }
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "MODULE_NOT_FOUND") {
-        this.log(
-          `Unable to load the VHDL formatter: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    return this.vhdlFormatterOverride;
-  }
-
   private isCancellation(
     error: unknown,
     token: vscode.CancellationToken,
@@ -708,7 +633,6 @@ export class FormatCoordinator implements vscode.Disposable {
     if (report.verible.diagnostic) {
       this.log(`Verible diagnostic: ${report.verible.diagnostic}`);
     }
-    this.log(`VHDL formatter: ${report.vhdlFormatter.status}`);
   }
 }
 

@@ -465,23 +465,12 @@ async function runAcceptance(requestFile) {
 
     const sourceUri = (folder, relativePath) =>
       vscode.Uri.joinPath(folder.uri, ...relativePath.split("/"));
-    const [
-      topOneDocument,
-      topTwoDocument,
-      entityOneDocument,
-      entityTwoDocument,
-    ] = await Promise.all([
+    const [topOneDocument, topTwoDocument] = await Promise.all([
       vscode.workspace.openTextDocument(
         sourceUri(rootOne, request.expected.roots.one.top),
       ),
       vscode.workspace.openTextDocument(
         sourceUri(rootTwo, request.expected.roots.two.top),
-      ),
-      vscode.workspace.openTextDocument(
-        sourceUri(rootOne, request.expected.roots.one.entity),
-      ),
-      vscode.workspace.openTextDocument(
-        sourceUri(rootTwo, request.expected.roots.two.entity),
       ),
     ]);
 
@@ -561,33 +550,6 @@ async function runAcceptance(requestFile) {
       );
     }
 
-    const libraryOne = contextOne.vhdlLibraries.find((library) =>
-      library.name === "work");
-    const libraryTwo = contextTwo.vhdlLibraries.find((library) =>
-      library.name === "work");
-    check(
-      "vhdl.library.one",
-      libraryOne?.files.length === 1,
-      JSON.stringify(libraryOne),
-    );
-    check(
-      "vhdl.library.two",
-      libraryTwo?.files.length === 1,
-      JSON.stringify(libraryTwo),
-    );
-    check(
-      "vhdl.library.file.one",
-      libraryOne.files[0]
-        === sourceUri(rootOne, request.expected.roots.one.entity).fsPath,
-      libraryOne.files[0],
-    );
-    check(
-      "vhdl.library.file.two",
-      libraryTwo.files[0]
-        === sourceUri(rootTwo, request.expected.roots.two.entity).fsPath,
-      libraryTwo.files[0],
-    );
-
     const declarationsOne = api.generation.declarations(rootOne.uri);
     const declarationsTwo = api.generation.declarations(rootTwo.uri);
     const declarationNames = (declarations) =>
@@ -597,9 +559,7 @@ async function runAcceptance(requestFile) {
       JSON.stringify(declarationNames(declarationsOne))
         === JSON.stringify([
           "remote_validation_probe",
-          "root_one_entity",
           "root_one_top",
-          "shared_entity",
           "shared_name",
         ]),
       JSON.stringify(declarationNames(declarationsOne)),
@@ -608,9 +568,7 @@ async function runAcceptance(requestFile) {
       "declarations.two",
       JSON.stringify(declarationNames(declarationsTwo))
         === JSON.stringify([
-          "root_two_entity",
           "root_two_top",
-          "shared_entity",
           "shared_name",
         ]),
       JSON.stringify(declarationNames(declarationsTwo)),
@@ -721,13 +679,13 @@ async function runAcceptance(requestFile) {
       const sourceLabelsTwo = sourceLabels(fileItemsTwo);
       check(
         "projectFiles.sources.one",
-        ["root_one_entity.vhd", "root_one_top.sv", "shared.sv"]
+        ["root_one_top.sv", "shared.sv"]
           .every((label) => sourceLabelsOne.includes(label)),
         JSON.stringify(sourceLabelsOne),
       );
       check(
         "projectFiles.sources.two",
-        ["root_two_entity.vhd", "root_two_top.sv", "shared.sv"]
+        ["root_two_top.sv", "shared.sv"]
           .every((label) => sourceLabelsTwo.includes(label)),
         JSON.stringify(sourceLabelsTwo),
       );
@@ -777,14 +735,12 @@ async function runAcceptance(requestFile) {
           orderedSources: contextPathsOne,
           includeDirectories: contextOne.includeDirectories,
           defines: contextOne.defines,
-          vhdlLibraries: contextOne.vhdlLibraries,
         },
         two: {
           root: contextTwo.root,
           orderedSources: contextPathsTwo,
           includeDirectories: contextTwo.includeDirectories,
           defines: contextTwo.defines,
-          vhdlLibraries: contextTwo.vhdlLibraries,
         },
       },
       declarations: {
@@ -1260,76 +1216,6 @@ async function runAcceptance(requestFile) {
     );
     linuxPath(lspReports.one.executable, "Root-one Verible executable");
     linuxPath(lspReports.two.executable, "Root-two Verible executable");
-    await api.languageServices.ensureDocument(entityOneDocument);
-    await api.languageServices.ensureDocument(entityTwoDocument);
-    const checkVhdlMissingReports = (reports) => {
-      for (const report of [reports.one, reports.two]) {
-        check(
-          `vhdlLs.isolated:${report.root}`,
-          report.diagnostic?.includes(request.expected.vhdlLsIsolationPath) === true,
-          report.diagnostic,
-        );
-        check(
-          `vhdlLs.noFallback:${report.root}`,
-          /No fallback|not an executable file/i.test(report.diagnostic ?? ""),
-          report.diagnostic,
-        );
-      }
-    };
-    let vhdlRealReports;
-    let vhdlMissingReports;
-    if (request.expected.realVhdlLs) {
-      vhdlRealReports = await waitFor(() => {
-        const current = api.languageServices.reports();
-        const one = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootOne.uri.toString());
-        const two = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootTwo.uri.toString());
-        return one?.state === "running" && two?.state === "running"
-          ? { one, two, reports: current }
-          : undefined;
-      }, "both root-specific VHDL-LS 0.88 services");
-      for (const [label, report] of [
-        ["one", vhdlRealReports.one],
-        ["two", vhdlRealReports.two],
-      ]) {
-        check(
-          `vhdlLs.real.${label}`,
-          report.pid !== undefined
-            && path.resolve(report.executable)
-              === path.resolve(request.expected.realVhdlLs.executable)
-            && report.source === "explicit"
-            && report.standardLibraries
-              === path.posix.join(
-                request.expected.realVhdlLs.libraries,
-                "vhdl_ls.toml",
-              ),
-          JSON.stringify(reportPlain(report)),
-        );
-      }
-      check(
-        "vhdlLs.real.distinctPids",
-        vhdlRealReports.one.pid !== vhdlRealReports.two.pid,
-        `${String(vhdlRealReports.one.pid)}, ${String(vhdlRealReports.two.pid)}`,
-      );
-    } else {
-      vhdlMissingReports = await waitFor(() => {
-        const current = api.languageServices.reports();
-        const one = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootOne.uri.toString());
-        const two = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootTwo.uri.toString());
-        return one?.state === "missing" && two?.state === "missing"
-          ? { one, two, reports: current }
-          : undefined;
-      }, "isolated missing-tool reports for both VHDL services");
-      checkVhdlMissingReports(vhdlMissingReports);
-    }
-
     const queryDefinition = async (
       document,
       needle,
@@ -1402,121 +1288,10 @@ async function runAcceptance(requestFile) {
       sourceUri(rootTwo, "rtl/shared.sv").fsPath,
       sourceUri(rootOne, "rtl/shared.sv").fsPath,
     );
-    let vhdlDefinitionOne;
-    let vhdlDefinitionTwo;
-    let vhdlStdlibDefinitionOne;
-    let vhdlStdlibDefinitionTwo;
-    if (request.expected.realVhdlLs) {
-      vhdlDefinitionOne = await findDefinition(
-        entityOneDocument,
-        "shared_entity",
-        sourceUri(rootOne, request.expected.roots.one.entity).fsPath,
-        sourceUri(rootTwo, request.expected.roots.two.entity).fsPath,
-        "vhdlDefinition",
-        "architecture rtl of shared_entity",
-      );
-      vhdlDefinitionTwo = await findDefinition(
-        entityTwoDocument,
-        "shared_entity",
-        sourceUri(rootTwo, request.expected.roots.two.entity).fsPath,
-        sourceUri(rootOne, request.expected.roots.one.entity).fsPath,
-        "vhdlDefinition",
-        "architecture rtl of shared_entity",
-      );
-      const standardLibraryRoot = path.posix.normalize(
-        request.expected.realVhdlLs.libraries,
-      );
-      vhdlStdlibDefinitionOne = await queryDefinition(
-        entityOneDocument,
-        "std_logic",
-        "vhdlStdlib.one",
-        "data_i:in std_logic",
-      );
-      vhdlStdlibDefinitionTwo = await queryDefinition(
-        entityTwoDocument,
-        "std_logic",
-        "vhdlStdlib.two",
-        "data_i:in std_logic",
-      );
-      for (const [label, definition] of [
-        ["one", vhdlStdlibDefinitionOne],
-        ["two", vhdlStdlibDefinitionTwo],
-      ]) {
-        const target = definition.uris.find((uri) => {
-          const targetPath = path.posix.normalize(uri.fsPath);
-          const relative = path.posix.relative(standardLibraryRoot, targetPath);
-          return relative !== ""
-            && relative !== ".."
-            && !relative.startsWith("../")
-            && !path.posix.isAbsolute(relative)
-            && path.posix.basename(targetPath) === "std_logic_1164.vhdl";
-        });
-        check(
-          `vhdlStdlib.readOnly.${label}`,
-          target !== undefined && fs.existsSync(target.fsPath),
-          JSON.stringify(definition.response),
-        );
-      }
-      await vscode.workspace.getConfiguration("hdlToolkit").update(
-        "vhdlLs.path",
-        request.expected.vhdlLsIsolationPath,
-        vscode.ConfigurationTarget.Workspace,
-      );
-      await vscode.window.showTextDocument(entityOneDocument, {
-        preview: false,
-        preserveFocus: false,
-      });
-      await vscode.commands.executeCommand("hdlToolkit.restartLanguageServices");
-      await vscode.window.showTextDocument(entityTwoDocument, {
-        preview: false,
-        preserveFocus: false,
-      });
-      await vscode.commands.executeCommand("hdlToolkit.restartLanguageServices");
-      vhdlMissingReports = await waitFor(() => {
-        const current = api.languageServices.reports();
-        const one = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootOne.uri.toString());
-        const two = current.find((report) =>
-          report.family === "vhdl"
-          && report.root === rootTwo.uri.toString());
-        return one?.state === "missing" && two?.state === "missing"
-          ? { one, two, reports: current }
-          : undefined;
-      }, "isolated missing-tool reports after real VHDL-LS");
-      checkVhdlMissingReports(vhdlMissingReports);
-    }
     evidence.languageServices = {
       reports: lspReports.reports.map(reportPlain),
       definitions: { one: definitionOne, two: definitionTwo },
-      ...(vhdlRealReports === undefined
-        ? {}
-        : {
-            vhdlLsReal: {
-              tool: request.expected.realVhdlLs,
-              reports: [
-                reportPlain(vhdlRealReports.one),
-                reportPlain(vhdlRealReports.two),
-              ],
-            },
-            vhdlDefinitions: {
-              one: vhdlDefinitionOne,
-              two: vhdlDefinitionTwo,
-            },
-            vhdlStdlibDefinitions: {
-              libraries: request.expected.realVhdlLs.libraries,
-              one: vhdlStdlibDefinitionOne,
-              two: vhdlStdlibDefinitionTwo,
-            },
-          }),
-      vhdlLsIsolation: {
-        path: request.expected.vhdlLsIsolationPath,
-        reports: [
-          reportPlain(vhdlMissingReports.one),
-          reportPlain(vhdlMissingReports.two),
-        ],
-        globalVhdlLsCommand: request.expected.globalVhdlLsCommand,
-      },
+      vhdlLsRemoved: true,
     };
 
     const verilogEdits = await api.formatDocument(topOneDocument, {
@@ -1565,15 +1340,6 @@ async function runAcceptance(requestFile) {
       /assign value = 1'b1;/u.test(plainVerilogDocument.getText()),
       plainVerilogDocument.getText(),
     );
-    const vhdlEdits = await api.formatDocument(entityOneDocument, {
-      tabSize: 2,
-      insertSpaces: true,
-    });
-    check(
-      "format.vhdl.nonEmpty",
-      vhdlEdits.length > 0,
-      String(vhdlEdits.length),
-    );
     evidence.formatting = {
       verilog: {
         document: topOneDocument.uri.fsPath,
@@ -1584,10 +1350,6 @@ async function runAcceptance(requestFile) {
         languageId: plainVerilogDocument.languageId,
         edits: plainVerilogEdits.map(textEditEvidence),
         formattedText: plainVerilogDocument.getText(),
-      },
-      vhdl: {
-        document: entityOneDocument.uri.fsPath,
-        edits: vhdlEdits.map(textEditEvidence),
       },
     };
 
@@ -1964,12 +1726,6 @@ async function runAcceptance(requestFile) {
       rootTwo.uri.fsPath,
       lspReports.one.executable,
       lspReports.two.executable,
-      ...(request.expected.realVhdlLs === undefined
-        ? []
-        : [
-            request.expected.realVhdlLs.executable,
-            request.expected.realVhdlLs.libraries,
-          ]),
       resolution.executable,
       installed.installed.readyPath,
       request.cacheRoot,

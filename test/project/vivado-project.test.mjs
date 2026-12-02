@@ -36,7 +36,7 @@ function projectXml(files) {
         <Option Name="TopModule" Val="tb_top"/>
         <Option Name="Library" Val="work_a"/>
       </Config>
-      <File Path="$PPRDIR/tb/tb_top.vhd"/>
+      <File Path="$PPRDIR/tb/tb_top.sv"/>
     </FileSet>
     <FileSet Name="constrs_1" Type="Constrs">
       <File Path="$PPRDIR/constrs/pins.xdc"/>
@@ -46,7 +46,7 @@ function projectXml(files) {
 ${files ?? ""}`;
 }
 
-test("parses Vivado design, simulation, VHDL and constraint entries", () => {
+test("parses Vivado design, simulation and constraint entries", () => {
   const model = parseVivadoProject(projectXml(), xprPath);
   assert.equal(model.projectDirectory, projectDirectory);
   assert.equal(model.projectName, "blinky");
@@ -55,14 +55,13 @@ test("parses Vivado design, simulation, VHDL and constraint entries", () => {
   assert.deepEqual(model.sources.map((source) => path.relative(projectDirectory, source.path)), [
     "rtl/top.sv",
     "rtl/child.v",
-    "tb/tb_top.vhd",
+    "tb/tb_top.sv",
   ]);
   assert.deepEqual(model.sources.map((source) => source.language), [
     "systemverilog",
     "verilog",
-    "vhdl",
+    "systemverilog",
   ]);
-  assert.equal(model.sources[2].library, "work_a");
   assert.deepEqual(model.constraintFiles, [path.join(projectDirectory, "constrs", "pins.xdc")]);
   assert.deepEqual(model.includeDirectories, [path.join(projectDirectory, "rtl", "include")]);
   assert.deepEqual(model.defines, ["WIDTH=8", "DEBUG"]);
@@ -141,8 +140,7 @@ test("overlays explicit Vivado sources on a native project configuration", () =>
     path.join(projectDirectory, "rtl", "include"),
   ]);
   assert.deepEqual(merged.defines, ["BASE=1", "WIDTH=8", "DEBUG"]);
-  assert.equal(merged.vhdlLibraries.length, 1);
-  assert.equal(merged.vhdlLibraries[0].name, "work_a");
+  assert.deepEqual(merged.vhdlLibraries, []);
 });
 
 test("recognizes only .xpr project paths", () => {

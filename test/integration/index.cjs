@@ -591,7 +591,6 @@ exports.run = async function run() {
     assert.equal(doctor?.workspaceTrusted, true, "Integration workspace is not trusted");
     assert.equal(doctor?.verible?.status, "available", "Verible Doctor status");
     assert.equal(doctor?.verible?.version, "v0.0-4298-g085eef05");
-    assert.equal(doctor?.vhdlFormatter?.status, "available", "VHDL formatter Doctor status");
 
     assert.equal(typeof api?.projects?.reports, "function", "Project API missing");
     const projectTopSource = [
@@ -748,7 +747,6 @@ exports.run = async function run() {
     const cases = [
       ["verilog", ".v", "module sample;\nreg value;\nendmodule\n", "//"],
       ["systemverilog", ".sv", "module sample;\nlogic value;\nendmodule\n", "//"],
-      ["vhdl", ".vhd", "entity sample is\nend entity;\n", "--"],
     ];
     for (const [languageId, suffix, source, marker] of cases) {
       const file = path.join(workspace, `sample${suffix}`);
@@ -792,9 +790,7 @@ exports.run = async function run() {
             === document.uri.toString(),
         activeEditorLanguageId: vscode.window.activeTextEditor?.document.languageId ?? null,
       });
-      const configName = languageId === "vhdl"
-        ? "vhdl.json"
-        : languageId === "verilog" ? "verilog.json" : "systemverilog.json";
+      const configName = languageId === "verilog" ? "verilog.json" : "systemverilog.json";
       const languageConfig = JSON.parse(
         fs.readFileSync(
           path.join(root, "language-configurations", configName),
@@ -924,76 +920,6 @@ exports.run = async function run() {
       "Out-of-range selection must be rejected",
     );
 
-    const staleFile = path.join(workspace, "stale-version.vhd");
-    fs.writeFileSync(staleFile, [
-      "entity stale_version is",
-      "end entity;",
-      "architecture rtl of stale_version is",
-      "begin",
-      "end architecture;",
-      "",
-    ].join("\n"));
-    const staleDocument = await vscode.workspace.openTextDocument(staleFile);
-    const staleEditor = await vscode.window.showTextDocument(staleDocument);
-    const { FormatCoordinator: StaleFormatCoordinator } =
-      require(path.join(root, "dist/format/FormatCoordinator.js"));
-    const staleCoordinator = new StaleFormatCoordinator(() => {}, {
-      vhdlFormatter: async (text) => {
-        await delay(100);
-        return text.replace("begin", "  begin");
-      },
-    });
-    const staleToken = new vscode.CancellationTokenSource();
-    try {
-      const pendingFormat = staleCoordinator.formatDocument(
-        staleDocument,
-        formattingOptions,
-        staleToken.token,
-      );
-      await staleEditor.edit((edit) => {
-        edit.insert(new vscode.Position(1, 0), "-- edited during formatting\n");
-      });
-      assert.deepEqual(
-        await pendingFormat,
-        [],
-        "Formatting must not edit a newer document version",
-      );
-    } finally {
-      staleToken.dispose();
-      staleCoordinator.dispose();
-    }
-
-    const vhdlFile = path.join(workspace, "format-vhdl.vhd");
-    const vhdlSource = [
-      "entity format_vhdl is",
-      "end entity;",
-      "",
-      "architecture rtl of format_vhdl is",
-      "begin",
-      "    value <= '1';",
-      "end architecture;",
-      "",
-    ].join("\n");
-    fs.writeFileSync(vhdlFile, vhdlSource);
-    const vhdlDocument = await vscode.workspace.openTextDocument(vhdlFile);
-    const vhdlEditor = await vscode.window.showTextDocument(vhdlDocument);
-    const vhdlEdits = await api.formatDocument(
-      vhdlDocument,
-      { tabSize: 2, insertSpaces: true },
-    );
-    const vhdlWorkspaceEdit = new vscode.WorkspaceEdit();
-    vhdlWorkspaceEdit.set(vhdlDocument.uri, vhdlEdits);
-    assert.equal(
-      await vscode.workspace.applyEdit(vhdlWorkspaceEdit),
-      true,
-      "VHDL format edit was rejected",
-    );
-    assert.match(vhdlDocument.getText(), /architecture rtl of format_vhdl is/);
-    assert.match(vhdlDocument.getText(), /\n  value <= '1';\n/);
-    vhdlEditor.selection = new vscode.Selection(0, 0, 0, 0);
-    assert.equal(await replaceDocumentText(vhdlDocument, vhdlSource), true);
-    assert.equal(vhdlDocument.getText(), vhdlSource, "VHDL full format restore");
-
     const metaRules = path.join(workspace, ".rules.verible_format");
     const guardedDocument = await vscode.workspace.openTextDocument(path.join(workspace, "sample.sv"));
     try {
@@ -1007,24 +933,6 @@ exports.run = async function run() {
       }
     } finally {
       fs.rmSync(metaRules, { force: true });
-    }
-
-    const { FormatCoordinator } = require(path.join(root, "dist/format/FormatCoordinator.js"));
-    const timeoutLogs = [];
-    const timeoutCoordinator = new FormatCoordinator((message) => timeoutLogs.push(message));
-    const timeoutToken = new vscode.CancellationTokenSource();
-    try {
-      await hdlConfiguration.update("tools.timeoutMs", 1, vscode.ConfigurationTarget.Global);
-      await assert.rejects(timeoutCoordinator.formatDocument(vhdlDocument,
-        { tabSize: 2, insertSpaces: true }, timeoutToken.token),
-      /VHDL formatt.*(?:timeout|timed out)/i);
-      assert.ok(timeoutLogs.some((message) => message.includes("VHDL formatter failed [timeout]")));
-      assert.equal(timeoutLogs.some((message) => message.includes("Verible")), false);
-      assert.equal(vhdlDocument.getText(), vhdlSource);
-    } finally {
-      timeoutToken.dispose();
-      timeoutCoordinator.dispose();
-      await hdlConfiguration.update("tools.timeoutMs", 10_000, vscode.ConfigurationTarget.Global);
     }
 
     const virtualSvUri = vscode.Uri.parse("hdl-virtual-test:/virtual.sv");
@@ -1050,27 +958,6 @@ exports.run = async function run() {
       "Direct Verible formatting must reject virtual documents",
     );
 
-    const virtualVhdlUri = vscode.Uri.parse("hdl-virtual-test:/virtual.vhd");
-    const virtualVhdlSource = [
-      "entity virtual_vhdl is",
-      "end entity;",
-      "architecture rtl of virtual_vhdl is",
-      "begin",
-      "value <= '1';",
-      "end architecture;",
-      "",
-    ].join("\n");
-    virtualContents.set(virtualVhdlUri.toString(), virtualVhdlSource);
-    const virtualVhdlDocument =
-      await vscode.workspace.openTextDocument(virtualVhdlUri);
-    const virtualVhdlEdits = await api.formatDocument(
-      virtualVhdlDocument,
-      { tabSize: 2, insertSpaces: true },
-    );
-    assert.ok(
-      virtualVhdlEdits.length > 0,
-      "Bundled VHDL worker must remain available in virtual documents",
-    );
     virtualProvider.dispose();
 
     for (const suffix of [".vh", ".svh", ".vhdl"]) {
@@ -1115,11 +1002,8 @@ exports.run = async function run() {
       veribleFullFormat: "passed",
       veribleSelectionFormat: "passed",
       staleVersionRejected: "passed",
-      vhdlFullFormat: "passed",
         flagfileMetaFlagsRejected: "passed",
-        vhdlTimeoutBackendReported: "passed",
       virtualVeribleFallback: "passed",
-      virtualVhdlFormat: "passed",
       projectHierarchy: checksProject,
     }, null, 2));
   } catch (error) {

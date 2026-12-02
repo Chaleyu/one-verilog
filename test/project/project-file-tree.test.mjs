@@ -80,7 +80,7 @@ test("keeps scan fallback order and source metadata in separate root trees", asy
   await mkdir(secondRoot);
   await writeFile(path.join(firstRoot, "z.sv"), "module z; endmodule\n");
   await writeFile(path.join(firstRoot, "a.v"), "module a; endmodule\n");
-  await writeFile(path.join(secondRoot, "only.vhd"), "entity only is end entity;\n");
+  await writeFile(path.join(secondRoot, "only.sv"), "module only; endmodule\n");
 
   const firstConfiguration = await loadNativeProjectConfiguration({ root: firstRoot });
   const secondConfiguration = await loadNativeProjectConfiguration({ root: secondRoot });
@@ -99,8 +99,8 @@ test("keeps scan fallback order and source metadata in separate root trees", asy
     node.kind === "source" && node.source.origin === "scan"));
   assert.deepEqual(
     secondTree.map((node) => node.name),
-    ["only.vhd"],
+    ["only.sv"],
   );
   assert.equal(secondTree[0].kind, "source");
-  assert.equal(secondTree[0].source.language, "vhdl");
+  assert.equal(secondTree[0].source.language, "systemverilog");
 });

@@ -71,7 +71,7 @@ exports.run = async function run() {
         const projectReport = api.projects.reports()
           .find((item) => item.root === folderUriString(projectRoot));
         const sources = api.projects.sources(xprUri);
-        return projectReport?.status === "ready" && sources.length === 3;
+        return projectReport?.status === "ready" && sources.length === 2;
       }, "Vivado sources indexed");
     } catch (error) {
       report = {
@@ -88,18 +88,17 @@ exports.run = async function run() {
     const sources = api.projects.sources(xprUri);
     assert.deepEqual(
       sources.map((source) => path.relative(projectRoot, source.path)).sort(),
-      ["rtl/child.v", "rtl/top.sv", "tb/tb.vhd"],
+      ["rtl/child.v", "rtl/top.sv"],
     );
     assert.ok(sources.every((source) => source.origin === "vivado-project"));
-    assert.equal(sources.find((source) => source.language === "vhdl")?.libraryNames?.[0], "defaultlib");
-    checks.push("explicit HDL sources, language and VHDL default library are bound");
+    checks.push("explicit HDL sources are bound");
 
     const context = api.projects.compilationContext(xprUri);
     assert.ok(context);
     assert.equal(context.root, projectRoot);
     assert.deepEqual(
       context.orderedSources.map((source) => path.relative(projectRoot, source.path)).sort(),
-      ["rtl/child.v", "rtl/top.sv", "tb/tb.vhd"],
+      ["rtl/child.v", "rtl/top.sv"],
     );
     assert.deepEqual(context.includeDirectories, [path.join(projectRoot, "rtl", "include")]);
     assert.deepEqual(context.defines, ["WIDTH=8", "DEBUG"]);
@@ -107,7 +106,7 @@ exports.run = async function run() {
 
     const audit = await api.projects.auditVivadoProject(xprUri);
     assert.ok(audit, "Vivado drift audit is missing");
-    assert.equal(audit.counts.recorded, 3);
+    assert.equal(audit.counts.recorded, 2);
     assert.equal(audit.counts.missing, 0);
     assert.equal(audit.counts.untracked, 0);
     assert.equal(audit.top, "top");
@@ -119,7 +118,6 @@ exports.run = async function run() {
     assert.deepEqual(database.files.map((file) => path.relative(projectRoot, file.path)), [
       "rtl/top.sv",
       "rtl/child.v",
-      "tb/tb.vhd",
     ]);
     assert.deepEqual(database.includeDirectories, [path.join(projectRoot, "rtl", "include")]);
     assert.deepEqual(database.defines, ["WIDTH=8", "DEBUG"]);
@@ -138,9 +136,8 @@ exports.run = async function run() {
     assert.equal(hierarchy[0]?.label, "top");
     assert.match(hierarchy[0]?.children[0]?.label ?? "", /^u_child\b/u);
     assert.equal(hierarchy[0]?.children[0]?.instance?.typeName, "child");
-    assert.ok(hierarchy.length >= 2, "The project-wide module tree must keep other top modules");
-    assert.ok(hierarchy.some((node) => node.label === "tb"), "The VHDL top-level entity must remain a tree root");
-    checks.push("the Vivado TopModule is the first root and the full module tree keeps other top modules with real Verible/VHDL syntax");
+    assert.ok(hierarchy.length >= 1, "The project-wide module tree must keep the top module");
+    checks.push("the Vivado TopModule is the first root and the tree keeps the indexed Verilog modules");
 
     const repair = await api.projects.showVivadoRepairTcl(xprUri);
     assert.ok(repair, "Vivado repair preview is missing");

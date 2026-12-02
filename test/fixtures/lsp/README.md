@@ -30,25 +30,3 @@ SystemVerilog rename is outside this fixture's contract because Verible does
 not currently provide a guaranteed rename capability. A test may verify the
 reported capability, but it must not pass a rename assertion through textual
 replacement.
-
-## VHDL: `vhdl/`
-
-Start VHDL-LS with `vhdl/` as the workspace/project root. `vhdl_ls.toml` maps
-the three source files into `defaultlib`; `work` is intentionally absent
-because VHDL-LS 0.88 rejects it as a configured library name. File paths in
-the TOML file are relative to the directory containing that file.
-
-| Query | Request | Expected semantic result | Boundary |
-|---|---|---|---|
-| Package reference | Definition on `bus_types` at `top.vhd:3:18` | `types.vhd:4:9`, the package declaration | The use clause must resolve through `defaultlib`, not a hard-coded `work` fallback. |
-| Subtype use | Definition on `bus_data_t` at `top.vhd:7:19` | `types.vhd:5:11`, the subtype declaration | This is a library type, not a project-wide text alias. |
-| Entity type use | Definition on `child` in `entity defaultlib.child` at `top.vhd:14:31` | `child.vhd:6:8`, the entity declaration | The instance label `u_child` and architecture name `rtl` are different symbols. |
-| Input port mapping | Definition on `input_i` in the port map at `top.vhd:16:7` | `child.vhd:8:5`, the input port declaration | The mapped signal `source_i` is a different symbol. |
-| Output port mapping | Definition on `output_o` in the port map at `top.vhd:17:7` | `child.vhd:9:5`, the output port declaration | The mapped signal `sink_o` is a different symbol. |
-| Entity references | References on `child` at `child.vhd:6:8` | The entity type use at `top.vhd:14:31`; the declaration is present only when `includeDeclaration` is true | Do not include the architecture declarations as entity references merely because they repeat the entity name. |
-| Rename input port | Prepare rename on `input_i` at `child.vhd:8:5`, then rename to `data_i` | A valid edit changes `child.vhd:8:5` and the named port mapping at `top.vhd:16:7`; repeated references belong to the same semantic port | `source_i`, unrelated VHDL identifiers, and any textual occurrence not returned by the server must remain unchanged. |
-
-The VHDL fixture does not include a literal `work` reference or a lowercase
-alias of `defaultlib`. A server failure caused by an unsupported capability is
-a real backend result and must be reported as such; the test may not hide it
-by scanning for matching words in the files.

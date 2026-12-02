@@ -67,9 +67,7 @@ function pathsFromEnvironment() {
     "HDL_CONSTRAINTS_EXTENSION_ROOT",
     "HDL_CONSTRAINTS_REPO_ROOT",
     "HDL_CONSTRAINTS_SOURCE",
-    "HDL_CONSTRAINTS_VHDL_SOURCE",
     "HDL_CONSTRAINTS_VECTOR_SOURCE",
-    "HDL_CONSTRAINTS_VHDL_VECTOR_SOURCE",
     "HDL_CONSTRAINTS_DIRECTION_SOURCE",
     "HDL_CONSTRAINTS_NEUTRAL_SOURCE",
     "HDL_CONSTRAINTS_EXISTING",
@@ -84,11 +82,7 @@ function pathsFromEnvironment() {
     extensionRoot: path.resolve(process.env.HDL_CONSTRAINTS_EXTENSION_ROOT),
     repoRoot: path.resolve(process.env.HDL_CONSTRAINTS_REPO_ROOT),
     source: path.resolve(process.env.HDL_CONSTRAINTS_SOURCE),
-    vhdlSource: path.resolve(process.env.HDL_CONSTRAINTS_VHDL_SOURCE),
     vectorSource: path.resolve(process.env.HDL_CONSTRAINTS_VECTOR_SOURCE),
-    vhdlVectorSource: path.resolve(
-      process.env.HDL_CONSTRAINTS_VHDL_VECTOR_SOURCE,
-    ),
     directionSource: path.resolve(process.env.HDL_CONSTRAINTS_DIRECTION_SOURCE),
     neutralSource: path.resolve(process.env.HDL_CONSTRAINTS_NEUTRAL_SOURCE),
     existing: path.resolve(process.env.HDL_CONSTRAINTS_EXISTING),
@@ -195,9 +189,7 @@ exports.run = async function run() {
     "Global UCF preview save command is missing",
   );
   const sourceUri = vscode.Uri.file(paths.source);
-  const vhdlSourceUri = vscode.Uri.file(paths.vhdlSource);
   const vectorSourceUri = vscode.Uri.file(paths.vectorSource);
-  const vhdlVectorSourceUri = vscode.Uri.file(paths.vhdlVectorSource);
   const directionSourceUri = vscode.Uri.file(paths.directionSource);
   const neutralSourceUri = vscode.Uri.file(paths.neutralSource);
   const newTarget = path.join(path.dirname(paths.source), "converted.xdc");
@@ -742,63 +734,6 @@ exports.run = async function run() {
     assert.equal(
       fs.existsSync(path.join(path.dirname(paths.source), "stale-source.xdc")),
       false,
-    );
-
-    await api.projects.setTop(folder.uri, "vhdl_top");
-    const vhdlPreview = await previewUcf(undefined, vhdlSourceUri);
-    assert.equal(vhdlPreview.state, "preview");
-    assert.equal(vhdlPreview.preview.conversion.report.status, "complete");
-    const vhdlXdc = vhdlPreview.preview.conversion.xdc;
-    for (const [pin, port] of [
-      ["M1", "clk"],
-      ["N2", "bidir"],
-      ["P3", "buffered"],
-    ]) {
-      assertExactXdcLine(
-        vhdlXdc,
-        `set_property PACKAGE_PIN "${pin}" [get_ports "${port}"]`,
-        `VHDL ${port} pin`,
-      );
-    }
-    assert.match(vhdlXdc, /set_input_delay/);
-    assert.match(vhdlXdc, /set_output_delay/);
-    assert.match(
-      vhdlXdc,
-      /set_input_delay -clock \[get_clocks "TS_vclk"\] -max "8" \[get_ports "data_i"\]/u,
-    );
-    assert.match(
-      vhdlXdc,
-      /set_output_delay -clock \[get_clocks "TS_vclk"\] -max "7" \[get_ports "data_o"\]/u,
-    );
-    assert.match(vhdlXdc, /get_ports "buffered"/u);
-
-    const vhdlVectorPreview = await previewUcf(
-      undefined,
-      vhdlVectorSourceUri,
-    );
-    assert.equal(vhdlVectorPreview.state, "preview");
-    assert.equal(vhdlVectorPreview.preview.conversion.report.status, "partial");
-    const vhdlVectorXdc = vhdlVectorPreview.preview.conversion.xdc;
-    assertExactXdcLine(
-      vhdlVectorXdc,
-      'set_property PACKAGE_PIN "K12" [get_ports "bus\\[0\\]"]',
-      "VHDL bus bit 0",
-    );
-    assertExactXdcLine(
-      vhdlVectorXdc,
-      'set_property PACKAGE_PIN "L13" [get_ports "bus\\[1\\]"]',
-      "VHDL bus bit 1",
-    );
-    assert.doesNotMatch(vhdlVectorXdc, /PACKAGE_PIN "M14"/u);
-    assertExactXdcLine(
-      vhdlVectorXdc,
-      'set_property IOSTANDARD "LVCMOS18" [get_ports "bus"]',
-      "VHDL whole-bus standard",
-    );
-    assert.doesNotMatch(vhdlVectorXdc, /IOSTANDARD "LVCMOS12"/u);
-    assert.equal(
-      vhdlVectorPreview.preview.conversion.report.items[4].conflicts[0].kind,
-      "property-reuse",
     );
 
     await api.projects.setTop(folder.uri, "top");
@@ -1580,12 +1515,6 @@ exports.run = async function run() {
       sourceVersionGuard: true,
       utf16Column: legacyItem.span.start.column,
       reportStatus: preview.conversion.report.status,
-      vhdlDirections: {
-        input: true,
-        output: true,
-        inout: true,
-        bufferAsUnknownNeutralLoc: true,
-      },
       selectedTopContextGuards: {
         dirtyTopRejected: true,
         changedRtlPreviewSaveRejected: true,
@@ -1600,12 +1529,6 @@ exports.run = async function run() {
         parameterRangeManual: true,
         wholeVectorPropertiesConverted: true,
         aliasConflictsCanonical: true,
-        wholeBitOverlapRejected: true,
-      },
-      vhdlLiteralVectorPorts: {
-        canonicalBitAliasesConverted: true,
-        wholeVectorLocManual: true,
-        wholeVectorPropertiesConverted: true,
         wholeBitOverlapRejected: true,
       },
       previewSaveContextCleanup: true,

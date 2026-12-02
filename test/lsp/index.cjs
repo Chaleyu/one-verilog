@@ -79,87 +79,30 @@ exports.run = async () => {
       assert.ok(references.some((item) => item.uri.toString() === top.uri.toString() && item.range.start.line === 5));
       checks.push(`${folder}: cross-file definition/references`);
     }
-    for (const folder of ["vhdl-a", "vhdl-b"]) {
-      const top = await document(folder, "top.vhd");
-      const child = await document(folder, "child.vhd");
-      const types = await document(folder, "types.vhd");
-      await definitions(top, 2, 20, types.uri.fsPath, 3);
-      await definitions(top, 6, 24, types.uri.fsPath, 4);
-      const locations = await definitions(top, 13, 33, child.uri.fsPath, 5);
-      assert.ok(locations.every((item) => belongs(targetUri(item), folder)), JSON.stringify(locations));
-      const references = await vscode.commands.executeCommand("vscode.executeReferenceProvider", child.uri, new vscode.Position(5, 9));
-      assert.ok(references.some((item) => item.uri.toString() === top.uri.toString() && item.range.start.line === 13));
-      const rename = await vscode.commands.executeCommand("vscode.executeDocumentRenameProvider", child.uri, new vscode.Position(7, 6), "data_i");
-      assert.ok(rename instanceof vscode.WorkspaceEdit, "VHDL rename must return semantic edits");
-      const edits = rename.entries();
-      assert.ok(edits.some(([uri, changes]) => uri.toString() === top.uri.toString() && changes.some((change) => change.range.start.line === 15 && change.newText === "data_i")));
-      assert.ok(edits.some(([uri, changes]) => uri.toString() === child.uri.toString() && changes.some((change) => change.range.start.line === 7)));
-      assert.ok(edits.every(([uri]) => belongs(uri, folder)), "Rename must stay in its own root");
-      const completion = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", top.uri, new vscode.Position(6, 27));
-      assert.ok(completion?.items.some((item) => (typeof item.label === "string" ? item.label : item.label.label).includes("bus_data_t")), JSON.stringify(completion));
-      const stdDefinitions = await waitFor(async () => {
-        const values = await vscode.commands.executeCommand("vscode.executeDefinitionProvider", types.uri, new vscode.Position(4, 35));
-        return values?.length ? values : undefined;
-      }, "IEEE standard library definition");
-      assert.ok(stdDefinitions.some((item) => /ieee2008/i.test(targetUri(item).fsPath)), "IEEE libraries must resolve");
-      checks.push(`${folder}: library definition/references/completion/prepare+rename/IEEE`);
-    }
-    const sharedDirectory = path.join(workspace, "shared");
-    fs.mkdirSync(sharedDirectory);
-    const sharedFile = path.join(sharedDirectory, "shared_types.vhd");
-    const sharedSource = "package shared_types is\n  subtype shared_word_t is integer;\nend package;\n";
-    fs.writeFileSync(sharedFile, sharedSource);
-    const sharedUseSource = "library defaultlib;\nuse defaultlib.shared_types.all;\nentity shared_user is\n  port (value : in shared_word_t);\nend entity;\n";
-    const sharedUseFile = path.join(workspace, "vhdl-a", "shared_use.vhd");
-    fs.writeFileSync(sharedUseFile, sharedUseSource);
-    const beforeSharedConfig = api.languageServices.reports().find((report) => report.root.endsWith("vhdl-a"));
-    fs.writeFileSync(path.join(workspace, "vhdl-a", "vhdl_ls.toml"), '[libraries]\ndefaultlib.files = ["*.vhd", "../shared/shared_types.vhd"]\n');
-    await waitFor(() => api.languageServices.reports().some((report) => report.root === beforeSharedConfig.root
-      && report.generation !== beforeSharedConfig.generation && report.state === "running"), "external library configuration reload");
-    const sharedUse = await document("vhdl-a", "shared_use.vhd");
-    await definitions(sharedUse, 3, 21, vscode.Uri.file(sharedFile).fsPath, 1);
-    let sharedRename;
-    try {
-      sharedRename = await vscode.commands.executeCommand("vscode.executeDocumentRenameProvider", sharedUse.uri, new vscode.Position(3, 21), "renamed_word_t");
-    } catch (error) {
-      assert.match(String(error), /outside|shared|root/i);
-    }
-    assert.ok(!sharedRename || sharedRename.size === 0, "A native rename affecting an external library must be rejected in full");
-    const boundaryReport = api.languageServices.reports().find((report) => report.root.endsWith("vhdl-a"));
-    assert.equal(boundaryReport.rejectedRenameCount, 1);
-    assert.ok(boundaryReport.lastRejectedRenameTargets.some((uri) => !belongs(vscode.Uri.parse(uri), "vhdl-a")),
-      "The real server response must contain an external edit, rather than an empty or failed backend result");
-    assert.equal(fs.readFileSync(sharedFile, "utf8"), sharedSource);
-    assert.equal(fs.readFileSync(sharedUseFile, "utf8"), sharedUseSource);
-    assert.equal(sharedUse.getText(), sharedUseSource);
-    checks.push("shared-library navigation works; native cross-root rename rejected atomically");
-
     const beforeFileEvents = api.languageServices.reports();
-    const rootAEvents = beforeFileEvents.find((report) => report.root.endsWith("vhdl-a"));
-    const rootBEvents = beforeFileEvents.find((report) => report.root.endsWith("vhdl-b"));
-    const oldChild = vscode.Uri.file(path.join(workspace, "vhdl-a", "child.vhd"));
-    const newChild = vscode.Uri.file(path.join(workspace, "vhdl-a", "child_renamed.vhd"));
-    const renameFile = new vscode.WorkspaceEdit();
-    renameFile.renameFile(oldChild, newChild);
-    assert.equal(await vscode.workspace.applyEdit(renameFile), true);
-    await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
-      ?.fileOperationNotifications.some((event) => event.method === "workspace/didRenameFiles"), "real A rename notification");
-    const renamedTop = await document("vhdl-a", "top.vhd");
-    await definitions(renamedTop, 13, 33, newChild.fsPath, 5);
-    const untouchedTop = await document("vhdl-b", "top.vhd");
-    await definitions(untouchedTop, 13, 33, vscode.Uri.file(path.join(workspace, "vhdl-b", "child.vhd")).fsPath, 5);
-
-    const temporaryVhdl = vscode.Uri.file(path.join(workspace, "vhdl-a", "file_event.vhd"));
+    const rootAEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-a"));
+    const rootBEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-b"));
+    const temporaryFile = vscode.Uri.file(path.join(workspace, "sv-a", "file_event.sv"));
     const createFile = new vscode.WorkspaceEdit();
-    createFile.createFile(temporaryVhdl);
+    createFile.createFile(temporaryFile);
     assert.equal(await vscode.workspace.applyEdit(createFile), true);
     await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
       ?.fileOperationNotifications.some((event) => event.method === "workspace/didCreateFiles"), "real A create notification");
+    const renamedFile = vscode.Uri.file(path.join(workspace, "sv-a", "file_event_renamed.sv"));
+    const renameFile = new vscode.WorkspaceEdit();
+    renameFile.renameFile(temporaryFile, renamedFile);
+    assert.equal(await vscode.workspace.applyEdit(renameFile), true);
+    await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
+      ?.fileOperationNotifications.some((event) => event.method === "workspace/didRenameFiles"), "real A rename notification");
     const deleteFile = new vscode.WorkspaceEdit();
-    deleteFile.deleteFile(temporaryVhdl);
+    deleteFile.deleteFile(renamedFile);
     assert.equal(await vscode.workspace.applyEdit(deleteFile), true);
     await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
       ?.fileOperationNotifications.some((event) => event.method === "workspace/didDeleteFiles"), "real A delete notification");
+    const renamedTop = await document("sv-a", "top.sv");
+    await definitions(renamedTop, 5, 3, vscode.Uri.file(path.join(workspace, "sv-a", "child.sv")).fsPath, 0);
+    const untouchedTop = await document("sv-b", "top.sv");
+    await definitions(untouchedTop, 5, 3, vscode.Uri.file(path.join(workspace, "sv-b", "child.sv")).fsPath, 0);
     await delay(200);
     const afterFileEvents = api.languageServices.reports();
     const rootAAfter = afterFileEvents.find((report) => report.root === rootAEvents.root);
@@ -167,13 +110,13 @@ exports.run = async () => {
     assert.equal(rootAAfter.generation, rootAEvents.generation, "Navigation must update without restarting A");
     assert.equal(rootBAfter.generation, rootBEvents.generation, "Foreign file operations must not restart B");
     assert.equal(rootAAfter.fileOperationNotifications.length, rootAEvents.fileOperationNotifications.length + 3);
-    assert.ok(rootAAfter.fileOperationNotifications.every((event) => event.uris.every((uri) => belongs(vscode.Uri.parse(uri), "vhdl-a"))));
+    assert.ok(rootAAfter.fileOperationNotifications.every((event) => event.uris.every((uri) => belongs(vscode.Uri.parse(uri), "sv-a"))));
     assert.deepEqual(rootBAfter.fileOperationNotifications, rootBEvents.fileOperationNotifications, "B must receive no A file operations");
-    checks.push("real workspace create/delete/rename route only to A; A navigation updates and B stays unchanged");
+    checks.push("real workspace create/rename/delete route only to A; A navigation stays available and B stays unchanged");
 
     let reports = api.languageServices.reports();
-    assert.equal(reports.length, 4);
-    assert.equal(new Set(reports.map((report) => report.pid)).size, 4);
+    assert.equal(reports.length, 2);
+    assert.equal(new Set(reports.map((report) => report.pid)).size, 2);
     assert.ok(reports.every((report) => report.state === "running" && report.formatting === false));
     assert.ok(reports.every((report) => Array.isArray(report.registeredFormattingFeatures) && report.registeredFormattingFeatures.length === 0),
       "Live languageclient formatting, rangeFormatting and onTypeFormatting features must be absent");
@@ -191,12 +134,12 @@ exports.run = async () => {
     } finally { coordinator.dispose(); token.dispose(); }
     checks.push("one client per root/family; no duplicate formatting");
 
-    const bad = await document("vhdl-a", "top.vhd");
+    const bad = await document("sv-a", "top.sv");
     const original = bad.getText();
     const edit = new vscode.WorkspaceEdit();
-    edit.replace(bad.uri, new vscode.Range(bad.positionAt(0), bad.positionAt(original.length)), "entity broken is\nthis is invalid VHDL\n");
+    edit.replace(bad.uri, new vscode.Range(bad.positionAt(0), bad.positionAt(original.length)), "module broken; logic value; assign value = ; endmodule\n");
     await vscode.workspace.applyEdit(edit);
-    await waitFor(() => vscode.languages.getDiagnostics(bad.uri).some((diagnostic) => diagnostic.source === "VHDL-LS" && diagnostic.severity === vscode.DiagnosticSeverity.Error), "real VHDL diagnostics");
+    await waitFor(() => vscode.languages.getDiagnostics(bad.uri).some((diagnostic) => diagnostic.source === "Verible" && diagnostic.severity === vscode.DiagnosticSeverity.Error), "real Verible diagnostics");
     const restore = new vscode.WorkspaceEdit();
     restore.replace(bad.uri, new vscode.Range(bad.positionAt(0), bad.positionAt(bad.getText().length)), original);
     await vscode.workspace.applyEdit(restore);
@@ -210,9 +153,7 @@ exports.run = async () => {
       report.root === folderA.uri.toString() && report.family === "verible");
     const initialVeribleB = initialValidationReports.find((report) =>
       report.root === validationRootB.uri.toString() && report.family === "verible");
-    const initialVhdlA = initialValidationReports.find((report) =>
-      report.root.endsWith("vhdl-a") && report.family === "vhdl");
-    assert.ok(initialVeribleA && initialVeribleB && initialVhdlA);
+    assert.ok(initialVeribleA && initialVeribleB);
     const invalidSv = "module broken; logic value; assign value = ; endmodule\n";
     fs.writeFileSync(path.join(workspace, "sv-a", "validation-diagnostic.sv"), invalidSv);
     fs.writeFileSync(path.join(workspace, "sv-b", "validation-diagnostic.sv"), invalidSv);
@@ -256,12 +197,6 @@ exports.run = async () => {
       initialVeribleB.generation,
       "Disabling diagnostics in A must not touch B",
     );
-    assert.equal(
-      disabledReports.find((report) =>
-        report.root === initialVhdlA.root && report.family === "vhdl").generation,
-      initialVhdlA.generation,
-      "Disabling Verible diagnostics must not touch VHDL",
-    );
 
     await validationConfiguration.update(
       "validation.verible.enabled",
@@ -282,12 +217,6 @@ exports.run = async () => {
       initialVeribleB.generation,
       "Re-enabling diagnostics in A must not touch B",
     );
-    assert.equal(
-      enabledReports.find((report) =>
-        report.root === initialVhdlA.root && report.family === "vhdl").generation,
-      initialVhdlA.generation,
-      "Re-enabling Verible diagnostics must not touch VHDL",
-    );
     checks.push("Verible diagnostics setting clears/restores only its root; navigation stays available");
 
     const configuration = vscode.workspace.getConfiguration("hdlToolkit", folderA.uri);
@@ -298,10 +227,10 @@ exports.run = async () => {
       reports.find((report) => report.root.endsWith("sv-b")).generation);
     checks.push("configuration restart scoped to one root");
 
-    const projectService = api.languageServices.reports().find((report) => report.root.endsWith("vhdl-a"));
-    fs.appendFileSync(path.join(workspace, "vhdl-a", "vhdl_ls.toml"), "\n# configuration hot reload\n");
+    const projectService = api.languageServices.reports().find((report) => report.root.endsWith("sv-a"));
+    fs.appendFileSync(path.join(workspace, "sv-a", "verible.filelist"), "\n");
     await waitFor(() => api.languageServices.reports().some((report) => report.root === projectService.root
-      && report.generation !== projectService.generation && report.state === "running"), "project library configuration reload");
+      && report.generation !== projectService.generation && report.state === "running"), "native project configuration reload");
     checks.push("native project configuration watcher restarts affected root");
 
     await configuration.update("languageServices.enabled", false, vscode.ConfigurationTarget.WorkspaceFolder);
@@ -339,16 +268,8 @@ exports.run = async () => {
     await vscode.commands.executeCommand("hdlToolkit.restartLanguageServices");
     assert.equal(api.languageServices.reports().find((report) => report.root === service.root).state, "running");
     const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
-    assert.equal(doctor.languageServices.services.length, 4);
+    assert.equal(doctor.languageServices.services.length, 2);
     checks.push("manual restart and Doctor");
-
-    const folderB = vscode.workspace.workspaceFolders.find((folder) => folder.name === "vhdl-b");
-    const vhdlConfig = vscode.workspace.getConfiguration("hdlToolkit", folderB.uri);
-    await vhdlConfig.update("vhdlLs.path", path.join(workspace, "missing-server.exe"), vscode.ConfigurationTarget.WorkspaceFolder);
-    await waitFor(() => api.languageServices.reports().some((report) => report.root === folderB.uri.toString() && report.state === "missing"), "missing tool diagnosis");
-    const vhdlDoc = await document("vhdl-b", "top.vhd");
-    assert.ok(Array.isArray(await api.formatDocument(vhdlDoc, { tabSize: 2, insertSpaces: true })));
-    checks.push("missing server leaves bundled formatter available");
 
     const removed = vscode.workspace.workspaceFolders.find((folder) => folder.name === "sv-b");
     const removedPid = api.languageServices.reports().find((report) => report.root === removed.uri.toString()).pid;
@@ -365,7 +286,7 @@ exports.run = async () => {
     }
     checks.push("deactivation awaits server shutdown and clears all clients");
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: true, vscodeVersion: vscode.version, checks, services: reports,
-      boundaryEvidence: { rejectedRename: boundaryReport, fileEvents: [rootAAfter, rootBAfter] },
+      boundaryEvidence: { fileEvents: [rootAAfter, rootBAfter] },
       finalServices: api.languageServices.reports(), extensionPath: extension.extensionUri.fsPath }, null, 2));
   } catch (error) {
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: false, error: error.stack ?? String(error), checks, services: api?.languageServices.reports() }, null, 2));

@@ -77,7 +77,7 @@ test("reports recorded entries with existence, kind and metadata", async () => {
   const root = await projectRoot("metadata");
   await writeProjectFile(root, "rtl/top.sv", "module top; endmodule\n");
   await writeProjectFile(root, "rtl/child.v", "module child; endmodule\n");
-  await writeProjectFile(root, "tb/tb_top.vhd", "entity tb_top is end entity;\n");
+  await writeProjectFile(root, "tb/tb_top.sv", "module tb_top; endmodule\n");
   await writeProjectFile(root, "constrs/pins.xdc", "create_clock -period 10 [get_ports clk]\n");
 
   const model = parseProject(root, projectXml(root, {
@@ -85,7 +85,7 @@ test("reports recorded entries with existence, kind and metadata", async () => {
       <File Path="$PPRDIR/rtl/top.sv"/>
       <File Path="$PPRDIR/rtl/child.v"/>`,
     simulation: `
-      <File Path="$PPRDIR/tb/tb_top.vhd"/>`,
+      <File Path="$PPRDIR/tb/tb_top.sv"/>`,
     constraints: `
       <File Path="$PPRDIR/constrs/pins.xdc"/>`,
   }));
@@ -130,11 +130,11 @@ test("reports recorded entries with existence, kind and metadata", async () => {
         insideRoot: true,
       },
       {
-        relativePath: "tb/tb_top.vhd",
+        relativePath: "tb/tb_top.sv",
         kind: "hdl",
         fileSet: "sim_1",
-        language: "vhdl",
-        library: "sim_lib",
+        language: "systemverilog",
+        library: undefined,
         exists: true,
         fileKind: "file",
         insideRoot: true,
@@ -230,7 +230,7 @@ test("reports untracked HDL files and respects project excludes", async () => {
   const root = await projectRoot("untracked");
   await writeProjectFile(root, "rtl/top.sv", "module top; endmodule\n");
   const unlisted = await writeProjectFile(root, "unlisted.sv", "module unlisted; endmodule\n");
-  const unlistedVhdl = await writeProjectFile(root, "rtl/extra.vhd", "entity extra is end entity;\n");
+  const unlistedExtra = await writeProjectFile(root, "rtl/extra.sv", "module extra; endmodule\n");
   await writeProjectFile(root, "docs/notes.txt", "not HDL\n");
   await writeProjectFile(root, "ignored/ignored.sv", "module ignored; endmodule\n");
   await writeProjectFile(root, "blinky.gen/rtl/generated_wrapper.sv", "module generated_wrapper; endmodule\n");
@@ -244,10 +244,10 @@ test("reports untracked HDL files and respects project excludes", async () => {
 
   assert.deepEqual(
     report.untracked.map((filePath) => relativePath(root, filePath)),
-    ["rtl/extra.vhd", "unlisted.sv"],
+    ["rtl/extra.sv", "unlisted.sv"],
   );
   assert.deepEqual(
-    [unlisted, unlistedVhdl].map((filePath) => path.resolve(filePath)).sort(),
+    [unlisted, unlistedExtra].map((filePath) => path.resolve(filePath)).sort(),
     [...report.untracked].sort(),
   );
   assert.equal(report.counts.untracked, 2);

@@ -16,7 +16,6 @@ import { promisify } from "node:util";
 
 import {
   generateHdlTestbench,
-  generateVhdlEntityTestbench,
   generateVeribleModuleTestbench,
   instantiateVeribleModule,
   renderInstantiationSignals,
@@ -24,9 +23,6 @@ import {
 } from "../../dist/generation/index.js";
 import { declarationsFromModules } from "../../dist/project/StaticProjectIndex.js";
 import { parseVeribleCst } from "../../dist/project/VeribleCst.js";
-import { parseVhdlDesignFile } from "../../dist/project/VhdlProjectModel.js";
-import { parseVhdlSource } from "../../dist/project/VhdlSource.js";
-import { LspClient } from "../helpers/lsp-client.mjs";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = path.resolve(
@@ -53,28 +49,6 @@ const verible = process.env.VERIBLE_SYNTAX ?? (
       "verible-verilog-syntax",
     )
 );
-const vhdlLs = process.env.VHDL_LS_EXECUTABLE ?? (
-  process.platform === "win32"
-    ? path.join(
-      repositoryRoot,
-      ".research",
-      "tools",
-      "vhdl-ls",
-      "vhdl_ls-x86_64-pc-windows-msvc",
-      "bin",
-      "vhdl_ls.exe",
-    )
-    : path.join(
-      repositoryRoot,
-      ".research",
-      "tools",
-      "vhdl-ls",
-      "vhdl_ls-x86_64-unknown-linux-gnu",
-      "bin",
-      "vhdl_ls",
-    )
-);
-const vhdlLibraries = path.join(path.dirname(vhdlLs), "..", "vhdl_libraries");
 const xvlogBat = process.env.XVLOG_EXECUTABLE
   ?? "D:\\Xilinx\\2026.1\\Vivado\\bin\\xvlog.bat";
 
@@ -83,8 +57,6 @@ let tempRoot;
 before(async () => {
   await Promise.all([
     access(verible),
-    access(vhdlLs),
-    access(path.join(vhdlLibraries, "vhdl_ls.toml")),
     access(xvlogBat),
   ]);
   tempRoot = await mkdtemp(path.join(tmpdir(), "hdl-generation-tools-"));
@@ -709,96 +681,4 @@ test("real unresolved non-ANSI expressions and macro headers fail without partia
   assert.ok(macroInstantiation.diagnostics.some((item) =>
     item.code === "incomplete-interface"
     && /macro/i.test(item.message)));
-});
-
-test("real VHDL-LS analyzes the generated VHDL testbench without errors", async () => {
-  const root = path.join(tempRoot, "vhdl");
-  await import("node:fs/promises").then(({ mkdir }) => mkdir(root));
-  const source = [
-    "library ieee;",
-    "use ieee.std_logic_1164.all;",
-    "use ieee.numeric_std.all;",
-    "",
-    "entity \\CPU Core\\ is",
-    "  generic (",
-    "    \\WIDTH LIMIT\\ : positive := 8",
-    "  );",
-    "  port (",
-    "    clk : in std_logic;",
-    "    \\data bus\\ : in std_logic_vector(\\WIDTH LIMIT\\ - 1 downto 0);",
-    "    data_o : out std_logic_vector(\\WIDTH LIMIT\\ - 1 downto 0);",
-    "    debug : buffer std_logic",
-    "  );",
-    "end entity \\CPU Core\\;",
-    "",
-    "architecture rtl of \\CPU Core\\ is",
-    "begin",
-    "end architecture rtl;",
-    "",
-  ].join("\n");
-  const sourcePath = path.join(root, "child.vhd");
-  const testbenchPath = path.join(root, "child_tb.vhd");
-  await writeFile(sourcePath, source);
-  const model = parseVhdlSource(source, sourcePath);
-  const entity = model.entities.find((candidate) =>
-    candidate.name === "\\CPU Core\\");
-  assert.ok(entity);
-  const directGenerated = generateVhdlEntityTestbench(entity, {
-    parameterOverrides: { "\\WIDTH LIMIT\\": "16" },
-  });
-  assert.equal(directGenerated.ok, true, JSON.stringify(directGenerated.diagnostics));
-  const projectEntity = parseVhdlDesignFile(source, sourcePath).declarations.find(
-    (candidate) => candidate.kind === "entity" && candidate.name === "\\CPU Core\\",
-  );
-  assert.ok(projectEntity);
-  const generated = generateHdlTestbench(projectEntity, {
-    parameterOverrides: { "\\WIDTH LIMIT\\": "16" },
-  });
-  assert.equal(generated.ok, true, JSON.stringify(generated.diagnostics));
-  await writeFile(testbenchPath, generated.content);
-  await writeFile(
-    path.join(root, "vhdl_ls.toml"),
-    '[libraries]\ndefaultlib.files = ["child.vhd", "child_tb.vhd"]\n',
-  );
-
-  const server = new LspClient(vhdlLs, ["--libraries", vhdlLibraries], root);
-  try {
-    const rootUri = pathToFileURL(root).href;
-    const initialize = await server.request("initialize", {
-      processId: process.pid,
-      rootUri,
-      capabilities: {
-        workspace: { workspaceFolders: true },
-        textDocument: { publishDiagnostics: { versionSupport: true } },
-      },
-      workspaceFolders: [{ uri: rootUri, name: "generation" }],
-    });
-    assert.ok(initialize.capabilities, "VHDL-LS returned no capabilities");
-    server.notify("initialized", {});
-    await server.waitForLog(/Loaded workspace root configuration file/);
-    const testbenchUri = pathToFileURL(testbenchPath).href;
-    server.notify("textDocument/didOpen", {
-      textDocument: {
-        uri: testbenchUri,
-        languageId: "vhdl",
-        version: 1,
-        text: generated.content,
-      },
-    });
-    const symbols = await server.request("textDocument/documentSymbol", {
-      textDocument: { uri: testbenchUri },
-    });
-    assert.ok(Array.isArray(symbols) && symbols.length > 0,
-      "VHDL-LS returned no symbols for the generated testbench");
-    assert.match(JSON.stringify(symbols), /CPU Core_tb/);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const diagnostics = server.diagnosticsFor(testbenchUri);
-    const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 1);
-    assert.deepEqual(errors, [], JSON.stringify(diagnostics));
-    await server.request("shutdown", null);
-    server.notify("exit", null);
-    await server.exited();
-  } finally {
-    await server.dispose();
-  }
 });

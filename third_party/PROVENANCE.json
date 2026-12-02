@@ -92,47 +92,6 @@
           "sourcePath": "language-configurations/systemverilog.json",
           "sourceSha256": "3834f15dbba6e1a4d85edee8a8b89657353a1779d39a2ea97fd93292584f7f32",
           "shippedPath": "language-configurations/systemverilog.json"
-        },
-        {
-          "upstreamPath": "configs/vhdl.configuration.json",
-          "sourceUrl": "https://github.com/mshr-h/vscode-verilog-hdl-support/blob/4c656acdcf2d7e05842bff2bc63ca69c0630fe37/configs/vhdl.configuration.json",
-          "sourcePath": "language-configurations/vhdl.json",
-          "sourceSha256": "b8ed0993ac642870dcdfa09667affd625585fac5594dfea63316c21f01847bc3",
-          "shippedPath": "language-configurations/vhdl.json"
-        }
-      ]
-    },
-    {
-      "component": "g2384/VHDLFormatter",
-      "version": "v2.8",
-      "commit": "f199f14308f7c0270f06087177417b6c3c2be4ef",
-      "archiveSha256": "5b4c7152cdb0cc07fc1960270baae4a7a6ad0480a664b8c94cefe8b043da9b48",
-      "upstreamUrl": "https://github.com/g2384/VHDLFormatter",
-      "license": "MIT",
-      "licenseFile": "third_party/vhdl-formatter/upstream/LICENSE",
-      "evidenceFile": "third_party/vhdl-formatter/PROVENANCE.json",
-      "modifications": "None. The TypeScript source and generated JavaScript are shipped unchanged under third_party/vhdl-formatter/upstream and run only inside the extension worker.",
-      "files": [
-        {
-          "upstreamPath": "LICENSE",
-          "sourceUrl": "https://github.com/g2384/VHDLFormatter/blob/f199f14308f7c0270f06087177417b6c3c2be4ef/LICENSE",
-          "sourcePath": "third_party/vhdl-formatter/upstream/LICENSE",
-          "sourceSha256": "83e4dd21429a91fb7cea67a476032a9641425e5355df2e0f589a738b6ec9fd2c",
-          "shippedPath": "third_party/vhdl-formatter/upstream/LICENSE"
-        },
-        {
-          "upstreamPath": "VHDLFormatter.ts",
-          "sourceUrl": "https://github.com/g2384/VHDLFormatter/blob/f199f14308f7c0270f06087177417b6c3c2be4ef/VHDLFormatter.ts",
-          "sourcePath": "third_party/vhdl-formatter/upstream/VHDLFormatter.ts",
-          "sourceSha256": "da95316426a3b7a5df289780b17899b74f3789851c4b35e8ce382e3bde62c84a",
-          "shippedPath": "third_party/vhdl-formatter/upstream/VHDLFormatter.ts"
-        },
-        {
-          "upstreamPath": "VHDLFormatter.js",
-          "sourceUrl": "https://github.com/g2384/VHDLFormatter/blob/f199f14308f7c0270f06087177417b6c3c2be4ef/VHDLFormatter.js",
-          "sourcePath": "third_party/vhdl-formatter/upstream/VHDLFormatter.js",
-          "sourceSha256": "5a7242530cf3d253c96b5e06fad300f3d50ff0ddcf5ad2d71d89b5a557c61703",
-          "shippedPath": "third_party/vhdl-formatter/upstream/VHDLFormatter.js"
         }
       ]
     }

@@ -1,2 +1,0 @@
-[libraries]
-defaultlib.files = ["types.vhd", "child.vhd", "top.vhd"]

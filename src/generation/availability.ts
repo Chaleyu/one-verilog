@@ -7,12 +7,12 @@ export function declarationUnavailableMessage(
 ): string {
   const selection = requested
     ? `The requested declaration ${requested} is not indexed in ${rootName}.`
-    : `No module or entity declarations are indexed in ${rootName}.`;
+    : `No module declarations are indexed in ${rootName}.`;
   if (!nativeIndexUnavailable) {
     return `${selection} Check the declaration name and project source files, save changes, and refresh the static hierarchy.`;
   }
   const recovery = trusted
     ? "Install Verible with Install / Update HDL Tools, or set hdlToolkit.verible.path to its executable directory, then refresh the static hierarchy."
     : "Restricted Mode prevents running verible-verilog-syntax. Review Workspace Trust if you want to enable native tools; then install Verible or configure hdlToolkit.verible.path and refresh the static hierarchy.";
-  return `${selection} Verilog/SystemVerilog generation requires the Verible static index. ${recovery} Bundled VHDL generation and built-in source navigation remain available.`;
+  return `${selection} Verilog/SystemVerilog generation requires the Verible static index. ${recovery} Built-in source navigation remains available for VHDL syntax-highlighted files, but VHDL generation is not supported.`;
 }

@@ -33,13 +33,6 @@ exports.run = async () => {
     assert.equal(await vscode.workspace.applyEdit(edit),true);
     assert.match((await probe(document,'clock')).text,/bit clock/u);
     checks.push('no-folder saved file: unsaved declaration edits refresh hover');
-    const vhdl=await vscode.workspace.openTextDocument({language:'vhdl',content:'entity loose is end entity; architecture rtl of loose is signal value: integer; begin value <= 2; end architecture;'});
-    const unsaved=await probe(vhdl,'value');
-    assert.equal(unsaved.definitions.length,1);
-    assert.equal((unsaved.definitions[0].targetUri??unsaved.definitions[0].uri).toString(),vhdl.uri.toString());
-    assert.equal(vhdl.offsetAt((unsaved.definitions[0].targetSelectionRange??unsaved.definitions[0].range).start),vhdl.getText().indexOf('value'));
-    assert.match(unsaved.text,/signal value: integer/u);
-    checks.push('no-folder untitled VHDL: local definition and declaration hover');
     report.passed=true;
   } catch(error) {report.error=error.stack??String(error);throw error;}
   finally {fs.writeFileSync(process.env.HDL_ORDINARY_OUTPUT,JSON.stringify(report,null,2));}

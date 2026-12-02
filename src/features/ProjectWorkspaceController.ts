@@ -125,10 +125,9 @@ function isVivadoProjectModel(value: unknown): value is VivadoProjectModel {
 function vivadoProjectSummary(project: VivadoProjectModel): string {
   const verilog = project.sources.filter((source) =>
     source.language === "verilog" || source.language === "systemverilog").length;
-  const vhdl = project.sources.length - verilog;
   const generated = project.sources.filter((source) => source.generated === true).length;
   const parts = [
-    `${String(project.sources.length)} HDL sources (${String(verilog)} Verilog/SystemVerilog, ${String(vhdl)} VHDL)`,
+    `${String(verilog)} Verilog/SystemVerilog HDL source${verilog === 1 ? "" : "s"}`,
   ];
   if (generated > 0) parts.push(`${String(generated)} generated`);
   if ((project.ipFiles?.length ?? 0) > 0) {
@@ -227,7 +226,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         if (runtime && [
           "verilog",
           "systemverilog",
-          "vhdl",
         ].includes(document.languageId)) {
           this.schedule(runtime, document.uri, { kind: "change", filePath: document.uri.fsPath });
         }
@@ -714,9 +712,9 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       return undefined;
     }
     const language = editor.document.languageId;
-    if (language !== "verilog" && language !== "systemverilog" && language !== "vhdl") {
+    if (language !== "verilog" && language !== "systemverilog") {
       void vscode.window.showWarningMessage(
-        "Rename preview is available for Verilog, SystemVerilog and VHDL documents.",
+        "Rename preview is available for Verilog and SystemVerilog documents.",
       );
       return undefined;
     }
@@ -752,11 +750,9 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     const sources: NavigationSource[] = [];
     const texts = new Map<string, string>();
     for (const sourceFile of snapshot.sources) {
-      const sourceLanguage = sourceFile.language === "vhdl"
-        ? "vhdl" as const
-        : sourceFile.language === "systemverilog"
-          ? "systemverilog" as const
-          : "verilog" as const;
+      const sourceLanguage = sourceFile.language === "systemverilog"
+        ? "systemverilog" as const
+        : "verilog" as const;
       const uri = vscode.Uri.file(sourceFile.path).toString();
       let text: string | undefined;
       if (editor.document.uri.toString() === uri) {
@@ -1382,7 +1378,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       timers: new Map(),
     };
     runtimeRef.current = runtime;
-    const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.vhd,*.vhdl,*.f,verible.filelist,vhdl_ls.toml}";
+    const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.f,verible.filelist}";
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, pattern));
     const schedule = (uri: vscode.Uri, kind: ProjectChange["kind"]): void => {
       const current = runtimeRef.current;
@@ -1392,10 +1388,10 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     runtime.subscriptions.push(
       watcher,
       watcher.onDidCreate((uri) => schedule(uri, "create")),
-      watcher.onDidChange((uri) => schedule(uri, /(?:verible\.filelist|vhdl_ls\.toml|\.f)$/i.test(uri.fsPath)
+      watcher.onDidChange((uri) => schedule(uri, /(?:verible\.filelist|\.f)$/i.test(uri.fsPath)
         ? "configuration"
         : "change")),
-      watcher.onDidDelete((uri) => schedule(uri, /(?:verible\.filelist|vhdl_ls\.toml|\.f)$/i.test(uri.fsPath)
+      watcher.onDidDelete((uri) => schedule(uri, /(?:verible\.filelist|\.f)$/i.test(uri.fsPath)
         ? "configuration"
         : "delete")),
     );
@@ -1515,7 +1511,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         const previews = await this.initializeProjectPreviews(runtime.folder.uri);
         if (previews.length === 0) {
           void vscode.window.showInformationMessage(
-            `No Verilog/SystemVerilog or VHDL source files were found in ${runtime.folder.name}.`,
+            `No Verilog/SystemVerilog source files were found in ${runtime.folder.name}.`,
           );
           return [];
         }

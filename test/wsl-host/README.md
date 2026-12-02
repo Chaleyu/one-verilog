@@ -88,10 +88,6 @@ in the user's Remote-WSL extension directory. Those directories are read only
 and never overwritten or removed. It also records the full global extension
 snapshot before and after the run.
 
-The VHDL missing-tool check points `hdlToolkit.vhdlLs.path` at a nonexistent
-run-local executable. A globally installed `vhdl_ls` is recorded but is neither
-required to be absent nor stopped.
-
 The host also creates a run-local `.jwave` fixture and exercises the real
 bottom-panel Webview bridge. It requires a non-empty rendered SVG with visible
 paths, transparent background, resolved theme/contrast evidence, a client

@@ -2,7 +2,6 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
 import {
   canonicalPath,
-  globToRegExp,
   isWithinRoot,
   matchesProjectExclude,
 } from "./PathUtils";
@@ -549,146 +548,6 @@ export function parseVhdlConfiguration(
   };
 }
 
-async function expandLibraryFiles(
-  root: string,
-  libraries: readonly VhdlLibrary[],
-  excludes: readonly string[],
-  signal: AbortSignal | undefined,
-): Promise<{
-  readonly filesByPattern: ReadonlyMap<string, readonly string[]>;
-  readonly diagnostics: ProjectDiagnostic[];
-}> {
-  const filesByPattern = new Map<string, readonly string[]>();
-  const diagnostics: ProjectDiagnostic[] = [];
-  const noSymlinkBelowRoot = async (directory: string): Promise<boolean> => {
-    if (!isWithinRoot(root, directory)) {
-      try {
-        const info = await lstat(directory);
-        if (info.isSymbolicLink()) {
-          diagnostics.push(readDiagnostic(
-            "outside-root",
-            `VHDL library glob root is a symbolic link and was not followed: ${directory}`,
-            directory,
-          ));
-          return false;
-        }
-        return info.isDirectory();
-      } catch (error) {
-        if (isMissingFileError(error)) return true;
-        diagnostics.push(readDiagnostic(
-          "read-error",
-          `Unable to inspect VHDL library glob root ${directory}: ${error instanceof Error ? error.message : String(error)}`,
-          directory,
-        ));
-        return false;
-      }
-    }
-    const relative = path.relative(root, directory);
-    let current = root;
-    for (const segment of relative.split(path.sep).filter(Boolean)) {
-      current = path.join(current, segment);
-      try {
-        const info = await lstat(current);
-        if (info.isSymbolicLink()) {
-          diagnostics.push(readDiagnostic(
-            "outside-root",
-            `VHDL library glob path crosses a symbolic link and was not followed: ${current}`,
-            current,
-          ));
-          return false;
-        }
-      } catch (error) {
-        if (isMissingFileError(error)) return true;
-        diagnostics.push(readDiagnostic(
-          "read-error",
-          `Unable to inspect VHDL library glob path ${current}: ${error instanceof Error ? error.message : String(error)}`,
-          current,
-        ));
-        return false;
-      }
-    }
-    return true;
-  };
-  const visit = async (
-    directory: string,
-    depth: number,
-    collected: string[],
-  ): Promise<void> => {
-    throwIfConfigurationCancelled(signal);
-    if (depth > 64) {
-      diagnostics.push(readDiagnostic("limit", `VHDL library directory nesting exceeded 64: ${directory}`));
-      return;
-    }
-    if (!await noSymlinkBelowRoot(directory)) return;
-    let entries;
-    try {
-      entries = await readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      diagnostics.push(readDiagnostic(
-        "read-error",
-        `Unable to read VHDL library directory ${directory}: ${error instanceof Error ? error.message : String(error)}`,
-        directory,
-      ));
-      return;
-    }
-    for (const entry of [...entries].sort((left, right) =>
-      comparePaths(left.name, right.name))) {
-      throwIfConfigurationCancelled(signal);
-      const candidate = path.join(directory, entry.name);
-      if (entry.isSymbolicLink()) continue;
-      if (matchesProjectExclude(root, candidate, excludes)) continue;
-      if (entry.isDirectory()) {
-        if (!DEFAULT_IGNORED_DIRECTORIES.has(entry.name.toLowerCase())) {
-          await visit(candidate, depth + 1, collected);
-        }
-      }
-      else if (entry.isFile() && /\.(?:vhd|vhdl)$/i.test(entry.name)) collected.push(candidate);
-    }
-  };
-  const patterns = libraries.flatMap((library) => library.files);
-  const wildcardPrefixes = new Map<string, readonly string[]>();
-  for (const pattern of patterns) {
-    throwIfConfigurationCancelled(signal);
-    if (!/[*?]/.test(pattern)) {
-      filesByPattern.set(pattern, [pattern]);
-      continue;
-    }
-    const wildcardIndex = pattern.search(/[*?]/);
-    const prefix = pattern.slice(0, wildcardIndex);
-    const slash = Math.max(prefix.lastIndexOf("/"), prefix.lastIndexOf("\\"));
-    const directory = slash >= 0
-      ? prefix.slice(0, slash) || path.parse(pattern).root
-      : ".";
-    if (wildcardPrefixes.has(directory)) continue;
-    const collected: string[] = [];
-    await visit(directory, 0, collected);
-    wildcardPrefixes.set(directory, [...new Set(collected)]);
-  }
-  for (const pattern of patterns) {
-    throwIfConfigurationCancelled(signal);
-    if (!/[*?]/.test(pattern)) continue;
-    const wildcardIndex = pattern.search(/[*?]/);
-    const prefix = pattern.slice(0, wildcardIndex);
-    const slash = Math.max(prefix.lastIndexOf("/"), prefix.lastIndexOf("\\"));
-    const directory = slash >= 0
-      ? prefix.slice(0, slash) || path.parse(pattern).root
-      : ".";
-    const expression = globToRegExp(pattern);
-    const candidates = wildcardPrefixes.get(directory) ?? [];
-    const matches = candidates.filter((file) =>
-      expression.test(file.replaceAll("\\", "/")));
-    if (matches.length === 0) {
-      diagnostics.push(readDiagnostic(
-        "vhdl-library",
-        `VHDL library glob matched no source files and was retained as configuration metadata: ${pattern}`,
-        pattern,
-      ));
-    }
-    filesByPattern.set(pattern, matches);
-  }
-  return { filesByPattern, diagnostics };
-}
-
 interface NativeTextFile {
   readonly exists: boolean;
   readonly text?: string;
@@ -977,10 +836,8 @@ export async function loadNativeProjectConfiguration(
   throwIfConfigurationCancelled(options.signal);
   const root = path.resolve(options.root);
   const veribleFilelist = path.join(root, "verible.filelist");
-  const vhdlConfiguration = path.join(root, "vhdl_ls.toml");
   const diagnostics: ProjectDiagnostic[] = [];
   let veribleFiles: readonly string[] = [];
-  let vhdlLibraries: VhdlLibrary[] = [];
 
   const veribleConfiguration = await readNativeTextFile(
     veribleFilelist,
@@ -1004,42 +861,14 @@ export async function loadNativeProjectConfiguration(
 
   const compiler = await loadCompilerFilelists(root, options, diagnostics);
 
-  throwIfConfigurationCancelled(options.signal);
-  const vhdlNativeConfiguration = await readNativeTextFile(
-    vhdlConfiguration,
-    "vhdl_ls.toml",
-    diagnostics,
-  );
-  if (vhdlNativeConfiguration.text !== undefined) {
-    const parsed = parseVhdlConfiguration(
-      vhdlNativeConfiguration.text,
-      vhdlConfiguration,
-    );
-    diagnostics.push(...parsed.diagnostics);
-    const expanded = await expandLibraryFiles(
-      root,
-      parsed.libraries,
-      options.exclude ?? [],
-      options.signal,
-    );
-    throwIfConfigurationCancelled(options.signal);
-    diagnostics.push(...expanded.diagnostics);
-    vhdlLibraries = parsed.libraries.map((library) => ({
-      ...library,
-      files: library.files.flatMap((pattern) =>
-        expanded.filesByPattern.get(pattern) ?? []),
-    }));
-  }
-
   return {
     root,
     veribleFilelist: veribleConfiguration.exists ? veribleFilelist : undefined,
-    vhdlConfiguration: vhdlNativeConfiguration.exists ? vhdlConfiguration : undefined,
     veribleFiles,
     includeDirectories: compiler.includeDirectories,
     defines: compiler.defines,
     compilerFilelists: compiler.filelists,
-    vhdlLibraries,
+    vhdlLibraries: [],
     diagnostics,
   };
 }

@@ -165,52 +165,6 @@ test("aggregates include directories and defines in traversal order and validate
     .every((diagnostic) => diagnostic.message.includes(diagnostic.filePath)));
 });
 
-test("preserves VHDL library and file order while sorting each wildcard match", async () => {
-  const root = await projectRoot("ordered-vhdl");
-  await writeProjectFile(root, "vhdl_ls.toml", [
-    "[libraries]",
-    'zeta.files = ["lib/z*.vhd", "lib/a*.vhd"]',
-    'work.files = ["work/*.vhdl", "work/*.vhd"]',
-  ].join("\n"));
-  for (const file of ["lib/z_two.vhd", "lib/z_one.vhd", "lib/a_two.vhd", "lib/a_one.vhd"]) {
-    await writeProjectFile(root, file, "entity sample is end entity;\n");
-  }
-  for (const file of ["work/c.vhd", "work/a.vhdl", "work/b.vhd"]) {
-    await writeProjectFile(root, file, "entity sample is end entity;\n");
-  }
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.deepEqual(configuration.vhdlLibraries.map((library) => library.name), [
-    "zeta",
-    "work",
-  ]);
-  assert.equal(discovered.vhdlLibraries, configuration.vhdlLibraries);
-  assert.deepEqual(
-    relativePaths(root, configuration.vhdlLibraries[0].files),
-    ["lib/z_one.vhd", "lib/z_two.vhd", "lib/a_one.vhd", "lib/a_two.vhd"],
-  );
-  assert.deepEqual(
-    relativePaths(root, configuration.vhdlLibraries[1].files),
-    ["work/a.vhdl", "work/b.vhd", "work/c.vhd"],
-  );
-  assert.deepEqual(
-    relativePaths(root, discovered.orderedSources),
-    [
-      "lib/z_one.vhd",
-      "lib/z_two.vhd",
-      "lib/a_one.vhd",
-      "lib/a_two.vhd",
-      "work/a.vhdl",
-      "work/b.vhd",
-      "work/c.vhd",
-    ],
-  );
-  assert.ok(discovered.orderedSources.every((source) =>
-    source.origin === "vhdl-library"));
-});
-
 test("enforces eight nested filelist levels cumulatively and protects cycles", async () => {
   const root = await projectRoot("depth-cycle");
   await writeProjectFile(root, "root.f", "-f d1.f\n");
@@ -387,7 +341,6 @@ test("uses a deterministic sorted scan only when no explicit selection exists", 
   });
 
   assert.equal(configuration.veribleFilelist, undefined);
-  assert.equal(configuration.vhdlConfiguration, undefined);
   assert.deepEqual(configuration.diagnostics, []);
   assert.deepEqual(
     relativePaths(root, discovered.orderedSources),
@@ -396,119 +349,19 @@ test("uses a deterministic sorted scan only when no explicit selection exists", 
   assert.ok(discovered.orderedSources.every((source) => source.origin === "scan"));
 });
 
-test("diagnostics-only vhdl_ls.toml does not suppress deterministic scan fallback", async () => {
-  const root = await projectRoot("vhdl-diagnostics-only");
-  await writeProjectFile(root, "vhdl_ls.toml", "[diagnostics]\n");
-  await writeProjectFile(root, "zeta/top.sv", "module top; endmodule\n");
-  await writeProjectFile(root, "alpha.sv", "module alpha; endmodule\n");
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.equal(configuration.vhdlConfiguration, path.join(root, "vhdl_ls.toml"));
-  assert.deepEqual(configuration.vhdlLibraries, []);
-  assert.deepEqual(configuration.diagnostics, []);
-  assert.deepEqual(
-    relativePaths(root, discovered.orderedSources),
-    ["alpha.sv", "zeta/top.sv"],
-  );
-  assert.ok(discovered.orderedSources.every((source) => source.origin === "scan"));
-});
-
-test("invalid vhdl_ls.toml retains diagnostics and permits scan fallback", async () => {
-  const root = await projectRoot("vhdl-invalid-fallback");
-  const configurationPath = await writeProjectFile(root, "vhdl_ls.toml", [
-    "[libraries]",
-    'work.files = ["unterminated]',
-  ].join("\n"));
-  await writeProjectFile(root, "top.sv", "module top; endmodule\n");
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.ok(configuration.diagnostics.some((diagnostic) =>
-    diagnostic.code === "vhdl-library" && diagnostic.filePath === configurationPath));
-  assert.ok(discovered.diagnostics.some((diagnostic) =>
-    diagnostic.code === "vhdl-library" && diagnostic.filePath === configurationPath));
-  assert.deepEqual(relativePaths(root, discovered.orderedSources), ["top.sv"]);
-  assert.equal(discovered.orderedSources[0].origin, "scan");
-});
-
-test("non-regular vhdl_ls.toml retains diagnostics and permits scan fallback", async () => {
-  const root = await projectRoot("vhdl-nonregular-fallback");
-  const configurationPath = path.join(root, "vhdl_ls.toml");
-  await mkdir(configurationPath);
-  await writeProjectFile(root, "top.vhd", "entity top is end entity;\n");
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.equal(configuration.vhdlConfiguration, configurationPath);
-  assert.ok(configuration.diagnostics.some((diagnostic) =>
-    diagnostic.code === "parse-error" && diagnostic.filePath === configurationPath));
-  assert.ok(discovered.diagnostics.some((diagnostic) =>
-    diagnostic.code === "parse-error" && diagnostic.filePath === configurationPath));
-  assert.deepEqual(relativePaths(root, discovered.orderedSources), ["top.vhd"]);
-  assert.equal(discovered.orderedSources[0].origin, "scan");
-});
-
-test("real VHDL library file selection suppresses unrelated scan fallback", async () => {
-  const root = await projectRoot("vhdl-library-selection");
-  await writeProjectFile(root, "vhdl_ls.toml", [
-    "[libraries]",
-    'work.files = ["lib/selected.vhd"]',
-  ].join("\n"));
-  await writeProjectFile(root, "lib/selected.vhd", "entity selected is end entity;\n");
-  await writeProjectFile(root, "unrelated.sv", "module unrelated; endmodule\n");
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.deepEqual(relativePaths(root, discovered.orderedSources), ["lib/selected.vhd"]);
-  assert.equal(discovered.orderedSources[0].origin, "vhdl-library");
-  assert.equal(discovered.orderedSources.some((source) =>
-    source.path.endsWith("unrelated.sv")), false);
-});
-
-test("empty VHDL library file entries do not count as source selection", async () => {
-  const root = await projectRoot("vhdl-empty-library");
-  await writeProjectFile(root, "vhdl_ls.toml", [
-    "[libraries]",
-    "work.files = []",
-  ].join("\n"));
-  await writeProjectFile(root, "top.sv", "module top; endmodule\n");
-
-  const configuration = await loadNativeProjectConfiguration({ root });
-  const discovered = await discoverProjectSources({ root, configuration });
-
-  assert.deepEqual(configuration.vhdlLibraries.map((library) => library.name), ["work"]);
-  assert.deepEqual(configuration.vhdlLibraries[0].files, []);
-  assert.deepEqual(relativePaths(root, discovered.orderedSources), ["top.sv"]);
-  assert.equal(discovered.orderedSources[0].origin, "scan");
-});
-
 test("distinguishes missing, non-regular, unreadable, and invalid native configuration", async (t) => {
   const missingRoot = await projectRoot("missing-config");
   const missing = await loadNativeProjectConfiguration({ root: missingRoot });
   assert.equal(missing.veribleFilelist, undefined);
-  assert.equal(missing.vhdlConfiguration, undefined);
   assert.deepEqual(missing.diagnostics, []);
 
   const invalidRoot = await projectRoot("invalid-config");
   await mkdir(path.join(invalidRoot, "verible.filelist"));
-  await writeProjectFile(invalidRoot, "vhdl_ls.toml", [
-    "[libraries]",
-    'work.files = ["unterminated]',
-  ].join("\n"));
   const invalid = await loadNativeProjectConfiguration({ root: invalidRoot });
   assert.equal(invalid.veribleFilelist, path.join(invalidRoot, "verible.filelist"));
-  assert.equal(invalid.vhdlConfiguration, path.join(invalidRoot, "vhdl_ls.toml"));
   assert.ok(invalid.diagnostics.some((diagnostic) =>
     diagnostic.code === "parse-error"
       && diagnostic.filePath === path.join(invalidRoot, "verible.filelist")));
-  assert.ok(invalid.diagnostics.some((diagnostic) =>
-    diagnostic.code === "vhdl-library"
-      && diagnostic.filePath === path.join(invalidRoot, "vhdl_ls.toml")));
 
   const syntaxRoot = await projectRoot("invalid-syntax");
   await writeProjectFile(syntaxRoot, "verible.filelist", '"unterminated.sv\n+unknown\n');

@@ -321,78 +321,6 @@ async function main(options) {
         `Linux Verible version mismatch: ${veribleVersionResult.stdout.trim()}`,
       );
     }
-    const vhdlLsProbe = await runWsl(
-      distribution,
-      ["which", "vhdl_ls"],
-      { allowFailure: true, timeoutMs: 10_000 },
-    );
-    const globalVhdlLsCommand = vhdlLsProbe.code === 0
-      ? vhdlLsProbe.stdout.trim() || undefined
-      : undefined;
-    let realVhdlLsRuntime;
-    if (options.realVhdlLs === true) {
-      const executableWindows = path.join(
-        repositoryRoot,
-        ".research",
-        "tools",
-        "vhdl-ls-linux-x64-gnu",
-        "v0.88.0",
-        "vhdl_ls-x86_64-unknown-linux-gnu",
-        "bin",
-        "vhdl_ls",
-      );
-      const librariesWindows = path.resolve(
-        path.dirname(executableWindows),
-        "..",
-        "vhdl_libraries",
-      );
-      const executableWsl = await toWslPath(
-        distribution,
-        executableWindows,
-      );
-      const librariesWsl = await toWslPath(
-        distribution,
-        librariesWindows,
-      );
-      await Promise.all([
-        runWsl(distribution, ["test", "-x", executableWsl]),
-        runWsl(distribution, [
-          "test",
-          "-f",
-          path.posix.join(librariesWsl, "vhdl_ls.toml"),
-        ]),
-      ]);
-      const hashResult = await runWsl(
-        distribution,
-        ["sha256sum", executableWsl],
-      );
-      const executableSha256 = hashResult.stdout.trim().split(/\s+/u)[0];
-      const expectedSha256 =
-        "ac39d312a76728590c85da02ee654d0cd80da873c73376c6c8aaf7bac40043a6";
-      if (executableSha256 !== expectedSha256) {
-        throw new Error(
-          `VHDL-LS 0.88 SHA-256 mismatch: ${String(executableSha256)}`,
-        );
-      }
-      const version = await runWsl(
-        distribution,
-        [executableWsl, "--version"],
-        { timeoutMs: 30_000 },
-      );
-      if (version.stdout.trim() !== "vhdl_ls 0.88.0") {
-        throw new Error(
-          `Unexpected VHDL-LS version: ${version.stdout.trim()}`,
-        );
-      }
-      realVhdlLsRuntime = {
-        executableWindows,
-        executableWsl,
-        executableSha256,
-        librariesWindows,
-        librariesWsl,
-        version: version.stdout.trim(),
-      };
-    }
     const iverilogCandidate = process.env.WSL_IVERILOG_EXECUTABLE;
     if (
       iverilogCandidate !== undefined
@@ -732,8 +660,6 @@ async function main(options) {
       codeExecutable,
       veribleDirectory: veribleDirectoryWsl,
       veribleVersion: inspected.verible.version,
-      globalVhdlLsCommand,
-      realVhdlLs: realVhdlLsRuntime,
       iverilogExecutable: iverilogWsl,
       iverilogVersion: "13.0",
       slangExecutable: slangWsl,
@@ -886,16 +812,6 @@ async function main(options) {
       recordProcessClaims(claimedRemoteProcesses, snapshot.owned);
       return snapshot;
     };
-    const isolatedVhdlLsWindows = path.join(
-      runDirectory,
-      "isolated-missing-vhdl-ls",
-      "bin",
-      "vhdl_ls",
-    );
-    const isolatedVhdlLsWsl = await toWslPath(
-      distribution,
-      isolatedVhdlLsWindows,
-    );
     const rootOneName = "root one α &";
     const rootTwoName = "root two β &";
     const workspaceRoot = path.join(runDirectory, "workspace");
@@ -913,8 +829,6 @@ async function main(options) {
     );
     const workspaceSettings = {
       "hdlToolkit.verible.path": veribleDirectoryWsl,
-      "hdlToolkit.vhdlLs.path": realVhdlLsRuntime?.executableWsl
-        ?? isolatedVhdlLsWsl,
       "hdlToolkit.languageServices.enabled": true,
       "hdlToolkit.tools.timeoutMs": 30_000,
       "hdlToolkit.validation.verible.enabled": false,
@@ -1036,16 +950,6 @@ async function main(options) {
         remoteExtensionsDir: remoteMode === "ssh-remote"
           ? testRemoteExtensionsDir
           : remoteExtensionsDir,
-        globalVhdlLsCommand,
-        vhdlLsIsolationPath: isolatedVhdlLsWsl,
-        realVhdlLs: realVhdlLsRuntime === undefined
-          ? undefined
-          : {
-              executable: realVhdlLsRuntime.executableWsl,
-              sha256: realVhdlLsRuntime.executableSha256,
-              libraries: realVhdlLsRuntime.librariesWsl,
-              version: realVhdlLsRuntime.version,
-            },
         veribleVersion: inspected.verible.version,
         veribleDirectory: veribleDirectoryWsl,
         veribleArchivePath: archiveWsl,
@@ -1079,12 +983,10 @@ async function main(options) {
             path: rootOneWsl,
             uri: rootOneUri,
             top: "rtl/root_one_top.sv",
-            entity: "rtl/root_one_entity.vhd",
             sources: [
               "rtl/root_one_top.sv",
               "rtl/shared.sv",
               "rtl/validation_probe.sv",
-              "rtl/root_one_entity.vhd",
             ],
           },
           two: {
@@ -1092,17 +994,14 @@ async function main(options) {
             path: rootTwoWsl,
             uri: rootTwoUri,
             top: "rtl/root_two_top.sv",
-            entity: "rtl/root_two_entity.vhd",
             sources: [
               "rtl/root_two_top.sv",
               "rtl/shared.sv",
-              "rtl/root_two_entity.vhd",
             ],
           },
         },
         decoys: [
           "rtl/unlisted_decoy.sv",
-          "rtl/unlisted_decoy.vhd",
         ],
       },
     }, null, 2)}\n`, "utf8");

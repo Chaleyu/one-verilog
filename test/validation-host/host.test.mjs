@@ -184,7 +184,9 @@ test("reports independent availability and LSP ownership without CLI runs", () =
   assert.equal(byId.get("verible-lint").state, "lsp-owned");
   assert.equal(byId.get("vlog").state, "disabled");
   assert.equal(byId.get("vlog").descriptor.commercial, true);
-  assert.equal(byId.get("vcom").descriptor.runtimeVerification.status, "unverified");
+  assert.equal(byId.has("xvhdl"), false);
+  assert.equal(byId.has("vcom"), false);
+  assert.equal(byId.has("ghdl"), false);
   host.dispose();
 });
 
@@ -454,7 +456,7 @@ test("removing a root cancels and disposes only that root's collections", async 
   assert.ok(runner.rootCancels.includes(rootA.fsPath));
   assert.deepEqual(
     host.availability().map((report) => report.rootKey),
-    Array(10).fill(rootB.key),
+    Array(7).fill(rootB.key),
   );
   host.dispose();
 });

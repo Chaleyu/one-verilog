@@ -15,7 +15,6 @@ const root = path.resolve("test", "validation", "fixtures", "project with spaces
 const files = {
   top: path.join(root, "rtl", "top.sv"),
   dep: path.join(root, "rtl", "dep.v"),
-  vhdl: path.join(root, "rtl", "top.vhd"),
 };
 const include = path.join(root, "include");
 
@@ -57,9 +56,6 @@ test("every requested compiler family is independently represented", () => {
     "iverilog",
     "verilator",
     "slang",
-    "xvhdl",
-    "vcom",
-    "ghdl",
   ]) {
     assert.ok(ids.includes(id), `missing backend ${id}`);
   }
@@ -366,31 +362,6 @@ test("help and version custom args cannot masquerade as compilation", () => {
     }
   }
 
-  const vhdlPlan = createValidationPlan({
-    root,
-    orderedFiles: [{ path: files.vhdl, language: "vhdl" }],
-    targetPath: files.vhdl,
-  });
-  const vhdlMetaFlags = {
-    "xvhdl": ["-help", "--help", "-version", "--version"],
-    "vcom": ["-help", "-version"],
-    "ghdl": ["--help", "--version"],
-  };
-  for (const [backendId, flags] of Object.entries(vhdlMetaFlags)) {
-    for (const flag of flags) {
-      assert.throws(
-        () => buildValidationCommands(
-          backendId,
-          vhdlPlan,
-          { enabled: true, args: [flag] },
-          workDirectory,
-        ),
-        /help\/version mode/u,
-        `${backendId} accepted ${flag}`,
-      );
-    }
-  }
-
   assert.doesNotThrow(
     () => commandArgs("xvlog", {
       enabled: true,
@@ -445,46 +416,4 @@ test("Windows batch forwarding rejects values that cannot cross cmd safely", () 
     "--define",
     "PATH=%PATH%",
   ]);
-});
-
-test("VHDL adapters compile explicit libraries in plan order", () => {
-  const vhdlPlan = createValidationPlan({
-    root,
-    orderedFiles: [
-      { path: path.join(root, "pkg.vhd"), language: "vhdl" },
-      { path: files.vhdl, language: "vhdl" },
-    ],
-    targetPath: files.vhdl,
-    libraries: [
-      {
-        name: "work",
-        dependencies: [],
-        files: [path.join(root, "pkg.vhd")],
-      },
-      {
-        name: "rtl",
-        dependencies: ["work"],
-        files: [files.vhdl],
-      },
-    ],
-  });
-  const xvhdl = buildValidationCommands(
-    "xvhdl",
-    vhdlPlan,
-    { enabled: true },
-    workDirectory,
-  );
-  assert.deepEqual(xvhdl.map((commandItem) => commandItem.args), [
-    ["--nolog", "--2008", "--work", "work", path.join(root, "pkg.vhd")],
-    ["--nolog", "--2008", "--work", "rtl", files.vhdl],
-  ]);
-  const ghdl = buildValidationCommands(
-    "ghdl",
-    vhdlPlan,
-    { enabled: true },
-    workDirectory,
-  );
-  assert.equal(ghdl.length, 2);
-  assert.ok(ghdl.every((item) =>
-    item.args.includes(`--workdir=${path.join(workDirectory, "ghdl")}`)));
 });

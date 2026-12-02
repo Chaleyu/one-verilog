@@ -118,26 +118,17 @@ function nativePath(value) {
 }
 
 function executeNativeTool(command, args, cwd, label) {
-  const windowsGhdl = process.platform === "win32"
-    && command === "ghdl"
-    && process.env.HDL_GENERATION_GHDL_EXECUTABLE;
-  const result = process.platform === "win32" && !windowsGhdl
+  const result = process.platform === "win32"
     ? spawnSync("wsl.exe", ["-e", command, ...args], {
       cwd,
       encoding: "utf8",
       timeout: 30_000,
     })
-    : spawnSync(
-      windowsGhdl
-        ? process.env.HDL_GENERATION_GHDL_EXECUTABLE
-        : command,
-      args,
-      {
+    : spawnSync(command, args, {
       cwd,
       encoding: "utf8",
       timeout: 30_000,
-      },
-    );
+    });
   assert.equal(
     result.status,
     0,
@@ -374,42 +365,6 @@ exports.run = async function run() {
     assert.match(signalPreview.document.getText(), /same_name u_same_name/);
     checks.push("SystemVerilog companion signals include/exclude branches");
 
-    const vhdlDeclaration = declarationsB.find((item) =>
-      item.name === "mixed_signal");
-    assert.ok(vhdlDeclaration, "VHDL declaration ID missing");
-    const vhdlSignalPreview = await api.generation.previewInstantiation({
-      resource: rootBSourceDocument.uri,
-      declarationId: vhdlDeclaration.id,
-      includeCompanionSignals: true,
-    });
-    assert.ok(vhdlSignalPreview, "VHDL companion-signal preview failed");
-    assert.match(
-      vhdlSignalPreview.document.getText(),
-      /u_mixed_signal_signals : block/,
-    );
-    assert.match(
-      vhdlSignalPreview.document.getText(),
-      /constant WIDTH : natural := 4;/,
-    );
-    assert.match(vhdlSignalPreview.document.getText(), /signal clk : std_logic;/);
-    assert.match(
-      vhdlSignalPreview.document.getText(),
-      /signal data_o : std_logic_vector\(WIDTH - 1 downto 0\);/,
-    );
-    const secondVhdlSignalPreview = await api.generation.previewInstantiation({
-      resource: rootBSourceDocument.uri,
-      declarationId: vhdlDeclaration.id,
-      includeCompanionSignals: true,
-      instantiation: {
-        instanceName: "data_path",
-      },
-    });
-    assert.ok(secondVhdlSignalPreview, "Second VHDL signal preview failed");
-    assert.match(
-      secondVhdlSignalPreview.document.getText(),
-      /data_path_signals : block/,
-    );
-
     const verilogDeclaration = declarationsB.find((item) =>
       item.name === "legacy_helper");
     assert.ok(verilogDeclaration, "Verilog declaration ID missing");
@@ -445,7 +400,7 @@ exports.run = async function run() {
       regOutputSignalPreview.document.getText(),
       /^\s+reg \[WIDTH-1:0\] count;/m,
     );
-    checks.push("VHDL and ANSI Verilog companion signals");
+    checks.push("ANSI Verilog companion signals");
 
     const overriddenSignalPreview = await api.generation.previewInstantiation({
       resource: rootBSourceDocument.uri,
@@ -614,54 +569,8 @@ exports.run = async function run() {
       );
     }
 
-    const vhdlWrapperPath = path.join(
-      rootBPath,
-      "mixed_signal_wrapper.vhd",
-    );
-    fs.writeFileSync(vhdlWrapperPath, [
-      "library ieee;",
-      "use ieee.std_logic_1164.all;",
-      "",
-      "entity mixed_signal_wrapper is",
-      "end entity;",
-      "architecture rtl of mixed_signal_wrapper is",
-      "begin",
-      vhdlSignalPreview.document.getText().trimEnd(),
-      secondVhdlSignalPreview.document.getText().trimEnd(),
-      "end architecture;",
-      "",
-    ].join("\n"));
-    const ghdlWork = path.join(rootBPath, "ghdl-work");
-    fs.mkdirSync(ghdlWork, { recursive: true });
-    const ghdlPath = process.platform === "win32"
-      && process.env.HDL_GENERATION_GHDL_EXECUTABLE
-      ? (value) => value
-      : nativePath;
-    executeNativeTool(
-      "ghdl",
-      [
-        "-a",
-        "--std=08",
-        `--workdir=${ghdlPath(ghdlWork)}`,
-        ghdlPath(path.join(rootBPath, "rtl", "mixed.vhd")),
-        ghdlPath(vhdlWrapperPath),
-      ],
-      rootBPath,
-      "GHDL analyze companion signals",
-    );
-    executeNativeTool(
-      "ghdl",
-      [
-        "-e",
-        "--std=08",
-        `--workdir=${ghdlPath(ghdlWork)}`,
-        "mixed_signal_wrapper",
-      ],
-      rootBPath,
-      "GHDL elaborate companion signals",
-    );
     checks.push(
-      "real Icarus/GHDL companion-signal compile for default, override, connection, and expression",
+      "real Icarus companion-signal compile for default, override, connection, and expression",
     );
 
     const copiedContentPreview = await api.generation.previewInstantiation({
@@ -1000,7 +909,7 @@ exports.run = async function run() {
         "reg_output.v",
         "beta.sv",
       ],
-      "The task must preserve Verilog-family order and omit VHDL from Icarus",
+      "The task must preserve Verilog-family order",
     );
     assert.equal(
       compileTask.args[compileTask.args.indexOf("-o") + 1],
@@ -1125,18 +1034,13 @@ exports.run = async function run() {
 
     stage = "migration preview";
     const oldArguments = ["--old-verible-option"];
-    const oldVhdlPath = path.join(rootBPath, "tools", "vhdl_ls.exe");
     const sourceBefore = JSON.stringify([
       vscode.workspace.getConfiguration().inspect("verible.path"),
       vscode.workspace.getConfiguration().inspect("verible.arguments"),
-      vscode.workspace.getConfiguration().inspect(
-        "verilog.languageServer.rustHdl.path",
-      ),
     ]);
     const newBefore = JSON.stringify([
       vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.path"),
       vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.serverArgs"),
-      vscode.workspace.getConfiguration().inspect("hdlToolkit.vhdlLs.path"),
     ]);
 
     const migration = await vscode.commands.executeCommand(
@@ -1152,24 +1056,27 @@ exports.run = async function run() {
       oldArguments[0],
     );
     assert.equal(
-      migrationJson.proposedSettings["hdlToolkit.vhdlLs.path"],
-      oldVhdlPath,
+      Object.prototype.hasOwnProperty.call(
+        migrationJson.proposedSettings,
+        "hdlToolkit.vhdlLs.path",
+      ),
+      false,
+      "Removed VHDL-LS settings must not be migrated",
     );
     assert.ok(
       migrationJson.upstreamEvidence.some((line) =>
         line.includes("better-systemverilog")),
     );
-    assert.ok(
+    assert.equal(
       migrationJson.upstreamEvidence.some((line) =>
         line.includes("rust_hdl")),
+      false,
+      "Removed VHDL-LS upstream evidence must not be claimed",
     );
     assert.equal(
       JSON.stringify([
         vscode.workspace.getConfiguration().inspect("verible.path"),
         vscode.workspace.getConfiguration().inspect("verible.arguments"),
-        vscode.workspace.getConfiguration().inspect(
-          "verilog.languageServer.rustHdl.path",
-        ),
       ]),
       sourceBefore,
       "Migration preview must not change source settings",
@@ -1178,7 +1085,6 @@ exports.run = async function run() {
       JSON.stringify([
         vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.path"),
         vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.serverArgs"),
-        vscode.workspace.getConfiguration().inspect("hdlToolkit.vhdlLs.path"),
       ]),
       newBefore,
       "Migration preview must not write target settings",

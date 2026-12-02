@@ -27,8 +27,6 @@ const repositoryRoot = path.resolve(
 const vivadoBin = "D:\\Xilinx\\2026.1\\Vivado\\bin";
 const xvlogBat = process.env.VIVADO_XVLOG
   || path.join(vivadoBin, "xvlog.bat");
-const xvhdlBat = process.env.VIVADO_XVHDL
-  || path.join(vivadoBin, "xvhdl.bat");
 const xvlog2021Bat =
   "D:\\Xilinx\\Vivado\\2021.2\\bin\\xvlog.bat";
 const xvlogNative = path.join(
@@ -512,67 +510,4 @@ test("native xvlog proves split invocations change compilation-unit macro semant
   assert.notEqual(second.status, 0);
   assert.match(second.stdout, /use of undefined macro 'SHARED_VALUE'/u);
   assert.doesNotMatch(second.stdout, /macro_pkg.*(?:not found|unknown)/iu);
-});
-
-test("real Vivado 2026.1 xvhdl compiles a VHDL source in an isolated cwd", async (t) => {
-  if (!await exists(xvhdlBat)) {
-    t.skip(`Vivado xvhdl.bat is unavailable at ${xvhdlBat}`);
-    return;
-  }
-  const manager = new ValidationManager({
-    backends: {
-      xvhdl: {
-        enabled: true,
-        executable: path.dirname(xvhdlBat),
-        timeoutMs: 30_000,
-      },
-    },
-    maxConcurrency: 1,
-  });
-  t.after(() => manager.dispose());
-
-  const batch = await manager.validate(
-    await requestFor("test/fixtures/acceptance/sample.vhd", "vhdl"),
-    ["xvhdl"],
-  );
-  const result = batch.results[0];
-  assert.equal(result.status, "completed");
-  assert.match(result.stdout, /acceptance_register|VRFC 10-3107/);
-  assert.equal(result.diagnostics.length, 0);
-  assert.equal(result.workDirectoryRemoved, true);
-  assert.ok(result.workDirectory);
-  assert.equal(await exists(result.workDirectory), false);
-  assert.ok(result.invocations[0].forwardedArgs.includes("--2008"));
-});
-
-test("real Vivado xvhdl preserves and locates VHDL syntax diagnostics", async (t) => {
-  if (!await exists(xvhdlBat)) {
-    t.skip(`Vivado xvhdl.bat is unavailable at ${xvhdlBat}`);
-    return;
-  }
-  const manager = new ValidationManager({
-    backends: {
-      xvhdl: {
-        enabled: true,
-        executable: xvhdlBat,
-        timeoutMs: 30_000,
-      },
-    },
-    maxConcurrency: 1,
-  });
-  t.after(() => manager.dispose());
-
-  const batch = await manager.validate(
-    await requestFor("test/validation/fixtures/invalid.vhd", "vhdl"),
-    ["xvhdl"],
-  );
-  const result = batch.results[0];
-  assert.equal(result.status, "failed");
-  assert.equal(result.exitCode, 1);
-  assert.match(result.stdout, /syntax error near 'end'/);
-  assert.equal(result.diagnostics.length, 1);
-  assert.equal(result.diagnostics[0].source, "xvhdl");
-  assert.equal(result.diagnostics[0].line, 11);
-  assert.equal(result.diagnostics[0].severity, "error");
-  assert.equal(result.diagnostics[0].code, "VRFC 10-4982");
 });

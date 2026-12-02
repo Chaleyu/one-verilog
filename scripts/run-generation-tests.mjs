@@ -20,11 +20,6 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const hostMode = process.argv.includes("--host");
-const bundledGhdl = process.platform === "win32"
-  ? join(root, ".research", "tools", "ghdl-6.0.0-mingw64", "bin", "ghdl.exe")
-  : undefined;
-const ghdlExecutable = process.env.GHDL_EXECUTABLE
-  ?? (bundledGhdl && existsSync(bundledGhdl) ? bundledGhdl : undefined);
 
 if (!hostMode) runGenerationCoreTests();
 else runGenerationHostTests();
@@ -38,10 +33,7 @@ function runGenerationCoreTests() {
   const result = spawnSync(process.execPath, ["--test", ...files], {
     cwd: root,
     encoding: "utf8",
-    env: {
-      ...process.env,
-      ...(ghdlExecutable ? { GHDL_EXECUTABLE: ghdlExecutable } : {}),
-    },
+    env: process.env,
     stdio: "inherit",
     timeout: 180_000,
   });
@@ -145,27 +137,6 @@ function runGenerationHostTests() {
     ].join("\n"),
   );
   writeFileSync(
-    join(rootB, "rtl", "mixed.vhd"),
-    [
-      "library ieee;",
-      "use ieee.std_logic_1164.all;",
-      "",
-      "entity mixed_signal is",
-      "  generic (",
-      "    WIDTH : natural := 4",
-      "  );",
-      "  port (",
-      "    clk : in std_logic;",
-      "    data_o : out std_logic_vector(WIDTH - 1 downto 0)",
-      "  );",
-      "end entity;",
-      "architecture rtl of mixed_signal is",
-      "begin",
-      "end architecture;",
-      "",
-    ].join("\n"),
-  );
-  writeFileSync(
     join(rootB, "rtl", "legacy_helper.v"),
     [
       "module legacy_helper (",
@@ -196,7 +167,6 @@ function runGenerationHostTests() {
       "+incdir+include",
       "+define+FILELIST_FROM_FILELIST=1",
       "rtl/filelist_dependency.sv",
-      "rtl/mixed.vhd",
       "rtl/legacy_helper.v",
       "reg_output.v",
       "beta.sv",
@@ -218,11 +188,6 @@ function runGenerationHostTests() {
           `verible-verilog-ls${process.platform === "win32" ? ".exe" : ""}`,
         ),
         "verible.arguments": ["--old-verible-option"],
-        "verilog.languageServer.rustHdl.path": join(
-          rootB,
-          "tools",
-          "vhdl_ls.exe",
-        ),
       },
     }, null, 2),
   );
@@ -285,9 +250,6 @@ function runGenerationHostTests() {
         HDL_GENERATION_EXTENSIONS_DIR: ownedExtensionsDir,
         HDL_GENERATION_VERIBLE_DIR: veribleDirectory,
         HDL_GENERATION_OUTPUT: output,
-        ...(ghdlExecutable
-          ? { HDL_GENERATION_GHDL_EXECUTABLE: ghdlExecutable }
-          : {}),
       },
       timeout: 180_000,
     });

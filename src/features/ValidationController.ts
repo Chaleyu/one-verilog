@@ -515,11 +515,10 @@ function toVsCodeSeverity(
 function isHdlDocument(
   document: vscode.TextDocument,
 ): document is vscode.TextDocument & {
-  readonly languageId: "verilog" | "systemverilog" | "vhdl";
+  readonly languageId: "verilog" | "systemverilog";
 } {
   return document.languageId === "verilog"
-    || document.languageId === "systemverilog"
-    || document.languageId === "vhdl";
+    || document.languageId === "systemverilog";
 }
 
 function backendDescriptorIds(): readonly ValidationBackendId[] {

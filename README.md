@@ -1,5 +1,8 @@
 # one-verilog
 
+> 0.2.0 起：VHDL 只保留 `.vhd/.vhdl` 文件关联与 TextMate 语法高亮。VHDL 格式化、VHDL-LS、VHDL 工程解析、VHDL 生成和 VHDL 校验已移除；后文较早的 VHDL 描述是历史记录。
+
+
 ## 文档
 
 - [中文用户指南][user-guide-zh]
@@ -11,13 +14,13 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。当前处于 0.y.z 初始开发阶段：
 PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏性变更；1.0.0 作为
-首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，历史记录见
+首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.2.0，历史记录见
 [CHANGELOG.md][changelog]。
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
 
 离线实机测试包放在仓库的 `artifacts/`；按当前交付策略只保留这一份当前 VSIX，旧版本不保留。安装插件本身无需 Node.js、pnpm、Python 或网络连接；
-Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用户指南。
+Verible 和 Vivado 等外部工具需另行准备。安装步骤见用户指南。
 
 [user-guide-zh]: docs/user-guide.zh-CN.md
 [user-guide-en]: docs/user-guide.en.md
@@ -25,34 +28,28 @@ Verible、VHDL-LS 和 Vivado 等外部工具需另行准备。安装步骤见用
 [pincheck-en]: docs/pincheck.en.md
 [changelog]: CHANGELOG.md
 
-one-verilog 0.1.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
-当前基线提供 M5-W 的离线 WaveDrom 预览，并保留 M4 静态工程索引、实例层次、具名例化、
-testbench 骨架、仿真任务模板与配置迁移预览，以及 M2 的
-Verilog、SystemVerilog 和 VHDL 的语法识别、TextMate 高亮、注释与括号配置、
-snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式化。
+one-verilog 0.2.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
+当前基线提供 M5-W 的离线 WaveDrom 预览、静态工程索引、实例层次、具名例化、testbench 骨架、仿真任务模板与配置迁移预览，以及 Verilog/SystemVerilog 的 TextMate 高亮、格式化、端口方向 inlay 箭头和跨层信号追溯。VHDL 仅保留 `.vhd/.vhdl` 文件关联与 TextMate 语法高亮。
 
 ## 支持范围
 
 - Verilog：`.v`、`.vh`、`.vl`
 - SystemVerilog：`.sv`、`.svh`
-- VHDL：`.vhd`、`.vhdl`
+- VHDL：`.vhd`、`.vhdl`，**仅 TextMate 语法高亮**；不提供格式化、VHDL-LS、工程解析、生成或校验
 - JWave：仅 `.jwave`，以标准 JSON 编辑并复用 VS Code 内置 JSON 格式化与 schema
 - Verilog/SystemVerilog：通过外部 Verible 格式化全文或完整行选区
-- VHDL：通过打包在扩展内的 g2384/VHDLFormatter worker 格式化全文
 - 内置定义跳转与声明悬停：无需工具路径或手写清单，扫描普通工程中未打开的
   模块/entity，支持端口、参数与局部声明、未保存修改和多根隔离；原生语义结果优先。
 - Verilog/SystemVerilog：通过真实 `verible-verilog-syntax` CST 提取模块、
   端口、参数、显式实例和精确源位置
-- VHDL：通过打包 sidecar 提取 entity、generic、port、architecture、显式 entity
-  实例及未解析项
 - Vivado `.xpr`：打开/保存时自动解析工程源文件、include/define 与顶层，加入所在文件夹并显示完整模块树；不启动 Vivado、不修改工程
+- 信号追溯：Verilog/SystemVerilog 例化端口显示输入 `←`、输出 `→`、inout `↔`，参数覆盖显示 `●`；点击/命令打开跨层追溯面板，构建在静态连接上
 - macOS arm64 内置 Verible：首次使用自动解压到扩展缓存，无需预装外部 Verible；SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
 - Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
   引用/歧义/循环/generate 状态和源码位置跳转
 - `Initialize Project Configuration` 只在未命名文档中预览原生
-  `verible.filelist` 和 `vhdl_ls.toml`，不写入或覆盖工作区文件
-- `Generate Instantiation`：按声明顺序生成 Verilog/SV 或 VHDL 的具名参数、
-  generic 和端口关联
+  `verible.filelist`，不写入或覆盖工作区文件
+- `Generate Instantiation`：按声明顺序生成 Verilog/SystemVerilog 的具名参数和端口关联
 - `Copy Instantiation`：生成同样的具名例化并通过 `vscode.env.clipboard`
   写入 VSCode 客户端剪贴板；不创建文件，也不编辑源码
 - `Insert Instantiation Preview`：只在用户显式选择后，把已打开的 untitled
@@ -60,7 +57,7 @@ snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式�
 - `Generate Testbench`：生成可继续编辑的 testbench 骨架，保留参数类型和位宽，
   不推断时钟、复位或协议 stimulus
 - `Generate Simulation Task`：按当前根的索引源顺序、语言族和原生 include、
-  define、VHDL library 信息生成未命名 `tasks.json` 预览，不启动编译或仿真任务
+  define 信息生成未命名 `tasks.json` 预览，不启动编译或仿真任务
 - `Migrate Configuration Preview`：仅在该命令执行时读取已登记的上游旧配置键，
   输出建议值与冲突预览，不修改全局、工作区或工作区根设置
 - `Open Waveform Preview`：默认在底部 Panel 的 Waveform WebviewView 中打开
@@ -71,7 +68,7 @@ snippets、全文格式化，以及 Verilog/SystemVerilog 的整行选区格式�
 - 命令 `one-verilog: Show Log`：打开扩展输出日志
 - Verilog/SV 选区格式化和 BOM、行尾、末尾换行保护
 - 同一文档的新请求取消旧请求；文档版本变化、取消、超时或失败时不产生编辑
-- 受限工作区禁止执行外部 Verible；内置 VHDL 编辑与格式化仍可使用
+- 受限工作区禁止执行外部 Verible；VHDL 仅保留语法高亮
 - Verible 外部工具只处理 `file`、`untitled`、`vscode-remote` 文档；
   `git`、`vscode-vfs` 等虚拟文档不启动原生进程
 
@@ -221,7 +218,7 @@ VHDL 使用 VHDL-LS。配置从文件所属的工作区根读取，多根同名�
   配置路径及实际注册的格式化 feature 列表。
 
 Verible 目录需另含 `verible-verilog-ls`。VHDL-LS 的
-`hdlToolkit.vhdlLs.path` 是**可执行文件路径**，留空查找 PATH；显式无效路径
+`（VHDL-LS 设置已移除）` 是**可执行文件路径**，留空查找 PATH；显式无效路径
 不回退、不下载。当前真实验收固定 Verible `v0.0-4298-g085eef05` 与 VHDL-LS
 `0.88.0`，已在 Windows x64 / VS Code 1.144.0 与 macOS arm64 / VS Code 1.147.0 实测；远端及其他平台尚未实测。
 
@@ -296,7 +293,6 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 | `hdlToolkit.verible.path` | 空 | `verible-verilog-format` 所在目录 |
 | `hdlToolkit.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
 | `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
-| `hdlToolkit.vhdlLs.path` | 空 | VHDL-LS 可执行文件路径 |
 | `hdlToolkit.languageServices.enabled` | `true` | 按根懒启动语言服务 |
 | `hdlToolkit.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
 | `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
@@ -308,7 +304,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，0.1.0 产物名为 `one-verilog-0.1.0.vsix`。固定使用的
+`chale.one-verilog`，0.2.0 产物名为 `one-verilog-0.2.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
