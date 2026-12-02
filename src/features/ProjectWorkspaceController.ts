@@ -226,6 +226,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         if (runtime && [
           "verilog",
           "systemverilog",
+          "vhdl",
         ].includes(document.languageId)) {
           this.schedule(runtime, document.uri, { kind: "change", filePath: document.uri.fsPath });
         }
@@ -1378,7 +1379,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       timers: new Map(),
     };
     runtimeRef.current = runtime;
-    const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.f,verible.filelist}";
+    const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.vhd,*.vhdl,*.f,verible.filelist}";
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, pattern));
     const schedule = (uri: vscode.Uri, kind: ProjectChange["kind"]): void => {
       const current = runtimeRef.current;

@@ -275,10 +275,10 @@ export async function discoverProjectSources(
   const explicitSources = options.configuration.explicitSources ?? [];
   const hasExplicitSelection = selectedVeribleFiles.length > 0
     || explicitSources.length > 0
-    || options.configuration.compilerFilelists.length > 0;
+    || options.configuration.compilerFilelists.length > 0
+    || options.configuration.vhdlLibraries.some((library) => library.files.length > 0);
 
   for (const source of explicitSources) {
-    if (source.language === "vhdl") continue;
     addSource(source);
   }
 
@@ -299,6 +299,18 @@ export async function discoverProjectSources(
     options.signal,
   )) {
     addSource(file);
+  }
+
+  for (const library of options.configuration.vhdlLibraries) {
+    for (const file of await includeConfiguredFiles(
+      library.files,
+      "vhdl-library",
+      diagnostics,
+      options.signal,
+      [library.name],
+    )) {
+      addSource(file);
+    }
   }
 
   let scanTruncated = false;
@@ -327,7 +339,7 @@ export async function discoverProjectSources(
     includeDirectories: options.configuration.includeDirectories
       ?? compilerMetadata.includeDirectories,
     defines: options.configuration.defines ?? compilerMetadata.defines,
-    vhdlLibraries: [],
+    vhdlLibraries: options.configuration.vhdlLibraries,
     diagnostics,
     truncated: scanTruncated
       || diagnostics.some((diagnostic) => diagnostic.code === "limit"),

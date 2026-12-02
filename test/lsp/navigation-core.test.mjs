@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {parseNavigationSource,resolveNavigationSymbol} from '../../dist/navigation/NavigationIndex.js';
 import {completeModuleNames} from '../../dist/navigation/ModuleCompletion.js';
+import {buildOutlineSymbols} from '../../dist/navigation/Outline.js';
+import {completeVhdl} from '../../dist/navigation/VhdlCompletion.js';
 
 const parse=(text,uri='file:///project/top.sv',language='systemverilog')=>parseNavigationSource(uri,text,language);
 const at=(file,query,files=[file])=>resolveNavigationSymbol(file,file.text.lastIndexOf(query),files);
@@ -95,7 +97,7 @@ test('VHDL entity and port navigation is case insensitive',()=>{
 test('VHDL architecture sees its entity ports and local signals',()=>{
   const file=parse('entity top is port (clk: in bit); end entity; architecture rtl of top is signal value: bit; begin value <= clk; end architecture;','file:///p/top.vhd','vhdl');
   assert.equal(at(file,'clk')[0]?.symbol.kind,'port');
-  assert.equal(at(file,'value <=')[0]?.symbol.kind,'variable');
+  assert.equal(at(file,'value <=')[0]?.symbol.kind,'signal');
 });
 
 test('VHDL named association resolves formal port rather than local namesake',()=>{
@@ -471,4 +473,146 @@ test('SV package-qualified completion offers package members including exported 
   const structCaller=parse('module top; localparam X=cfg::pack\nendmodule');
   const structOffset=structCaller.text.indexOf('cfg::pack')+'cfg::pack'.length;
   assert.deepEqual(completeModuleNames(structCaller,structOffset,[structCaller,pkg]).map(item=>item.symbol.name),['packet_t']);
+});
+
+test('VHDL outline indexes design units components interfaces and process locals',()=>{
+  const file=parse([
+    'package config is',
+    '  constant WIDTH: integer := 8;',
+    '  function clamp(value: integer) return integer is',
+    '  begin',
+    '    return value;',
+    '  end function;',
+    'end package;',
+    'entity top is',
+    '  generic (DEPTH: integer := 2);',
+    '  port (clk: in bit; din: in bit; dout: out bit);',
+    'end entity;',
+    'architecture rtl of top is',
+    '  component child is',
+    '    port (clk: in bit; data_o: out bit);',
+    '  end component;',
+    '  signal value: bit;',
+    '  constant LIMIT: integer := 2;',
+    '  type packet_t is record ready: bit; end record;',
+    'begin',
+    '  p: process is',
+    '    variable local: integer;',
+    '  begin',
+    '    local := LIMIT;',
+    '  end process;',
+    'end architecture;',
+  ].join('\n'),'file:///p/top.vhd','vhdl');
+  const outline=buildOutlineSymbols(file);
+  assert.deepEqual(outline.map(node=>`${node.kind}:${node.name}`),
+    ['namespace:config','module:top','class:rtl']);
+  const pkg=outline[0];
+  assert.deepEqual(pkg.children.map(node=>`${node.kind}:${node.name}`),
+    ['constant:WIDTH','function:clamp']);
+  assert.equal(pkg.children[0].detail,'integer');
+  const entity=outline[1];
+  assert.deepEqual(entity.children.map(node=>`${node.kind}:${node.name}`),
+    ['constant:DEPTH','field:clk','field:din','field:dout']);
+  const architecture=outline[2];
+  assert.deepEqual(architecture.children.map(node=>`${node.kind}:${node.name}`),
+    ['interface:child','variable:value','constant:LIMIT','type:packet_t','method:p']);
+  assert.deepEqual(architecture.children[0].children.map(node=>`${node.kind}:${node.name}`),
+    ['field:clk','field:data_o']);
+  assert.deepEqual(architecture.children[4].children.map(node=>`${node.kind}:${node.name}`),
+    ['variable:local']);
+  const selection=file.text.slice(entity.selectionStart,entity.selectionEnd);
+  assert.equal(selection,'top');
+  assert.ok(file.text.slice(entity.start,entity.end).startsWith('entity top'));
+});
+
+test('VHDL completion offers enclosing interface local package and work members',()=>{
+  const pkg=parse('package config is constant WIDTH: integer := 8; type payload_t is record data: integer; end record; end package;','file:///p/config.vhd','vhdl');
+  const child=parse('entity child is port (clk: in bit); end entity;','file:///p/child.vhd','vhdl');
+  const component=parse('entity top is end entity; architecture rtl of top is component legacy is port (clk: in bit); end component; begin end architecture;','file:///p/component.vhd','vhdl');
+  const marked=[
+    'use work.config.all;',
+    'entity top is',
+    '  generic (DEPTH: integer := 2);',
+    '  port (clk: in bit; din: in bit; dout: out bit);',
+    'end entity;',
+    'architecture rtl of top is',
+    '  component legacy is port (clk: in bit); end component;',
+    '  signal value: bit;',
+    '  constant LIMIT: integer := 2;',
+    'begin',
+    '  p: process is',
+    '    variable local: integer;',
+    '  begin',
+    '    local := __PREFIX__;',
+    '  end process;',
+    'end architecture;',
+  ];
+  const complete=(prefix)=>{
+    const text=marked.join('\n').replace('__PREFIX__',prefix);
+    const offset=text.indexOf(prefix,text.indexOf('local :='))+prefix.length;
+    const file=parse(text,'file:///p/top.vhd','vhdl');
+    return completeVhdl(file,offset,[file,pkg,child])
+      .map(item=>`${item.target.symbol.name}:${item.kind}`);
+  };
+  assert.deepEqual(complete('LIM'),['LIMIT:constant']);
+  assert.deepEqual(complete('lo'),['local:variable']);
+  assert.deepEqual(complete('cl'),['clk:port']);
+  assert.deepEqual(complete('DE'),['DEPTH:parameter']);
+  assert.deepEqual(complete('va'),['value:signal']);
+  assert.deepEqual(complete('chi'),['child:module']);
+  assert.deepEqual(complete('leg'),['legacy:interface']);
+  assert.deepEqual(complete('con'),['config:package']);
+
+  const qualified='entity top is end entity; architecture rtl of top is signal x: integer := work.config.W; begin end architecture;';
+  const qualifiedFull='entity top is end entity; architecture rtl of top is signal x: integer := work.config.WIDTH; begin end architecture;';
+  const qualifiedFile=parse(qualified,'file:///p/top.vhd','vhdl');
+  const qualifiedOffset=qualified.indexOf('work.config.W')+'work.config.W'.length;
+  assert.deepEqual(
+    completeVhdl(qualifiedFile,qualifiedOffset,[qualifiedFile,pkg]).map(item=>`${item.target.symbol.name}:${item.kind}`),
+    ['WIDTH:constant'],
+  );
+  const imported='use work.config.all; entity top is end entity; architecture rtl of top is signal x: integer := W; begin end architecture;';
+  const importedFile=parse(imported,'file:///p/top.vhd','vhdl');
+  const importedOffset=imported.indexOf(':= W')+4;
+  assert.deepEqual(
+    completeVhdl(importedFile,importedOffset,[importedFile,pkg]).map(item=>`${item.target.symbol.name}:${item.kind}`),
+    ['WIDTH:constant'],
+  );
+  const qualifiedFullFile=parse(qualifiedFull,'file:///p/top.vhd','vhdl');
+  assert.match(
+    resolveNavigationSymbol(qualifiedFullFile,qualifiedFull.indexOf('WIDTH'),[qualifiedFullFile,pkg])[0]?.symbol.declaration??'',
+    /constant WIDTH/u,
+  );
+});
+
+test('VHDL interface and process scopes remain scoped for completion and definition',()=>{
+  const text='entity top is end entity; architecture rtl of top is signal value: bit; begin p1: process is variable value: bit; begin value := \'1\'; end process; p2: process begin value <= \'0\'; end process; end architecture;';
+  const file=parse(text,'file:///p/top.vhd','vhdl');
+  const first=resolveNavigationSymbol(file,text.indexOf("value := '1'"),[file]);
+  const second=resolveNavigationSymbol(file,text.indexOf('value <= \'0\''),[file]);
+  assert.equal(first[0]?.symbol.start,text.indexOf('value: bit',text.indexOf('variable')));
+  assert.equal(second[0]?.symbol.start,text.indexOf('value: bit'));
+  assert.equal(completeVhdl(file,text.indexOf('value := \'1\'')+2,[file]).some(item=>item.target.symbol.name==='value'),true);
+});
+
+test('VHDL package functions and component declarations navigate without a language server',()=>{
+  const file=parse([
+    'package math_pkg is',
+    '  function plus(a, b: integer) return integer;',
+    'end package;',
+    'entity top is end entity;',
+    'architecture rtl of top is',
+    '  component legacy is port (clk: in bit); end component;',
+    'begin',
+    '  u_legacy: legacy port map (clk => clk);',
+    'end architecture;',
+  ].join('\n'),'file:///p/top.vhd','vhdl');
+  assert.equal(at(file,'plus(a')[0]?.symbol.kind,'function');
+  assert.equal(at(file,'legacy port map')[0]?.symbol.kind,'component');
+  const component=file.symbols.find(symbol=>symbol.kind==='component'&&symbol.name==='legacy');
+  assert.notEqual(component?.bodyScope,undefined);
+  assert.deepEqual(
+    file.symbols.filter(symbol=>symbol.scope===component?.bodyScope).map(symbol=>`${symbol.kind}:${symbol.name}`),
+    ['port:clk'],
+  );
 });

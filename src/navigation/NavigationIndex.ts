@@ -9,7 +9,7 @@ export function parseNavigationSource(uri: string, text: string, language: Navig
   return language === "vhdl" ? parseVhdlNavigation(uri, text) : parseVerilogNavigation(uri, text, language);
 }
 
-const GLOBAL_KINDS = new Set(["module", "interface", "package", "class", "program", "entity", "type", "macro"]);
+const GLOBAL_KINDS = new Set(["module", "interface", "package", "class", "program", "entity", "component", "type", "macro"]);
 
 /** Resolve within the caller's already-scoped source set, preserving ambiguity. */
 export function resolveNavigationSymbol(source: NavigationSource, offset: number, project: readonly NavigationSource[]): readonly SymbolTarget[] {

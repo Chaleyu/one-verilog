@@ -158,13 +158,16 @@ exports.run = async () => {
     assert.equal(top.getText(),beforeBlockedFormat);
     checks.push('installed formatter API reports restricted workspace and preserves SV document (notification UI pending)');
     await vscode.commands.executeCommand('hdlToolkit.refreshHierarchy');
-    const projectSources=extension.api.projects.sources(top.uri);
+    let projectSources=[];
+    for(let attempt=0;attempt<100;attempt+=1){
+      projectSources=extension.api.projects.sources(top.uri);
+      if(projectSources.some(source=>source.path.endsWith('top.sv')))break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
     assert.ok(projectSources.some(source=>source.path.endsWith('top.sv')),'SV source discovery must work without native tools');
-    assert.equal(projectSources.some(source=>/\.vhd(?:l)?$/iu.test(source.path)),false,
-      'VHDL sources must not enter the restricted project index');
     assert.deepEqual(extension.api.projects.hierarchy(top.uri),[],
       'Restricted SV hierarchy needs the native tool and must not invent declarations');
-    checks.push('restricted project discovery indexes SV sources, skips VHDL and reports no unverified hierarchy');
+    checks.push('restricted project discovery indexes SV sources and reports no unverified SV hierarchy');
     const xdc=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'timing.xdc')));
     assert.equal(xdc.languageId,'xdc');
     const completions=await vscode.commands.executeCommand('vscode.executeCompletionItemProvider',xdc.uri,new vscode.Position(0,3));
@@ -379,24 +382,24 @@ exports.run = async () => {
     await waitForProject(()=>vscode.workspace.workspaceFolders?.some(folder=>folder.uri.fsPath===vivadoRoot)??false);
     await waitForProject(()=>{
       const sources=extension.api.projects.sources(xprUri);
-      return sources.length===2 && sources.every(source=>source.origin==='vivado-project');
+      return sources.length===3 && sources.every(source=>source.origin==='vivado-project');
     });
     const vivadoSources=extension.api.projects.sources(xprUri);
     assert.deepEqual(vivadoSources.map(source=>path.relative(vivadoRoot,source.path)).sort(),[
-      'rtl/child.v','rtl/top.sv',
+      'rtl/child.v','rtl/top.sv','tb/tb.vhd',
     ]);
-    assert.equal(vivadoSources.some(source=>source.path.endsWith('.vhd')),false,
-      'VHDL sources must be skipped when a Vivado project is bound');
+    assert.ok(vivadoSources.some(source=>source.path.endsWith('.vhd')),
+      'VHDL sources must be bound by the Vivado project');
     const vivadoContext=extension.api.projects.compilationContext(xprUri);
     assert.ok(vivadoContext);
-    assert.equal(vivadoContext.orderedSources.length,2);
+    assert.equal(vivadoContext.orderedSources.length,3);
     assert.ok(vivadoContext.orderedSources.every(source=>source.origin==='vivado-project'));
     const vivadoReport=extension.api.projects.reports().find(report=>report.root===xprUri.toString().replace(/\/demo\.xpr$/u,''));
     assert.ok(vivadoReport);
     assert.ok(['ready','missing-tool'].includes(vivadoReport.status),
       `Restricted Vivado project status was ${vivadoReport.status}`);
-    assert.equal(vivadoReport.sources,2);
-    checks.push('opening a Vivado .xpr adds its folder and binds explicit Verilog/SV sources while skipping VHDL without running Vivado (syntax hierarchy waits for a trusted host)');
+    assert.equal(vivadoReport.sources,3);
+    checks.push('opening a Vivado .xpr adds its folder and binds explicit Verilog/SV and VHDL sources without running Vivado (syntax hierarchy waits for a trusted host)');
     await extension.api.projects.clearVivadoProject(xprUri);
     await waitForProject(()=>!extension.api.projects.sources(xprUri).some(source=>source.origin==='vivado-project'));
     const addedIndex=vscode.workspace.workspaceFolders?.findIndex(folder=>folder.uri.fsPath===vivadoRoot)??-1;

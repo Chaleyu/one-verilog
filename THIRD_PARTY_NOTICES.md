@@ -109,16 +109,19 @@ Files adapted:
 
 - `snippets/verilog.json`
 - `snippets/systemverilog.json`
+- `snippets/vhdl.json`
 - `language-configurations/verilog.json`
 - `language-configurations/systemverilog.json`
+- `language-configurations/vhdl.json`
 
 Source:
 
 - https://github.com/mshr-h/vscode-verilog-hdl-support
 - Fixed commit: `4c656acdcf2d7e05842bff2bc63ca69c0630fe37`
 - Upstream files: `snippets/verilog.json`,
-  `snippets/systemverilog.json`, `configs/verilog.configuration.json`,
-  `configs/systemverilog.configuration.json`, and
+  `snippets/systemverilog.json`, `snippets/vhdl.json`,
+  `configs/verilog.configuration.json`, `configs/systemverilog.configuration.json`,
+  `configs/vhdl.configuration.json`, and
   `configs/vhdl.configuration.json`
 
 License: MIT

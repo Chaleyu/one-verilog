@@ -92,6 +92,20 @@
           "sourcePath": "language-configurations/systemverilog.json",
           "sourceSha256": "3834f15dbba6e1a4d85edee8a8b89657353a1779d39a2ea97fd93292584f7f32",
           "shippedPath": "language-configurations/systemverilog.json"
+        },
+        {
+          "upstreamPath": "snippets/vhdl.json",
+          "sourceUrl": "https://github.com/mshr-h/vscode-verilog-hdl-support/blob/4c656acdcf2d7e05842bff2bc63ca69c0630fe37/snippets/vhdl.json",
+          "sourcePath": "snippets/vhdl.json",
+          "sourceSha256": "6b9e12a5da2a6fd3c331e0faf6e84c69aa68482aa97f02a64677f1cc22bd23d1",
+          "shippedPath": "snippets/vhdl.json"
+        },
+        {
+          "upstreamPath": "language-configurations/vhdl.json",
+          "sourceUrl": "https://github.com/mshr-h/vscode-verilog-hdl-support/blob/4c656acdcf2d7e05842bff2bc63ca69c0630fe37/language-configurations/vhdl.json",
+          "sourcePath": "language-configurations/vhdl.json",
+          "sourceSha256": "2396417ae97943a994a5266e457991c9ded2b53e1548321a6d6c0904e12db85f",
+          "shippedPath": "language-configurations/vhdl.json"
         }
       ]
     }

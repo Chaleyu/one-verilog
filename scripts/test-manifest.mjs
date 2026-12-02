@@ -43,7 +43,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 124, "Expected 124 localized manifest strings");
+assert.equal(nlsReferences.length, 133, "Expected 133 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -646,14 +646,27 @@ for (const [languageId, extensions] of expectedLanguages) {
 }
 
 const vhdlLanguage = contributes.languages?.find((item) => item.id === "vhdl");
-assert.ok(vhdlLanguage, "missing VHDL syntax-highlighting language contribution");
+assert.ok(vhdlLanguage, "missing VHDL language contribution");
 assert.deepEqual(vhdlLanguage.extensions, [".vhd", ".vhdl"], "VHDL extensions");
-assert.equal(vhdlLanguage.configuration, undefined, "VHDL language configuration must be removed");
 assert.equal(
-  contributes.snippets?.some((item) => item.language === "vhdl"),
-  false,
-  "VHDL snippets must be removed",
+  vhdlLanguage.configuration,
+  "./language-configurations/vhdl.json",
+  "VHDL language configuration",
 );
+const vhdlConfiguration = await readJson(
+  vhdlLanguage.configuration.replace(/^\.\//, ""),
+);
+assert.equal(vhdlConfiguration.comments?.lineComment, "--", "VHDL line comment");
+assert.ok(Array.isArray(vhdlConfiguration.brackets), "VHDL brackets");
+const vhdlSnippetContribution = contributes.snippets?.find(
+  (item) => item.language === "vhdl",
+);
+assert.ok(vhdlSnippetContribution, "missing VHDL snippet contribution");
+assert.equal(vhdlSnippetContribution.path, "./snippets/vhdl.json", "VHDL snippets path");
+const vhdlSnippets = await readJson(
+  vhdlSnippetContribution.path.replace(/^\.\//, ""),
+);
+assert.ok(Object.keys(vhdlSnippets).length > 0, "VHDL snippets");
 const vhdlGrammarContribution = contributes.grammars?.find((item) => item.language === "vhdl");
 assert.ok(vhdlGrammarContribution, "missing VHDL grammar contribution");
 const vhdlGrammar = await readJson(vhdlGrammarContribution.path.replace(/^\.\//, ""));

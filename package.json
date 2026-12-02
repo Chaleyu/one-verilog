@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -12,11 +12,11 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": true,
-      "description": "Syntax highlighting, including VHDL, remains available. Restricted workspaces never execute external formatters or language servers."
+      "description": "Syntax highlighting, snippets, and static VHDL navigation remain available. Restricted workspaces never execute external formatters or language servers."
     },
     "virtualWorkspaces": {
       "supported": true,
-      "description": "Editing and VHDL syntax highlighting remain available. Virtual workspaces never start native language servers; external Verible formatting is limited to file, untitled, and native remote-host documents."
+      "description": "Editing, VHDL syntax highlighting, snippets, and static VHDL navigation remain available. Virtual workspaces never start native language servers; external Verible formatting is limited to file, untitled, and native remote-host documents."
     }
   },
   "categories": [
@@ -108,7 +108,17 @@
     "onLanguage:ucf",
     "onLanguage:verilog",
     "onLanguage:systemverilog",
-    "onLanguageModelTool:one_verilog_project_context"
+    "onLanguageModelTool:one_verilog_project_context",
+    "onLanguage:vhdl",
+    "onCommand:hdlToolkit.keywordPair.jump",
+    "onCommand:hdlToolkit.hierarchy.goParent",
+    "onCommand:hdlToolkit.hierarchy.goChild",
+    "onCommand:hdlToolkit.hierarchy.cycle",
+    "onCommand:hdlToolkit.constraints.generateVendor",
+    "onCommand:hdlToolkit.formatSevenStage",
+    "onCommand:hdlToolkit.formatConstraint",
+    "onCommand:hdlToolkit.validation.runStaticRules",
+    "onCommand:hdlToolkit.validation.clearStaticRules"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -152,7 +162,8 @@
         "extensions": [
           ".vhd",
           ".vhdl"
-        ]
+        ],
+        "configuration": "./language-configurations/vhdl.json"
       },
       {
         "id": "json",
@@ -262,6 +273,10 @@
       {
         "language": "systemverilog",
         "path": "./snippets/systemverilog.json"
+      },
+      {
+        "language": "vhdl",
+        "path": "./snippets/vhdl.json"
       }
     ],
     "commands": [
@@ -613,6 +628,51 @@
         "title": "%command.hdlToolkit.vivadoHelp.toggleLanguage.title%",
         "category": "one-verilog",
         "icon": "$(globe)"
+      },
+      {
+        "command": "hdlToolkit.keywordPair.jump",
+        "title": "%command.hdlToolkit.keywordPair.jump.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.hierarchy.goParent",
+        "title": "%command.hdlToolkit.hierarchy.goParent.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.hierarchy.goChild",
+        "title": "%command.hdlToolkit.hierarchy.goChild.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.hierarchy.cycle",
+        "title": "%command.hdlToolkit.hierarchy.cycle.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.constraints.generateVendor",
+        "title": "%command.hdlToolkit.constraints.generateVendor.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.formatSevenStage",
+        "title": "%command.hdlToolkit.formatSevenStage.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.formatConstraint",
+        "title": "%command.hdlToolkit.formatConstraint.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.validation.runStaticRules",
+        "title": "%command.hdlToolkit.validation.runStaticRules.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.validation.clearStaticRules",
+        "title": "%command.hdlToolkit.validation.clearStaticRules.title%",
+        "category": "one-verilog"
       }
     ],
     "languageModelTools": [
@@ -751,6 +811,41 @@
           "command": "hdlToolkit.signalTrace.show",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "navigation@1"
+        },
+        {
+          "command": "hdlToolkit.hierarchy.goParent",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hdlToolkit.hierarchy.goChild",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "hdlToolkit.hierarchy.cycle",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "hdlToolkit.constraints.generateVendor",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
+          "group": "constraints@1"
+        },
+        {
+          "command": "hdlToolkit.formatSevenStage",
+          "when": "resourceScheme =~ /^(file|vscode-remote|untitled)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
+          "group": "1_format@1"
+        },
+        {
+          "command": "hdlToolkit.formatConstraint",
+          "when": "resourceScheme =~ /^(file|vscode-remote|untitled)$/ && editorLangId =~ /^(xdc|tcl|sdc)$/",
+          "group": "1_format@2"
+        },
+        {
+          "command": "hdlToolkit.validation.runStaticRules",
+          "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
+          "group": "3_validation@1"
         }
       ],
       "editor/title": [
@@ -1249,22 +1344,22 @@
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
     "clean": "node scripts/clean.mjs",
     "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs && node scripts/bundle-pincheck-xlsx.mjs",
-    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:pincheck && pnpm run test:waveform && pnpm run test:verible && pnpm run test:grammar",
+    "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:format && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:pincheck && pnpm run test:waveform && pnpm run test:verible && pnpm run test:grammar",
     "test:manifest": "node scripts/test-manifest.mjs",
     "test:locale-host": "pnpm run compile && node scripts/run-locale-host-tests.mjs",
     "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/unit/bundle-provenance.test.mjs test/lsp/root-boundary.test.mjs test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/remote/ownership.test.mjs test/remote/wsl-host-adapter.test.mjs",
-    "test:navigation": "pnpm run compile && node --test test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/navigation/hdl-completion.test.mjs",
+    "test:navigation": "pnpm run compile && node --test test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/navigation/hdl-completion.test.mjs test/navigation/keyword-pairs.test.mjs",
     "test:navigation-performance": "pnpm run compile && node scripts/test-navigation-performance.mjs",
     "test:ordinary-install": "node scripts/run-ordinary-install-tests.mjs",
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs test/project/vhdl-source.test.mjs test/project/vhdl-project.test.mjs test/project/hierarchy-navigation.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",
     "test:sva": "pnpm run compile && node --test test/sva/expression.test.mjs test/sva/generator.test.mjs test/sva/syntax.test.mjs test/sva-host/core.test.mjs",
     "test:sva-host": "pnpm run compile && node scripts/run-sva-host-tests.mjs",
-    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs test/validation/diagnostics-report.test.mjs",
+    "test:validation": "pnpm run compile && node --test test/validation/contracts.test.mjs test/validation/manager.test.mjs test/validation/parsers.test.mjs test/validation/real-concurrency.test.mjs test/validation/real-iverilog.test.mjs test/validation/real-vivado.test.mjs test/validation/workspace.test.mjs test/validation-host/host.test.mjs test/validation/diagnostics-report.test.mjs test/validation/static-rules.test.mjs",
     "test:validation-slang": "pnpm run compile && node --test test/validation/real-slang.test.mjs",
     "test:validation-verilator": "pnpm run compile && node --test test/validation/real-verilator.test.mjs",
     "test:validation-host": "pnpm run compile && node scripts/run-validation-host-tests.mjs",
@@ -1273,7 +1368,7 @@
     "test:tools-host": "pnpm run compile && node scripts/run-tools-host-tests.mjs",
     "test:vivado": "pnpm run compile && node scripts/run-vivado-tests.mjs",
     "test:vivado-host": "pnpm run compile && node scripts/run-vivado-tests.mjs --host",
-    "test:constraints": "pnpm run compile && node --test test/constraints/core.test.mjs test/constraints/real-vivado.test.mjs test/constraints/xdc-index.test.mjs",
+    "test:constraints": "pnpm run compile && node --test test/constraints/core.test.mjs test/constraints/real-vivado.test.mjs test/constraints/xdc-index.test.mjs test/constraints/vendor-constraints.test.mjs",
     "test:constraints-host": "pnpm run compile && node scripts/run-constraints-host-tests.mjs",
     "test:pincheck": "pnpm run compile && node --test test/pincheck/core.test.mjs test/pincheck/evidence.test.mjs test/pincheck/feature-map.test.mjs test/pincheck/host-service.test.mjs test/pincheck/xlsx.test.mjs",
     "test:pincheck-host": "pnpm run compile && node scripts/run-pincheck-host-tests.mjs",
@@ -1288,7 +1383,8 @@
     "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:vivado-project-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
     "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
     "verify:vsix": "node scripts/verify-vsix.mjs",
-    "test:fst": "pnpm run compile && node --test test/waveform/fst-parser.test.mjs"
+    "test:fst": "pnpm run compile && node --test test/waveform/fst-parser.test.mjs",
+    "test:format": "pnpm run compile && node --test test/format/seven-stage.test.mjs test/format/constraint-formatter.test.mjs"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

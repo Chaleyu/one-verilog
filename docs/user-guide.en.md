@@ -1,9 +1,10 @@
 # one-verilog User Guide
 
-> Since 0.2.0, VHDL is limited to `.vhd/.vhdl` file association and TextMate syntax highlighting. VHDL formatting, VHDL-LS, VHDL project parsing, VHDL generation, and VHDL validation are removed; older sections below are historical.
+> Since 0.3.0, VHDL includes highlighting, language configuration/snippets, static outline/definition/hover/completion and project hierarchy; VHDL-LS, VHDL formatting, generation and validation remain removed.
 
 
-This guide describes the behavior of `one-verilog` 0.2.0 in VS Code (version
+
+This guide describes the behavior of `one-verilog` 0.3.0 in VS Code (version
 reset under Semantic Versioning on 2026-12-02). Use the commands and settings
 that appear in the installed extension, and keep the workspace under source
 control while you try
@@ -53,7 +54,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.2.0.vsix
+code --install-extension .\one-verilog-0.3.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

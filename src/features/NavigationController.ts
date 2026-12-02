@@ -2,6 +2,8 @@ import { open } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { completeHdl, type HdlCompletionKind } from "../navigation/HdlCompletion";
+import { buildOutlineSymbols, type OutlineKind, type OutlineSymbol } from "../navigation/Outline";
+import { completeVhdl } from "../navigation/VhdlCompletion";
 import { parseNavigationSource, resolveNavigationSymbol } from "../navigation/NavigationIndex";
 import type { NavigationLanguage, NavigationSource, SymbolTarget } from "../navigation/SourceModel";
 import { discoverProjectSources } from "../project/FileDiscovery";
@@ -10,8 +12,8 @@ import { LanguageClientManager } from "../lsp/LanguageClientManager";
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
-const LANGUAGES = new Set(["verilog", "systemverilog"]);
-const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh}";
+const LANGUAGES = new Set(["verilog", "systemverilog", "vhdl"]);
+const SOURCE_GLOB = "**/*.{v,vh,vl,sv,svh,vhd,vhdl}";
 const COMPLETION_KINDS: Readonly<Record<HdlCompletionKind, vscode.CompletionItemKind>> = {
   module: vscode.CompletionItemKind.Module,
   interface: vscode.CompletionItemKind.Interface,
@@ -35,6 +37,20 @@ const COMPLETION_SORT_PRIORITY: Readonly<Record<HdlCompletionKind, number>> = {
   parameter: 0, port: 1, modport: 2, modportMember: 3, signal: 4, variable: 5,
   instance: 6, type: 7, function: 8, task: 9, constant: 10,
   module: 11, interface: 12, program: 13, package: 14, unknown: 15,
+};
+const OUTLINE_SYMBOL_KINDS: Readonly<Record<OutlineKind, vscode.SymbolKind>> = {
+  module: vscode.SymbolKind.Module,
+  class: vscode.SymbolKind.Class,
+  namespace: vscode.SymbolKind.Namespace,
+  interface: vscode.SymbolKind.Interface,
+  field: vscode.SymbolKind.Field,
+  constant: vscode.SymbolKind.Constant,
+  variable: vscode.SymbolKind.Variable,
+  type: vscode.SymbolKind.Struct,
+  function: vscode.SymbolKind.Function,
+  method: vscode.SymbolKind.Method,
+  enumMember: vscode.SymbolKind.EnumMember,
+  object: vscode.SymbolKind.Object,
 };
 
 interface RootCache {
@@ -70,6 +86,12 @@ export class NavigationController implements vscode.Disposable {
         provideCompletionItems: (document, position, token) => this.services.hasNavigationCapability(document, "completion")
           ? undefined : this.completion(document, position, token),
       }, ".", ":"),
+      vscode.languages.registerDocumentSymbolProvider(
+        selector.filter(item => item.language === "vhdl"),
+        {
+          provideDocumentSymbols: (document, token) => this.outline(document, token),
+        },
+      ),
       watcher, watcher.onDidCreate(uri => this.invalidate(uri)), watcher.onDidChange(uri => this.invalidate(uri)),
       watcher.onDidDelete(uri => this.invalidate(uri)),
       configurationWatcher,
@@ -113,8 +135,13 @@ export class NavigationController implements vscode.Disposable {
   private async completion(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.CompletionItem[]> {
     const sources = await this.sources(document, token);
     if (!sources.length) return [];
-    const wordRange = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_$]*/u);
-    return completeHdl(sources[0], document.offsetAt(position), sources).map(({ target: { source, symbol }, kind }) => {
+    const wordRange = document.getWordRangeAtPosition(position, document.languageId === "vhdl"
+      ? /[A-Za-z][A-Za-z0-9_]*/u : /[A-Za-z_][A-Za-z0-9_$]*/u);
+    const offset = document.offsetAt(position);
+    const completions = document.languageId === "vhdl"
+      ? completeVhdl(sources[0], offset, sources)
+      : completeHdl(sources[0], offset, sources);
+    return completions.map(({ target: { source, symbol }, kind }) => {
       const item = new vscode.CompletionItem(symbol.name, COMPLETION_KINDS[kind]);
       // Stable ordering independent of provider/project enumeration order.
       item.sortText = `${String(COMPLETION_SORT_PRIORITY[kind]).padStart(2, "0")}${symbol.name}`;
@@ -126,6 +153,24 @@ export class NavigationController implements vscode.Disposable {
       if (wordRange) item.range = wordRange;
       return item;
     });
+  }
+
+  private async outline(document: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentSymbol[]> {
+    const sources = await this.sources(document, token);
+    if (!sources.length || sources[0].language !== "vhdl") return [];
+    return buildOutlineSymbols(sources[0]).map(node => this.documentSymbol(sources[0].text, node));
+  }
+
+  private documentSymbol(text: string, node: OutlineSymbol): vscode.DocumentSymbol {
+    const symbol = new vscode.DocumentSymbol(
+      node.name,
+      node.detail ?? "",
+      OUTLINE_SYMBOL_KINDS[node.kind],
+      this.range(text, node.start, node.end),
+      this.range(text, node.selectionStart, node.selectionEnd),
+    );
+    symbol.children = node.children.map(child => this.documentSymbol(text, child));
+    return symbol;
   }
 
   private async hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined> {

@@ -1,8 +1,8 @@
-> 0.2.0 起：VHDL 仅保留 `.vhd/.vhdl` 文件关联和 TextMate 语法高亮。VHDL 格式化、VHDL-LS、VHDL 工程解析、VHDL 生成和 VHDL 校验已移除；本文后续较早段落中的这些描述属于历史记录。
-
 # one-verilog 用户指南
 
-这份指南说明 `one-verilog` 0.2.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+> 0.3.0 起：VHDL 支持语法高亮、语言配置/片段、静态大纲/定义/悬停/补全和工程层次；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
+
+这份指南说明 `one-verilog` 0.3.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -20,6 +20,15 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 
 固定工具清单包含多个平台资产，但资产存在不等于平台已被验收。只有对应宿主和完整工作流都经过测试，才能把该平台写成已验证。
 
+## 0.3.0 新增操作
+
+- **跳到配对关键字**：Verilog/SV 光标在 `begin/end` 等 17 组块关键字时高亮配对；双击跳到另一端。命令面板 `one-verilog: 跳到配对关键字`。
+- **层次导航**：`跳到父模块/实体`、`跳到子模块/实体`、`循环层次导航`，结果来自静态索引，跨文件打开。
+- **七段式格式化**：`one-verilog: 七段式格式化 HDL`；端口 6 列、信号 5 列、参数 4 列、例化映射 7 列，always/generate 缩进，顶层关键字顶格。
+- **XDC/Tcl/SDC 格式化**：`one-verilog: 格式化 XDC/Tcl 块`，或直接使用文档格式化；保留 `#` 注释，按块缩进并对齐续行/`-dict`。
+- **厂商约束生成**：`one-verilog: 生成厂商约束`，从当前顶层端口和工程 XDC 生成 Xilinx/Altera/Anlogic/Pango/Microchip 预览。
+- **内置静态规则**：`one-verilog: 运行内置静态规则` 检查当前 Verilog/SV 文件，问题写入 Problems；可清除。
+
 ## 安装扩展
 
 1. 取得要测试版本的 VSIX。
@@ -31,7 +40,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.2.0.vsix
+code --install-extension .\one-verilog-0.3.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -46,7 +55,7 @@ Verible、Vivado 和各编译器不包含在 VSIX 中。完全离线使用时，
 |---|---|---|
 | `.v`、`.vh`、`.vl` | `verilog` | 语法高亮、注释与括号编辑、折叠、片段 |
 | `.sv`、`.svh` | `systemverilog` | 语法高亮、注释与括号编辑、折叠、片段 |
-| `.vhd`、`.vhdl` | `vhdl` | 仅 TextMate 语法高亮 |
+| `.vhd`、`.vhdl` | `vhdl` | 语法高亮、配置/片段、静态大纲/导航/补全 |
 | `.jwave` | `json` | 严格 WaveJSON 风格 JSON 编辑、schema 帮助、诊断、内置 JSON 格式化、波形预览 |
 | `.tcl`、`.xdc`、`.sdc` | `tcl`、`xdc`、`sdc` | Vivado 功能启用时提供命令、选项补全与悬停 |
 | `.ucf` | `ucf` | UCF 转 XDC 预览和显式保存流程；不提供专用 UCF grammar |

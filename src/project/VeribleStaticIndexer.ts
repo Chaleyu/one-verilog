@@ -7,6 +7,10 @@ import {
 } from "../core/ToolResolver";
 import { ToolRunError, ToolRunner } from "../core/ToolRunner";
 import { declarationsFromModules } from "./StaticProjectIndex";
+import {
+  linkVhdlArchitectures,
+  parseVhdlDesignFile,
+} from "./VhdlProjectModel";
 import type {
   ParsedDesignFile,
   ProjectDiagnostic,
@@ -38,7 +42,8 @@ export type StaticIndexPhase =
   | "verible-command"
   | "json-decode"
   | "file-read"
-  | "cst-extract";
+  | "cst-extract"
+  | "vhdl-parse";
 
 export interface StaticIndexPhaseObservation {
   readonly phase: StaticIndexPhase;
@@ -157,22 +162,81 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
         (file): file is ParsedDesignFile => file !== undefined,
       );
     const diagnostics: ProjectDiagnostic[] = [];
+    for (const [inputIndex, file] of files.entries()) {
+      if (file.language !== "vhdl") continue;
+      cancelled(context.signal);
+      const readStartedAt = performance.now();
+      let source = "";
+      let readError: unknown;
+      let readFailed = false;
+      try {
+        source = await readFile(file.path, "utf8");
+      } catch (error) {
+        readError = error;
+        readFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "file-read",
+        durationMs: elapsedMilliseconds(readStartedAt),
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !readFailed,
+      }, context.signal);
+      if (readFailed) {
+        diagnostics.push(diagnostic(
+          "parse-error",
+          `${file.path}: ${readError instanceof Error ? readError.message : String(readError)}`,
+          file.path,
+        ));
+        continue;
+      }
+      const parseStartedAt = performance.now();
+      let parsedFile: ParsedDesignFile | undefined;
+      let parseError: unknown;
+      let parseFailed = false;
+      try {
+        const parsed = parseVhdlDesignFile(source, file.path);
+        parsedFile = {
+          ...parsed,
+          libraryNames: file.libraryNames ?? [],
+        };
+      } catch (error) {
+        parseError = error;
+        parseFailed = true;
+      }
+      observeAndCheck(context, {
+        phase: "vhdl-parse",
+        durationMs: elapsedMilliseconds(parseStartedAt),
+        fileCount: 1,
+        filePath: file.path,
+        succeeded: !parseFailed,
+      }, context.signal);
+      if (parseFailed) {
+        diagnostics.push(diagnostic(
+          "parse-error",
+          `${file.path}: ${parseError instanceof Error ? parseError.message : String(parseError)}`,
+          file.path,
+        ));
+        continue;
+      }
+      parsedFilesByInputIndex[inputIndex] = parsedFile;
+    }
     if (verilogFiles.length === 0) {
       cancelled(context.signal);
       return {
-        files: orderedParsedFiles(),
+        files: linkVhdlArchitectures(orderedParsedFiles()),
         diagnostics,
         truncated: false,
       };
     }
     if (!context.nativeToolsAllowed) {
       return {
-        files: orderedParsedFiles(),
+        files: linkVhdlArchitectures(orderedParsedFiles()),
         diagnostics: [
           ...diagnostics,
           diagnostic(
             "missing-tool",
-            "Verilog and SystemVerilog static indexing is unavailable in a restricted workspace because it requires verible-verilog-syntax. Editing, formatting and bundled VHDL features remain available.",
+            "Verilog and SystemVerilog static indexing is unavailable in a restricted workspace because it requires verible-verilog-syntax. Static VHDL indexing remains available.",
           ),
         ],
         unavailable: true,
@@ -192,12 +256,12 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
     const executable = resolution.executable;
     if (!executable) {
       return {
-        files: orderedParsedFiles(),
+        files: linkVhdlArchitectures(orderedParsedFiles()),
         diagnostics: [
           ...diagnostics,
           diagnostic(
             "missing-tool",
-            `${resolution.diagnostic ?? "verible-verilog-syntax is unavailable."} Symbol indexing for Verilog and SystemVerilog is disabled; editing and bundled VHDL features remain available.`,
+            `${resolution.diagnostic ?? "verible-verilog-syntax is unavailable."} Symbol indexing for Verilog and SystemVerilog is disabled; editing and static VHDL indexing remain available.`,
           ),
         ],
         unavailable: true,
@@ -294,7 +358,7 @@ export class VeribleStaticIndexer implements StaticProjectIndexer {
       }
     }
     return {
-      files: orderedParsedFiles(),
+      files: linkVhdlArchitectures(orderedParsedFiles()),
       diagnostics,
       truncated,
     };

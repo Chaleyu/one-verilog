@@ -9,6 +9,18 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.3.0 - 2026-12-02
+
+### Added
+
+- VHDL basic support (P0): restored language configuration/snippets, static entity/architecture/package/component indexing, project discovery, outline, definition/hover and basic completion without VHDL-LS, formatting, validation or generation.
+- Verilog/SystemVerilog keyword-pair highlighting and double-click jump for 17 block pairs.
+- Cross-file parent/child/cycle hierarchy navigation from the static instance graph.
+- Seven-stage HDL formatter with port/signal/parameter/instance column alignment, always/generate indentation and top-level block separation.
+- XDC/Tcl/SDC document formatter for `#` comments, block indentation, continuations and `-dict` alignment; xdc/tcl/sdc format providers.
+- Vendor constraint generation for Xilinx XDC, Altera QSF/SDC, Anlogic ADC/SDC, Pango PDC/SDC and Microchip PDC/SDC.
+- Built-in 23-rule static Verilog/SystemVerilog checker with explicit skip diagnostics and a 10k-line performance test.
+
 ## 0.2.0 - 2026-12-02
 
 - Kept VHDL only as a TextMate syntax-highlighted language. Removed VHDL formatting, VHDL-LS, VHDL project parsing, VHDL generation, VHDL validation settings/backends, VHDL snippets/language configuration and VHDL tool installation paths.

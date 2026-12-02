@@ -15,6 +15,11 @@ import {
 } from "./features/ProjectWorkspaceController";
 import { registerProjectContextTool } from "./features/ProjectContextTool";
 import { ConstraintNavigationController } from "./features/ConstraintNavigationController";
+import { FormattingController } from "./features/FormattingController";
+import { StaticRulesController } from "./features/StaticRulesController";
+import { HierarchyNavigationController } from "./features/HierarchyNavigationController";
+import { KeywordPairController } from "./features/KeywordPairController";
+import { VendorConstraintsController } from "./features/VendorConstraintsController";
 import { SignalTraceController } from "./features/SignalTraceController";
 import {
   UcfConversionFeature,
@@ -81,6 +86,11 @@ import {
 
 let outputChannel: vscode.OutputChannel | undefined;
 let constraintNavigationController: ConstraintNavigationController | undefined;
+let keywordPairController: KeywordPairController | undefined;
+let formattingController: FormattingController | undefined;
+let staticRulesController: StaticRulesController | undefined;
+let hierarchyNavigationController: HierarchyNavigationController | undefined;
+let vendorConstraintsController: VendorConstraintsController | undefined;
 let signalTraceController: SignalTraceController | undefined;
 let formatCoordinator: FormatCoordinator | undefined;
 let ucfConversionController: UcfConversionFeature | undefined;
@@ -436,6 +446,16 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   const projects = projectController;
   constraintNavigationController = new ConstraintNavigationController(projects, log);
   context.subscriptions.push(constraintNavigationController);
+  keywordPairController = new KeywordPairController();
+  context.subscriptions.push(keywordPairController);
+  formattingController = new FormattingController(log);
+  context.subscriptions.push(formattingController);
+  staticRulesController = new StaticRulesController();
+  context.subscriptions.push(staticRulesController);
+  hierarchyNavigationController = new HierarchyNavigationController(projects, log);
+  context.subscriptions.push(hierarchyNavigationController);
+  vendorConstraintsController = new VendorConstraintsController(projects, log);
+  context.subscriptions.push(vendorConstraintsController);
   signalTraceController = new SignalTraceController(projects);
   context.subscriptions.push(signalTraceController);
   const projectContextTool = registerProjectContextTool(projects);
@@ -1083,6 +1103,16 @@ export async function deactivate(): Promise<void> {
   generationController = undefined;
   constraintNavigationController?.dispose();
   constraintNavigationController = undefined;
+  keywordPairController?.dispose();
+  keywordPairController = undefined;
+  formattingController?.dispose();
+  formattingController = undefined;
+  staticRulesController?.dispose();
+  staticRulesController = undefined;
+  hierarchyNavigationController?.dispose();
+  hierarchyNavigationController = undefined;
+  vendorConstraintsController?.dispose();
+  vendorConstraintsController = undefined;
   signalTraceController?.dispose();
   signalTraceController = undefined;
   projectController?.dispose();

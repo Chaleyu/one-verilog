@@ -33,6 +33,9 @@ export function languageForPath(filePath: string): "verilog" | "systemverilog" |
     case ".sv":
     case ".svh":
       return "systemverilog";
+    case ".vhd":
+    case ".vhdl":
+      return "vhdl";
     default:
       return undefined;
   }

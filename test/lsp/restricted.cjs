@@ -64,15 +64,15 @@ exports.run = async () => {
     const afterVhdl = api.projects.sources(svFolder.uri);
     assert.equal(
       afterVhdl.some((source) => source.path === mixedVhdlPath),
-      false,
-      "VHDL sources must not be indexed in a restricted workspace",
+      true,
+      "VHDL sources must be indexed by the built-in static parser in a restricted workspace",
     );
     const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
     assert.equal(doctor.languageServices.trusted, false);
     assert.equal(doctor.verible.status, "blocked");
     assert.deepEqual(doctor.languageServices.services, []);
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: true, vscodeVersion: vscode.version,
-      trusted: vscode.workspace.isTrusted, checks: ["restricted host starts no language servers", "native Verible formatter blocked", "VHDL formatting refused as unsupported", "restricted SV static index reports missing tool and no declarations", "VHDL sources stay out of restricted discovery", "restart and Doctor remain process-free"] }, null, 2));
+      trusted: vscode.workspace.isTrusted, checks: ["restricted host starts no language servers", "native Verible formatter blocked", "VHDL formatting refused as unsupported", "restricted SV static index reports missing tool and no declarations", "VHDL sources use the built-in static parser", "restart and Doctor remain process-free"] }, null, 2));
   } catch (error) {
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: false, error: error.stack ?? String(error), trusted: vscode.workspace.isTrusted }));
     throw error;

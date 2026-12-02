@@ -1,6 +1,6 @@
 # one-verilog
 
-> 0.2.0 起：VHDL 只保留 `.vhd/.vhdl` 文件关联与 TextMate 语法高亮。VHDL 格式化、VHDL-LS、VHDL 工程解析、VHDL 生成和 VHDL 校验已移除；后文较早的 VHDL 描述是历史记录。
+> 0.3.0：VHDL 恢复基础支持（语法高亮、配置/片段、静态大纲/定义/悬停/补全、工程层次）；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
 
 
 ## 文档
@@ -14,7 +14,7 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。当前处于 0.y.z 初始开发阶段：
 PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏性变更；1.0.0 作为
-首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.2.0，历史记录见
+首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.3.0，历史记录见
 [CHANGELOG.md][changelog]。
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
@@ -28,14 +28,14 @@ Verible 和 Vivado 等外部工具需另行准备。安装步骤见用户指南�
 [pincheck-en]: docs/pincheck.en.md
 [changelog]: CHANGELOG.md
 
-one-verilog 0.2.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
-当前基线提供 M5-W 的离线 WaveDrom 预览、静态工程索引、实例层次、具名例化、testbench 骨架、仿真任务模板与配置迁移预览，以及 Verilog/SystemVerilog 的 TextMate 高亮、格式化、端口方向 inlay 箭头和跨层信号追溯。VHDL 仅保留 `.vhd/.vhdl` 文件关联与 TextMate 语法高亮。
+one-verilog 0.3.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
+当前基线提供 M5-W 的离线 WaveDrom 预览、静态工程索引、实例层次、具名例化、testbench 骨架、仿真任务模板与配置迁移预览，以及 Verilog/SystemVerilog 的 TextMate 高亮、格式化、端口方向 inlay 箭头和跨层信号追溯。VHDL 提供语法高亮、配置/片段、静态大纲/定义/悬停/补全和工程层次，但不提供 VHDL-LS、格式化、生成或校验。
 
 ## 支持范围
 
 - Verilog：`.v`、`.vh`、`.vl`
 - SystemVerilog：`.sv`、`.svh`
-- VHDL：`.vhd`、`.vhdl`，**仅 TextMate 语法高亮**；不提供格式化、VHDL-LS、工程解析、生成或校验
+- VHDL：`.vhd`、`.vhdl`，语法高亮、配置/片段、静态索引/大纲/定义/悬停/补全、工程层次；不提供 VHDL-LS、格式化、生成或校验
 - JWave：仅 `.jwave`，以标准 JSON 编辑并复用 VS Code 内置 JSON 格式化与 schema
 - Verilog/SystemVerilog：通过外部 Verible 格式化全文或完整行选区
 - 内置定义跳转与声明悬停：无需工具路径或手写清单，扫描普通工程中未打开的
@@ -44,6 +44,12 @@ one-verilog 0.2.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义�
   端口、参数、显式实例和精确源位置
 - Vivado `.xpr`：打开/保存时自动解析工程源文件、include/define 与顶层，加入所在文件夹并显示完整模块树；不启动 Vivado、不修改工程
 - 信号追溯：Verilog/SystemVerilog 例化端口显示输入 `←`、输出 `→`、inout `↔`，参数覆盖显示 `●`；点击/命令打开跨层追溯面板，构建在静态连接上
+- 关键字配对：17 组 Verilog/SystemVerilog 块关键字高亮，双击跳到配对端。
+- 跨文件层次：从当前 module/entity 跳到父级、子级或循环层次。
+- 7 段式格式化：端口 6 列、信号 5 列、参数 4 列、例化映射 7 列对齐，always/generate 缩进，顶层关键字顶格。
+- XDC/Tcl/SDC 格式化：`#` 注释、块缩进、续行和 `-dict` 对齐。
+- 五厂商约束：Xilinx XDC、Altera QSF/SDC、Anlogic ADC/SDC、Pango PDC/SDC、Microchip PDC/SDC 保守子集。
+- 内置静态规则：23 条 Verilog/SystemVerilog 检查，10k 行语料中位 <10ms（开发机）。
 - macOS arm64 内置 Verible：首次使用自动解压到扩展缓存，无需预装外部 Verible；SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
 - Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
   引用/歧义/循环/generate 状态和源码位置跳转
@@ -68,7 +74,7 @@ one-verilog 0.2.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义�
 - 命令 `one-verilog: Show Log`：打开扩展输出日志
 - Verilog/SV 选区格式化和 BOM、行尾、末尾换行保护
 - 同一文档的新请求取消旧请求；文档版本变化、取消、超时或失败时不产生编辑
-- 受限工作区禁止执行外部 Verible；VHDL 仅保留语法高亮
+- 受限工作区禁止执行外部 Verible；VHDL 使用内置静态解析提供基础编辑/大纲/导航/补全
 - Verible 外部工具只处理 `file`、`untitled`、`vscode-remote` 文档；
   `git`、`vscode-vfs` 等虚拟文档不启动原生进程
 
@@ -304,7 +310,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，0.2.0 产物名为 `one-verilog-0.2.0.vsix`。固定使用的
+`chale.one-verilog`，0.3.0 产物名为 `one-verilog-0.2.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
