@@ -104,7 +104,8 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
         "package",
         new vscode.ThemeColor(model.artifact === "Block Design" ? "charts.orange" : "charts.purple"),
       );
-    } else if (record.instance?.elaboration === "conditional"
+    } else if (record.node.inactive === true
+      || record.instance?.elaboration === "conditional"
       || record.instance?.origin === "generate") {
       this.iconPath = new vscode.ThemeIcon(
         "circle-slash",
@@ -142,9 +143,11 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
       record.instance?.architecture
         ? `Architecture: \`${record.instance.architecture}\``
         : undefined,
-      record.instance?.origin === "generate"
-        ? "Generate region: static CST candidate only; elaboration is not inferred."
-        : undefined,
+      record.node.inactive === true
+        ? "Inactive preprocessor branch: gray ghost, not elaborated."
+        : record.instance?.origin === "generate"
+          ? "Generate region: static CST candidate only; elaboration is not inferred."
+          : undefined,
       record.instance !== undefined && record.instance.parameterBindings.length > 0
         ? `Parameter overrides: \`${record.instance.parameterBindings.map((binding) =>
           `${binding.name ?? `#${String(binding.position)}`}=${binding.expression.text}`).join(", ")}\``

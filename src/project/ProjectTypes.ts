@@ -63,6 +63,8 @@ export interface StaticInstance {
   readonly elaboration: "explicit" | "conditional";
   readonly origin: "explicit" | "generate";
   readonly unresolved: readonly CstUnresolvedItem[];
+  /** Present when this instance is a ghost from an inactive preprocessor branch. */
+  readonly inactive?: boolean;
 }
 
 export interface StaticDeclaration {
@@ -79,6 +81,8 @@ export interface StaticDeclaration {
   readonly parameters: readonly CstParameter[];
   readonly ports: readonly CstPort[];
   readonly instances: readonly StaticInstance[];
+  /** Raw-source ghosts whose ifdef branch is inactive; never elaborated. */
+  readonly inactiveInstances?: readonly StaticInstance[];
   readonly unresolved: readonly CstUnresolvedItem[];
 }
 
@@ -196,6 +200,8 @@ export interface HierarchyNode {
   readonly instance?: StaticInstance;
   readonly state: HierarchyResolveState;
   readonly detail?: string;
+  /** Gray preprocessor ghost, not an elaborated/resolved hierarchy node. */
+  readonly inactive?: boolean;
   readonly children: readonly HierarchyNode[];
 }
 

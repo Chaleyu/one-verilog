@@ -1,4 +1,6 @@
 import * as path from "node:path";
+import { readFile } from "node:fs/promises";
+import { findConditionalInstances, preprocessConditionals } from "./Preprocessor";
 import {
   discoverProjectSources,
 } from "./FileDiscovery";
@@ -14,6 +16,7 @@ import type {
   ProjectSnapshot,
   ProjectSourceFile,
   StaticDeclaration,
+  StaticInstance,
 } from "./ProjectTypes";
 import type {
   StaticIndexContext,
@@ -35,6 +38,69 @@ export interface ProjectManagerOptions {
   readonly onDidUpdate?: (snapshot: ProjectSnapshot) => void;
 }
 
+async function attachInactiveInstances(
+  files: readonly ParsedDesignFile[],
+  defines: readonly string[],
+  signal: AbortSignal,
+): Promise<readonly ParsedDesignFile[]> {
+  const rawByDeclaration = new Map<string, StaticInstance[]>();
+  const inactiveLinesByFile = new Map<string, ReadonlySet<number>>();
+  for (const file of files) {
+    if (signal.aborted) break;
+    if (file.language === "vhdl") continue;
+    let text: string;
+    try {
+      text = await readFile(file.filePath, "utf8");
+    } catch {
+      continue;
+    }
+    const conditional = preprocessConditionals(text, defines);
+    if (conditional.conditionalLines.size === 0) continue;
+    inactiveLinesByFile.set(file.filePath, conditional.inactiveLines);
+    for (const ghost of findConditionalInstances(
+      { path: file.filePath, text },
+      defines,
+    )) {
+      const key = `${ghost.filePath}\0${ghost.declarationName}`;
+      const values = rawByDeclaration.get(key) ?? [];
+      values.push(ghost.instance);
+      rawByDeclaration.set(key, values);
+    }
+  }
+  if (rawByDeclaration.size === 0) return files;
+  return files.map((file) => ({
+    ...file,
+    declarations: file.declarations.map((declaration) => {
+      const key = `${file.filePath}\0${declaration.name}`;
+      const raw = rawByDeclaration.get(key) ?? [];
+      const inactiveLines = inactiveLinesByFile.get(file.filePath);
+      if (inactiveLines === undefined) return declaration;
+      const activeCst = declaration.instances.filter((instance) =>
+        !inactiveLines.has(instance.declarationSpan.start.line + 1));
+      const inactiveCst = declaration.instances
+        .filter((instance) => inactiveLines.has(instance.declarationSpan.start.line + 1))
+        .map((instance): StaticInstance => ({
+          ...instance,
+          inactive: true,
+          elaboration: "conditional",
+        }));
+      const activeRaw = raw.filter((instance) =>
+        instance.inactive !== true
+        && !activeCst.some((existing) =>
+          existing.name === instance.name && existing.typeName === instance.typeName));
+      const inactiveRaw = raw.filter((instance) =>
+        instance.inactive === true
+        && !inactiveCst.some((existing) =>
+          existing.name === instance.name && existing.typeName === instance.typeName));
+      const inactive = [...inactiveCst, ...inactiveRaw];
+      return {
+        ...declaration,
+        instances: [...activeCst, ...activeRaw],
+        ...(inactive.length === 0 ? {} : { inactiveInstances: inactive }),
+      };
+    }),
+  }))
+}
 export class ProjectManager {
   private current: ProjectSnapshot;
   private currentConfiguration: ProjectConfiguration | undefined;
@@ -269,7 +335,11 @@ export class ProjectManager {
     this.currentConfiguration = configuration;
     this.currentCompilationContext = discovered;
     this.sourceFiles = discovered.sources;
-    this.files = indexed.files;
+    this.files = await attachInactiveInstances(
+      indexed.files,
+      configuration.defines ?? [],
+      signal,
+    );
     this.indexDiagnostics = [
       ...discovered.diagnostics,
       ...indexed.diagnostics,
@@ -298,7 +368,11 @@ export class ProjectManager {
 
   private async indexInto(source: ProjectSourceFile, signal: AbortSignal): Promise<void> {
     const indexed = await this.indexFiles([source], signal);
-    this.files = [...this.files, ...indexed.files];
+    this.files = await attachInactiveInstances(
+      [...this.files, ...indexed.files],
+      this.currentConfiguration?.defines ?? [],
+      signal,
+    );
     this.indexDiagnostics = [
       ...this.indexDiagnostics.filter((item) => !pathsEqual(item.filePath ?? "", source.path)),
       ...indexed.diagnostics,

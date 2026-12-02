@@ -17,6 +17,7 @@ vivado*.log
 xsim.dir/
 *.wdb
 *.vcd
+!test/fixtures/waveform/test1.vcd
 .DS_Store
 Thumbs.db
 .env

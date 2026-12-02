@@ -1,0 +1,53 @@
+{
+  "name": "Tcl",
+  "scopeName": "source.tcl",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#braced-words" },
+    { "include": "#variables" },
+    { "include": "#commands" },
+    { "include": "#numbers" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "match": "^[ \\t]*#.*$",
+      "name": "comment.line.number-sign.tcl"
+    },
+    "strings": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.tcl",
+      "patterns": [
+        { "match": "\\\\.", "name": "constant.character.escape.tcl" },
+        { "include": "#variables" }
+      ]
+    },
+    "braced-words": {
+      "begin": "\\{",
+      "end": "\\}",
+      "name": "string.quoted.curly.tcl",
+      "patterns": [
+        { "include": "#variables" },
+        { "include": "#commands" }
+      ]
+    },
+    "variables": {
+      "match": "\\$(?:\\{[^}]*\\}|[A-Za-z_][A-Za-z0-9_]*)",
+      "name": "variable.other.tcl"
+    },
+    "commands": {
+      "match": "\\b(?:after|append|array|break|catch|cd|clock|close|concat|continue|dict|error|eval|exec|exit|expr|file|flush|for|foreach|format|gets|glob|if|incr|info|join|lappend|list|lindex|llength|lrange|lreplace|lsearch|lset|namespace|open|package|proc|puts|read|regexp|regsub|return|scan|set|source|split|string|subst|switch|tell|unset|uplevel|upvar|while)\\b",
+      "name": "keyword.control.tcl"
+    },
+    "numbers": {
+      "match": "\\b(?:0[xX][0-9A-Fa-f]+|\\d+(?:\\.\\d+)?)\\b",
+      "name": "constant.numeric.tcl"
+    },
+    "punctuation": {
+      "match": "[\\[\\]();]",
+      "name": "punctuation.definition.tcl"
+    }
+  }
+}

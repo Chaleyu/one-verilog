@@ -1,0 +1,22 @@
+{
+  "name": "UCF",
+  "scopeName": "source.ucf",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#ucf-keywords" },
+    { "include": "#ucf-properties" }
+  ],
+  "repository": {
+    "comments": { "match": "^[ \\t]*#.*$", "name": "comment.line.number-sign.ucf" },
+    "strings": { "begin": "\"", "end": "\"", "name": "string.quoted.double.ucf" },
+    "ucf-keywords": {
+      "match": "\\b(?:NET|INST|TIMEGRP|TIMESPEC|PIN|LOC|TNM_NET|TNM|PERIOD|OFFSET|FROM|TO|FPGA|TIG|RPM|AREA_GROUP|TASK|KEEP|DRIVE|IOSTANDARD|DRIVE|SLEW|PULLUP|PULLDOWN|KEEPER|CLOCK|HIGH|LOW|TS_|TPTHRU)\\b",
+      "name": "keyword.control.ucf"
+    },
+    "ucf-properties": {
+      "match": "\\b(?:PACKAGE_PIN|IOSTANDARD|DRIVE|SLEW|PULLUP|PULLDOWN|KEEPER|TNM_NET|PERIOD|OFFSET|LOC|RPM|TIG|FPGA|KEEP|TASK)\\b",
+      "name": "support.constant.ucf"
+    }
+  }
+}

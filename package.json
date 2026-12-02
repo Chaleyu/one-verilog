@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog, SystemVerilog, and VHDL editing, formatting, project hierarchy, WaveDrom preview, and per-workspace language services.",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -168,7 +168,8 @@
         ],
         "extensions": [
           ".tcl"
-        ]
+        ],
+        "configuration": "./language-configurations/tcl.json"
       },
       {
         "id": "xdc",
@@ -177,7 +178,8 @@
         ],
         "extensions": [
           ".xdc"
-        ]
+        ],
+        "configuration": "./language-configurations/tcl.json"
       },
       {
         "id": "sdc",
@@ -186,7 +188,8 @@
         ],
         "extensions": [
           ".sdc"
-        ]
+        ],
+        "configuration": "./language-configurations/tcl.json"
       },
       {
         "id": "ucf",
@@ -195,7 +198,8 @@
         ],
         "extensions": [
           ".ucf"
-        ]
+        ],
+        "configuration": "./language-configurations/tcl.json"
       }
     ],
     "grammars": [
@@ -229,6 +233,26 @@
         "language": "vhdl",
         "scopeName": "source.vhdl",
         "path": "./syntaxes/vhdl.tmLanguage.json"
+      },
+      {
+        "language": "tcl",
+        "scopeName": "source.tcl",
+        "path": "./syntaxes/tcl.tmLanguage.json"
+      },
+      {
+        "language": "xdc",
+        "scopeName": "source.xdc",
+        "path": "./syntaxes/xdc.tmLanguage.json"
+      },
+      {
+        "language": "sdc",
+        "scopeName": "source.xdc",
+        "path": "./syntaxes/xdc.tmLanguage.json"
+      },
+      {
+        "language": "ucf",
+        "scopeName": "source.ucf",
+        "path": "./syntaxes/ucf.tmLanguage.json"
       }
     ],
     "snippets": [
@@ -1305,7 +1329,7 @@
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
     "test:vhdl": "pnpm run compile && node --test test/vhdl/vhdl-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vhdl-source.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",

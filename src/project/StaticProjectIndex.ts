@@ -260,7 +260,8 @@ export function buildHierarchy(
     declaration: StaticDeclaration,
     pathKey: string,
     declarationAncestors: ReadonlySet<string>,
-  ): readonly HierarchyNode[] => declaration.instances.flatMap((instance, index): HierarchyNode[] => {
+  ): readonly HierarchyNode[] => {
+  const active = declaration.instances.flatMap((instance, index): HierarchyNode[] => {
     const key = `${pathKey}/${String(index)}:${instance.name}`;
     if (
       declaration.language !== "vhdl"
@@ -408,6 +409,17 @@ export function buildHierarchy(
       children: expand(architecture.declaration, key, nextAncestors),
     }];
   });
+  const inactive = (declaration.inactiveInstances ?? []).map((instance, index): HierarchyNode => ({
+    key: `${pathKey}/inactive/${String(index)}:${instance.name}`,
+    label: `${instance.name} : ${instance.typeName} [inactive ifdef]`,
+    instance,
+    state: "unresolved",
+    detail: "Inactive preprocessor branch; shown as a gray ghost and not elaborated.",
+    inactive: true,
+    children: [],
+  }));
+  return [...active, ...inactive];
+  };
 
   const instantiated = new Set<string>();
   for (const declaration of declarations) {

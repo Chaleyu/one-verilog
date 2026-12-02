@@ -22,11 +22,15 @@ const grammarArgs = [
   "syntaxes/systemverilog.tmLanguage.json",
   "-g",
   "syntaxes/vhdl.tmLanguage.json",
+  "-g",
+  "syntaxes/tcl.tmLanguage.json",
+  "-g",
+  "syntaxes/xdc.tmLanguage.json",
 ];
 const fixtureRoot = join(root, "test", "grammar", "fixtures");
 const fixtures = [];
 for (const directory of readdirSync(fixtureRoot, { withFileTypes: true })) {
-  if (!directory.isFile() || ![".v", ".sv", ".vhd"].includes(extname(directory.name))) {
+  if (!directory.isFile() || ![".v", ".sv", ".vhd", ".tcl", ".xdc"].includes(extname(directory.name))) {
     continue;
   }
   fixtures.push(join("test", "grammar", "fixtures", directory.name));

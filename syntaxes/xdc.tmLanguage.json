@@ -1,0 +1,96 @@
+{
+  "name": "XDC",
+  "scopeName": "source.xdc",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#braced-words"
+    },
+    {
+      "include": "#variables"
+    },
+    {
+      "include": "#xdc-commands"
+    },
+    {
+      "include": "#xdc-properties"
+    },
+    {
+      "include": "#xdc-keywords"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "xdc-properties": {
+      "match": "\\b(?:PACKAGE_PIN|IOSTANDARD|DRIVE|SLEW|IN_TERM|OUT_TERM|PULLUP|PULLDOWN|KEEPER|ASYNC_REG|MARK_DEBUG|CLOCK_DEDICATED_ROUTE|CLOCK_BUFFER_TYPE|PROHIBIT|IS_LOC_FIXED|LOC|BEL|IOB|PAD|SITE|TNM_NET|TNM|TPTHRU|TPTHRU|PERIOD|HIGH|LOW|WAVEFORM|PHASE|DUTY_CYCLE|INPUT_JITTER|SYSTEM_JITTER|SOURCE|GROUP|GENERATED_CLOCK|EDGE|RISING|FALLING|DIVIDE|MULTIPLY|INVERT|RELATED|ALLOW_COMBINATORIAL_PATH|FALSE_PATH|SETUP|HOLD|MAX|MIN|DATAPATH_ONLY|CLOCK_DOMAIN|ASYNC|PHYSICAL|LOGICALLY_EXCLUSIVE|EXCLUSIVE|MUXED)(?=\\s|\\}|\\])",
+      "name": "support.constant.xdc"
+    },
+    "xdc-commands": {
+      "match": "\\b(?:set_property|set_false_path|set_max_delay|set_min_delay|set_multicycle_path|set_input_delay|set_output_delay|set_clock_uncertainty|set_clock_groups|set_clock_latency|create_clock|create_generated_clock|current_design|link_design|read_xdc|get_ports|get_pins|get_nets|get_cells|get_clocks|get_path_groups|get_timing_paths|report_timing|reset_property|remove_property|set_disable_timing|set_case_analysis|set_load|set_driving_cell|set_input_transition|set_output_transition|set_operating_conditions|set_units)\\b",
+      "name": "keyword.other.xdc"
+    },
+    "xdc-keywords": {
+      "match": "\\b(?:true|false|yes|no|default|all|none)\\b",
+      "name": "constant.language.xdc"
+    },
+    "comments": {
+      "match": "^[ \\t]*#.*$",
+      "name": "comment.line.number-sign.xdc"
+    },
+    "strings": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.xdc",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.xdc"
+        },
+        {
+          "include": "#variables"
+        }
+      ]
+    },
+    "braced-words": {
+      "begin": "\\{",
+      "end": "\\}",
+      "name": "string.quoted.curly.xdc",
+      "patterns": [
+        {
+          "include": "#variables"
+        },
+        {
+          "include": "#xdc-commands"
+        },
+        {
+          "include": "#xdc-properties"
+        },
+        {
+          "include": "#numbers"
+        }
+      ]
+    },
+    "variables": {
+      "match": "\\$(?:\\{[^}]*\\}|[A-Za-z_][A-Za-z0-9_]*)",
+      "name": "variable.other.xdc"
+    },
+    "numbers": {
+      "match": "\\b(?:0[xX][0-9A-Fa-f]+|\\d+(?:\\.\\d+)?)\\b",
+      "name": "constant.numeric.xdc"
+    },
+    "punctuation": {
+      "match": "[\\[\\]();]",
+      "name": "punctuation.definition.xdc"
+    }
+  }
+}

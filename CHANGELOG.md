@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.0 - 2026-12-02
+
+- Added a conservative preprocessor model for `ifdef`/`ifndef`/`elsif`/`else`/`endif`. Inactive instance branches are kept as gray `[inactive ifdef]` ghost nodes in the project hierarchy, while active branches continue to come from Verible CST; ghosts are never resolved or elaborated. Defines come from the bound XPR/filelist/project configuration.
+- Added Tcl, XDC, SDC, and UCF TextMate grammars and language configurations. `.tcl` and `.xdc` now receive command/property/string/comment/variable highlighting instead of plain gray text.
 ## 2.5.0 - 2026-12-01
 
 - Added F7 navigation from the selected project-tree node to its source/instantiation line, automatic tree reveal when switching editors without changing the editor's horizontal scroll, and tree tooltips with instance parameter overrides and connection values.
