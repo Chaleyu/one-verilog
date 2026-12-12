@@ -34,6 +34,11 @@ for (const file of [
 }
 
 const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_LSP_VSIX");
+const instances = process.argv.includes("--instances");
+if (instances) {
+  assert.ok(vsixPath && existsSync(process.env.HDL_SLANG_CLI ?? "") && process.env.HDL_LSP_SLANG_DIR,
+    "Instance tests require --vsix, HDL_SLANG_CLI and HDL_LSP_SLANG_DIR");
+}
 const restricted = process.argv.includes("--restricted");
 const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
@@ -53,6 +58,31 @@ for (const folder of folders) {
     },
   );
 }
+if (instances) {
+  const dir = join(tempRoot, "sv-a");
+  cpSync(join(root,"test/fixtures/slang/design.sv"),join(dir,"design.sv"));
+  for (const name of ["first","second"]) {
+    mkdirSync(join(dir,name));
+    writeFileSync(join(dir,name,"choice.svh"), '`define ' + name.toUpperCase() + '\n');
+  }
+  writeFileSync(join(dir,"selected.sv"), [
+    '`ifdef PICK',
+    '`include "choice.svh"',
+    '`endif',
+    '`ifdef FIRST',
+    'module chosen; wire from_first; endmodule',
+    '`else',
+    'module chosen; wire fallback; endmodule',
+    '`endif',
+    'module selected; chosen c(); endmodule',
+  ].join("\n"));
+  writeFileSync(join(dir,"design.fl"), "design.sv\n");
+  cpSync(join(dir,"selected.sv"),join(tempRoot,"sv-b","selected.sv"));
+  writeFileSync(join(dir,"select.xpr"), `<Project><FileSet Name="sources_1" Type="DesignSrcs">
+    <Option Name="TopModule" Val="selected"/><Option Name="VerilogDefines" Val="PICK"/>
+    <Option Name="IncludePath" Val="$PPRDIR/first;$PPRDIR/second"/>
+    <File Path="$PPRDIR/selected.sv"/></FileSet></Project>`);
+}
 if (restricted) {
   writeFileSync(join(tempRoot, "sv-b", "mixed.vhd"), "entity mixed_vhdl is\nend entity;\n");
 }
@@ -61,7 +91,8 @@ writeFileSync(workspace, JSON.stringify({
   settings: {
     "hdlToolkit.verible.path": verible,
     "hdlToolkit.languageServices.enabled": true,
-    "hdlToolkit.languageServices.backend": restricted ? "slang" : "verible",
+    "hdlToolkit.languageServices.backend": restricted || instances ? "slang" : "verible",
+    ...(instances ? { "hdlToolkit.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
     "hdlToolkit.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
     "files.enableTrash": false,
   },
@@ -92,7 +123,7 @@ try {
 
   const extensionTestsPath = join(
     root,
-    restricted ? "test/lsp/restricted.cjs" : "test/lsp/index.cjs",
+    restricted ? "test/lsp/restricted.cjs" : instances ? "test/lsp/instances.cjs" : "test/lsp/index.cjs",
   );
   const launchArguments = vsixHost
     ? vsixHost.launchArguments({
@@ -162,7 +193,7 @@ try {
     };
   const evidence = restricted
     ? "m3-lsp-restricted-result.json"
-    : vsixHost
+    : instances ? "slang-instances-result.json" : vsixHost
         ? "m3-lsp-installed-result.json"
         : "m3-lsp-host-result.json";
   mkdirSync(join(root, ".research"), { recursive: true });

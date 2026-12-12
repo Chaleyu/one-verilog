@@ -35,6 +35,8 @@ exports.run = async () => {
       : await extension.activate();
     const document = await vscode.workspace.openTextDocument(path.join(process.env.HDL_LSP_WORKSPACE, "sv-a", "top.sv"));
     await api.languageServices.ensureDocument(document);
+    await assert.rejects(vscode.commands.executeCommand("hdlToolkit.slang.preview",document.uri),/trusted native/);
+    assert.ok(!fs.existsSync(path.join(path.dirname(document.uri.fsPath),".slang")));
     assert.deepEqual(api.languageServices.reports(), [], "Restricted workspaces must not start language servers");
     await assert.rejects(api.formatDocument(document, { tabSize: 2, insertSpaces: true }), /restricted workspace/);
     const vhdlDocument = await vscode.workspace.openTextDocument({ language: "vhdl", content: "entity highlight_only is\nend entity;\n" });
@@ -71,7 +73,7 @@ exports.run = async () => {
     assert.equal(doctor.verible.status, "blocked");
     assert.deepEqual(doctor.languageServices.services, []);
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: true, vscodeVersion: vscode.version,
-      trusted: vscode.workspace.isTrusted, checks: ["restricted host starts no language servers", "native Verible formatter blocked", "VHDL formatting refused as unsupported", "restricted SV static index reports missing tool and no declarations", "VHDL sources use the built-in static parser", "restart and Doctor remain process-free"] }, null, 2));
+      trusted: vscode.workspace.isTrusted, checks: ["restricted host starts no language servers", "native Verible formatter blocked", "VHDL formatting refused as unsupported", "restricted SV static index reports missing tool and no declarations", "VHDL sources use the built-in static parser", "restart and Doctor remain process-free", "Slang configuration blocked"] }, null, 2));
   } catch (error) {
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: false, error: error.stack ?? String(error), trusted: vscode.workspace.isTrusted }));
     throw error;

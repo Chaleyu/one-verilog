@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "chale",
   "license": "MIT",
   "packageManager": "pnpm@11.25.0",
@@ -34,6 +34,13 @@
     "verible"
   ],
   "activationEvents": [
+    "onCommand:hdlToolkit.slang.preview",
+    "onCommand:hdlToolkit.slang.createConfig",
+    "onCommand:hdlToolkit.slang.elaborate",
+    "onCommand:hdlToolkit.slang.trace",
+    "onCommand:hdlToolkit.slang.definition",
+    "onCommand:hdlToolkit.slang.parent",
+    "onView:hdlToolkit.instances",
     "workspaceContains:**/*.xpr",
     "onLanguage:xml",
     "onCommand:hdlToolkit.vivado.openProject",
@@ -280,6 +287,42 @@
       }
     ],
     "commands": [
+      {
+        "command": "hdlToolkit.slang.preview",
+        "title": "%command.hdlToolkit.slang.preview.title%",
+        "category": "one-verilog",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "hdlToolkit.slang.createConfig",
+        "title": "%command.hdlToolkit.slang.createConfig.title%",
+        "category": "one-verilog",
+        "icon": "$(save)"
+      },
+      {
+        "command": "hdlToolkit.slang.elaborate",
+        "title": "%command.hdlToolkit.slang.elaborate.title%",
+        "category": "one-verilog",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "hdlToolkit.slang.trace",
+        "title": "%command.hdlToolkit.slang.trace.title%",
+        "category": "one-verilog",
+        "icon": "$(references)"
+      },
+      {
+        "command": "hdlToolkit.slang.definition",
+        "title": "%command.hdlToolkit.slang.definition.title%",
+        "category": "one-verilog",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "hdlToolkit.slang.parent",
+        "title": "%command.hdlToolkit.slang.parent.title%",
+        "category": "one-verilog",
+        "icon": "$(arrow-up)"
+      },
       {
         "command": "hdlToolkit.restartLanguageServices",
         "title": "%command.hdlToolkit.restartLanguageServices.title%",
@@ -718,6 +761,12 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "hdlToolkit.instances",
+        "contents": "%slang.welcome%"
+      }
+    ],
     "views": {
       "hdlToolkit-waveform": [
         {
@@ -740,6 +789,11 @@
           "id": "hdlToolkit.project",
           "name": "%view.hdlToolkit.project.name%",
           "when": "workspaceFolderCount > 0"
+        },
+        {
+          "id": "hdlToolkit.instances",
+          "name": "%view.hdlToolkit.instances.name%",
+          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted"
         },
         {
           "id": "hdlToolkit.projectFiles",
@@ -880,7 +934,31 @@
           "group": "navigation@25"
         }
       ],
+      "commandPalette": [
+        { "command": "hdlToolkit.slang.parent", "when": "false" },
+        { "command": "hdlToolkit.slang.definition", "when": "false" }
+      ],
+      "view/item/context": [
+        { "command": "hdlToolkit.slang.trace", "when": "view == hdlToolkit.instances && (viewItem == slangScope || viewItem == slangSignal)", "group": "inline@1" },
+        { "command": "hdlToolkit.slang.definition", "when": "view == hdlToolkit.instances && viewItem == slangScope", "group": "inline@2" },
+        { "command": "hdlToolkit.slang.parent", "when": "view == hdlToolkit.instances && viewItem == slangScope", "group": "navigation" }
+      ],
       "view/title": [
+        {
+          "command": "hdlToolkit.slang.preview",
+          "when": "view == hdlToolkit.instances",
+          "group": "navigation@0"
+        },
+        {
+          "command": "hdlToolkit.slang.createConfig",
+          "when": "view == hdlToolkit.instances",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hdlToolkit.slang.elaborate",
+          "when": "view == hdlToolkit.instances",
+          "group": "navigation@2"
+        },
         {
           "command": "hdlToolkit.refreshHierarchy",
           "when": "view == hdlToolkit.project",
@@ -1366,7 +1444,7 @@
     "test:ordinary-install": "node scripts/run-ordinary-install-tests.mjs",
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs test/project/vhdl-source.test.mjs test/project/vhdl-project.test.mjs test/project/hierarchy-navigation.test.mjs",
+    "test:project": "pnpm run compile && node --test test/project/slang.test.mjs test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs test/project/vhdl-source.test.mjs test/project/vhdl-project.test.mjs test/project/hierarchy-navigation.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",

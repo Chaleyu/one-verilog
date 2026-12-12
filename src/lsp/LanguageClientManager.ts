@@ -25,6 +25,8 @@ export interface LanguageServiceReport {
   readonly generation: number;
   readonly capabilities?: ServerCapabilities;
   readonly formatting: false;
+  readonly slangBuild?: string | null;
+  readonly lastDefinition?: "server" | "built-in" | "empty";
   readonly registeredFormattingFeatures?: readonly string[];
   readonly serverInfo?: { readonly name: string; readonly version?: string };
   readonly fileOperationNotifications?: readonly { readonly method: string; readonly uris: readonly string[] }[];
@@ -59,6 +61,8 @@ function native(uri: vscode.Uri): boolean {
 }
 
 export class LanguageClientManager implements vscode.Disposable {
+  private readonly stateChanges = new vscode.EventEmitter<vscode.Uri>();
+  public readonly onBackendChange = this.stateChanges.event;
   private readonly services = new Map<string, Service>();
   private readonly subscriptions: vscode.Disposable[] = [];
   private readonly resolver = new ToolResolver();
@@ -89,6 +93,7 @@ export class LanguageClientManager implements vscode.Disposable {
 
   public activate(): void {
     this.subscriptions.push(
+      this.stateChanges,
       vscode.workspace.onDidOpenTextDocument((document) => { void this.ensureDocument(document); }),
       vscode.workspace.onDidChangeWorkspaceFolders((event) => {
         for (const service of this.services.values()) {
@@ -320,7 +325,7 @@ export class LanguageClientManager implements vscode.Disposable {
           if (this.disposed || service.stopping || !vscode.workspace.isTrusted) throw new Error("Language service start cancelled.");
           const child = spawn(resolution.executable!, args, { cwd: folder.uri.fsPath, shell: false, windowsHide: true, detached: process.platform !== "win32", stdio: "pipe" });
           service.child = child;
-          service.report = { ...service.report, pid: child.pid, state: "starting" };
+          service.report = { ...service.report, pid: child.pid, state: "starting", slangBuild: undefined, lastDefinition: undefined };
           clearTimeout(service.initializationTimer);
           service.initializationTimer = setTimeout(() => {
             this.log(`${family} initialization exceeded 15 seconds.`);
@@ -353,6 +358,7 @@ export class LanguageClientManager implements vscode.Disposable {
               const retry = service.report.restarts < 1;
               service.report = { ...service.report, state: retry ? "starting" : "failed",
                 restarts: service.report.restarts + (retry ? 1 : 0), diagnostic: retry ? "Server exited; restarting once." : "Server exited again; use Restart Language Services to retry." };
+              this.stateChanges.fire(folder.uri);
               this.log(`${family} ${folder.name}: ${service.report.diagnostic}`);
               return { action: retry ? CloseAction.Restart : CloseAction.DoNotRestart };
             },
@@ -360,8 +366,13 @@ export class LanguageClientManager implements vscode.Disposable {
           middleware: {
             provideDefinition: async (document, position, token, next) => {
               const result = await next(document, position, token);
-              if (result && (!Array.isArray(result) || result.length > 0)) return result;
-              return this.navigationFallback?.definition(document, position, token) ?? result;
+              if (result && (!Array.isArray(result) || result.length > 0)) {
+                service.report = { ...service.report, lastDefinition: "server" };
+                return result;
+              }
+              const local = await this.navigationFallback?.definition(document, position, token);
+              service.report = { ...service.report, lastDefinition: local?.length ? "built-in" : "empty" };
+              return local ?? result;
             },
             provideHover: async (document, position, token, next) => {
               const result = await next(document, position, token);
@@ -435,10 +446,18 @@ export class LanguageClientManager implements vscode.Disposable {
         },
       );
       service.client = client;
+      if (family === "slang") {
+        service.subscriptions.push(client.onNotification("slang/setConfig", (config: { build?: unknown }) => {
+          if (!service.stopping && config) {
+            service.report = { ...service.report, slangBuild: typeof config.build === "string" ? config.build : null };
+          }
+        }));
+      }
       service.subscriptions.push(client.onDidChangeState((event) => {
         if (event.newState === State.Running) {
           clearTimeout(service.initializationTimer);
           service.report = { ...service.report, state: "running", diagnostic: undefined, capabilities: client.initializeResult?.capabilities };
+          this.stateChanges.fire(folder.uri);
           this.log(`${family} running for ${folder.name} (pid ${String(service.child?.pid)}). LSP formatting disabled.`);
         }
       }));
@@ -512,6 +531,9 @@ export class LanguageClientManager implements vscode.Disposable {
     try { await service.client?.stop(2000); } catch (error) { this.log(`Stopping ${service.family}: ${String(error)}`); }
     this.kill(service);
     service.report = { ...service.report, state: "stopped" };
-    if (this.services.get(service.folder.uri.toString()) === service) this.services.delete(service.folder.uri.toString());
+    if (this.services.get(service.folder.uri.toString()) === service) {
+      this.services.delete(service.folder.uri.toString());
+      if (!this.disposed) this.stateChanges.fire(service.folder.uri);
+    }
   }
 }

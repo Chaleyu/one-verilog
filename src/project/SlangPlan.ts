@@ -114,6 +114,9 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
   } else {
     const c = source.context;
     if (c.truncated) issues.push("Truncated project source list");
+    const nested = new Set(c.compilerFilelists.flatMap(list => list.nestedFilelists.map(file => canonicalPath(file))));
+    const entries = c.compilerFilelists.filter(list => !nested.has(canonicalPath(list.path)));
+    if (entries.length > 1) issues.push("Multiple independent filelists. Preview one filelist explicitly.");
     diagnostics(c.diagnostics);
     c.orderedSources.forEach(file => add(file.path));
     c.includeDirectories.forEach(item => includes.add(item));
@@ -133,7 +136,9 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
     const stamps = await Promise.all(inputs.slice(i, i+32).map(async file => {
       try {
         const info = await stat(file);
-        if (files.has(file) ? info.isFile() : info.isDirectory()) return [file, info.size, info.mtimeMs];
+        // Creating .slang/ changes the workspace directory mtime when -I points at the root.
+        if (files.has(file)) return info.isFile() ? [file, info.size, info.mtimeMs] : undefined;
+        if (info.isDirectory()) return [file, info.dev, info.ino];
       } catch { return undefined; }
       return undefined;
     }));

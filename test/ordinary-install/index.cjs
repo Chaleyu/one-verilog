@@ -97,7 +97,7 @@ exports.run = async () => {
         if(await predicate())return;
         await new Promise(resolve=>setTimeout(resolve,100));
       }
-      assert.fail('File change did not refresh navigation within four seconds');
+      assert.fail('Timed out waiting for the editor provider or project update after four seconds');
     };
     await eventually(async()=> (await definitions(caller,'added')).length===1);
     const movedUri=vscode.Uri.file(path.join(root,'renamed source.sv'));
@@ -200,7 +200,12 @@ exports.run = async () => {
     checks.push('public UCF manual report without a project top and without writing output (native dialog pending)');
     const wave=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(root,'wave.jwave')));
     assert.equal(wave.languageId,'json');
-    const jsonEdits=await vscode.commands.executeCommand('vscode.executeFormatDocumentProvider',wave.uri,{tabSize:2,insertSpaces:true});
+    // The built-in JSON extension registers its provider asynchronously on first open.
+    let jsonEdits;
+    await eventually(async()=>{
+      jsonEdits=await vscode.commands.executeCommand('vscode.executeFormatDocumentProvider',wave.uri,{tabSize:2,insertSpaces:true});
+      return jsonEdits?.length>0;
+    });
     assert.ok(jsonEdits.length>0);
     const jsonChange=new vscode.WorkspaceEdit();jsonChange.set(wave.uri,jsonEdits);
     assert.equal(await vscode.workspace.applyEdit(jsonChange),true);

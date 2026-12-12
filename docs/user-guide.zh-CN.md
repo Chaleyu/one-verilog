@@ -2,7 +2,7 @@
 
 > 0.3.0 起：VHDL 支持语法高亮、语言配置/片段、静态大纲/定义/悬停/补全和工程层次；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
 
-这份指南说明 `one-verilog` 0.3.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+这份指南说明 `one-verilog` 0.4.0 在 VS Code 中的实际行为（2026-12-02 按语义化版本重置）。请以已安装扩展中出现的命令和设置为准。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
@@ -40,7 +40,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.3.0.vsix
+code --install-extension .\one-verilog-0.4.0.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -105,6 +105,14 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 `hdlToolkit.verible.formatArgs` 接受字符串数组和安全展开的 Verible 样式 flagfile。它会拒绝 shell 文本、源文件注入、原地编辑、行选择、诊断 dump、元参数、嵌套 flagfile、未知参数和超限文件。源文件和行范围始终由扩展控制。
 
 可以启用 VS Code 常规的 **Editor: Format On Save**。扩展没有另一套保存时格式化设置。
+
+## 0.4.0 使用 Slang 实例层次和追溯
+
+1. 在可信工程中准备好 `slang` 编译器。将 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录，也可使用 PATH。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
+4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
+5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。
 
 ## 语言服务与导航
 
@@ -309,7 +317,7 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 | `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
-| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.6.0 真实核心 2/2；Fedora Linux 44 WSL 12.6.0 旧核心/Remote-WSL 证据保留；VS Code 宿主和其它平台未验 |
+| `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.6.0 真实核心 2/2；Fedora Linux 44 WSL 12.6.0 旧核心/Remote-WSL 证据保留。CLI 12.2.0 已在 macOS arm64 的 VS Code 1.150.0 通过宿主验证 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
 | `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
@@ -368,7 +376,7 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 
 ## 保存时 Slang 语法检查
 
-验证后端已有 Slang。默认 `hdlToolkit.validation.slang.autoEnable` 为 `true`：当配置了 `hdlToolkit.validation.slang.path` 或 PATH 中能找到 `slang` 时，保存 HDL 自动运行 Slang 并发布 Problems/编辑器标记；找不到工具时不会自动启用，避免错误风暴。显式把 `hdlToolkit.validation.slang.enabled` 设为 `false` 可关闭；也可用同一设置手动启用。Slang 仍是可选外部工具，扩展不内置它。
+验证后端已有 Slang。默认 `hdlToolkit.validation.slang.autoEnable` 为 `true`：当配置了 `hdlToolkit.validation.slang.path` 或 PATH 中能找到 `slang` 时，保存 HDL 自动运行 Slang 并发布 Problems/编辑器标记。同根 slang-server 运行时自动检查暂停；找不到工具时不会自动启用，避免错误风暴。显式把 `hdlToolkit.validation.slang.enabled` 设为 `false` 可关闭；也可用同一设置手动启用。Slang 仍是可选外部工具，扩展不内置它。
 
 ## 安装、验证、缓存与回退工具
 

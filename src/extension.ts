@@ -20,6 +20,7 @@ import { StaticRulesController } from "./features/StaticRulesController";
 import { HierarchyNavigationController } from "./features/HierarchyNavigationController";
 import { KeywordPairController } from "./features/KeywordPairController";
 import { VendorConstraintsController } from "./features/VendorConstraintsController";
+import { SlangController } from "./features/SlangController";
 import { SignalTraceController } from "./features/SignalTraceController";
 import {
   UcfConversionFeature,
@@ -456,7 +457,9 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   context.subscriptions.push(hierarchyNavigationController);
   vendorConstraintsController = new VendorConstraintsController(projects, log);
   context.subscriptions.push(vendorConstraintsController);
-  signalTraceController = new SignalTraceController(projects);
+  const slang = new SlangController(projects, services);
+  context.subscriptions.push(slang);
+  signalTraceController = new SignalTraceController(projects, (uri, name, owner) => slang.traceFromSource(uri, name, owner));
   context.subscriptions.push(signalTraceController);
   const projectContextTool = registerProjectContextTool(projects);
   if (projectContextTool) context.subscriptions.push(projectContextTool);
@@ -490,6 +493,12 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
     log,
   });
   const validation = validationController;
+  context.subscriptions.push(services.onBackendChange(uri => {
+    if (services.runningBackend(uri.toString()) === "slang"
+        && !vscode.workspace.getConfiguration("hdlToolkit", uri).get<boolean>("validation.slang.enabled", false)) {
+      validation.clearBackend(uri, "slang");
+    }
+  }));
   const validationCommands = validation.commandHandlers();
   vivadoCompletionController = new VivadoCompletionController({
     extensionUri: context.extensionUri,
@@ -933,9 +942,11 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         const report = {
           ...await coordinator.createDoctorReport(),
           languageServices: await services.doctor(),
+          slangProjects: await slang.reports(),
           projects: projects.reports(),
           tools: await tools.preview(),
         };
+        log(`Slang projects: ${JSON.stringify(report.slangProjects)}`);
         channel.show(true);
         const message =
           report.verible.status === "available"

@@ -112,5 +112,22 @@ test("real Slang instances, active generate, arrays, aliases, black boxes and si
   assert.ok(trace("top.z").some(e=>e.bidirectional));
   assert.equal(trace("aliases.a")[0].bidirectional,true);
   assert.ok(design.unresolved.some(e=>e.includes("black_box")));
+  assert.ok(traceInstance(design,"aliases.a").reasons.some(e=>e.includes("black_box")));
   assert.ok(traceInstance(design,"top.d",1,1).reasons.length);
+});
+
+test("ascending concatenations and descending slices keep unrelated drivers and loads separate", {skip: !slang}, () => {
+  const design = compile(["--ignore-unknown-modules","--top","split","test/fixtures/slang/design.sv"],process.cwd());
+  const trace = name => traceInstance(design,"split."+name);
+  assert.deepEqual(trace("a").links.map(l=>l.edge.from),["split.forward","split.bits","split.hi"]);
+  assert.deepEqual(trace("lo").links.map(l=>l.edge.to),["split.bits","split.forward","split.b"]);
+  assert.ok(trace("lo").reasons.some(reason => reason.includes("opaque")));
+});
+
+test("indexed project rejects independent compiler lists and truncation", async t => {
+  const {root,file} = await fixture(t);
+  const context = {truncated:true, diagnostics:[], orderedSources:[{path:file("leaf.sv")}],
+    includeDirectories:[], defines:[], compilerFilelists:["main.f","lists/inner.f"].map(name => ({path:file(name),nestedFilelists:[]}))};
+  const plan = await makeSlangPlan({root,generation:2,source:{kind:"project",context}});
+  assert.match(plan.issues.join(" "),/Truncated.*independent filelists/);
 });

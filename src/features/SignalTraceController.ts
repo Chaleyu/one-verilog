@@ -25,6 +25,7 @@ export class SignalTraceController implements vscode.Disposable {
 
   public constructor(
     private readonly projects: ProjectWorkspaceController,
+    private readonly traceCompiled?: (uri: vscode.Uri, signal: string, owner?: string) => Promise<boolean>,
   ) {
     this.subscriptions.push(
       vscode.languages.registerInlayHintsProvider(SELECTOR, {
@@ -111,6 +112,10 @@ export class SignalTraceController implements vscode.Disposable {
     }
     const document = await vscode.workspace.openTextDocument(uri);
     const declarations = this.projects.declarations(uri);
+    const cursor = editor?.document.uri.toString() === uri.toString() ? editor.selection.active : undefined;
+    const requested = signal ?? wordAt(document, cursor);
+    if (requested && await this.traceCompiled?.(uri, requested.replace(/\[.*$/, ""),
+      declarations.find(d => d.id === declarationId)?.name)) return;
     if (declarations.length === 0) {
       void vscode.window.showInformationMessage("No indexed Verilog/SystemVerilog declarations are available for this root.");
       return;

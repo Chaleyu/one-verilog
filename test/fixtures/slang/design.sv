@@ -17,3 +17,11 @@ module aliases;
   alias a = b;
   black_box ip(a,b);
 endmodule
+
+module split(input wire [3:0] hi, lo, output wire [3:0] a, b);
+  wire [0:7] bits = {hi,lo};
+  wire [7:0] forward = bits;
+  assign a = forward[7:4];
+  assign b = forward[3:0];
+  wire opaque = lo[1] & lo[2];
+endmodule

@@ -4,7 +4,7 @@
 
 
 
-This guide describes the behavior of `one-verilog` 0.3.0 in VS Code (version
+This guide describes the behavior of `one-verilog` 0.4.0 in VS Code (version
 reset under Semantic Versioning on 2026-12-02). Use the commands and settings
 that appear in the installed extension, and keep the workspace under source
 control while you try
@@ -54,7 +54,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.3.0.vsix
+code --install-extension .\one-verilog-0.4.0.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -157,12 +157,20 @@ under the extension's control.
 You can enable the normal VS Code **Editor: Format On Save** setting. The
 extension does not have a separate format-on-save setting.
 
+## Slang instances and signal tracing in 0.4.0
+
+1. In a trusted workspace, point `hdlToolkit.validation.slang.path` at the Slang executable or its directory, or use PATH. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
+2. In **Slang Instances & Trace**, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
+3. Optionally run **Create Slang Config from Preview** in the preview tab. It only creates new `.slang/server.json` and `.slang/one-verilog/project.f` files. Review and merge existing files manually. Doctor reports the build path acknowledged by the server.
+4. Save your HDL files and run **Elaborate Slang Instances** using the reviewed inputs. Click a node to open its source. Use the node actions for its definition, parent or signal trace. Port arrows offer instance selection when needed. Preview and elaborate again after changing inputs.
+5. Trace shows structural connections and declared endpoint widths. Static slices and equal-width concatenations filter unrelated bits. Trace does not simulate logic, conditions or timing. Unknown modules are black boxes. Opaque expressions, dynamic selects and disconnected ports can stop tracing. Limits are 60 seconds of compiler time, 64 MiB of output, 24 hops and 500 edges. The static hierarchy and trace remain available independently.
+
 ## Language services and navigation
 
 Each trusted, native workspace folder runs at most one Verilog/SystemVerilog language server. VHDL uses built-in static navigation.
 
 - `hdlToolkit.languageServices.backend` defaults to `auto`, which looks for `slang-server` first and uses Verible LS if missing. Select `slang` or `verible` to pin a backend. Built-in navigation remains available without a server. Doctor reports the selected server, path and state.
-- Install [slang-server](https://github.com/hudson-trading/slang-server) separately. Set `hdlToolkit.languageServices.slangServerPath` to its containing directory or leave it empty to search PATH. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). The extension does not translate XPR or verible.filelist into Slang configuration.
+- Install [slang-server](https://github.com/hudson-trading/slang-server) separately. Set `hdlToolkit.languageServices.slangServerPath` to its containing directory or leave it empty to search PATH. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). To supply reviewed project inputs, use the preview and create commands above.
 - Automatic on-save `slang` CLI checks pause while slang-server is running. Explicitly set `hdlToolkit.validation.slang.enabled` to true to run both. Formatting still uses Verible and the SV project tree retains its static index.
 
 Open an HDL document and use VS Code's Go to Definition and hover actions.
@@ -557,7 +565,7 @@ The available adapters are:
 | `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
-| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.6.0 real core 2/2; Fedora Linux 44 WSL 12.6.0 core/Remote-WSL evidence retained; VS Code host and other platforms unverified |
+| `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.6.0 real core 2/2; Fedora Linux 44 WSL 12.6.0 core/Remote-WSL evidence retained. CLI 12.2.0 verified on macOS arm64 in VS Code 1.150.0 |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
 | `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
@@ -689,7 +697,7 @@ executed.
 The validation host already supports Slang. `hdlToolkit.validation.slang.autoEnable`
 defaults to `true`: when `hdlToolkit.validation.slang.path` is configured or
 `slang` is found on PATH, saving an HDL document runs Slang automatically and
-publishes Problems/editor markers. A missing tool does not auto-enable the
+publishes Problems/editor markers unless slang-server is running for that folder. A missing tool does not auto-enable the
 backend, avoiding an error storm. Set `hdlToolkit.validation.slang.enabled` to
 `false` to disable it explicitly. Slang remains an optional external tool and is
 not bundled.

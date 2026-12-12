@@ -9,10 +9,13 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
-## Unreleased
+## 0.4.0 - 2026-12-12
 
 ### Added
 
+- Preview ordered Slang inputs from Vivado design or simulation sources, a selected filelist or the indexed project. Create new configuration files explicitly from a reviewed preview.
+- Compile an instance hierarchy on demand with the Slang CLI. Inspect parameters, generate blocks and instance arrays, open source locations and trace structural drivers and loads in the Explorer.
+- Report the Slang build path and definition source in Doctor. Keep automatic CLI validation separate from explicitly enabled checks.
 - Prefer an installed slang-server for SystemVerilog and Verilog navigation and diagnostics. Select a server per workspace folder, retain Verible formatting and fall back to built-in navigation when unavailable.
 
 ### Fixed
@@ -35,10 +38,6 @@ baseline below instead of being kept as separate entries.
 
 - Kept VHDL only as a TextMate syntax-highlighted language. Removed VHDL formatting, VHDL-LS, VHDL project parsing, VHDL generation, VHDL validation settings/backends, VHDL snippets/language configuration and VHDL tool installation paths.
 - Added Signal Trace for Verilog/SystemVerilog: instantiation port hints with input ←, output →, inout ↔, parameter ●, renamed-connection detection, and a cross-hierarchy trace panel. The hints and trace are static source-index results; no elaboration or simulation.
-
-
-
-## Unreleased
 
 ## 0.1.0 - 2026-12-02
 

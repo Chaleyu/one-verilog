@@ -27,6 +27,7 @@ const nlsKeyFromValue = (value, label) => {
 const nlsReferences = [
   ...(contributes.commands ?? []).map((command) =>
     nlsKeyFromValue(command.title, `commands.${command.command}.title`)),
+  ...contributes.viewsWelcome.map(item => nlsKeyFromValue(item.contents, item.view)),
   ...Object.values(contributes.viewsContainers ?? {}).flat().map((container) =>
     nlsKeyFromValue(
       container.title,
@@ -43,7 +44,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 135, "Expected 135 localized manifest strings");
+assert.equal(nlsReferences.length, 143, "Expected 143 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -224,8 +225,9 @@ assert.match(
   stableSemverPattern,
   "package version must be stable major.minor.patch",
 );
-const latestChangelogVersion = /^##\s+([^\s]+)\s+-\s+\d{4}-\d{2}-\d{2}\s*$/mu
-  .exec(changelog)?.[1];
+const releases = [...changelog.matchAll(/^##\s+(\S+)\s+-\s+\d{4}-\d{2}-\d{2}\s*$/gmu)].map(match => match[1]);
+assert.equal(new Set(releases).size, releases.length, "Each release must have a single CHANGELOG entry");
+const latestChangelogVersion = releases[0];
 assert.ok(latestChangelogVersion, "CHANGELOG must start with a dated version");
 assert.match(
   latestChangelogVersion,

@@ -1,4 +1,12 @@
 {
+  "command.hdlToolkit.slang.preview.title": "预览 Slang 编译输入",
+  "command.hdlToolkit.slang.createConfig.title": "从预览创建 Slang 配置",
+  "command.hdlToolkit.slang.elaborate.title": "展开 Slang 实例层次",
+  "command.hdlToolkit.slang.trace.title": "追溯实例信号",
+  "command.hdlToolkit.slang.definition.title": "转到实例定义",
+  "command.hdlToolkit.slang.parent.title": "转到父实例",
+  "view.hdlToolkit.instances.name": "Slang 实例层次与追溯",
+  "slang.welcome": "[预览编译输入](command:hdlToolkit.slang.preview)\n[使用 Slang CLI 展开实例](command:hdlToolkit.slang.elaborate)",
   "command.hdlToolkit.restartLanguageServices.title": "重启语言服务",
   "command.hdlToolkit.validation.showReport.title": "显示诊断报告",
   "command.hdlToolkit.validation.createBaseline.title": "创建诊断基线",

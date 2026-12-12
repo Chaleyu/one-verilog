@@ -16,6 +16,7 @@ interface Ast {
   source_column_start?: number;
   members?: Ast[];
   connections?: Ast[];
+  ports?: { expr?: Ast }[];
   port?: Ast;
   direction?: string;
   expr?: Ast;
@@ -55,6 +56,7 @@ export interface Endpoint {
   scope: string;
   name: string;
   width?: number;
+  range?: string;
   direction?: string;
   site?: Site;
 }
@@ -85,6 +87,20 @@ function packedWidth(type?: string): number | undefined {
 }
 
 interface Ref { path: string; slice?: string }
+interface Span { left: number; right: number }
+function span(endpoint: Endpoint | undefined, slice?: string): Span | undefined {
+  const value = slice ?? endpoint?.range;
+  if (!value) return endpoint?.width ? { left: endpoint.width-1, right: 0 } : undefined;
+  const match = /^\[(-?\d+)(?::(-?\d+))?\]$/.exec(value);
+  return match ? { left:Number(match[1]), right:Number(match[2] ?? match[1]) } : undefined;
+}
+const size = (s: Span) => Math.abs(s.left - s.right) + 1;
+const indexAt = (s: Span, offset: number) => s.right + Math.sign(s.left-s.right)*offset;
+
+// Align packed bits from the least significant end, including ascending declarations.
+function part(s: Span, offset: number, count: number): Span {
+  return { left:indexAt(s,offset+count-1), right:indexAt(s,offset) };
+}
 const symbolId = (ref?: string): string => ref?.split(" ")[0] ?? "";
 const literal = (node?: Ast): string | undefined => node?.constant ?? (typeof node?.value === "string" ? node.value : undefined);
 
@@ -117,6 +133,7 @@ export function readSlangDesign(text: string, root: string): SlangDesign {
     if (node.addr) symbols.set(String(node.addr), key);
     if (!result.signals.has(key)) result.signals.set(key, {
       path: key, name, scope: scope.path, width: packedWidth(node.type), direction: node.direction, site: site(node),
+      range: node.type?.match(/(?:\[-?\d+:-?\d+\])+$/)?.[0],
     });
   }
   function walk(node: Ast, parent?: Scope, label = node.name, depth = 0): void {
@@ -133,7 +150,7 @@ export function readSlangDesign(text: string, root: string): SlangDesign {
     if (scopes.has(full)) throw new Error(`Ambiguous scope: ${full}`);
     scopes.set(full,scope);
     (parent?.children ?? result.roots).push(scope);
-    if (node.kind === "UninstantiatedDef") { stop(`${full}: unresolved ${scope.type}`); return; }
+    if (node.kind === "UninstantiatedDef") { pending.push({scope,node}); return; }
     if (node.kind === "Instance") {
       interfaces.set(String(node.addr), { scope, body });
       pending.push({ scope, node });
@@ -199,7 +216,14 @@ export function readSlangDesign(text: string, root: string): SlangDesign {
       switch (expr.kind) {
         case "Conversion": return refs(expr.operand);
         case "Assignment": return refs(expr.left);
-        case "Concatenation": return expr.operands?.flatMap(refs) ?? [];
+        case "Concatenation": {
+          const parts = expr.operands?.map(refs) ?? [];
+          if (parts.some(p => !p.length)) {
+            stop(`${scope.path}: opaque concatenation`, ...parts.flat());
+            return [];
+          }
+          return parts.flat();
+        }
         case "NamedValue":
         case "HierarchicalValue": {
           const id = symbolId(expr.symbol);
@@ -223,15 +247,51 @@ export function readSlangDesign(text: string, root: string): SlangDesign {
           }
           return base.map(item => ({ path: item.path, slice: (item.slice ?? "") + "[" + left + (right ? ":"+right : "") + "]" }));
         }
-        default: return [];
+        default: {
+          const inputs: Ref[] = [];
+          for (const field of Object.values(expr)) {
+            if (Array.isArray(field)) for (const value of field) {
+              if (value?.kind) inputs.push(...refs(value));
+            }
+            else if (field && typeof field === "object" && "kind" in field) inputs.push(...refs(field as Ast));
+          }
+          if (inputs.length) stop(`${scope.path}: opaque ${expr.kind}`, ...inputs);
+          return [];
+        }
       }
     }
     function connect(left: Ref[], right: Ref[], source: string, origin: Ast, both = false): void {
-      if (!left.length || !right.length || (left.length > 1 && right.length > 1)) {
+      if (!left.length || !right.length) {
         stop(`${scope.path}: ${source} · opaque, constant or unconnected`, ...left, ...right);
         return;
       }
-      for (const a of left) for (const b of right) link(a,b,source,origin,both);
+      if (left.length === 1 && right.length === 1) {
+        link(left[0],right[0],source,origin,both);
+        return;
+      }
+      const segments = (items: Ref[]) => items.map(ref => ({ref, bits:span(result.signals.get(ref.path),ref.slice)}));
+      const a = segments(left), b = segments(right);
+      const total = (items: typeof a) => items.reduce((n,s) => n + (s.bits ? size(s.bits) : NaN),0);
+      if (total(a) !== total(b)) {
+        stop(`${scope.path}: ambiguous concatenation width`, ...left, ...right);
+        return;
+      }
+      const region = (segment: typeof a[number], used:number, count:number) => {
+        const bits = segment.bits!;
+        if (size(bits) === count) return segment.ref;
+        const slice = part(bits,size(bits)-used-count,count);
+        return { path:segment.ref.path, slice:`[${slice.left}:${slice.right}]` };
+      };
+      let i=0, j=0, usedA=0, usedB=0;
+      while (i<a.length && j<b.length) {
+        const na=size(a[i].bits!), nb=size(b[j].bits!);
+        const count=Math.min(na-usedA,nb-usedB);
+        link(region(a[i],usedA,count),region(b[j],usedB,count),source,origin,both);
+        usedA+=count;
+        usedB+=count;
+        if (usedA===na) { i++; usedA=0; }
+        if (usedB===nb) { j++; usedB=0; }
+      }
     }
     function assignment(expr: Ast): void {
       if (expr.kind === "Assignment") {
@@ -242,6 +302,9 @@ export function readSlangDesign(text: string, root: string): SlangDesign {
         if (Array.isArray(field)) field.forEach(value => { if (value?.kind) assignment(value); });
         else if (field && typeof field === "object" && "kind" in field) assignment(field as Ast);
       }
+    }
+    if (node.kind === "UninstantiatedDef") {
+      stop(`${scope.path}: unresolved ${scope.type}`, ...(node.ports ?? []).flatMap(p => refs(p.expr)));
     }
     for (const conn of node.connections ?? []) {
       const port = conn.port;
@@ -281,14 +344,33 @@ export function traceInstance(design: SlangDesign, start: string, maxDepth = 24,
       if (edge.bidirectional) add(b,a,edge);
     }
     const visited = new Set([start]);
-    const queue = [{key:start, depth:0}];
-    for (const { key, depth } of queue) {
+    const queue: {key:string; depth:number; bits?:Span}[] = [{key:start, depth:0}];
+    for (const { key, depth, bits } of queue) {
       for (const reason of design.stops.get(key) ?? []) reasons.add(reason);
       for (const {edge,next} of adjacent.get(key) ?? []) {
-        if (links.length >= maxLinks) { reasons.add("Link limit"); break; }
+        const forward = key === edge.from;
+        const here = span(design.signals.get(key),forward ? edge.fromSlice : edge.toSlice);
+        const there = span(design.signals.get(next),forward ? edge.toSlice : edge.fromSlice);
+        let selected = there;
+        if (bits) {
+          if (!here || !there) { reasons.add(`${key}: unknown slice mapping`); continue; }
+          const low = Math.max(Math.min(bits.left,bits.right),Math.min(here.left,here.right));
+          const high = Math.min(Math.max(bits.left,bits.right),Math.max(here.left,here.right));
+          if (low > high) continue;
+          if (size(here) !== size(there)) { reasons.add(`${key}: width conversion`); continue; }
+          selected = part(there,Math.min(Math.abs(low-here.right),Math.abs(high-here.right)),high-low+1);
+        }
+        const nextSlice = forward ? edge.toSlice : edge.fromSlice;
+        if (!seen.has(edge) && links.length >= maxLinks) { reasons.add("Link limit"); break; }
         if (depth >= maxDepth) { reasons.add("Depth limit"); break; }
         if (!seen.has(edge)) { links.push({ edge, depth:depth+1, role }); seen.add(edge); }
-        if (!visited.has(next)) { visited.add(next); queue.push({key:next,depth:depth+1}); }
+        if (nextSlice && !selected) { reasons.add(`${next}: unsupported slice`); continue; }
+        const range = nextSlice || bits ? selected : undefined;
+        const visit = range ? `${next}[${range.left}:${range.right}]` : next;
+        if (visited.has(next) || visited.has(visit)) continue;
+        if (queue.length > maxLinks) { reasons.add("Link limit"); break; }
+        visited.add(visit);
+        queue.push({key:next,depth:depth+1,bits:range});
       }
     }
   }

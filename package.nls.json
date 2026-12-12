@@ -1,4 +1,12 @@
 {
+  "command.hdlToolkit.slang.preview.title": "Preview Slang Inputs",
+  "command.hdlToolkit.slang.createConfig.title": "Create Slang Config from Preview",
+  "command.hdlToolkit.slang.elaborate.title": "Elaborate Slang Instances",
+  "command.hdlToolkit.slang.trace.title": "Trace Instance Signal",
+  "command.hdlToolkit.slang.definition.title": "Go to Instance Definition",
+  "command.hdlToolkit.slang.parent.title": "Go to Parent Instance",
+  "view.hdlToolkit.instances.name": "Slang Instances & Trace",
+  "slang.welcome": "[Preview compilation inputs](command:hdlToolkit.slang.preview)\n[Elaborate with Slang CLI](command:hdlToolkit.slang.elaborate)",
   "command.hdlToolkit.restartLanguageServices.title": "Restart Language Services",
   "command.hdlToolkit.validation.showReport.title": "Show Diagnostics Report",
   "command.hdlToolkit.validation.createBaseline.title": "Create Diagnostics Baseline",

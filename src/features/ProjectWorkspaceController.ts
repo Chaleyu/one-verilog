@@ -151,6 +151,8 @@ function contributesTreeView(
 }
 
 export class ProjectWorkspaceController implements vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<vscode.Uri>();
+  public readonly onRootChanged = this.changed.event;
   private readonly provider = new ProjectTreeDataProvider();
   private readonly filesProvider = new ProjectFileTreeDataProvider();
   private readonly view: vscode.TreeView<ProjectTreeElement>;
@@ -396,6 +398,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       filePath: declaration.filePath,
     };
     await this.context.workspaceState.update(topStateKey(runtime.folder), storedTop);
+    this.changed.fire(runtime.folder.uri);
     this.provider.refreshRoot(snapshot.root);
   }
 
@@ -403,6 +406,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     const runtime = this.runtimeFor(resource) ?? this.singleRoot();
     if (!runtime) return;
     await this.context.workspaceState.update(topStateKey(runtime.folder), undefined);
+    this.changed.fire(runtime.folder.uri);
     this.provider.refreshRoot(runtime.manager.snapshot().root);
   }
 
@@ -1084,6 +1088,10 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       : folder.uri.toString();
   }
 
+  public boundXpr(folder: vscode.WorkspaceFolder): string | undefined {
+    return this.vivadoProject(folder)?.xprPath;
+  }
+
   private boundVivadoProject(
     resource?: vscode.Uri,
   ): VivadoProjectModel | undefined {
@@ -1252,6 +1260,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
 
   public dispose(): void {
     if (this.disposed) return;
+    this.changed.dispose();
     this.disposed = true;
     if (this.revealTimer !== undefined) {
       clearTimeout(this.revealTimer);
@@ -1368,6 +1377,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       maxFiles: 10_000,
       log: this.log,
       onDidUpdate: (snapshot) => {
+        this.changed.fire(folder.uri);
         this.provider.refreshRoot(snapshot.root);
         this.filesProvider.refreshRoot(snapshot.root);
       },
@@ -1382,6 +1392,8 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.vhd,*.vhdl,*.f,verible.filelist}";
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, pattern));
     const schedule = (uri: vscode.Uri, kind: ProjectChange["kind"]): void => {
+      // This derived response file is not an input to the static project index.
+      if (path.relative(folder.uri.fsPath, uri.fsPath) === path.join(".slang", "one-verilog", "project.f")) return;
       const current = runtimeRef.current;
       if (!current) return;
       this.schedule(current, uri, { kind, filePath: uri.fsPath });

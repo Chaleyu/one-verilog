@@ -1,7 +1,6 @@
 # one-verilog
 
-> 0.3.0：VHDL 恢复基础支持（语法高亮、配置/片段、静态大纲/定义/悬停/补全、工程层次）；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
-
+> 0.4.0 支持 Slang 工程输入预览、按参数展开实例和实例级信号追溯。Verible 负责格式化，未安装 Slang 时可继续使用静态导航。
 
 ## 文档
 
@@ -14,13 +13,12 @@
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。当前处于 0.y.z 初始开发阶段：
 PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏性变更；1.0.0 作为
-首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.3.0，历史记录见
+首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.4.0，历史记录见
 [CHANGELOG.md][changelog]。
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
 
-离线实机测试包放在仓库的 `artifacts/`；按当前交付策略只保留这一份当前 VSIX，旧版本不保留。安装插件本身无需 Node.js、pnpm、Python 或网络连接；
-Verible 和 Vivado 等外部工具需另行准备。安装步骤见用户指南。
+当前离线安装包为 `artifacts/one-verilog-0.4.0.vsix`。安装扩展无需 Node.js、pnpm、Python 或网络连接。macOS arm64 包含 Verible。Slang CLI、slang-server 和 Vivado 需另行准备，详见用户指南。
 
 [user-guide-zh]: docs/user-guide.zh-CN.md
 [user-guide-en]: docs/user-guide.en.md
@@ -28,7 +26,7 @@ Verible 和 Vivado 等外部工具需另行准备。安装步骤见用户指南�
 [pincheck-en]: docs/pincheck.en.md
 [changelog]: CHANGELOG.md
 
-one-verilog 0.3.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
+one-verilog 0.4.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
 当前基线提供 M5-W 的离线 WaveDrom 预览、静态工程索引、实例层次、具名例化、testbench 骨架、仿真任务模板与配置迁移预览，以及 Verilog/SystemVerilog 的 TextMate 高亮、格式化、端口方向 inlay 箭头和跨层信号追溯。VHDL 提供语法高亮、配置/片段、静态大纲/定义/悬停/补全和工程层次，但不提供 VHDL-LS、格式化、生成或校验。
 
 ## 支持范围
@@ -198,6 +196,14 @@ SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具�
 VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
+## 0.4.0 使用 Slang 实例层次和追溯
+
+1. 在可信工程中准备好 `slang` 编译器。将 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录，也可使用 PATH。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
+4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
+5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。
+
 ## 语言服务
 
 每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
@@ -299,7 +305,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，0.3.0 产物名为 `one-verilog-0.2.0.vsix`。固定使用的
+`chale.one-verilog`，0.4.0 产物名为 `one-verilog-0.4.0.vsix`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
