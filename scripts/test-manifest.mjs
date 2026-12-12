@@ -63,7 +63,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 150, "Expected 150 localized manifest strings");
+assert.equal(nlsReferences.length, 151, "Expected 151 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -480,17 +480,24 @@ assert.equal(
 );
 await readJson("resources/schemas/jwave.schema.json");
 await readFile(join(root, "resources/waveform/THIRD_PARTY_NOTICES.md"), "utf8");
-assert.ok(
-  contributes.views?.explorer?.some((view) => view.id === "OneVerilog.project"),
-  "missing native project TreeView contribution",
-);
-assert.ok(
-  contributes.views?.explorer?.some((view) =>
-    view.id === "OneVerilog.projectFiles"
-    && view.name === "%view.OneVerilog.projectFiles.name%"
-    && view.when === "workspaceFolderCount > 0"),
-  "missing independent HDL project files TreeView contribution",
-);
+assert.ok(contributes.keybindings.some(binding =>
+  binding.command === "OneVerilog.project.jumpToSelected" && binding.key === "F7" &&
+  binding.when === "focusedView == OneVerilog.project && listFocus && !inputFocus"),
+  "F7 must only open the selected node in the focused project tree");
+assert.deepEqual(contributes.views.explorer, [{
+  id: "OneVerilog.project",
+  name: "%view.OneVerilog.project.name%",
+  when: "workspaceFolderCount > 0",
+}], "One native Explorer tree for design, files and trace");
+for (const item of [...contributes.menus["view/title"], ...contributes.menus["view/item/context"]]) {
+  if (item.command.startsWith("OneVerilog.slang.")) {
+    assert.match(item.when, /^view == OneVerilog\.project && isWorkspaceTrusted/);
+  }
+}
+for (const mode of ["showFiles", "showHierarchy", "showStatic"]) {
+  assert.ok(contributes.menus["view/title"].some(item =>
+    item.command === "OneVerilog.project." + mode && item.when.startsWith("view == OneVerilog.project")));
+}
 assert.ok(
   contributes.viewsContainers?.panel?.some((container) =>
     container.id === "OneVerilog-waveform"

@@ -601,8 +601,8 @@ async function runAcceptance(requestFile) {
       JSON.stringify(contributedViewIds),
     );
     check(
-      "views.filesContributed",
-      contributedViewIds.includes("OneVerilog.projectFiles"),
+      "views.unified",
+      !contributedViewIds.includes("OneVerilog.projectFiles") && !contributedViewIds.includes("OneVerilog.instances"),
       JSON.stringify(contributedViewIds),
     );
     check(
@@ -611,13 +611,14 @@ async function runAcceptance(requestFile) {
       JSON.stringify(commandIds.filter((id) => id.startsWith("OneVerilog.project"))),
     );
     check(
-      "views.filesFocus",
-      commandIds.includes("OneVerilog.projectFiles.focus"),
-      JSON.stringify(commandIds.filter((id) => id.startsWith("OneVerilog.projectFiles"))),
+      "views.directoryMode",
+      commandIds.includes("OneVerilog.project.showFiles"),
+      JSON.stringify(commandIds.filter((id) => id.startsWith("OneVerilog.project"))),
     );
     await vscode.commands.executeCommand("workbench.view.explorer");
     await vscode.commands.executeCommand("OneVerilog.project.focus");
-    await vscode.commands.executeCommand("OneVerilog.projectFiles.focus");
+    await vscode.commands.executeCommand("OneVerilog.project.showFiles");
+    await vscode.commands.executeCommand("OneVerilog.project.showHierarchy");
 
     const {
       ProjectFileTreeDataProvider,
@@ -752,7 +753,8 @@ async function runAcceptance(requestFile) {
         two: hierarchyTwo.map((node) => node.label),
       },
       views: {
-        contributed: ["OneVerilog.project", "OneVerilog.projectFiles"],
+        contributed: ["OneVerilog.project"],
+        directoryModeExecuted: true,
         focusCommandsExecuted: true,
       },
       fileTree: projectFileTreeEvidence,

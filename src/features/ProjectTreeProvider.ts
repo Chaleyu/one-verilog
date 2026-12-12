@@ -1,6 +1,13 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 
+import type { SlangController, SlangRow } from "./SlangController";
+import {
+  ProjectFileTreeDataProvider,
+  ProjectFilesRootItem,
+  ProjectFilesDirectoryItem,
+  type ProjectFileTreeElement,
+} from "./ProjectFileTreeProvider";
 import { hierarchyTreeDescription } from "../project/HierarchyPresentation";
 import {
   buildProjectTree,
@@ -82,7 +89,7 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
     const snapshot = manager.snapshot();
     const model = record.model;
     const children = model?.children ?? record.node.children;
-    super(model?.label ?? record.node.label, children.length > 0
+    super(model?.kind === "artifact" ? model.label : record.node.label, children.length > 0
       ? vscode.TreeItemCollapsibleState.Collapsed
       : vscode.TreeItemCollapsibleState.None);
     this.id = `${snapshot.root}:${model?.id ?? record.node.key}`;
@@ -92,12 +99,12 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
         ? "OneVerilog.projectDeclaration"
         : "OneVerilog.projectInstance";
     const sourcePath = model?.path ?? record.instance?.filePath ?? record.declaration?.filePath;
-    this.description = model !== undefined && model.kind !== "instance"
+    this.description = model?.artifact !== undefined
       ? model.description
       : hierarchyTreeDescription(
         record.node.state,
-        record.node.detail,
-        sourcePath,
+        record.instance ? record.node.detail : undefined,
+        record.declaration?.filePath ?? sourcePath,
       );
     if (model?.artifact !== undefined) {
       this.iconPath = new vscode.ThemeIcon(
@@ -117,10 +124,11 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
           : record.node.state === "ambiguous" ? "warning"
             : "question",
       );
-    } else if (record.node.instance?.origin === "generate") {
-      this.iconPath = new vscode.ThemeIcon("warning", new vscode.ThemeColor("problemsWarningIcon.foreground"));
     } else {
       this.iconPath = new vscode.ThemeIcon(record.node.instance ? "symbol-method" : "symbol-module");
+      if (!record.node.instance && children.length && record.node.declarationId === manager.topDeclarationId()) {
+        this.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+      }
     }
     const sourceSpan = record.instance?.nameSpan ?? record.declaration?.nameSpan;
     if (sourcePath && sourceSpan) {
@@ -186,6 +194,14 @@ export class ProjectModelItem extends vscode.TreeItem {
           ? "OneVerilog.projectArtifact"
           : "OneVerilog.projectFile";
     this.description = model.description;
+    if (model.kind === "section") {
+      const zh = vscode.env.language.startsWith("zh");
+      const design = model.id === "section:design";
+      const constraints = model.id === "section:constraints";
+      if (zh) this.label = design ? "设计源" : constraints ? "约束" : "仿真源";
+      if (design) this.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+      this.iconPath = new vscode.ThemeIcon(design ? "circuit-board" : constraints ? "settings-gear" : "beaker");
+    }
     if (model.path !== undefined) {
       this.resourceUri = vscode.Uri.file(model.path);
       this.command = {
@@ -194,7 +210,7 @@ export class ProjectModelItem extends vscode.TreeItem {
         arguments: [this.resourceUri, 0, 0],
       };
     }
-    this.iconPath = model.artifact !== undefined
+    this.iconPath ??= model.artifact !== undefined
       ? new vscode.ThemeIcon(
         "package",
         new vscode.ThemeColor(model.artifact === "Block Design" ? "charts.orange" : "charts.purple"),
@@ -229,7 +245,11 @@ export type ProjectTreeElement =
   | ProjectRootItem
   | ProjectHierarchyItem
   | ProjectModelItem
-  | ProjectStatusItem;
+  | ProjectStatusItem
+  | ProjectFileTreeElement
+  | SlangRow;
+
+export type ProjectTreeMode = "hierarchy" | "static" | "files";
 
 function declarationFor(
   manager: ProjectManager,
@@ -270,6 +290,10 @@ export class ProjectTreeDataProvider
 implements vscode.TreeDataProvider<ProjectTreeElement> {
   private readonly changed = new vscode.EventEmitter<ProjectTreeElement | undefined>();
   public readonly onDidChangeTreeData = this.changed.event;
+  public mode: ProjectTreeMode = "hierarchy";
+  public slang?: SlangController;
+  private readonly files = new ProjectFileTreeDataProvider();
+  private readonly parents = new WeakMap<ProjectTreeElement, ProjectTreeElement>();
   private managers = new Map<string, { readonly manager: ProjectManager; readonly folder: vscode.WorkspaceFolder }>();
   private rootItems = new Map<string, ProjectRootItem>();
 
@@ -280,6 +304,12 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
       readonly vivado?: VivadoProjectModel;
     }[],
   ): void {
+    // Read-only queries also reconcile workspace roots. Preserve the selection
+    // and expanded rows unless the list of roots or an XPR binding changed.
+    if (projects.length === this.rootItems.size && projects.every(({ manager, folder, vivado }) => {
+      const current = this.rootItems.get(folder.uri.toString());
+      return current?.manager === manager && current.folder === folder && current.vivado === vivado;
+    })) return;
     const nextManagers = new Map(projects.map((item) =>
       [item.folder.uri.toString(), item]));
     const nextRootItems = new Map<string, ProjectRootItem>();
@@ -316,66 +346,114 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
       return;
     }
     rootItem.update();
-    this.changed.fire(rootItem);
+    this.changed.fire(this.rootItems.size === 1 ? undefined : rootItem);
   }
 
-  /** Find the currently rendered tree item whose source file is `uri`. */
   public findItemForFile(uri: vscode.Uri): ProjectTreeElement | undefined {
     const target = path.resolve(uri.fsPath);
-    const seen = new Set<string>();
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
     const visit = (item: ProjectTreeElement): ProjectTreeElement | undefined => {
-      if (seen.has(item.id ?? "")) return undefined;
-      seen.add(item.id ?? "");
-      if (item instanceof ProjectModelItem
-        && item.model.path !== undefined
-        && path.resolve(item.model.path) === target) return item;
-      if (item instanceof ProjectHierarchyItem) {
-        const candidates = [
-          item.record.model?.path,
-          item.record.instance?.filePath,
-          item.record.declaration?.filePath,
-        ].filter((value): value is string => value !== undefined);
-        if (candidates.some((value) => path.resolve(value) === target)) return item;
+      if ("review" in item) {
+        // Only walk scopes here. Materializing every signal on an editor change is expensive.
+        if (item.scope?.definition?.file === target || item.site?.file === target) return item;
+        if (!item.scope || !this.slang) return undefined;
+        for (const child of this.slang.scopeChildren(item)) {
+          this.parents.set(child, item);
+          const found = visit(child);
+          if (found) return found;
+        }
+        return undefined;
       }
+      if (item.resourceUri && path.resolve(item.resourceUri.fsPath) === target) return item;
+      if (item instanceof ProjectHierarchyItem &&
+          item.record.declaration?.filePath === target) return item;
       for (const child of this.getChildren(item)) {
         const found = visit(child);
-        if (found !== undefined) return found;
+        if (found) return found;
       }
       return undefined;
     };
-    for (const root of this.rootItems.values()) {
-      const found = visit(root);
-      if (found !== undefined) return found;
+    for (const item of this.getChildren()) {
+      if (item instanceof ProjectRootItem && folder && item.folder.uri.toString() !== folder.uri.toString()) continue;
+      const found = visit(item);
+      if (found) return found;
     }
     return undefined;
   }
 
   public getTreeItem(element: ProjectTreeElement): vscode.TreeItem {
+    if ("review" in element) return this.slang?.getTreeItem(element) ?? new vscode.TreeItem(element.label);
     return element;
   }
 
   public getChildren(element?: ProjectTreeElement): ProjectTreeElement[] {
+    const result = this.children(element);
+    if (element) for (const item of result) this.parents.set(item, element);
+    return result;
+  }
+
+  /** Skip the redundant workspace level when the tree owns just one project. */
+  private children(element?: ProjectTreeElement): ProjectTreeElement[] {
     if (!element) {
-      return [...this.rootItems.values()]
-        .sort((left, right) => left.folder.name.localeCompare(right.folder.name))
-        .map((item) => {
-          item.update();
-          return item;
-        });
+      const roots = [...this.rootItems.values()].sort((a,b) => a.folder.name.localeCompare(b.folder.name));
+      for (const item of roots) item.update();
+      return roots.length === 1 ? this.children(roots[0]) : roots;
     }
+    if ("review" in element) return this.slang?.getChildren(element) ?? [];
+    if (element instanceof ProjectFilesDirectoryItem) return this.files.getChildren(element);
     if (element instanceof ProjectRootItem) {
-      const snapshot = element.manager.snapshot();
-      const model = buildProjectTree({
-        root: element.folder.uri.fsPath,
-        snapshot,
-        hierarchy: element.manager.hierarchy(),
-        ...(element.vivado === undefined ? {} : { project: element.vivado }),
+      const { manager, folder, vivado } = element;
+      const snapshot = manager.snapshot();
+      if (this.mode === "files") {
+        return this.files.getChildren(new ProjectFilesRootItem(manager, folder));
+      }
+      const target = this.mode === "hierarchy" ? this.slang?.target(folder) : undefined;
+      const sources = buildProjectTree({
+        root: folder.uri.fsPath,
+        snapshot: { ...snapshot, topDeclarationId: manager.topDeclarationId() },
+        hierarchy: manager.hierarchy(),
+        project: vivado,
       });
-      return model.map((node) => this.item(node, element.manager, element.folder));
+      const sections: ProjectTreeModelNode[] = vivado ? [...sources] : [];
+      if (!vivado) {
+        sections.push({ kind: "section", id: "section:design", label: "Design Sources", children: sources });
+      }
+      if (target && !sections.some(section => section.id === "section:" + target)) {
+        const compiled: ProjectTreeModelNode = {
+          kind: "section", id: "section:" + target,
+          label: target === "simulation" ? "Simulation Sources" : "Design Sources", children: [],
+        };
+        if (target === "design") sections.unshift(compiled);
+        else sections.push(compiled);
+      }
+      const result = sections.map(model => {
+        const item = new ProjectModelItem(manager, folder, model);
+        if (target && model.id === "section:" + target) {
+          item.description = "Slang";
+          item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+        } else if (model.id === "section:design") {
+          item.description = snapshot.status === "ready"
+            ? (vscode.env.language.startsWith("zh") ? "静态" : "Static")
+            : element.description;
+        }
+        return item;
+      });
+      return result.length ? result : [new ProjectStatusItem(manager, "No project sources indexed.")];
     }
     if (element instanceof ProjectModelItem) {
-      return element.model.children.map((node) =>
-        this.item(node, element.manager, element.folder));
+      const { manager, folder, model } = element;
+      if (model.kind === "section" && this.mode === "hierarchy" && this.slang &&
+          model.id === "section:" + this.slang.target(folder)) {
+        // Keep auxiliary files, but replace static roots with the compiled hierarchy in place.
+        const extra = model.id === "section:simulation" ? []
+          : model.children.filter(node => !node.hierarchy && node.kind !== "instance");
+        const rows = this.slang.getChildren(undefined, folder);
+        if (rows.length) return [...rows, ...extra.map(node => this.item(node, manager, folder))];
+      }
+      if (model.id === "section:design" && !model.children.length) {
+        return this.files.getChildren(new ProjectFilesRootItem(manager, folder));
+      }
+      return model.children.map(node => this.item(node, manager, folder));
     }
     if (element instanceof ProjectHierarchyItem) {
       if (element.record.model !== undefined) {
@@ -383,16 +461,21 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
           this.item(node, element.manager, folderFor(element)));
       }
       return element.record.node.children.map((node) =>
-        new ProjectHierarchyItem(
-          element.manager,
-          instanceRecord(
-            element.manager,
-            node,
-            element.record.instance?.filePath,
-          ),
-        ));
+        new ProjectHierarchyItem(element.manager, instanceRecord(element.manager, node, element.record.instance?.filePath)));
     }
     return [];
+  }
+
+  public focusTarget(folder: vscode.WorkspaceFolder): ProjectTreeElement | undefined {
+    const roots = this.getChildren();
+    const root = roots.find(item => item instanceof ProjectRootItem && item.folder.uri.toString() === folder.uri.toString());
+    const sections = root ? this.getChildren(root) : roots;
+    const target = this.mode === "hierarchy" ? this.slang?.target(folder) : undefined;
+    const section = sections.find(item => item instanceof ProjectModelItem &&
+      item.model.id === "section:" + (target ?? "design")) ?? sections[0];
+    if (!section) return root;
+    const entries = this.getChildren(section);
+    return entries.find(item => "review" in item || item instanceof ProjectHierarchyItem) ?? section;
   }
 
   private item(
@@ -400,10 +483,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
     manager: ProjectManager,
     folder: vscode.WorkspaceFolder,
   ): ProjectTreeElement {
-    if (node.kind === "instance" || node.kind === "artifact") {
-      if (node.hierarchy === undefined) {
-        return new ProjectModelItem(manager, folder, node);
-      }
+    if (node.hierarchy !== undefined) {
       const record = instanceRecord(manager, node.hierarchy);
       return new ProjectHierarchyItem(
         manager,
@@ -413,11 +493,12 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
     return new ProjectModelItem(manager, folder, node);
   }
 
-  public getParent(): undefined {
-    return undefined;
+  public getParent(item: ProjectTreeElement): ProjectTreeElement | undefined {
+    return this.parents.get(item);
   }
 
   public dispose(): void {
+    this.files.dispose();
     this.changed.dispose();
   }
 }

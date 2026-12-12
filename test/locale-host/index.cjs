@@ -226,7 +226,7 @@ exports.run = async function run() {
           form: "localized-object",
         },
         container: "波形",
-        view: "HDL 静态层次",
+        view: "One Verilog",
         setting: "用于 SVA 采样的显式 SystemVerilog 时钟信号。留空时会交互询问，除非波形元数据提供了该信息。",
       }
       : {
@@ -236,7 +236,7 @@ exports.run = async function run() {
           form: "string",
         },
         container: "Waveform",
-        view: "HDL Static Hierarchy",
+        view: "One Verilog",
         setting: "Explicit SystemVerilog clock signal used for SVA sampling. Empty asks interactively unless waveform metadata supplies it.",
       };
     const commandSample = resolvedCommandTitle(

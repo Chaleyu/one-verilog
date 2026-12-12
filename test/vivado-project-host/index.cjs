@@ -132,12 +132,64 @@ exports.run = async function run() {
         ?.topDeclarationId ?? "",
     ), "Vivado TopModule applied to the hierarchy");
     assert.match(projectReport.topDeclarationId ?? "", /module\|top\|/u);
+    const explorer = extension.extension.packageJSON.contributes.views.explorer;
+    assert.deepEqual(explorer.map(view => view.id), ["OneVerilog.project"]);
+    for (const mode of ["showFiles", "showStatic", "showHierarchy"]) {
+      await vscode.commands.executeCommand("OneVerilog.project." + mode);
+    }
+    checks.push("a single Explorer tree supports directory, static and design navigation");
+
     const hierarchy = api.projects.hierarchy(xprUri);
     assert.equal(hierarchy[0]?.label, "top");
     assert.match(hierarchy[0]?.children[0]?.label ?? "", /^u_child\b/u);
     assert.equal(hierarchy[0]?.children[0]?.instance?.typeName, "child");
     assert.ok(hierarchy.length >= 1, "The project-wide module tree must keep the top module");
     checks.push("the Vivado TopModule is the first root and the tree keeps the indexed Verilog modules");
+
+    const { ProjectTreeDataProvider } = require(path.join(extensionRoot, "dist/features/ProjectTreeProvider.js"));
+    const folder = vscode.workspace.getWorkspaceFolder(xprUri);
+    const manager = {
+      snapshot: () => ({ root: projectRoot, status: "ready", declarations: [], generation: 1 }),
+      compilationContext: () => api.projects.compilationContext(xprUri),
+      hierarchy: () => hierarchy,
+      topDeclarationId: () => hierarchy[0].declarationId,
+      declaration: () => undefined,
+    };
+    const tree = new ProjectTreeDataProvider();
+    try {
+      tree.setProjects([{ manager, folder }]);
+      let refreshes = 0;
+      const subscription = tree.onDidChangeTreeData(() => { refreshes++; });
+      tree.setProjects([{ manager, folder }]);
+      subscription.dispose();
+      assert.equal(refreshes, 0, "Reading an unchanged project should not reset tree selection");
+      const [section] = tree.getChildren();
+      assert.equal(section.model.id, "section:design");
+      const [top] = tree.getChildren(section);
+      const [child] = tree.getChildren(top);
+      assert.equal(child.label, "u_child : child");
+      assert.equal(tree.getParent(child), top);
+      assert.equal(tree.getParent(top), section);
+      assert.equal(child.command.command, "OneVerilog.openProjectLocation");
+      assert.equal(child.command.arguments[1], 1);
+      await vscode.commands.executeCommand(child.command.command, ...child.command.arguments);
+      assert.equal(vscode.window.activeTextEditor.selection.active.line, 1);
+      const compiled = { review: {}, label: "compiled" };
+      tree.slang = { target: () => "design", getChildren: () => [compiled] };
+      assert.deepEqual(tree.getChildren(tree.getChildren()[0]), [compiled]);
+      tree.mode = "static";
+      assert.equal(tree.getChildren(tree.getChildren()[0])[0].label, "top");
+      tree.mode = "files";
+      const [rtl] = tree.getChildren();
+      assert.equal(rtl.label, "rtl");
+      assert.deepEqual(tree.getChildren(rtl).map(item => item.label).sort(), ["child.v", "top.sv"]);
+      tree.mode = "hierarchy";
+      tree.slang = undefined;
+      assert.equal(tree.getChildren(tree.getChildren()[0])[0].label, "top");
+      checks.push("instance source lines, parent links, in-place Slang replacement and fallback");
+    } finally {
+      tree.dispose();
+    }
 
     const repair = await api.projects.showVivadoRepairTcl(xprUri);
     assert.ok(repair, "Vivado repair preview is missing");

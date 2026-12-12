@@ -42,8 +42,8 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 | 任务 | 入口 |
 | --- | --- |
-| 浏览设计 | 打开 XPR 或源文件，在资源管理器查看工程树与静态层次 |
-| 核对参数和连接 | 在 **Slang 实例层次与追溯** 中预览编译输入，再展开实例 |
+| 浏览设计 | 打开 XPR 或源文件，在资源管理器的 **One Verilog** 中展开设计源，点击文件夹图标切换到目录树 |
+| 核对参数和连接 | 在 **One Verilog** 中预览编译输入，再展开实例 |
 | 整理源文件 | 使用 VS Code 的格式化文档或格式化选区命令 |
 | 绘制时序图 | 打开 `.jwave` 文件，在底部面板预览波形并导出 SVG 或 PNG |
 
@@ -73,8 +73,7 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 - 五厂商约束：Xilinx XDC、Altera QSF/SDC、Anlogic ADC/SDC、Pango PDC/SDC、Microchip PDC/SDC 保守子集。
 - 内置静态规则：23 条 Verilog/SystemVerilog 检查，10k 行语料中位 <10ms（开发机）。
 - macOS arm64、Windows x64 和 Linux x64（glibc）平台包在首次使用时将对应工具解压到扩展缓存。SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
-- Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
-  引用/歧义/循环/generate 状态和源码位置跳转
+- 资源管理器只保留一棵 **One Verilog** 工程树。设计源、约束和仿真源按 XPR 分组。右键已解析的实例可设为顶层，按 F7 可跳到例化行。
 - `Initialize Project Configuration` 只在未命名文档中预览原生
   `verible.filelist`，不写入或覆盖工作区文件
 - `Generate Instantiation`：按声明顺序生成 Verilog/SystemVerilog 的具名参数和端口关联
@@ -220,10 +219,16 @@ SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具�
 VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
+## 切换工程树的显示方式
+
+默认展开 **设计源**。实例行显示 `实例名 : 模块名`，右侧是定义文件名。点击工具栏的文件夹图标按目录浏览 HDL 文件，点击树形图标返回层次。多根工作区按工程隔离。
+
+在可信工作区中预览并展开 Slang 实例后，编译结果会取代对应分组的静态层次。展开实例下的 **信号** 可追溯连接。通过更多操作菜单的 **查看静态层次** 和 **显示设计层次** 切换，输入改变后自动回到静态索引。
+
 ## 使用 Slang 实例层次和追溯
 
 1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneVerilog.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
-2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+2. 在资源管理器的 **One Verilog** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
 3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
 5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。

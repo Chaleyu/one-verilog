@@ -22,14 +22,15 @@ interface Review {
   trace?: ReturnType<typeof traceInstance>;
   job?: AbortController;
 }
-interface Row {
+export interface SlangRow {
   review: Review;
   label: string;
   description?: string;
   site?: Site;
   scope?: Scope;
   signal?: string;
-  children?: Row[];
+  children?: SlangRow[];
+  signalGroup?: string;
 }
 
 async function existing(file: string): Promise<string | undefined> {
@@ -43,19 +44,17 @@ async function existing(file: string): Promise<string | undefined> {
   }
 }
 
-export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Disposable {
+export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscode.Disposable {
   private readonly reviews = new Map<string, Review>();
   private readonly revisions = new Map<string, number>();
   private readonly changes = new vscode.EventEmitter<void>();
   public readonly onDidChangeTreeData = this.changes.event;
-  private readonly tree: vscode.TreeView<Row>;
   private readonly subscriptions: vscode.Disposable[];
   private disposed = false;
   private readonly previews = new Map<string, string>();
 
   constructor(private readonly projects: ProjectWorkspaceController, private readonly services: LanguageClientManager,
     private readonly resolveTool: ToolResolutionProvider) {
-    this.tree = vscode.window.createTreeView("OneVerilog.instances", { treeDataProvider: this, showCollapseAll: true });
     const watcher = vscode.workspace.createFileSystemWatcher("**/{*.v,*.sv,*.vl,*.vh,*.svh,*.xpr,*.fl,*.f,verible.filelist,server.json}");
     const invalidate = (uri: vscode.Uri) => {
       const folder = vscode.workspace.getWorkspaceFolder(uri);
@@ -66,7 +65,7 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
         provideTextDocumentContent: uri => this.previews.get(uri.toString()) ?? "",
       }),
       vscode.workspace.onDidCloseTextDocument(document => this.previews.delete(document.uri.toString())),
-      this.changes, this.tree, watcher, watcher.onDidChange(invalidate), watcher.onDidCreate(invalidate), watcher.onDidDelete(invalidate),
+      this.changes, projects.attachSlang(this), watcher, watcher.onDidChange(invalidate), watcher.onDidCreate(invalidate), watcher.onDidDelete(invalidate),
       projects.onRootChanged(uri => {
         const review = this.reviews.get(uri.toString());
         if (review && !this.current(review)) this.invalidate(uri);
@@ -91,10 +90,10 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
         this.browse(uri instanceof vscode.Uri ? uri : undefined, false, query)),
       vscode.commands.registerCommand("OneVerilog.slang.factory", (uri?: vscode.Uri, query?: string) =>
         this.browse(uri instanceof vscode.Uri ? uri : undefined, true, query)),
-      vscode.commands.registerCommand("OneVerilog.slang.trace", (item?: Row | vscode.Uri, signal?: string) => this.trace(item, signal)),
-      vscode.commands.registerCommand("OneVerilog.slang.open", (item: Row) => this.open(item)),
-      vscode.commands.registerCommand("OneVerilog.slang.definition", (item: Row) => this.open(item, item.scope?.definition)),
-      vscode.commands.registerCommand("OneVerilog.slang.parent", (item: Row) => {
+      vscode.commands.registerCommand("OneVerilog.slang.trace", (item?: SlangRow | vscode.Uri, signal?: string) => this.trace(item, signal)),
+      vscode.commands.registerCommand("OneVerilog.slang.open", (item: SlangRow) => this.open(item)),
+      vscode.commands.registerCommand("OneVerilog.slang.definition", (item: SlangRow) => this.open(item, item.scope?.definition)),
+      vscode.commands.registerCommand("OneVerilog.slang.parent", (item: SlangRow) => {
         const parent = item.scope?.parent;
         if (!parent) return;
         const find = (nodes: Scope[]): Scope | undefined => {
@@ -296,7 +295,7 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
       }
       review.design = design;
       this.changes.fire();
-      await vscode.commands.executeCommand("OneVerilog.instances.focus");
+      await this.projects.showElaboration(review.folder);
       return { roots: design.roots, unresolved: design.unresolved, signals: design.signals.size };
     } catch (error) {
       if (!job.signal.aborted) throw error;
@@ -369,7 +368,7 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
     return undefined;
   }
 
-  private async trace(item?: Row | vscode.Uri, signal?: string) {
+  private async trace(item?: SlangRow | vscode.Uri, signal?: string) {
     const row = item && !(item instanceof vscode.Uri) && item.review ? item : undefined;
     const folder = row?.review.folder ?? await this.folder(item instanceof vscode.Uri ? item : undefined);
     const review = folder && this.reviews.get(folder.uri.toString());
@@ -384,7 +383,7 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
     if (!selected || review.design !== design) return;
     review.trace = traceInstance(design, selected);
     this.changes.fire();
-    await vscode.commands.executeCommand("OneVerilog.instances.focus");
+    await this.projects.showElaboration(review.folder);
     return review.trace;
   }
 
@@ -408,7 +407,7 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
     return undefined;
   }
 
-  private async open(row: Row, site = row.site): Promise<void> {
+  private async open(row: SlangRow, site = row.site): Promise<void> {
     if (!site || !row.review.design || !this.current(row.review)) return;
     await this.openSite(row.review, site);
   }
@@ -422,23 +421,51 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
     await vscode.window.showTextDocument(document, { selection: new vscode.Range(point,point), preview:true });
   }
 
-  public getTreeItem(row: Row): vscode.TreeItem {
+  public target(folder: vscode.WorkspaceFolder): "design" | "simulation" | undefined {
+    const review = this.reviews.get(folder.uri.toString());
+    // onRootChanged and the file watchers invalidate the review. Calling reports()
+    // during rendering would re-register the roots and schedule another render.
+    if (!review?.design) return undefined;
+    const source = review.input.source;
+    return source.kind === "xpr" ? source.target : "design";
+  }
+
+  public getTreeItem(row: SlangRow): vscode.TreeItem {
     const leaf = row.scope?.kind === "UninstantiatedDef" || (!row.children?.length && !row.scope);
-    const expand = !row.scope || (!row.scope.parent && row.review.design?.roots.length === 1);
+    const expand = !row.signalGroup && (!row.scope || (!row.scope.parent && row.review.design?.roots.length === 1));
     const item = new vscode.TreeItem(row.label, leaf ? vscode.TreeItemCollapsibleState.None
       : expand ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
     item.description = row.description;
-    item.tooltip = [row.label,row.description,row.site && `${row.site.file}:${row.site.line}`,"Slang CLI · structural connectivity"].filter(Boolean).join("\n");
-    item.contextValue = row.scope ? "slangScope" : row.signal ? "slangSignal" : "slangInfo";
-    item.iconPath = new vscode.ThemeIcon(row.scope ? "symbol-module" : row.signal ? "symbol-variable" : "symbol-reference");
+    if (row.scope || row.signalGroup) {
+      item.id = JSON.stringify(["slang", row.review.folder.uri.toString(), row.scope?.path ?? row.signalGroup, Boolean(row.signalGroup)]);
+    }
+    item.tooltip = [row.scope?.path ?? row.label,row.description,row.site && `${row.site.file}:${row.site.line}`,"Slang CLI · structural connectivity"].filter(Boolean).join("\n");
+    item.contextValue = row.scope ? "slangScope" : row.signalGroup ? "slangInfo" : row.signal ? "slangSignal" : "slangInfo";
+    item.iconPath = new vscode.ThemeIcon(row.scope
+      ? (row.scope.parent ? "symbol-method" : "symbol-module")
+      : row.signalGroup ? "symbol-field" : row.signal ? "symbol-variable" : "symbol-reference");
     if (row.site) item.command = { command: "OneVerilog.slang.open", title: "Open source", arguments: [row] };
     return item;
   }
 
-  public getChildren(row?: Row): Row[] {
+  public scopeChildren({ review, scope: parent }: Pick<SlangRow, "review" | "scope">): SlangRow[] {
+    const design = review.design;
+    if (!design) return [];
+    return (parent?.children ?? design.roots).map(scope => {
+      const name = scope.parent ? scope.path.slice(scope.parent.length).replace(/^\./u, "") : scope.path;
+      const file = scope.definition?.file ?? scope.site?.file;
+      return { review, scope, label: scope.type && scope.type !== name ? name + " : " + scope.type : name,
+        site: scope.site ?? scope.definition,
+        description: [file && path.basename(file), scope.kind === "UninstantiatedDef" ? "unresolved" : "",
+          ...scope.parameters].filter(Boolean).join(" · ") };
+    });
+  }
+
+  public getChildren(row?: SlangRow, folder?: vscode.WorkspaceFolder): SlangRow[] {
     if (row?.children) return row.children;
-    const rows: Row[] = [];
+    const rows: SlangRow[] = [];
     for (const review of row ? [row.review] : this.reviews.values()) {
+      if (folder && review.folder.uri.toString() !== folder.uri.toString()) continue;
       const { design,trace } = review;
       if (!design) continue;
       const display = (name: string) => {
@@ -446,24 +473,23 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
         return `${signal?.direction ?? "local"} ${signal?.width ?? "?"} bit`;
       };
       if (!row && trace) {
-        const children: Row[] = trace.links.map(({edge,role,depth}) => ({
+        const children: SlangRow[] = trace.links.map(({edge,role,depth}) => ({
           review, label: `${edge.from}${edge.fromSlice ?? ""} ${edge.bidirectional ? "↔" : "→"} ${edge.to}${edge.toSlice ?? ""}`,
           description: `${role} · hop ${depth} · ${edge.source} · ${display(edge.from)} / ${display(edge.to)}`,
           site: edge.site ?? design.signals.get(edge.to)?.site,
         }));
         for (const label of trace.reasons) children.push({review,label});
         if (!children.length) children.push({review,label:"No resolved structural links"});
-        rows.push({review,label:"Trace · "+trace.start, description:review.folder.name,children});
+        rows.push({review,label:"Trace · "+trace.start, description:String(children.length),children});
       }
-      for (const scope of row?.scope?.children ?? design.roots) {
-        rows.push({ review, scope, label: scope.path, site: scope.site,
-          description: [row ? "" : review.folder.name, scope.kind === "UninstantiatedDef" ? "unresolved" : scope.type,
-            ...scope.parameters].filter(Boolean).join(" · ") });
-      }
+      rows.push(...this.scopeChildren({ review, scope: row?.scope }));
       if (row?.scope) {
+        const children: SlangRow[] = [];
         for (const s of design.signals.values()) if (s.scope === row.scope.path) {
-          rows.push({review, signal:s.path, label:s.name, description:`${s.direction ?? "local"} · ${s.width ?? "?"} bits`,site:s.site});
+          children.push({review, signal:s.path, label:s.name, description:`${s.direction ?? "local"} · ${s.width ?? "?"} bits`,site:s.site});
         }
+        if (children.length) rows.push({review, label:vscode.env.language.startsWith("zh") ? "信号" : "Signals",
+          description:String(children.length), signalGroup:row.scope.path, children});
       } else if (design.unresolved.length) rows.push({review,label:"Unresolved · "+review.folder.name,
         children: design.unresolved.map(label => ({review,label}))});
     }

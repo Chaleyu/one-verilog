@@ -137,7 +137,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 ## 使用 Slang 实例层次和追溯
 
 1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneVerilog.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
-2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+2. 在资源管理器的 **One Verilog** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
 3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
 5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。
@@ -171,13 +171,13 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 工程树与 XPR 层级
 
-打开或绑定 Vivado `.xpr` 后，**Project Hierarchy** 视图按 Vivado 风格显示：
+资源管理器中的 **One Verilog** 是统一的工程树。单根工作区直接显示分组，多根工作区先显示工程名。绑定 Vivado `.xpr` 后按文件集组织。
 
-- **Design Sources**：Verilog Header 组、top 文件及其实例树；实例显示 `instance : type (file)`，IP/BD 节点只标记 `(IP)` / `(Block Design)`，不伪造内部层级。
-- **Constraints**：`.xdc` / `.sdc` / `.ucf`。
-- **Simulation Sources**：按 `.xpr` 的 `sim_1` 等 file set 分组，显示仿真源文件。
+- **设计源** 包含顶层、子实例、头文件和其他设计文件。实例行显示 `实例名 : 模块名` 与定义文件名。右键已解析的模块或实例可设置顶层。
+- **约束** 列出工程中的 `.xdc`、`.sdc` 和 `.ucf` 文件。
+- **仿真源** 按 `sim_1` 等仿真文件集分组。
 
-没有 `.xpr` 时，同一视图直接显示源码索引得到的实例层级；工程为空时不生成占位节点。XPR 只提供源文件、top、file set、约束和 IP/BD 记录，模块实例层级来自 HDL 静态索引，不做 elaboration。物理文件列表仍由 **Project Files** 视图提供。
+没有 XPR 时，**设计源** 来自源码索引。可信工作区中先预览编译输入，再展开 Slang 实例。对应分组标记为 **Slang**，在原处展示真实实例。展开 **信号** 并选择追溯，连接结果显示在同一分组。通过更多操作菜单中的 **查看静态层次** 和 **显示设计层次** 对照两种结果。编辑 HDL 输入后，编译结果失效，重新预览和展开才能再次使用。
 
 在树中选中节点按 **F7** 跳到对应源文件/实例行；切换编辑器时树会自动定位到对应文件节点，且不改变编辑器的横向滚动。实例 tooltip 显示参数覆盖和连接；IP、netlist、Block Design 为 opaque 节点，conditional/generate 候选使用灰色图标。 未激活的 `ifdef` 分支会以灰色 `[inactive ifdef]` 幽灵节点保留在层级中，active 分支仍来自源码/CST；宏值来自 `.xpr`、filelist 或工程配置。幽灵节点只用于阅读，不参与 elaboration。
 
@@ -187,10 +187,7 @@ Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输
 
 ## 配置与浏览工程
 
-扩展在资源管理器中提供两个视图：
-
-- **HDL Project Files** 按目录树显示已发现的源文件，并标明来源是扫描、编译器 filelist、`verible.filelist`，还是 VHDL library。
-- **HDL Static Hierarchy** 以模块树显示源码级声明和显式实例关系；每个节点同时显示来源文件名，点击跳到对应源码位置。工具栏的刷新图标会同时重建这两个视图。
+点击 **One Verilog** 工具栏的文件夹图标，按目录查看工程 HDL 文件及来源。点击树形图标返回设计层次。刷新图标重建当前工程索引。
 
 工程发现优先使用原生配置：
 
@@ -205,9 +202,9 @@ Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输
 
 打开（或保存）Vivado `.xpr` 时，扩展会在本地解析工程 XML，不会启动 Vivado：
 
-- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并聚焦 **HDL Static Hierarchy** 模块树；**HDL Project Files** 同时刷新。
+- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并聚焦 **One Verilog** 工程树。
 - 工程 `DesignSrcs` 和 `SimulationSrcs` 中的 HDL 文件成为该根的显式源文件，优先级高于目录扫描；`Constrs` 中的 XDC 只记录，不参与 HDL 语法索引。
-- 模块树以工程 `TopModule` 为第一个根，并继续列出其它未被例化的顶层 module/entity；每个节点显示实例/模块名和来源文件名，点击跳到源码位置。这是与 Vivado 工程对应的静态模块层次，不是只显示一个顶层。
+- 工程的 `TopModule` 用于确定设计顶层，仿真文件集中的测试平台归入仿真源。
 - `$PPRDIR`、`$PSRCDIR`、`$PGENDIR` 会被解析为实际路径；未知变量会保留诊断并跳过对应条目。
 - `TopModule` 在索引完成后写为静态层次顶层；`IncludePath` 和 `VerilogDefines` 进入编译上下文。
 - 同一工程内的重复文件会去重；工程目录之外的 HDL 引用仍会索引，但会提示来源在根外。
@@ -441,7 +438,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `OneVerilog.restartLanguageServices` | Restart Language Services |
 | `OneVerilog.showLog` | Show Log |
 | `OneVerilog.doctor` | Doctor |
-| `OneVerilog.refreshHierarchy` | Refresh Static Hierarchy |
+| `OneVerilog.refreshHierarchy` | Refresh Project Sources and Hierarchy |
 | `OneVerilog.setTop` | Set Hierarchy Top |
 | `OneVerilog.clearTop` | Clear Hierarchy Top |
 | `OneVerilog.initializeProject` | Initialize Project Configuration |

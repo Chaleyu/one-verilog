@@ -12,8 +12,6 @@
   "command.OneVerilog.slang.trace.title": "Trace Instance Signal",
   "command.OneVerilog.slang.definition.title": "Go to Instance Definition",
   "command.OneVerilog.slang.parent.title": "Go to Parent Instance",
-  "view.OneVerilog.instances.name": "Slang Instances & Trace",
-  "slang.welcome": "[Preview compilation inputs](command:OneVerilog.slang.preview)\n[Elaborate with Slang CLI](command:OneVerilog.slang.elaborate)",
   "command.OneVerilog.restartLanguageServices.title": "Restart Language Services",
   "command.OneVerilog.validation.showReport.title": "Show Diagnostics Report",
   "command.OneVerilog.validation.createBaseline.title": "Create Diagnostics Baseline",
@@ -33,7 +31,7 @@
   "command.OneVerilog.validation.clearStaticRules.title": "Clear Static Rule Diagnostics",
   "command.OneVerilog.showLog.title": "Show Log",
   "command.OneVerilog.doctor.title": "Doctor",
-  "command.OneVerilog.refreshHierarchy.title": "Refresh Static Hierarchy",
+  "command.OneVerilog.refreshHierarchy.title": "Refresh Project Sources and Hierarchy",
   "command.OneVerilog.refactor.previewAddPort.title": "Preview Add HDL Port",
   "command.OneVerilog.refactor.previewRename.title": "Preview Safe HDL Rename",
   "command.OneVerilog.project.exportHierarchy.title": "Export HDL Hierarchy Documentation",
@@ -81,8 +79,7 @@
   "viewContainer.OneVerilog-vivado.title": "Vivado Help",
   "view.OneVerilog.waveformView.name": "Waveform",
   "view.OneVerilog.vivadoHelpView.name": "Command Reference",
-  "view.OneVerilog.project.name": "HDL Static Hierarchy",
-  "view.OneVerilog.projectFiles.name": "HDL Project Files",
+  "view.OneVerilog.project.name": "One Verilog",
   "configuration.OneVerilog.simulation.xvlogPath.description": "Optional path to xvlog; empty uses PATH.",
   "configuration.OneVerilog.simulation.xelabPath.description": "Optional path to xelab; empty uses PATH.",
   "configuration.OneVerilog.simulation.xsimPath.description": "Optional path to xsim; empty uses PATH.",
@@ -148,5 +145,9 @@
   "command.OneVerilog.vivado.auditProject.title": "Audit Vivado Project Drift",
   "command.OneVerilog.vivado.showCompileDatabase.title": "Show Vivado Compile Database",
   "command.OneVerilog.vivado.openProjectFolder.title": "Open Project Folder",
-  "configuration.OneVerilog.vivado.autoOpenProject.description": "Parse a Vivado .xpr project when it opens, bind its HDL sources to the containing workspace folder, and reveal the project files view. Static parsing does not run Vivado."
+  "configuration.OneVerilog.vivado.autoOpenProject.description": "Parse a Vivado .xpr project when it opens, bind its HDL sources to the containing workspace folder, and reveal the project files view. Static parsing does not run Vivado.",
+  "project.welcome": "[Refresh Project Index](command:OneVerilog.refreshHierarchy)",
+  "command.OneVerilog.project.showFiles.title": "Show Source Files by Directory",
+  "command.OneVerilog.project.showHierarchy.title": "Show Design Hierarchy",
+  "command.OneVerilog.project.showStatic.title": "Show Static Hierarchy"
 }

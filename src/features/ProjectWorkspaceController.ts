@@ -71,13 +71,11 @@ import {
 } from "../project/VivadoProject";
 import {
   ProjectTreeDataProvider,
-  ProjectRootItem,
+  ProjectHierarchyItem,
+  type ProjectTreeMode,
   type ProjectTreeElement,
 } from "./ProjectTreeProvider";
-import {
-  ProjectFileTreeDataProvider,
-  type ProjectFileTreeElement,
-} from "./ProjectFileTreeProvider";
+import type { SlangController } from "./SlangController";
 
 export interface ProjectRootReport {
   readonly root: string;
@@ -152,30 +150,17 @@ function vivadoProjectSummary(project: VivadoProjectModel): string {
   return parts.join(", ");
 }
 
-function contributesTreeView(
-  context: vscode.ExtensionContext,
-  viewId: string,
-): boolean {
-  const contributes = context.extension?.packageJSON.contributes as
-    | { readonly views?: Record<string, readonly { readonly id?: string }[]> }
-    | undefined;
-  return Object.values(contributes?.views ?? {})
-    .some((views) => views.some((view) => view.id === viewId));
-}
-
 export class ProjectWorkspaceController implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<vscode.Uri>();
   public readonly onRootChanged = this.changed.event;
   private readonly provider = new ProjectTreeDataProvider();
-  private readonly filesProvider = new ProjectFileTreeDataProvider();
   private readonly view: vscode.TreeView<ProjectTreeElement>;
-  private readonly filesView?: vscode.TreeView<ProjectFileTreeElement>;
   private readonly roots = new Map<string, RootRuntime>();
   private readonly listeners: vscode.Disposable[] = [];
   private readonly commandSubscriptions: vscode.Disposable[] = [];
   private readonly pendingVivadoProjects = new Set<string>();
   private readonly vivadoFileStamps = new Map<string, string>();
-  private selectedTreeItem: ProjectTreeElement | undefined;
+  private selectedTreeItem: vscode.TreeItem | undefined;
   private revealTimer: NodeJS.Timeout | undefined;
   private disposed = false;
 
@@ -189,19 +174,13 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       treeDataProvider: this.provider,
       showCollapseAll: true,
     });
-    if (contributesTreeView(this.context, "OneVerilog.projectFiles")) {
-      this.filesView = vscode.window.createTreeView("OneVerilog.projectFiles", {
-        treeDataProvider: this.filesProvider,
-        showCollapseAll: true,
-      });
-    }
     this.registerCommands();
     this.listeners.push(
       this.view,
       this.provider,
-      this.filesProvider,
       this.view.onDidChangeSelection((event) => {
-        this.selectedTreeItem = event.selection[0];
+        const item = event.selection[0];
+        this.selectedTreeItem = item ? this.provider.getTreeItem(item) : undefined;
       }),
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         if (editor !== undefined) this.scheduleReveal(editor.document.uri);
@@ -284,7 +263,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         }
       }),
     );
-    if (this.filesView) this.listeners.push(this.filesView);
     this.reconcileRoots();
     const active = vscode.window.activeTextEditor?.document.uri;
     if (active && isVivadoProjectPath(active.fsPath)) {
@@ -393,7 +371,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     if (runtime) await runtime.manager.refresh("refresh hierarchy command");
     else await Promise.all([...this.roots.values()].map(({ manager }) => manager.refresh("refresh hierarchy command")));
     this.provider.refreshAll();
-    this.filesProvider.refreshAll();
     return this.reports();
   }
 
@@ -433,18 +410,40 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     this.provider.refreshRoot(runtime.manager.snapshot().root);
   }
 
+  public attachSlang(slang: SlangController): vscode.Disposable {
+    this.provider.slang = slang;
+    const listener = slang.onDidChangeTreeData(() => {
+      const active = [...this.roots.values()].some(root => slang.target(root.folder));
+      void vscode.commands.executeCommand("setContext", "OneVerilog.hasSlangDesign", active);
+      this.provider.refreshAll();
+    });
+    return new vscode.Disposable(() => {
+      listener.dispose();
+      this.provider.slang = undefined;
+    });
+  }
+
+  private async setTreeMode(mode: ProjectTreeMode): Promise<void> {
+    this.provider.mode = mode;
+    this.selectedTreeItem = undefined;
+    this.view.description = mode === "files" ? (vscode.env.language.startsWith("zh") ? "目录" : "Files") : undefined;
+    this.provider.refreshAll();
+    await Promise.all([
+      vscode.commands.executeCommand("setContext", "OneVerilog.fileMode", mode === "files"),
+      vscode.commands.executeCommand("setContext", "OneVerilog.staticMode", mode === "static"),
+    ]);
+    await vscode.commands.executeCommand("OneVerilog.project.focus");
+  }
+
+  public async showElaboration(folder: vscode.WorkspaceFolder): Promise<void> {
+    await this.setTreeMode("hierarchy");
+    const target = this.provider.focusTarget(folder);
+    if (target) await this.view.reveal(target, { expand: true, focus: true, select: true });
+  }
+
   public async revealTop(resource?: vscode.Uri): Promise<void> {
     const runtime = this.runtimeFor(resource) ?? this.singleRoot();
-    if (!runtime) return;
-    await this.view.reveal(new ProjectRootItem(
-      runtime.manager,
-      runtime.folder,
-      this.vivadoProject(runtime.folder),
-    ), {
-      expand: true,
-      focus: true,
-      select: true,
-    });
+    if (runtime) await this.showElaboration(runtime.folder);
   }
 
   public async initializeProjectPreviews(
@@ -515,18 +514,9 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       if (runtime) await runtime.manager.refresh("Vivado project opened");
       await this.applyVivadoProjectTop(folder, project.top);
       this.provider.refreshAll();
-      this.filesProvider.refreshAll();
       if (runtime) {
         try {
-          await this.view.reveal(
-            new ProjectRootItem(
-              runtime.manager,
-              folder,
-              this.vivadoProject(folder),
-            ),
-            { expand: true, focus: true, select: true },
-          );
-          await vscode.commands.executeCommand("OneVerilog.project.focus");
+          await this.showElaboration(folder);
         } catch (error) {
           this.log(`Vivado project bound, but the module tree could not be revealed: ${
             error instanceof Error ? error.message : String(error)
@@ -1240,7 +1230,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         : { vivado: this.vivadoProject(rootFolder) }),
     })));
     this.provider.refreshAll();
-    this.filesProvider.refreshAll();
     void vscode.window.showInformationMessage(
       `Cleared the Vivado project binding for ${folder.name}. Source discovery returns to native filelists and scanning.`,
     );
@@ -1384,9 +1373,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         ? {}
         : { vivado: this.vivadoProject(folder) }),
     })));
-    this.filesProvider.setProjects(
-      [...this.roots.values()].map(({ manager, folder }) => ({ manager, folder })),
-    );
     for (const runtime of created) void runtime.manager.refresh("workspace opened");
     if (refreshExisting) {
       for (const runtime of this.roots.values()) {
@@ -1458,7 +1444,6 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       onDidUpdate: (snapshot) => {
         this.changed.fire(folder.uri);
         this.provider.refreshRoot(snapshot.root);
-        this.filesProvider.refreshRoot(snapshot.root);
       },
     });
     const runtime: RootRuntime = {
@@ -1553,12 +1538,22 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           ...(command.arguments ?? []),
         );
       }),
+      vscode.commands.registerCommand("OneVerilog.project.showFiles", () => this.setTreeMode("files")),
+      vscode.commands.registerCommand("OneVerilog.project.showHierarchy", () => this.setTreeMode("hierarchy")),
+      vscode.commands.registerCommand("OneVerilog.project.showStatic", () => this.setTreeMode("static")),
       vscode.commands.registerCommand("OneVerilog.refreshHierarchy", async () => {
         const report = await this.refresh();
         this.channel.appendLine(`Hierarchy refresh: ${JSON.stringify(report)}`);
         return report;
       }),
-      vscode.commands.registerCommand("OneVerilog.setTop", async () => {
+      vscode.commands.registerCommand("OneVerilog.setTop", async (item?: ProjectTreeElement) => {
+        if (item instanceof ProjectHierarchyItem && item.record.declaration) {
+          const folder = [...this.roots.values()].find(root => root.manager === item.manager)?.folder;
+          if (!folder) return;
+          await this.setTop(folder.uri, item.record.declaration.id);
+          await this.revealTop(folder.uri);
+          return;
+        }
         const runtime = this.runtimeFor() ?? this.singleRoot();
         if (!runtime) {
           void vscode.window.showWarningMessage("Set Top requires a workspace root.");

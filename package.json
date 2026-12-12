@@ -60,7 +60,6 @@
     "onCommand:OneVerilog.slang.trace",
     "onCommand:OneVerilog.slang.definition",
     "onCommand:OneVerilog.slang.parent",
-    "onView:OneVerilog.instances",
     "workspaceContains:**/*.xpr",
     "onLanguage:xml",
     "onCommand:OneVerilog.vivado.openProject",
@@ -428,6 +427,24 @@
         "command": "OneVerilog.doctor",
         "title": "%command.OneVerilog.doctor.title%",
         "category": "One Verilog"
+      },
+      {
+        "command": "OneVerilog.project.showFiles",
+        "title": "%command.OneVerilog.project.showFiles.title%",
+        "category": "One Verilog",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "OneVerilog.project.showHierarchy",
+        "title": "%command.OneVerilog.project.showHierarchy.title%",
+        "category": "One Verilog",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "OneVerilog.project.showStatic",
+        "title": "%command.OneVerilog.project.showStatic.title%",
+        "category": "One Verilog",
+        "icon": "$(symbol-module)"
       },
       {
         "command": "OneVerilog.refreshHierarchy",
@@ -818,8 +835,8 @@
     },
     "viewsWelcome": [
       {
-        "view": "OneVerilog.instances",
-        "contents": "%slang.welcome%"
+        "view": "OneVerilog.project",
+        "contents": "%project.welcome%"
       }
     ],
     "views": {
@@ -844,16 +861,6 @@
           "id": "OneVerilog.project",
           "name": "%view.OneVerilog.project.name%",
           "when": "workspaceFolderCount > 0"
-        },
-        {
-          "id": "OneVerilog.instances",
-          "name": "%view.OneVerilog.instances.name%",
-          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted"
-        },
-        {
-          "id": "OneVerilog.projectFiles",
-          "name": "%view.OneVerilog.projectFiles.name%",
-          "when": "workspaceFolderCount > 0"
         }
       ]
     },
@@ -861,7 +868,7 @@
       {
         "command": "OneVerilog.project.jumpToSelected",
         "key": "F7",
-        "when": "view == OneVerilog.project"
+        "when": "focusedView == OneVerilog.project && listFocus && !inputFocus"
       }
     ],
     "menus": {
@@ -994,40 +1001,65 @@
         { "command": "OneVerilog.slang.definition", "when": "false" }
       ],
       "view/item/context": [
-        { "command": "OneVerilog.slang.trace", "when": "view == OneVerilog.instances && (viewItem == slangScope || viewItem == slangSignal)", "group": "inline@1" },
-        { "command": "OneVerilog.slang.definition", "when": "view == OneVerilog.instances && viewItem == slangScope", "group": "inline@2" },
-        { "command": "OneVerilog.slang.parent", "when": "view == OneVerilog.instances && viewItem == slangScope", "group": "navigation" }
+        {
+          "command": "OneVerilog.setTop",
+          "when": "view == OneVerilog.project && (viewItem == OneVerilog.projectDeclaration || viewItem == OneVerilog.projectInstance)",
+          "group": "1_design@1"
+        },
+        { "command": "OneVerilog.slang.trace", "when": "view == OneVerilog.project && isWorkspaceTrusted && (viewItem == slangScope || viewItem == slangSignal)", "group": "inline@1" },
+        { "command": "OneVerilog.slang.definition", "when": "view == OneVerilog.project && isWorkspaceTrusted && viewItem == slangScope", "group": "inline@2" },
+        { "command": "OneVerilog.slang.parent", "when": "view == OneVerilog.project && isWorkspaceTrusted && viewItem == slangScope", "group": "navigation" }
       ],
       "view/title": [
         {
-          "command": "OneVerilog.slang.preview",
-          "when": "view == OneVerilog.instances",
-          "group": "navigation@0"
-        },
-        {
-          "command": "OneVerilog.slang.createConfig",
-          "when": "view == OneVerilog.instances",
+          "command": "OneVerilog.project.showFiles",
+          "when": "view == OneVerilog.project && !OneVerilog.fileMode",
           "group": "navigation@1"
         },
         {
-          "command": "OneVerilog.slang.elaborate",
-          "when": "view == OneVerilog.instances",
-          "group": "navigation@2"
+          "command": "OneVerilog.project.showHierarchy",
+          "when": "view == OneVerilog.project && OneVerilog.fileMode",
+          "group": "navigation@1"
         },
         {
           "command": "OneVerilog.refreshHierarchy",
           "when": "view == OneVerilog.project",
-          "group": "navigation@1"
+          "group": "navigation@2"
+        },
+        {
+          "command": "OneVerilog.slang.preview",
+          "when": "view == OneVerilog.project && isWorkspaceTrusted",
+          "group": "navigation@3"
+        },
+        {
+          "command": "OneVerilog.slang.elaborate",
+          "when": "view == OneVerilog.project && isWorkspaceTrusted",
+          "group": "navigation@4"
         },
         {
           "command": "OneVerilog.setTop",
           "when": "view == OneVerilog.project",
-          "group": "navigation@2"
+          "group": "1_design@1"
         },
         {
           "command": "OneVerilog.clearTop",
           "when": "view == OneVerilog.project",
-          "group": "navigation@3"
+          "group": "1_design@2"
+        },
+        {
+          "command": "OneVerilog.project.showStatic",
+          "when": "view == OneVerilog.project && OneVerilog.hasSlangDesign && !OneVerilog.staticMode",
+          "group": "1_design@3"
+        },
+        {
+          "command": "OneVerilog.project.showHierarchy",
+          "when": "view == OneVerilog.project && OneVerilog.staticMode",
+          "group": "1_design@4"
+        },
+        {
+          "command": "OneVerilog.slang.createConfig",
+          "when": "view == OneVerilog.project && isWorkspaceTrusted",
+          "group": "2_slang@1"
         },
         {
           "command": "OneVerilog.vivadoHelp.goBack",

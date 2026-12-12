@@ -71,14 +71,14 @@ function buildVivadoSections(
   project: VivadoProjectModel,
 ): readonly ProjectTreeModelNode[] {
   const declarations = new Map(snapshot.declarations.map((declaration) => [
-    canonicalPath(declaration.filePath),
+    declaration.id,
     declaration,
   ]));
   const sources = project.sources.map((source) => ({
     ...source,
     key: canonicalPath(source.path),
   }));
-  const headerSources = sources.filter((source) => isHeaderSource(source));
+  const headerSources = sources.filter(source => isHeaderSource(source) && !isSimulationSource(source));
   const simulationSources = sources.filter((source) => isSimulationSource(source));
   const constraintSources = sources.filter((source) => isConstraintSource(source));
   const designSources = sources.filter((source) =>
@@ -98,12 +98,15 @@ function buildVivadoSections(
     ));
   }
 
-  const topDeclaration = snapshot.topDeclarationId === undefined
-    ? undefined
-    : declarations.get(snapshot.topDeclarationId)
-      ?? snapshot.declarations.find((declaration) =>
-        declaration.id === snapshot.topDeclarationId);
-  const hierarchyRoots = selectHierarchyRoots(hierarchy, topDeclaration);
+  const simulationKeys = new Set(simulationSources.map(source => source.key));
+  for (const source of designSources) simulationKeys.delete(source.key);
+  const simulationOnly = (declaration: StaticDeclaration | undefined) =>
+    declaration !== undefined && simulationKeys.has(canonicalPath(declaration.filePath));
+  const selected = declarations.get(snapshot.topDeclarationId ?? "");
+  const topDeclaration = simulationOnly(selected) ? undefined : selected;
+  const designRoots = hierarchy.filter(node =>
+    !simulationOnly(declarations.get(node.declarationId ?? "")));
+  const hierarchyRoots = selectHierarchyRoots(designRoots, topDeclaration);
   const usedFiles = new Set<string>();
   // Every module/entity represented by an instance node is already visible as
   // that node (with its file in the description), so do not duplicate it as a
@@ -112,19 +115,17 @@ function buildVivadoSections(
     for (const node of nodes) {
       const declaration = node.declarationId === undefined
         ? undefined
-        : declarations.get(node.declarationId)
-          ?? snapshot.declarations.find((item) => item.id === node.declarationId);
+        : declarations.get(node.declarationId);
       if (declaration !== undefined) usedFiles.add(canonicalPath(declaration.filePath));
       if (node.instance !== undefined) usedFiles.add(canonicalPath(node.instance.filePath));
       markHierarchyFiles(node.children);
     }
   };
-  markHierarchyFiles(hierarchy);
+  markHierarchyFiles(hierarchyRoots);
   for (const hierarchyRoot of hierarchyRoots) {
     const declaration = hierarchyRoot.declarationId === undefined
       ? undefined
-      : declarations.get(hierarchyRoot.declarationId)
-        ?? snapshot.declarations.find((item) => item.id === hierarchyRoot.declarationId);
+      : declarations.get(hierarchyRoot.declarationId);
     const sourcePath = declaration?.filePath
       ?? hierarchyRoot.instance?.filePath
       ?? (topDeclaration !== undefined && hierarchyRoot.declarationId === topDeclaration.id
@@ -134,12 +135,11 @@ function buildVivadoSections(
       ? undefined
       : sources.find((candidate) => candidate.key === canonicalPath(sourcePath));
     if (source !== undefined) usedFiles.add(source.key);
-    designChildren.push(fileNode(
-      source,
-      declaration ?? topDeclaration,
-      hierarchyRootChildren(hierarchyRoot, project),
-      sourcePath,
-    ));
+    designChildren.push({
+      ...fileNode(source, declaration ?? topDeclaration, hierarchyRootChildren(hierarchyRoot, project), sourcePath),
+      id: "top:" + hierarchyRoot.key,
+      hierarchy: hierarchyRoot,
+    });
   }
 
   // A top declaration can be known even when the static hierarchy is empty (for
@@ -203,7 +203,10 @@ function buildVivadoSections(
       simulationGroups.map((groupValue) => groupNode(
         `simulation:${groupValue.name}`,
         groupValue.name,
-        groupValue.sources.map((source) => fileNode(source, undefined)),
+        groupValue.sources.map(source => ({
+          ...fileNode(source, undefined),
+          id: "simulation:" + groupValue.name + ":" + source.key,
+        })),
         "Simulation source set",
       )),
     ));

@@ -567,7 +567,7 @@ exports.run = async function run() {
           && report.topDeclarationId === undefined
           && durable.get(topStateKey) === undefined;
       }, "ready missing top cleanup");
-      checksProject = "dual project-file/static-hierarchy views, controller restart top persistence, declarations API, cross-root rename and ready top cleanup";
+      checksProject = "unified directory and hierarchy modes, controller restart top persistence, declarations API, cross-root rename and ready top cleanup";
     } finally {
       initialProbeController.dispose();
       restartedProbeController?.dispose();
@@ -581,7 +581,8 @@ exports.run = async function run() {
     }
 
     await vscode.commands.executeCommand("OneVerilog.showLog");
-    await vscode.commands.executeCommand("OneVerilog.projectFiles.focus");
+    await vscode.commands.executeCommand("OneVerilog.project.showFiles");
+    await vscode.commands.executeCommand("OneVerilog.project.showHierarchy");
     await vscode.commands.executeCommand("OneVerilog.project.focus");
     api = extension.exports;
     assert.equal(typeof api?.formatDocument, "function", "Formatting API missing");

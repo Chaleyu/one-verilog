@@ -173,7 +173,7 @@ Saved changes stay pending until every dependent test for that input passes. Can
 ## Slang instances and signal tracing
 
 1. Use the platform package in a trusted workspace. To override the bundled CLI, point `OneVerilog.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
-2. In **Slang Instances & Trace**, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
+2. In **One Verilog** in Explorer, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
 3. Optionally run **Create Slang Config from Preview** in the preview tab. It only creates new `.slang/server.json` and `.slang/one-verilog/project.f` files. Review and merge existing files manually. Doctor reports the build path acknowledged by the server.
 4. Save your HDL files and run **Elaborate Slang Instances** using the reviewed inputs. Click a node to open its source. Use the node actions for its definition, parent or signal trace. Port arrows offer instance selection when needed. Preview and elaborate again after changing inputs.
 5. Trace shows structural connections and declared endpoint widths. Static slices and equal-width concatenations filter unrelated bits. Trace does not simulate logic, conditions or timing. Unknown modules are black boxes. Opaque expressions, dynamic selects and disconnected ports can stop tracing. Limits are 60 seconds of compiler time, 64 MiB of output, 24 hops and 500 edges. The static hierarchy and trace remain available independently.
@@ -248,13 +248,13 @@ completion; Copilot's own Tab suggestions remain under Copilot's control. See
 
 ## Project tree and XPR hierarchy
 
-After a Vivado `.xpr` is opened or bound, **Project Hierarchy** uses the Vivado-style layout:
+Open **One Verilog** in Explorer. A single workspace shows its sources directly. Multi-root workspaces list each project separately. A Vivado `.xpr` supplies three groups when available.
 
-- **Design Sources**: a Verilog Header group, the top file, and its instance tree; instances show `instance : type (file)`, while IP/block-design nodes are marked `(IP)` / `(Block Design)` without inventing their internals.
-- **Constraints**: `.xdc` / `.sdc` / `.ucf` files.
-- **Simulation Sources**: files grouped by the `.xpr` file set such as `sim_1`.
+- **Design Sources** shows the top, child instances, headers and other design files. Each instance shows `instance : module` and the definition file. Right-click a resolved module or instance to set the top.
+- **Constraints** lists project constraints such as `.xdc`, `.sdc` and `.ucf`.
+- **Simulation Sources** groups test files by file set, such as `sim_1`.
 
-Without an `.xpr`, the same view shows the source-index instance hierarchy directly. An empty project produces no placeholder nodes. The `.xpr` supplies source files, top, file sets, constraints, and IP/BD records; the instance tree comes from the static HDL index and is not elaborated. The physical file tree remains available in **Project Files**.
+Without an XPR, Design Sources uses the source index. In a trusted workspace, preview the inputs and elaborate with Slang. The selected group shows the compiled hierarchy in place and carries a **Slang** label. Expand **Signals** to trace a connection within that group. Use **Show Static Hierarchy** and **Show Design Hierarchy** in the overflow menu to compare results. Editing HDL inputs discards the compiled result. Preview and elaborate again to refresh it.
 
 Select a tree node and press **F7** to jump to its source/instantiation line. Switching editors reveals the matching file node without changing the editor's horizontal scroll. Instance tooltips show parameter overrides and connections; IP, netlist, and block-design nodes are opaque, and conditional/generate candidates use a gray icon. Inactive `ifdef` instances are retained as gray `[inactive ifdef]` ghosts; the active branch still comes from source/CST, with macros from the `.xpr`, filelists, or project configuration. Ghosts are read-only and never elaborated.
 
@@ -264,15 +264,7 @@ Verilog/SystemVerilog instantiations show direction inlay hints: input `←`, ou
 
 ## Configure and browse a project
 
-The extension contributes two views inside Explorer:
-
-- **HDL Project Files** displays the discovered source files as a directory
-  tree. Each file shows whether it came from a scan, a compiler filelist,
-  `verible.filelist`, or a VHDL library.
-- **HDL Static Hierarchy** displays source-level declarations and explicit
-  instance relationships as a module tree. Each node also shows its source
-  file name and opens the corresponding source location. Select the refresh
-  icon to reindex both views.
+Select the folder icon in **One Verilog** to browse indexed HDL files by directory and see their origin. Select the tree icon to return to the design hierarchy. Refresh rebuilds the project index.
 
 Project discovery uses native configuration when it exists:
 
@@ -294,16 +286,11 @@ When a Vivado `.xpr` is opened or saved, the extension parses the project XML
 locally and never starts Vivado:
 
 - If the `.xpr` directory is not already a workspace root, the extension adds
-  it to the current multi-root workspace and focuses the **HDL Static
-  Hierarchy** module tree; **HDL Project Files** refreshes as well.
+  it to the current multi-root workspace and focuses the **One Verilog** tree.
 - HDL files in `DesignSrcs` and `SimulationSrcs` become explicit sources for
   that root and take precedence over directory scanning. XDC files in
   `Constrs` are recorded but do not participate in HDL syntax indexing.
-- The module tree uses the project `TopModule` as its first root and keeps
-  other uninstantiated top modules/entities visible. Every node shows its
-  instance/module name, source file name, and opens the exact source location;
-  it is a static module hierarchy for the Vivado project, not a single-root
-  filter.
+- The project `TopModule` identifies the design top. Testbenches belonging to simulation file sets appear in Simulation Sources.
 - `$PPRDIR`, `$PSRCDIR`, and `$PGENDIR` are resolved to actual paths. Unknown
   variables produce a diagnostic and skip that entry.
 - `TopModule` becomes the stored static hierarchy top after indexing.
@@ -754,7 +741,7 @@ already exposed by an editor menu or view toolbar.
 | `OneVerilog.restartLanguageServices` | Restart Language Services |
 | `OneVerilog.showLog` | Show Log |
 | `OneVerilog.doctor` | Doctor |
-| `OneVerilog.refreshHierarchy` | Refresh Static Hierarchy |
+| `OneVerilog.refreshHierarchy` | Refresh Project Sources and Hierarchy |
 | `OneVerilog.setTop` | Set Hierarchy Top |
 | `OneVerilog.clearTop` | Clear Hierarchy Top |
 | `OneVerilog.initializeProject` | Initialize Project Configuration |

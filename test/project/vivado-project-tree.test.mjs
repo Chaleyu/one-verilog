@@ -120,3 +120,19 @@ test("netlist artifacts are opaque and marked as Netlist",()=>{
   assert.equal(netlist.artifact,"Netlist");
   assert.equal(netlist.children.length,0);
 });
+
+test("simulation roots never appear as design tops, even before a top is selected", () => {
+  const bench = declaration("tb_top", "/project/sim/tb_top.sv");
+  const roots = [...hierarchy, {
+    key: "tb", label: "tb_top", declarationId: bench.id, state: "resolved", children: [],
+  }];
+  for (const selected of [null, topDeclaration.id, bench.id]) {
+    const [design, , simulation] = buildProjectTree({
+      root: "/project", project: project(), hierarchy: roots,
+      snapshot: snapshot([topDeclaration, childDeclaration, bench], selected),
+    });
+    assert.deepEqual(design.children.filter(node => node.hierarchy).map(node => node.hierarchy.label), ["top"]);
+    assert.ok(!design.children.some(node => node.path === bench.filePath));
+    assert.deepEqual(simulation.children[0].children.map(node => node.path), [bench.filePath]);
+  }
+});

@@ -12,8 +12,6 @@
   "command.OneVerilog.slang.trace.title": "追溯实例信号",
   "command.OneVerilog.slang.definition.title": "转到实例定义",
   "command.OneVerilog.slang.parent.title": "转到父实例",
-  "view.OneVerilog.instances.name": "Slang 实例层次与追溯",
-  "slang.welcome": "[预览编译输入](command:OneVerilog.slang.preview)\n[使用 Slang CLI 展开实例](command:OneVerilog.slang.elaborate)",
   "command.OneVerilog.restartLanguageServices.title": "重启语言服务",
   "command.OneVerilog.validation.showReport.title": "显示诊断报告",
   "command.OneVerilog.validation.createBaseline.title": "创建诊断基线",
@@ -33,7 +31,7 @@
   "command.OneVerilog.validation.clearStaticRules.title": "清除静态规则诊断",
   "command.OneVerilog.showLog.title": "显示日志",
   "command.OneVerilog.doctor.title": "运行诊断",
-  "command.OneVerilog.refreshHierarchy.title": "刷新静态层次",
+  "command.OneVerilog.refreshHierarchy.title": "刷新工程源文件和层次",
   "command.OneVerilog.refactor.previewAddPort.title": "预览添加 HDL 端口",
   "command.OneVerilog.refactor.previewRename.title": "预览安全 HDL 重命名",
   "command.OneVerilog.project.exportHierarchy.title": "导出 HDL 层次文档",
@@ -81,8 +79,7 @@
   "viewContainer.OneVerilog-vivado.title": "Vivado 帮助",
   "view.OneVerilog.waveformView.name": "波形",
   "view.OneVerilog.vivadoHelpView.name": "命令参考",
-  "view.OneVerilog.project.name": "HDL 静态层次",
-  "view.OneVerilog.projectFiles.name": "HDL 工程文件",
+  "view.OneVerilog.project.name": "One Verilog",
   "configuration.OneVerilog.simulation.xvlogPath.description": "可选的 xvlog 路径；留空使用 PATH。",
   "configuration.OneVerilog.simulation.xelabPath.description": "可选的 xelab 路径；留空使用 PATH。",
   "configuration.OneVerilog.simulation.xsimPath.description": "可选的 xsim 路径；留空使用 PATH。",
@@ -148,5 +145,9 @@
   "command.OneVerilog.vivado.auditProject.title": "审计 Vivado 工程漂移",
   "command.OneVerilog.vivado.showCompileDatabase.title": "显示 Vivado 编译数据库",
   "command.OneVerilog.vivado.openProjectFolder.title": "打开工程文件夹",
-  "configuration.OneVerilog.vivado.autoOpenProject.description": "打开 Vivado .xpr 时解析工程，将其 HDL 源文件绑定到所在工作区文件夹，并显示工程文件视图。静态解析不会运行 Vivado。"
+  "configuration.OneVerilog.vivado.autoOpenProject.description": "打开 Vivado .xpr 时解析工程，将其 HDL 源文件绑定到所在工作区文件夹，并显示工程文件视图。静态解析不会运行 Vivado。",
+  "project.welcome": "[刷新工程索引](command:OneVerilog.refreshHierarchy)",
+  "command.OneVerilog.project.showFiles.title": "按目录显示工程文件",
+  "command.OneVerilog.project.showHierarchy.title": "显示设计层次",
+  "command.OneVerilog.project.showStatic.title": "查看静态层次"
 }
