@@ -53,7 +53,8 @@ function normalizePath(
     return mapped;
   }
   return path.normalize(
-    path.isAbsolute(mapped)
+    // A remote compiler may report Windows paths to a POSIX extension host.
+    path.isAbsolute(mapped) || path.win32.isAbsolute(mapped)
       ? mapped
       : path.resolve(context.baseDirectory, mapped),
   );

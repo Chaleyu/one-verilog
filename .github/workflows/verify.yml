@@ -115,6 +115,13 @@ jobs:
           if (-not $code) { throw 'VS Code executable not found after extraction.' }
           if ($env:RUNNER_OS -ne 'Windows') { & chmod +x $code.FullName }
           if ($env:RUNNER_OS -eq 'macOS') { "TMPDIR=/private/tmp" | Add-Content -Encoding utf8 $env:GITHUB_ENV }
+          # A Windows profile TEMP may contain an 8.3 alias such as RUNNER~1.
+          # Keep fixture paths canonical for profile ownership and bundle checks.
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $testTemp = node -p "require('node:fs').realpathSync.native(process.env.RUNNER_TEMP)"
+            "TEMP=$testTemp" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+            "TMP=$testTemp" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          }
           "VSCODE_EXECUTABLE=$($code.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
         shell: pwsh
 

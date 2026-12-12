@@ -53,6 +53,21 @@ test("parses Vivado VRFC diagnostics with real output shape", () => {
   );
 });
 
+test("remote Windows diagnostics preserve absolute paths and still apply path mappings", () => {
+  const source = String.raw`D:\rtl\top.sv`;
+  const message = `ERROR: [VRFC 10-1] syntax error [${source}:7]`;
+  assert.equal(parseXvlogDiagnostics(message, context)[0].path, path.normalize(source));
+  const mapped = parseXvlogDiagnostics(message, {
+    ...context,
+    mapPath: (id, reported) => {
+      assert.equal(id, "xvlog");
+      assert.equal(reported, source);
+      return "local/top.sv";
+    },
+  });
+  assert.equal(mapped[0].path, path.join(root, "local", "top.sv"));
+});
+
 test("parses Questa vlog paths containing spaces and actual message codes", () => {
   const diagnostics = parseVlogDiagnostics(
     '** Error (suppressible): (vlog-13205) C:/work/path with spaces/top.sv(7): (vlog-13205) near "assign": syntax error',
