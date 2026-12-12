@@ -46,8 +46,15 @@ for (const folder of folders) {
   cpSync(
     join(root, "test/fixtures/lsp", "sv"),
     join(tempRoot, folder),
-    { recursive: true },
+    {
+      recursive: true,
+      // Restricted B exercises directory discovery outside A's explicit SV filelist.
+      filter: (source) => !(restricted && folder === "sv-b" && source.endsWith("verible.filelist")),
+    },
   );
+}
+if (restricted) {
+  writeFileSync(join(tempRoot, "sv-b", "mixed.vhd"), "entity mixed_vhdl is\nend entity;\n");
 }
 writeFileSync(workspace, JSON.stringify({
   folders: folders.map((name) => ({ path: name })),

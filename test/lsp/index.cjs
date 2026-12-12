@@ -83,22 +83,44 @@ exports.run = async () => {
     const rootAEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-a"));
     const rootBEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-b"));
     const temporaryFile = vscode.Uri.file(path.join(workspace, "sv-a", "file_event.sv"));
+    const renamedFile = vscode.Uri.file(path.join(workspace, "sv-a", "file_event_renamed.sv"));
+    // VS Code emits workspace events even when Verible registers no file operations.
+    const workspaceEvents = [];
+    const expectedNotifications = [...rootAEvents.fileOperationNotifications];
+    assert.ok(rootAEvents.capabilities, "Expected the server initialize result");
+    const applyFileOperation = async (operation, subscribe, edit, uris) => {
+      const paths = uris.map((uri) => uri.toString());
+      const listener = subscribe(({ files }) => {
+        for (const file of files) {
+          const actual = file instanceof vscode.Uri ? [file] : [file.oldUri, file.newUri];
+          workspaceEvents.push({ operation, uris: actual.map((uri) => uri.toString()) });
+        }
+      });
+      try {
+        const index = workspaceEvents.length;
+        assert.equal(await vscode.workspace.applyEdit(edit), true);
+        const event = await waitFor(() => workspaceEvents[index], `VS Code ${operation}`);
+        assert.deepEqual(event, { operation, uris: paths });
+      } finally {
+        listener.dispose();
+      }
+      if (rootAEvents.capabilities.workspace?.fileOperations?.[operation]) {
+        const method = `workspace/${operation}Files`;
+        const index = expectedNotifications.length;
+        expectedNotifications.push({ method, uris: paths });
+        await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
+          ?.fileOperationNotifications[index], method);
+      }
+    };
     const createFile = new vscode.WorkspaceEdit();
     createFile.createFile(temporaryFile);
-    assert.equal(await vscode.workspace.applyEdit(createFile), true);
-    await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
-      ?.fileOperationNotifications.some((event) => event.method === "workspace/didCreateFiles"), "real A create notification");
-    const renamedFile = vscode.Uri.file(path.join(workspace, "sv-a", "file_event_renamed.sv"));
+    await applyFileOperation("didCreate", vscode.workspace.onDidCreateFiles, createFile, [temporaryFile]);
     const renameFile = new vscode.WorkspaceEdit();
     renameFile.renameFile(temporaryFile, renamedFile);
-    assert.equal(await vscode.workspace.applyEdit(renameFile), true);
-    await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
-      ?.fileOperationNotifications.some((event) => event.method === "workspace/didRenameFiles"), "real A rename notification");
+    await applyFileOperation("didRename", vscode.workspace.onDidRenameFiles, renameFile, [temporaryFile, renamedFile]);
     const deleteFile = new vscode.WorkspaceEdit();
     deleteFile.deleteFile(renamedFile);
-    assert.equal(await vscode.workspace.applyEdit(deleteFile), true);
-    await waitFor(() => api.languageServices.reports().find((report) => report.root === rootAEvents.root)
-      ?.fileOperationNotifications.some((event) => event.method === "workspace/didDeleteFiles"), "real A delete notification");
+    await applyFileOperation("didDelete", vscode.workspace.onDidDeleteFiles, deleteFile, [renamedFile]);
     const renamedTop = await document("sv-a", "top.sv");
     await definitions(renamedTop, 5, 3, vscode.Uri.file(path.join(workspace, "sv-a", "child.sv")).fsPath, 0);
     const untouchedTop = await document("sv-b", "top.sv");
@@ -109,10 +131,9 @@ exports.run = async () => {
     const rootBAfter = afterFileEvents.find((report) => report.root === rootBEvents.root);
     assert.equal(rootAAfter.generation, rootAEvents.generation, "Navigation must update without restarting A");
     assert.equal(rootBAfter.generation, rootBEvents.generation, "Foreign file operations must not restart B");
-    assert.equal(rootAAfter.fileOperationNotifications.length, rootAEvents.fileOperationNotifications.length + 3);
-    assert.ok(rootAAfter.fileOperationNotifications.every((event) => event.uris.every((uri) => belongs(vscode.Uri.parse(uri), "sv-a"))));
+    assert.deepEqual(rootAAfter.fileOperationNotifications, expectedNotifications);
     assert.deepEqual(rootBAfter.fileOperationNotifications, rootBEvents.fileOperationNotifications, "B must receive no A file operations");
-    checks.push("real workspace create/rename/delete route only to A; A navigation stays available and B stays unchanged");
+    checks.push("VS Code create/rename/delete in A; notifications match server capabilities; both roots retain navigation");
 
     let reports = api.languageServices.reports();
     assert.equal(reports.length, 2);
@@ -286,7 +307,7 @@ exports.run = async () => {
     }
     checks.push("deactivation awaits server shutdown and clears all clients");
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: true, vscodeVersion: vscode.version, checks, services: reports,
-      boundaryEvidence: { fileEvents: [rootAAfter, rootBAfter] },
+      boundaryEvidence: { workspaceEvents, fileEvents: [rootAAfter, rootBAfter] },
       finalServices: api.languageServices.reports(), extensionPath: extension.extensionUri.fsPath }, null, 2));
   } catch (error) {
     fs.writeFileSync(process.env.HDL_LSP_OUTPUT, JSON.stringify({ passed: false, error: error.stack ?? String(error), checks, services: api?.languageServices.reports() }, null, 2));
