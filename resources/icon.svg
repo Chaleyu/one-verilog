@@ -6,6 +6,6 @@
       <stop offset="1" stop-color="#00CDBC"/>
     </linearGradient>
   </defs>
-  <path fill="url(#signal)" d="M12 84H32V42H122V84L143 140L180 42H240L172 220H118L80 118V76H62V118H12Z"/>
-  <path fill="#0029EC" d="M180 42H240L180 92Z"/>
+  <path fill="url(#signal)" d="M14 84H30V42H118V84L132 140L182 42H242L156 220H104L78 118V76H60V118H14Z"/>
+  <path fill="#0029EC" d="M182 42H242L182 92Z"/>
 </svg>
