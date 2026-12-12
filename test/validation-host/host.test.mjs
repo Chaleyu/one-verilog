@@ -171,6 +171,22 @@ function createHost(options = {}) {
   return { host, runner, sinks, roots };
 }
 
+test("stopping a backend during indexing also cancels its queued validation", async t => {
+  const index = Promise.withResolvers();
+  const { host, runner } = createHost({
+    readProjectContext: () => index.promise,
+    readBackendConfiguration: (_, id) => userConfiguration(id === "xvlog"),
+  });
+  t.after(() => host.dispose());
+  const pending = host.validateDocument(document());
+  host.stop(root().key, "xvlog");
+  index.resolve(context());
+  assert.equal((await pending)[0].state, "cancelled");
+  assert.equal(runner.calls.length, 0);
+  await host.validateDocument(document());
+  assert.equal(runner.calls.length, 1);
+});
+
 test("bundled validation stays lazy and checks cancellation before running", async t => {
   let trusted = false, resolves = 0;
   const started = Promise.withResolvers();

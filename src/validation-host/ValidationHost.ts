@@ -37,6 +37,7 @@ interface RootRuntime {
   readonly root: ValidationHostRoot;
   readonly sinks: Map<ValidationBackendId, ValidationDiagnosticSink>;
   readonly versions: Map<ValidationBackendId, number>;
+  readonly stops: Map<ValidationBackendId, number>;
   readonly lastRuns: Map<ValidationBackendId, ValidationLastRun>;
   projectGeneration: number | undefined;
 }
@@ -108,6 +109,7 @@ export class ValidationHost {
         root,
         sinks: new Map(),
         versions: new Map(),
+        stops: new Map(),
         lastRuns: new Map(),
         projectGeneration: undefined,
       });
@@ -148,7 +150,9 @@ export class ValidationHost {
     if (blocking) {
       return this.clearAndReportBlocked(runtime.root, blocking.message);
     }
+    const stops = new Map(runtime.stops);
     const context = await this.options.readProjectContext(runtime.root);
+    if (this.roots.get(runtime.root.key) !== runtime) return [];
     const contextProblem = this.contextProblem(runtime.root, context, document.fsPath);
     if (contextProblem || !context) {
       return this.clearAndReportContextUnavailable(
@@ -168,7 +172,7 @@ export class ValidationHost {
     return await this.runTargets(runtime.root, context, [{
       path: document.fsPath,
       language: document.languageId,
-    }], document);
+    }], stops, document);
   }
 
   public async validateRoot(
@@ -185,7 +189,9 @@ export class ValidationHost {
       if (blocking) {
         return this.clearAndReportBlocked(runtime.root, blocking.message);
       }
+      const stops = new Map(runtime.stops);
       const context = await this.options.readProjectContext(runtime.root);
+      if (this.roots.get(runtime.root.key) !== runtime) return [];
       const contextProblem = this.contextProblem(runtime.root, context);
       if (!context || contextProblem) {
         return this.clearAndReportContextUnavailable(
@@ -201,7 +207,7 @@ export class ValidationHost {
           "The authoritative compilation context has no HDL source target.",
         );
       }
-      return await this.runTargets(runtime.root, context, targets);
+      return await this.runTargets(runtime.root, context, targets, stops);
     }));
     return outcomes.flat();
   }
@@ -217,11 +223,13 @@ export class ValidationHost {
       if (backendId === undefined) {
         this.runner.cancelRoot(runtime.root.fsPath);
         for (const id of VALIDATION_BACKENDS.map((descriptor) => descriptor.id)) {
+          runtime.stops.set(id, (runtime.stops.get(id) ?? 0) + 1);
           this.invalidateBackend(runtime, id, "cancelled", "Validation stopped.");
         }
         continue;
       }
       this.runner.cancel(runtime.root.fsPath, backendId);
+      runtime.stops.set(backendId, (runtime.stops.get(backendId) ?? 0) + 1);
       this.invalidateBackend(runtime, backendId, "cancelled", "Validation stopped.");
     }
   }
@@ -331,6 +339,7 @@ export class ValidationHost {
     root: ValidationHostRoot,
     context: ValidationCompilationContext,
     targets: readonly { readonly path: string; readonly language: ValidationLanguage }[],
+    stops: ReadonlyMap<ValidationBackendId, number>,
     document?: ValidationHostDocument,
   ): Promise<readonly ValidationHostRunOutcome[]> {
     const backendIds = this.enabledBackendIds(root);
@@ -340,6 +349,11 @@ export class ValidationHost {
       const target = targets.find((item) =>
         descriptor.languages.includes(item.language));
       if (!target) continue;
+      // A stop while waiting for the index must also cancel work not yet launched.
+      if (this.roots.get(root.key)?.stops.get(backendId) !== stops.get(backendId)) {
+        jobs.push(Promise.resolve(this.outcomeWithoutRuntime(root.key, "cancelled", "Validation stopped.", backendId)));
+        continue;
+      }
       jobs.push(this.runBackend(root, context, backendId, target.path, document));
     }
     return await Promise.all(jobs);
@@ -416,10 +430,8 @@ export class ValidationHost {
     let result: ValidationRunResult | undefined;
     try {
       const executable = !user.path.trim() && user.resolveDefault ? await user.resolveDefault() : user.path;
-      if (user.resolveDefault) {
-        const stale = this.staleReason(runtime, token) ?? this.blockingReason(root)?.message;
-        if (stale) return this.staleOutcome(token, stale);
-      }
+      const stale = this.staleReason(runtime, token) ?? this.blockingReason(root)?.message;
+      if (stale) return this.staleOutcome(token, stale);
       const configuration: ValidationConfiguration = {
         backends: {
           [backendId]: backendConfiguration({ ...user, path: executable }, this.backendTimeoutMs),

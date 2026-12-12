@@ -22,6 +22,8 @@ baseline below instead of being kept as separate entries.
 - Bound waveform preview size for large VCD/FST captures and indicate truncation.
 - Stop a simulation that reports a runtime error even when its process exits successfully.
 - Preserve workspace ownership for result navigation and invalidate stale simulation diagnostics.
+- Reload the affected Slang server when its managed build file changes, even if the file watcher misses the edit.
+- Wait for queued index changes before validating saved files and honor cancellation while waiting.
 
 ## 0.5.0 - 2026-12-12
 

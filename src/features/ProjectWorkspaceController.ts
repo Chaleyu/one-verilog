@@ -99,7 +99,15 @@ interface RootRuntime {
   readonly folder: vscode.WorkspaceFolder;
   readonly manager: ProjectManager;
   readonly subscriptions: vscode.Disposable[];
-  readonly timers: Map<string, NodeJS.Timeout>;
+  readonly timers: Map<string, { timer: NodeJS.Timeout; queued: Promise<void>; release: () => void }>;
+}
+
+function clearPendingChanges(runtime: RootRuntime): void {
+  for (const pending of runtime.timers.values()) {
+    clearTimeout(pending.timer);
+    pending.release();
+  }
+  runtime.timers.clear();
 }
 
 function nativeWorkspace(uri: vscode.Uri): boolean {
@@ -341,6 +349,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       : undefined;
   }
 
+  /** Include saves already waiting for the file watcher debounce in the validation snapshot. */
+  public async waitForScheduledChanges(resource: vscode.Uri): Promise<boolean> {
+    const runtime = this.runtimeFor(resource);
+    if (!runtime) return false;
+    await Promise.all(Array.from(runtime.timers.values(), pending => pending.queued));
+    await runtime.manager.whenIdle();
+    return !this.disposed && this.runtimeFor(resource) === runtime;
+  }
+
   public compilationContext(
     resource?: vscode.Uri,
   ): ProjectCompilationContext | undefined {
@@ -548,8 +565,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     };
     checkSaved();
     if (runtime.timers.size || runtime.manager.snapshot().status !== "ready") {
-      for (const timer of runtime.timers.values()) clearTimeout(timer);
-      runtime.timers.clear();
+      clearPendingChanges(runtime);
       await runtime.manager.refresh("analyze saved test changes");
     }
     const snapshot = runtime.manager.snapshot();
@@ -1333,7 +1349,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       subscription.dispose();
     }
     for (const runtime of this.roots.values()) {
-      for (const timer of runtime.timers.values()) clearTimeout(timer);
+      clearPendingChanges(runtime);
       for (const subscription of runtime.subscriptions) subscription.dispose();
       runtime.manager.dispose();
     }
@@ -1347,7 +1363,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     const desired = new Set(folders.map((folder) => folder.uri.toString()));
     for (const [key, runtime] of [...this.roots.entries()]) {
       if (!desired.has(key)) {
-        for (const timer of runtime.timers.values()) clearTimeout(timer);
+        clearPendingChanges(runtime);
         for (const subscription of runtime.subscriptions) subscription.dispose();
         runtime.manager.dispose();
         this.roots.delete(key);
@@ -1480,15 +1496,20 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     runtime.dependencies.invalidate(uri.fsPath);
     const key = `${change.kind}:${uri.toString()}`;
     const existing = runtime.timers.get(key);
-    if (existing) clearTimeout(existing);
+    if (existing) clearTimeout(existing.timer);
+    // Coalesced save and watcher notifications share one queue barrier.
+    let release!: () => void;
+    const queued = existing?.queued ?? new Promise<void>(resolve => { release = resolve; });
     const timer = setTimeout(() => {
       runtime.timers.delete(key);
       void runtime.manager.applyChange(change).finally(() => {
         this.provider.refreshRoot(runtime.manager.snapshot().root);
       });
+      pending.release();
     }, 150);
     timer.unref();
-    runtime.timers.set(key, timer);
+    const pending = { timer, queued, release: existing?.release ?? release };
+    runtime.timers.set(key, pending);
   }
 
   private runtimeFor(resource?: vscode.Uri): RootRuntime | undefined {

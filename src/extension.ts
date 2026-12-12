@@ -307,6 +307,7 @@ async function validationInputForRoot(
   root: ValidationHostRoot,
 ): Promise<ValidationHostCompilationContext | undefined> {
   const resource = vscode.Uri.parse(root.uri);
+  if (!await projects.waitForScheduledChanges(resource)) return undefined;
   let report = projects.reports().find((candidate) =>
     candidate.root === root.uri);
   if (!report

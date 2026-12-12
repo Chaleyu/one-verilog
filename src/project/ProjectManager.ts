@@ -310,6 +310,10 @@ export class ProjectManager {
     this.options.indexer.dispose();
   }
 
+  public whenIdle(): Promise<void> {
+    return this.serial;
+  }
+
   private enqueue(task: () => Promise<void>): Promise<void> {
     const next = this.serial.then(task);
     this.serial = next.catch((error: unknown) => {

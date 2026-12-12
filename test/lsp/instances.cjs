@@ -145,14 +145,14 @@ exports.run = async () => {
     await update("languageServices.backend","verible");
     await wait(()=>service()?.family==="verible" && service().state==="running","switch to Verible");
     assert.equal(service().source,embedded ? "cache" : "explicit");
+    const beforeSave = api.projects.reports().find(p=>p.root===folder.uri.toString()).generation;
     await saveTarget();
     await wait(()=>cli().lastRun?.documentVersion===target.version,"automatic Slang CLI on save");
-    checks.push("real saves suppress duplicate validation and restore it after switching");
+    assert.ok(cli().lastRun.projectGeneration > beforeSave, JSON.stringify(cli().lastRun));
+    checks.push("real saves suppress duplicate validation and restore it on the updated index after switching");
     const restored = await run();
     assert.ok(restored.result?.invocations?.length,JSON.stringify(restored));
     checks.push("auto CLI suppressed, explicit CLI runs or stops, Verible restores auto CLI");
-    // Let both the save event and the debounced filesystem event reach the index.
-    await delay(600);
     const affected = await api.projects.savedTestImpact(folder);
     assert.ok(affected.some(t=>t.name==="tb_saved" && t.chainText==="tb_saved -> top"), JSON.stringify(affected));
     assert.deepEqual(await api.projects.savedTestImpact(other),[]);
