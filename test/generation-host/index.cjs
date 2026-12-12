@@ -220,7 +220,7 @@ exports.run = async function run() {
     assert.ok(extension, `Extension not found: ${extensionId}`);
     assert.equal(extension.id, "chale.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
-    assert.equal(extension.packageJSON.displayName, "one-verilog");
+    assert.equal(extension.packageJSON.displayName, "One Verilog");
     const expectedExtensionRoot =
       process.env.HDL_GENERATION_EXPECTED_EXTENSION_ROOT;
     const activated = expectedExtensionRoot
@@ -237,12 +237,12 @@ exports.run = async function run() {
     stage = "manifest commands";
     const commands = await vscode.commands.getCommands(true);
     for (const command of [
-      "hdlToolkit.generateInstantiation",
-      "hdlToolkit.copyInstantiation",
-      "hdlToolkit.insertInstantiationPreview",
-      "hdlToolkit.generateTestbench",
-      "hdlToolkit.generateSimulationTask",
-      "hdlToolkit.previewConfigurationMigration",
+      "OneVerilog.generateInstantiation",
+      "OneVerilog.copyInstantiation",
+      "OneVerilog.insertInstantiationPreview",
+      "OneVerilog.generateTestbench",
+      "OneVerilog.generateSimulationTask",
+      "OneVerilog.previewConfigurationMigration",
     ]) {
       assert.ok(commands.includes(command), `Command not registered: ${command}`);
     }
@@ -821,8 +821,8 @@ exports.run = async function run() {
       stage = `${command}: select declaration ${rootBDeclaration.name}`;
       await selectQuickPick(tracked, `${command} declaration`, declarationIndex);
       if (
-        (command === "hdlToolkit.generateInstantiation"
-          || command === "hdlToolkit.copyInstantiation")
+        (command === "OneVerilog.generateInstantiation"
+          || command === "OneVerilog.copyInstantiation")
         && !tracked.settled
       ) {
         stage = `${command}: companion-signal QuickPick`;
@@ -839,21 +839,21 @@ exports.run = async function run() {
       return await awaitTrackedCommand(tracked, command);
     };
     const commandInstantiation = await executeGenerationCommand(
-      "hdlToolkit.generateInstantiation",
+      "OneVerilog.generateInstantiation",
     );
     const commandInstantiationOnly = await executeGenerationCommand(
-      "hdlToolkit.generateInstantiation",
+      "OneVerilog.generateInstantiation",
       false,
     );
     const commandCopy = await executeGenerationCommand(
-      "hdlToolkit.copyInstantiation",
+      "OneVerilog.copyInstantiation",
       true,
     );
     const commandTestbench = await executeGenerationCommand(
-      "hdlToolkit.generateTestbench",
+      "OneVerilog.generateTestbench",
     );
     const commandSimulationTask = await executeGenerationCommand(
-      "hdlToolkit.generateSimulationTask",
+      "OneVerilog.generateSimulationTask",
     );
     assert.match(
       commandInstantiation?.document.getText(),
@@ -1055,12 +1055,12 @@ exports.run = async function run() {
       vscode.workspace.getConfiguration().inspect("verible.arguments"),
     ]);
     const newBefore = JSON.stringify([
-      vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.path"),
-      vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.serverArgs"),
+      vscode.workspace.getConfiguration().inspect("OneVerilog.verible.path"),
+      vscode.workspace.getConfiguration().inspect("OneVerilog.verible.serverArgs"),
     ]);
 
     const migration = await vscode.commands.executeCommand(
-      "hdlToolkit.previewConfigurationMigration",
+      "OneVerilog.previewConfigurationMigration",
     );
     assert.ok(migration, "Migration preview was not generated");
     assert.equal(migration.document.uri.scheme, "untitled");
@@ -1068,13 +1068,13 @@ exports.run = async function run() {
     const migrationJson = JSON.parse(migration.document.getText());
     assert.equal(migrationJson.writesFiles, false);
     assert.equal(
-      migrationJson.proposedSettings["hdlToolkit.verible.serverArgs"][0],
+      migrationJson.proposedSettings["OneVerilog.verible.serverArgs"][0],
       oldArguments[0],
     );
     assert.equal(
       Object.prototype.hasOwnProperty.call(
         migrationJson.proposedSettings,
-        "hdlToolkit.vhdlLs.path",
+        "OneVerilog.vhdlLs.path",
       ),
       false,
       "Removed VHDL-LS settings must not be migrated",
@@ -1099,8 +1099,8 @@ exports.run = async function run() {
     );
     assert.equal(
       JSON.stringify([
-        vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.path"),
-        vscode.workspace.getConfiguration().inspect("hdlToolkit.verible.serverArgs"),
+        vscode.workspace.getConfiguration().inspect("OneVerilog.verible.path"),
+        vscode.workspace.getConfiguration().inspect("OneVerilog.verible.serverArgs"),
       ]),
       newBefore,
       "Migration preview must not write target settings",
@@ -1109,7 +1109,7 @@ exports.run = async function run() {
 
     stage = "migration scope precedence";
     const migrationSourceKey = "verible.arguments";
-    const migrationTargetKey = "hdlToolkit.verible.serverArgs";
+    const migrationTargetKey = "OneVerilog.verible.serverArgs";
     const workspaceSettingsPath = vscode.workspace.workspaceFile.fsPath;
     const globalSettingsPath = path.join(ownedUserDataDir, "User", "settings.json");
     const folderSettingsPaths = [rootAPath, rootBPath].map((rootPath) =>
@@ -1141,7 +1141,7 @@ exports.run = async function run() {
       if (file) await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
       const before = settingsPaths.map((settingsFile) =>
         fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile) : undefined);
-      const result = await vscode.commands.executeCommand("hdlToolkit.previewConfigurationMigration");
+      const result = await vscode.commands.executeCommand("OneVerilog.previewConfigurationMigration");
       assert.ok(result?.document, "Scoped migration preview was not generated");
       const preview = JSON.parse(result.document.getText());
       assert.deepEqual(preview.configurationScope, expectedScope);

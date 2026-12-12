@@ -9,6 +9,11 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## Unreleased
+
+- Use One Verilog in the Extensions view, Command Palette and Settings. The extension ID remains `chale.one-verilog`.
+- Change the command and setting prefix to `OneVerilog.`. Update custom settings, keybindings and task references when upgrading.
+
 ## 0.5.9 - 2026-12-12
 
 ### Added

@@ -12,8 +12,8 @@ export class FormattingController implements vscode.Disposable {
 
   public constructor(private readonly log: (message: string) => void) {
     this.subscriptions.push(
-      vscode.commands.registerCommand("hdlToolkit.formatSevenStage", () => this.sevenStage()),
-      vscode.commands.registerCommand("hdlToolkit.formatConstraint", () => this.constraint()),
+      vscode.commands.registerCommand("OneVerilog.formatSevenStage", () => this.sevenStage()),
+      vscode.commands.registerCommand("OneVerilog.formatConstraint", () => this.constraint()),
       ...CONSTRAINTS.map((language) =>
         vscode.languages.registerDocumentFormattingEditProvider({ language, scheme: "file" }, {
           provideDocumentFormattingEdits: (document) => this.constraintEdits(document),

@@ -103,8 +103,8 @@ async function runHold() {
   const settings = {
     "workbench.colorTheme": "Default Dark Modern",
     "window.zoomLevel": 0,
-    "hdlToolkit.waveform.livePreviewDelayMs": 80,
-    "hdlToolkit.waveform.skin": "narrow",
+    "OneVerilog.waveform.livePreviewDelayMs": 80,
+    "OneVerilog.waveform.skin": "narrow",
     "security.workspace.trust.enabled": false,
   };
   try {
@@ -522,12 +522,12 @@ function runHost() {
   }
   const settings = {
     "window.zoomLevel": 0,
-    "hdlToolkit.waveform.livePreviewDelayMs": 80,
-    "hdlToolkit.waveform.skin": "auto",
-    "hdlToolkit.sva.sampling.clock": "clk",
-    "hdlToolkit.sva.sampling.edge": "posedge",
-    "hdlToolkit.sva.sampling.period": 1,
-    "hdlToolkit.sva.sampling.phase": 0,
+    "OneVerilog.waveform.livePreviewDelayMs": 80,
+    "OneVerilog.waveform.skin": "auto",
+    "OneVerilog.sva.sampling.clock": "clk",
+    "OneVerilog.sva.sampling.edge": "posedge",
+    "OneVerilog.sva.sampling.period": 1,
+    "OneVerilog.sva.sampling.phase": 0,
     "security.workspace.trust.enabled": true,
     "security.workspace.trust.startupPrompt": "never",
   };

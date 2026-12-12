@@ -61,9 +61,9 @@ function runHostTests() {
   writeFileSync(workspaceFile, JSON.stringify({
     folders: [{ path: "workspace", name: "vivado" }],
     settings: {
-      "hdlToolkit.vivado.enabled": true,
-      "hdlToolkit.vivado.version": "2024.2",
-      "hdlToolkit.vivado.help.autoOpen": "onCompletion",
+      "OneVerilog.vivado.enabled": true,
+      "OneVerilog.vivado.version": "2024.2",
+      "OneVerilog.vivado.help.autoOpen": "onCompletion",
     },
   }, null, 2));
 

@@ -153,8 +153,8 @@ writeFileSync(xlsxCancelConfigPath, JSON.stringify({
 writeFileSync(workspaceFile, JSON.stringify({
   folders: [{ path: "workspace", name: "pincheck-workspace" }],
   settings: {
-    "hdlToolkit.languageServices.enabled": false,
-    "hdlToolkit.pinCheck.vivadoPath": "",
+    "OneVerilog.languageServices.enabled": false,
+    "OneVerilog.pinCheck.vivadoPath": "",
   },
 }, null, 2));
 

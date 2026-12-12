@@ -14,11 +14,11 @@ test("maps only explicit rules and previews without writing", () => {
     rules: [
       {
         sourceKey: "old.verible.path",
-        targetKey: "hdlToolkit.verible.path",
+        targetKey: "OneVerilog.verible.path",
       },
       {
         sourceKey: "old.format.width",
-        targetKey: "hdlToolkit.verible.formatArgs",
+        targetKey: "OneVerilog.verible.formatArgs",
         transform: (value) => [`--column_limit=${String(value)}`],
       },
     ],
@@ -28,8 +28,8 @@ test("maps only explicit rules and previews without writing", () => {
   assert.equal(preview.content.writesFiles, false);
   assert.equal(preview.content.complete, false);
   assert.deepEqual(preview.content.proposedSettings, {
-    "hdlToolkit.verible.path": "/tools/verible",
-    "hdlToolkit.verible.formatArgs": ["--column_limit=100"],
+    "OneVerilog.verible.path": "/tools/verible",
+    "OneVerilog.verible.formatArgs": ["--column_limit=100"],
   });
   assert.equal(
     preview.content.entries.find((entry) => entry.sourceKey === "old.unknown").status,

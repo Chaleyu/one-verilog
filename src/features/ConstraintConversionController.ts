@@ -76,13 +76,13 @@ export class ConstraintConversionController implements vscode.Disposable {
   ) {}
 
   public commandHandlers(): {
-    readonly "hdlToolkit.convertUcfToXdc": (
+    readonly "OneVerilog.convertUcfToXdc": (
       sourceUri?: vscode.Uri,
       token?: vscode.CancellationToken,
     ) => Promise<ConstraintPreviewOutcome>;
   } {
     return {
-      "hdlToolkit.convertUcfToXdc": (sourceUri, token) =>
+      "OneVerilog.convertUcfToXdc": (sourceUri, token) =>
         this.preview(sourceUri ?? vscode.window.activeTextEditor?.document.uri, token),
     };
   }

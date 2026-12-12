@@ -189,7 +189,7 @@ export class WaveformPanel implements vscode.Disposable {
     options: WaveformPanelOptions,
   ): WaveformPanel {
     const panel = options.createPanel?.() ?? vscode.window.createWebviewPanel(
-      "hdlToolkit.waveformPanel",
+      "OneVerilog.waveformPanel",
       `Waveform: ${baseName(document.uri)}`,
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       {

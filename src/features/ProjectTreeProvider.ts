@@ -23,7 +23,7 @@ export class ProjectRootItem extends vscode.TreeItem {
   ) {
     super(vivado?.projectName ?? folder.name, vscode.TreeItemCollapsibleState.Expanded);
     this.id = `root:${folder.uri.toString()}`;
-    this.contextValue = "hdlToolkit.projectRoot";
+    this.contextValue = "OneVerilog.projectRoot";
     this.update();
   }
 
@@ -87,10 +87,10 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
       : vscode.TreeItemCollapsibleState.None);
     this.id = `${snapshot.root}:${model?.id ?? record.node.key}`;
     this.contextValue = model?.artifact !== undefined
-      ? "hdlToolkit.projectArtifact"
+      ? "OneVerilog.projectArtifact"
       : record.node.instance === undefined
-        ? "hdlToolkit.projectDeclaration"
-        : "hdlToolkit.projectInstance";
+        ? "OneVerilog.projectDeclaration"
+        : "OneVerilog.projectInstance";
     const sourcePath = model?.path ?? record.instance?.filePath ?? record.declaration?.filePath;
     this.description = model !== undefined && model.kind !== "instance"
       ? model.description
@@ -125,7 +125,7 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
     const sourceSpan = record.instance?.nameSpan ?? record.declaration?.nameSpan;
     if (sourcePath && sourceSpan) {
       this.command = {
-        command: "hdlToolkit.openProjectLocation",
+        command: "OneVerilog.openProjectLocation",
         title: "Open source location",
         arguments: [vscode.Uri.file(sourcePath), sourceSpan.start.line, sourceSpan.start.column],
       };
@@ -179,17 +179,17 @@ export class ProjectModelItem extends vscode.TreeItem {
       : vscode.TreeItemCollapsibleState.None);
     this.id = `tree:${folder.uri.toString()}:${model.id}`;
     this.contextValue = model.kind === "section"
-      ? "hdlToolkit.projectSection"
+      ? "OneVerilog.projectSection"
       : model.kind === "group"
-        ? "hdlToolkit.projectGroup"
+        ? "OneVerilog.projectGroup"
         : model.artifact !== undefined
-          ? "hdlToolkit.projectArtifact"
-          : "hdlToolkit.projectFile";
+          ? "OneVerilog.projectArtifact"
+          : "OneVerilog.projectFile";
     this.description = model.description;
     if (model.path !== undefined) {
       this.resourceUri = vscode.Uri.file(model.path);
       this.command = {
-        command: "hdlToolkit.openProjectLocation",
+        command: "OneVerilog.openProjectLocation",
         title: "Open project source",
         arguments: [this.resourceUri, 0, 0],
       };
@@ -218,7 +218,7 @@ export class ProjectStatusItem extends vscode.TreeItem {
   ) {
     super(message, vscode.TreeItemCollapsibleState.None);
     this.id = `status:${manager.snapshot().root}:${manager.snapshot().generation}`;
-    this.contextValue = "hdlToolkit.projectStatus";
+    this.contextValue = "OneVerilog.projectStatus";
     this.iconPath = new vscode.ThemeIcon(
       manager.snapshot().status === "missing-tool" ? "warning" : "info",
     );

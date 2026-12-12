@@ -134,7 +134,7 @@ exports.run = async function run() {
 
     const localizedManifest = extension.packageJSON;
     assert.equal(localizedManifest.name, manifest.name);
-    assert.equal(localizedManifest.displayName, "one-verilog");
+    assert.equal(localizedManifest.displayName, "One Verilog");
 
     const localizedCommands = localizedManifest.contributes?.commands ?? [];
     const localizedContainers = Object.values(
@@ -186,7 +186,7 @@ exports.run = async function run() {
         assert.equal(title.value, originalTitle);
         assert.equal(title.original, undefined);
       }
-      assert.equal(command.category, "one-verilog");
+      assert.equal(command.category, "One Verilog");
     }
     for (const container of localizedContainers) {
       resolvedManifestString(
@@ -204,6 +204,12 @@ exports.run = async function run() {
       );
     }
 
+    assert.equal(localizedManifest.contributes.configuration.title, "One Verilog");
+    const config = vscode.workspace.getConfiguration("OneVerilog");
+    for (const [key] of localizedSettings) {
+      assert.match(key, /^OneVerilog[.]/u);
+      assert.ok(config.inspect(key.slice("OneVerilog.".length)), "Unregistered setting: " + key);
+    }
     const registeredCommands = await vscode.commands.getCommands(true);
     for (const command of manifest.contributes.commands) {
       assert.ok(
@@ -234,22 +240,22 @@ exports.run = async function run() {
         setting: "Explicit SystemVerilog clock signal used for SVA sampling. Empty asks interactively unless waveform metadata supplies it.",
       };
     const commandSample = resolvedCommandTitle(
-      commandTitle(localizedManifest, "hdlToolkit.restartLanguageServices"),
+      commandTitle(localizedManifest, "OneVerilog.restartLanguageServices"),
       "sample command title",
     );
     assert.deepEqual(commandSample, expectedLabels.command);
     assert.equal(
-      containerTitle(localizedManifest, "hdlToolkit-waveform"),
+      containerTitle(localizedManifest, "OneVerilog-waveform"),
       expectedLabels.container,
     );
     assert.equal(
-      viewName(localizedManifest, "hdlToolkit.project"),
+      viewName(localizedManifest, "OneVerilog.project"),
       expectedLabels.view,
     );
     assert.equal(
       settingDescription(
         localizedManifest,
-        "hdlToolkit.sva.sampling.clock",
+        "OneVerilog.sva.sampling.clock",
       ),
       expectedLabels.setting,
     );

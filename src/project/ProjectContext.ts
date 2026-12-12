@@ -146,20 +146,20 @@ function renderUnavailable(
   request: ProjectContextRequest,
 ): string {
   const roots = [...(input.availableRoots ?? [])].sort(compareRoots);
-  const lines: string[] = ["# one-verilog project context", ""];
+  const lines: string[] = ["# One Verilog project context", ""];
   if (request.resource !== undefined && roots.length > 0) {
     lines.push(
-      `The requested resource is not inside a known one-verilog HDL project root: ${oneLine(request.resource)}`,
+      `The requested resource is not inside a known One Verilog HDL project root: ${oneLine(request.resource)}`,
       "",
     );
   } else if (roots.length > 1) {
     lines.push(
-      "Multiple one-verilog HDL project roots are available. Pass `resource` with a file or folder inside one of them, or open an HDL file inside the intended root.",
+      "Multiple One Verilog HDL project roots are available. Pass `resource` with a file or folder inside one of them, or open an HDL file inside the intended root.",
       "",
     );
   } else {
     lines.push(
-      "No one-verilog HDL project root is available for this request.",
+      "No One Verilog HDL project root is available for this request.",
       "",
     );
   }
@@ -178,7 +178,7 @@ function renderUnavailable(
   }
   lines.push(
     "",
-    "Open a Verilog, SystemVerilog, or VHDL file inside a VS Code workspace folder to index one-verilog project context. The tool is read-only and never runs external processes.",
+    "Open a Verilog, SystemVerilog, or VHDL file inside a VS Code workspace folder to index One Verilog project context. The tool is read-only and never runs external processes.",
   );
   return finish(lines);
 }
@@ -191,7 +191,7 @@ function renderProject(
   const maxDeclarations = request.maxDeclarations ?? PROJECT_CONTEXT_DEFAULT_DECLARATIONS;
   const visibleDeclarations = declarations.slice(0, maxDeclarations);
   const lines: string[] = [
-    "# one-verilog project context",
+    "# One Verilog project context",
     "",
     `- project: ${oneLine(project.name)}`,
     `- root: ${oneLine(project.root)}`,

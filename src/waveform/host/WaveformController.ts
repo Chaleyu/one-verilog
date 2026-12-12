@@ -127,8 +127,8 @@ export class WaveformController implements vscode.Disposable {
         void this.rebindPanel(session, document, "active editor change");
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (!event.affectsConfiguration("hdlToolkit.waveform.skin")
-          && !event.affectsConfiguration("hdlToolkit.waveform.livePreviewDelayMs")) {
+        if (!event.affectsConfiguration("OneVerilog.waveform.skin")
+          && !event.affectsConfiguration("OneVerilog.waveform.livePreviewDelayMs")) {
           return;
         }
         for (const panel of this.allSessions()) {
@@ -175,7 +175,7 @@ export class WaveformController implements vscode.Disposable {
       await session.ensureRendered();
       return session.report();
     }
-    await vscode.commands.executeCommand("hdlToolkit.waveformView.focus");
+    await vscode.commands.executeCommand("OneVerilog.waveformView.focus");
     const session = await this.waitForBottomSession(document);
     if (!session) return undefined;
     await session.reveal();
@@ -280,7 +280,7 @@ export class WaveformController implements vscode.Disposable {
             ? vscode.DiagnosticSeverity.Warning
             : vscode.DiagnosticSeverity.Information,
       );
-      diagnostic.source = "one-verilog JWave";
+      diagnostic.source = "One Verilog JWave";
       diagnostic.code = item.code;
       return diagnostic;
     });
@@ -359,15 +359,15 @@ export class WaveformController implements vscode.Disposable {
   private registerCommands(): void {
     this.subscriptions.push(
       vscode.commands.registerCommand(
-        "hdlToolkit.openWaveformPreview",
+        "OneVerilog.openWaveformPreview",
         () => this.open(),
       ),
       vscode.commands.registerCommand(
-        "hdlToolkit.openWaveformPreviewInEditor",
+        "OneVerilog.openWaveformPreviewInEditor",
         () => this.openEditor(),
       ),
       vscode.commands.registerCommand(
-        "hdlToolkit.toggleWaveformLivePreview",
+        "OneVerilog.toggleWaveformLivePreview",
         () => this.toggleLive(),
       ),
     );
@@ -376,7 +376,7 @@ export class WaveformController implements vscode.Disposable {
   private registerSerializer(): void {
     this.subscriptions.push(
       vscode.window.registerWebviewPanelSerializer(
-        "hdlToolkit.waveformPanel",
+        "OneVerilog.waveformPanel",
         {
           deserializeWebviewPanel: async (panel, state: unknown) => {
             if (!isRecord(state) || typeof state.uri !== "string") {
@@ -428,7 +428,7 @@ export class WaveformController implements vscode.Disposable {
   private registerViewProvider(): void {
     this.subscriptions.push(
       vscode.window.registerWebviewViewProvider(
-        "hdlToolkit.waveformView",
+        "OneVerilog.waveformView",
         {
           resolveWebviewView: async (webviewView) => {
             this.bottomView = webviewView;
@@ -610,7 +610,7 @@ export class WaveformController implements vscode.Disposable {
   private configuredOptions(uri: vscode.Uri): {
     readonly skin: WaveformSkin;
   } {
-    const configuration = vscode.workspace.getConfiguration("hdlToolkit", uri);
+    const configuration = vscode.workspace.getConfiguration("OneVerilog", uri);
     const skin = configuration.get<string>("waveform.skin", "auto");
     return {
       skin: skin === "narrow"
@@ -631,7 +631,7 @@ export class WaveformController implements vscode.Disposable {
     if (previous) clearTimeout(previous.timer);
     const version = document.version;
     const delay = vscode.workspace
-      .getConfiguration("hdlToolkit", document.uri)
+      .getConfiguration("OneVerilog", document.uri)
       .get<number>("waveform.livePreviewDelayMs", 180);
     const timer = setTimeout(() => {
       if (this.liveTimers.get(key)?.timer !== timer) return;

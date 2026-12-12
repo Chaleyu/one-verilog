@@ -6,12 +6,12 @@ const path = require("node:path");
 const vscode = require("vscode");
 
 const COMMAND_IDS = Object.freeze({
-  check: "hdlToolkit.pinCheck.check",
-  query: "hdlToolkit.pinCheck.query",
-  prepare: "hdlToolkit.pinCheck.prepare",
-  run: "hdlToolkit.pinCheck.run",
-  savePrepared: "hdlToolkit.pinCheck.savePrepared",
-  stop: "hdlToolkit.pinCheck.stop",
+  check: "OneVerilog.pinCheck.check",
+  query: "OneVerilog.pinCheck.query",
+  prepare: "OneVerilog.pinCheck.prepare",
+  run: "OneVerilog.pinCheck.run",
+  savePrepared: "OneVerilog.pinCheck.savePrepared",
+  stop: "OneVerilog.pinCheck.stop",
 });
 
 const FIXTURE_ROOT = path.join(

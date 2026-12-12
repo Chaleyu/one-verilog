@@ -181,8 +181,8 @@ function runGenerationHostTests() {
         { name: "root-b", path: rootB },
       ],
       settings: {
-        "hdlToolkit.verible.path": veribleDirectory,
-        "hdlToolkit.tools.timeoutMs": 10_000,
+        "OneVerilog.verible.path": veribleDirectory,
+        "OneVerilog.tools.timeoutMs": 10_000,
         "verible.path": join(
           veribleDirectory,
           `verible-verilog-ls${process.platform === "win32" ? ".exe" : ""}`,

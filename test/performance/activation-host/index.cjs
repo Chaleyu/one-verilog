@@ -115,7 +115,7 @@ exports.run = async function run() {
       throw new Error("Activation workspace must not contain HDL files.");
     }
 
-    const configuration = vscode.workspace.getConfiguration("hdlToolkit");
+    const configuration = vscode.workspace.getConfiguration("OneVerilog");
     const manifest = JSON.parse(
       fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
     );
@@ -123,9 +123,9 @@ exports.run = async function run() {
       manifest.contributes?.configuration?.properties ?? {};
     const manifestDefaults = {
       languageServicesEnabled:
-        configurationProperties["hdlToolkit.languageServices.enabled"]?.default,
-      veriblePath: configurationProperties["hdlToolkit.verible.path"]?.default,
-      vhdlLsPath: configurationProperties["hdlToolkit.vhdlLs.path"]?.default,
+        configurationProperties["OneVerilog.languageServices.enabled"]?.default,
+      veriblePath: configurationProperties["OneVerilog.verible.path"]?.default,
+      vhdlLsPath: configurationProperties["OneVerilog.vhdlLs.path"]?.default,
     };
     if (
       manifestDefaults.languageServicesEnabled !== true

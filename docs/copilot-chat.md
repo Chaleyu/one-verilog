@@ -1,6 +1,6 @@
 # Copilot Chat 工程上下文
 
-`one-verilog` 注册一个只读的 VS Code Language Model Tool：
+`One Verilog` 注册一个只读的 VS Code Language Model Tool：
 
 - 工具名：`one_verilog_project_context`
 - Copilot Chat 引用名：`projectContext`

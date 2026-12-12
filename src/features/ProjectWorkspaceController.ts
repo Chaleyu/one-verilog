@@ -115,11 +115,11 @@ function nativeWorkspace(uri: vscode.Uri): boolean {
 }
 
 function topStateKey(folder: vscode.WorkspaceFolder): string {
-  return `hdlToolkit.project.top:${folder.uri.toString()}`;
+  return `OneVerilog.project.top:${folder.uri.toString()}`;
 }
 
 function vivadoProjectStateKey(folder: vscode.WorkspaceFolder): string {
-  return `hdlToolkit.vivado.project:${folder.uri.toString()}`;
+  return `OneVerilog.vivado.project:${folder.uri.toString()}`;
 }
 
 function isVivadoProjectModel(value: unknown): value is VivadoProjectModel {
@@ -185,12 +185,12 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     private readonly log: (message: string) => void,
     private readonly indexerFactory: () => StaticProjectIndexer = () => new VeribleStaticIndexer(),
   ) {
-    this.view = vscode.window.createTreeView("hdlToolkit.project", {
+    this.view = vscode.window.createTreeView("OneVerilog.project", {
       treeDataProvider: this.provider,
       showCollapseAll: true,
     });
-    if (contributesTreeView(this.context, "hdlToolkit.projectFiles")) {
-      this.filesView = vscode.window.createTreeView("hdlToolkit.projectFiles", {
+    if (contributesTreeView(this.context, "OneVerilog.projectFiles")) {
+      this.filesView = vscode.window.createTreeView("OneVerilog.projectFiles", {
         treeDataProvider: this.filesProvider,
         showCollapseAll: true,
       });
@@ -209,15 +209,15 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.reconcileRoots(true)),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (
-          event.affectsConfiguration("hdlToolkit.project.exclude")
-          || event.affectsConfiguration("hdlToolkit.verible.path")
-          || event.affectsConfiguration("hdlToolkit.tools.timeoutMs")
+          event.affectsConfiguration("OneVerilog.project.exclude")
+          || event.affectsConfiguration("OneVerilog.verible.path")
+          || event.affectsConfiguration("OneVerilog.tools.timeoutMs")
         ) {
           for (const runtime of this.roots.values()) {
             if (
-              event.affectsConfiguration("hdlToolkit.project.exclude", runtime.folder.uri)
-              || event.affectsConfiguration("hdlToolkit.verible.path", runtime.folder.uri)
-              || event.affectsConfiguration("hdlToolkit.tools.timeoutMs", runtime.folder.uri)
+              event.affectsConfiguration("OneVerilog.project.exclude", runtime.folder.uri)
+              || event.affectsConfiguration("OneVerilog.verible.path", runtime.folder.uri)
+              || event.affectsConfiguration("OneVerilog.tools.timeoutMs", runtime.folder.uri)
             ) {
               void runtime.manager.refresh("configuration changed");
             }
@@ -526,7 +526,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
             ),
             { expand: true, focus: true, select: true },
           );
-          await vscode.commands.executeCommand("hdlToolkit.project.focus");
+          await vscode.commands.executeCommand("OneVerilog.project.focus");
         } catch (error) {
           this.log(`Vivado project bound, but the module tree could not be revealed: ${
             error instanceof Error ? error.message : String(error)
@@ -1253,7 +1253,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
 
   private async maybeOpenVivadoProject(uri: vscode.Uri): Promise<void> {
     const enabled = vscode.workspace
-      .getConfiguration("hdlToolkit", uri)
+      .getConfiguration("OneVerilog", uri)
       .get<boolean>("vivado.autoOpenProject", true);
     if (!enabled) return;
     await this.openVivadoProject(uri, "auto");
@@ -1442,14 +1442,14 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         const base = await loadNativeProjectConfiguration({
           root: folder.uri.fsPath,
           ownsScanPath,
-          exclude: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
+          exclude: vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string[]>("project.exclude", []),
           signal,
         });
         return applyVivadoProjectConfiguration(base, this.vivadoProject(folder));
       },
-      exclude: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string[]>("project.exclude", []),
-      explicitVeribleDirectory: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string>("verible.path", ""),
-      timeoutMs: () => vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<number>("tools.timeoutMs", 10_000),
+      exclude: () => vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string[]>("project.exclude", []),
+      explicitVeribleDirectory: () => vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string>("verible.path", ""),
+      timeoutMs: () => vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<number>("tools.timeoutMs", 10_000),
       nativeToolsAllowed: () => vscode.workspace.isTrusted,
       indexer: this.indexerFactory(),
       getTopDeclarationId,
@@ -1526,7 +1526,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
 
   private registerCommands(): void {
     this.commandSubscriptions.push(
-      vscode.commands.registerCommand("hdlToolkit.openProjectLocation", async (
+      vscode.commands.registerCommand("OneVerilog.openProjectLocation", async (
         uri: vscode.Uri,
         line: number,
         column: number,
@@ -1537,7 +1537,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           preview: true,
         });
       }),
-      vscode.commands.registerCommand("hdlToolkit.project.jumpToSelected", async () => {
+      vscode.commands.registerCommand("OneVerilog.project.jumpToSelected", async () => {
         const selected = this.selectedTreeItem;
         if (selected === undefined) {
           void vscode.window.showInformationMessage("Select a project-tree node first.");
@@ -1553,12 +1553,12 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           ...(command.arguments ?? []),
         );
       }),
-      vscode.commands.registerCommand("hdlToolkit.refreshHierarchy", async () => {
+      vscode.commands.registerCommand("OneVerilog.refreshHierarchy", async () => {
         const report = await this.refresh();
         this.channel.appendLine(`Hierarchy refresh: ${JSON.stringify(report)}`);
         return report;
       }),
-      vscode.commands.registerCommand("hdlToolkit.setTop", async () => {
+      vscode.commands.registerCommand("OneVerilog.setTop", async () => {
         const runtime = this.runtimeFor() ?? this.singleRoot();
         if (!runtime) {
           void vscode.window.showWarningMessage("Set Top requires a workspace root.");
@@ -1587,30 +1587,30 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           await this.revealTop(runtime.folder.uri);
         }
       }),
-      vscode.commands.registerCommand("hdlToolkit.project.exportHierarchy", async (
+      vscode.commands.registerCommand("OneVerilog.project.exportHierarchy", async (
         resource?: vscode.Uri,
       ) => this.exportHierarchyDocumentation(resource)),
-      vscode.commands.registerCommand("hdlToolkit.project.clearChanges", async () => {
+      vscode.commands.registerCommand("OneVerilog.project.clearChanges", async () => {
         const runtime = this.runtimeFor() ?? this.singleRoot() ?? this.runtimeFor((await vscode.window.showWorkspaceFolderPick())?.uri);
         if (runtime) {
           runtime.saved.clear();
           void vscode.window.showInformationMessage("Cleared saved HDL changes for " + runtime.folder.name);
         }
       }),
-      vscode.commands.registerCommand("hdlToolkit.project.showTestImpact", async (
+      vscode.commands.registerCommand("OneVerilog.project.showTestImpact", async (
         resource?: vscode.Uri,
       ) => this.showTestImpact(resource)),
-      vscode.commands.registerCommand("hdlToolkit.refactor.undoRename", () => this.undoRename()),
-      vscode.commands.registerCommand("hdlToolkit.refactor.previewRename", async (
+      vscode.commands.registerCommand("OneVerilog.refactor.undoRename", () => this.undoRename()),
+      vscode.commands.registerCommand("OneVerilog.refactor.previewRename", async (
         resource?: vscode.Uri,
       ) => this.previewRename(resource)),
-      vscode.commands.registerCommand("hdlToolkit.refactor.previewAddPort", async () =>
+      vscode.commands.registerCommand("OneVerilog.refactor.previewAddPort", async () =>
         this.previewAddPort()),
-      vscode.commands.registerCommand("hdlToolkit.clearTop", async () => {
+      vscode.commands.registerCommand("OneVerilog.clearTop", async () => {
         await this.clearTop();
         this.provider.refreshAll();
       }),
-      vscode.commands.registerCommand("hdlToolkit.initializeProject", async () => {
+      vscode.commands.registerCommand("OneVerilog.initializeProject", async () => {
         const runtime = this.runtimeFor() ?? this.singleRoot();
         if (!runtime) {
           void vscode.window.showWarningMessage("Initialize Project requires a workspace root.");
@@ -1650,7 +1650,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         }
         return previews;
       }),
-      vscode.commands.registerCommand("hdlToolkit.vivado.openProject", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.openProject", async (
         resource?: vscode.Uri,
       ) => {
         const target = resource
@@ -1665,27 +1665,27 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         }
         return await this.openVivadoProject(target, "command");
       }),
-      vscode.commands.registerCommand("hdlToolkit.vivado.clearProject", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.clearProject", async (
         resource?: vscode.Uri,
       ) => {
         await this.clearVivadoProject(resource);
       }),
-      vscode.commands.registerCommand("hdlToolkit.vivado.showProjectSummary", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.showProjectSummary", async (
         resource?: vscode.Uri,
       ) => this.showVivadoProjectSummary(resource)),
-      vscode.commands.registerCommand("hdlToolkit.vivado.auditProject", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.auditProject", async (
         resource?: vscode.Uri,
       ) => this.auditVivadoProject(resource)),
-      vscode.commands.registerCommand("hdlToolkit.vivado.previewRepairTcl", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.previewRepairTcl", async (
         resource?: vscode.Uri,
       ) => this.showVivadoRepairTcl(resource)),
-      vscode.commands.registerCommand("hdlToolkit.vivado.showBlockDesigns", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.showBlockDesigns", async (
         resource?: vscode.Uri,
       ) => this.showBlockDesignSummaries(resource)),
-      vscode.commands.registerCommand("hdlToolkit.vivado.showCompileDatabase", async (
+      vscode.commands.registerCommand("OneVerilog.vivado.showCompileDatabase", async (
         resource?: vscode.Uri,
       ) => this.showVivadoCompileDatabase(resource)),
-      vscode.commands.registerCommand("hdlToolkit.vivado.openProjectFolder", async () => {
+      vscode.commands.registerCommand("OneVerilog.vivado.openProjectFolder", async () => {
         const folder = this.runtimeFor()?.folder ?? this.singleRoot()?.folder;
         if (!folder) {
           void vscode.window.showWarningMessage("No project folder is open.");

@@ -26,7 +26,7 @@ export class VendorConstraintsController implements vscode.Disposable {
   ) {
     this.subscriptions.push(
       vscode.commands.registerCommand(
-        "hdlToolkit.constraints.generateVendor",
+        "OneVerilog.constraints.generateVendor",
         () => this.generate(),
       ),
     );

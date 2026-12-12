@@ -33,9 +33,9 @@ interface Entry extends vscode.QuickPickItem {
 export class SimulationReport implements vscode.Disposable {
   private readonly history = new Map<string,TestResult[]>();
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("one-verilog-simulation");
-  private readonly output = vscode.window.createOutputChannel("one-verilog · Simulation");
+  private readonly output = vscode.window.createOutputChannel("One Verilog · Simulation");
   private readonly listeners = [
-    vscode.commands.registerCommand("hdlToolkit.project.simulationResults", async () => {
+    vscode.commands.registerCommand("OneVerilog.project.simulationResults", async () => {
       const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => this.history.has(f.uri.toString()));
       const folder = folders.length === 1 ? folders[0] : (await vscode.window.showQuickPick(
         folders.map(f=>({label:f.name,detail:f.uri.fsPath,folder:f})),{title:"Simulation results"}))?.folder;
@@ -119,7 +119,7 @@ export class SimulationReport implements vscode.Disposable {
             if (!vscode.workspace.isTrusted || !isWithinRoot(await realpath(folder.uri.fsPath),await realpath(file)) ||
                 await stamp(file) !== version) throw new Error("Waveform changed or is unavailable. Run the test again.");
             const command = /\.fst$/i.test(file) ? "openFst" : "openVcdWaveform";
-            return vscode.commands.executeCommand("hdlToolkit.waveform."+command,sourceUri(folder,file));
+            return vscode.commands.executeCommand("OneVerilog.waveform."+command,sourceUri(folder,file));
           }});
       }
     }

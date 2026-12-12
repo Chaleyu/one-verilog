@@ -1,6 +1,6 @@
 {
   "name": "one-verilog",
-  "displayName": "one-verilog",
+  "displayName": "One Verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
   "version": "0.5.9",
   "publisher": "chale",
@@ -42,87 +42,87 @@
     "verible"
   ],
   "activationEvents": [
-    "onCommand:hdlToolkit.slang.symbols",
-    "onCommand:hdlToolkit.slang.factory",
-    "onCommand:hdlToolkit.slang.preprocess",
-    "onCommand:hdlToolkit.refactor.undoRename",
-    "onCommand:hdlToolkit.project.simulationResults",
-    "onCommand:hdlToolkit.project.runChangedTests",
-    "onCommand:hdlToolkit.project.clearChanges",
-    "onCommand:hdlToolkit.slang.preview",
-    "onCommand:hdlToolkit.slang.createConfig",
-    "onCommand:hdlToolkit.slang.elaborate",
-    "onCommand:hdlToolkit.slang.trace",
-    "onCommand:hdlToolkit.slang.definition",
-    "onCommand:hdlToolkit.slang.parent",
-    "onView:hdlToolkit.instances",
+    "onCommand:OneVerilog.slang.symbols",
+    "onCommand:OneVerilog.slang.factory",
+    "onCommand:OneVerilog.slang.preprocess",
+    "onCommand:OneVerilog.refactor.undoRename",
+    "onCommand:OneVerilog.project.simulationResults",
+    "onCommand:OneVerilog.project.runChangedTests",
+    "onCommand:OneVerilog.project.clearChanges",
+    "onCommand:OneVerilog.slang.preview",
+    "onCommand:OneVerilog.slang.createConfig",
+    "onCommand:OneVerilog.slang.elaborate",
+    "onCommand:OneVerilog.slang.trace",
+    "onCommand:OneVerilog.slang.definition",
+    "onCommand:OneVerilog.slang.parent",
+    "onView:OneVerilog.instances",
     "workspaceContains:**/*.xpr",
     "onLanguage:xml",
-    "onCommand:hdlToolkit.vivado.openProject",
-    "onCommand:hdlToolkit.vivado.clearProject",
-    "onCommand:hdlToolkit.vivado.openProjectFolder",
-    "onCommand:hdlToolkit.vivado.showProjectSummary",
-    "onCommand:hdlToolkit.project.showTestImpact",
-    "onCommand:hdlToolkit.project.generateAffectedTestTask",
-    "onCommand:hdlToolkit.project.runAffectedTest",
-    "onCommand:hdlToolkit.generateIpInstantiation",
-    "onCommand:hdlToolkit.project.exportHierarchy",
-    "onCommand:hdlToolkit.vivado.auditProject",
-    "onCommand:hdlToolkit.vivado.showCompileDatabase",
-    "onCommand:hdlToolkit.vivado.runLint",
-    "onCommand:hdlToolkit.vivado.previewRepairTcl",
-    "onCommand:hdlToolkit.vivado.showBlockDesigns",
-    "onCommand:hdlToolkit.refactor.previewRename",
-    "onCommand:hdlToolkit.refactor.previewAddPort",
-    "onCommand:hdlToolkit.showLog",
-    "onCommand:hdlToolkit.signalTrace.show",
-    "onCommand:hdlToolkit.waveform.showVcd",
-    "onCommand:hdlToolkit.waveform.openVcdWaveform",
-    "onCommand:hdlToolkit.waveform.openFst",
-    "onCommand:hdlToolkit.validation.showReport",
-    "onCommand:hdlToolkit.validation.createBaseline",
-    "onCommand:hdlToolkit.validation.showNewDiagnostics",
-    "onCommand:hdlToolkit.doctor",
-    "onCommand:hdlToolkit.restartLanguageServices",
-    "onCommand:hdlToolkit.refreshHierarchy",
-    "onCommand:hdlToolkit.setTop",
-    "onCommand:hdlToolkit.initializeProject",
-    "onCommand:hdlToolkit.generateInstantiation",
-    "onCommand:hdlToolkit.copyInstantiation",
-    "onCommand:hdlToolkit.insertInstantiationPreview",
-    "onCommand:hdlToolkit.convertUcfToXdc",
-    "onCommand:hdlToolkit.saveConvertedXdc",
-    "onCommand:hdlToolkit.generateTestbench",
-    "onCommand:hdlToolkit.generateSimulationTask",
-    "onCommand:hdlToolkit.previewConfigurationMigration",
-    "onCommand:hdlToolkit.openWaveformPreview",
-    "onCommand:hdlToolkit.openWaveformPreviewInEditor",
-    "onCommand:hdlToolkit.toggleWaveformLivePreview",
-    "onCommand:hdlToolkit.generateSvaFromWaveform",
-    "onCommand:hdlToolkit.exportSvaFromWaveform",
-    "onCommand:hdlToolkit.createSpiWaveTemplate",
-    "onCommand:hdlToolkit.validation.runDocument",
-    "onCommand:hdlToolkit.validation.runAll",
-    "onCommand:hdlToolkit.validation.stop",
-    "onCommand:hdlToolkit.validation.availability",
-    "onCommand:hdlToolkit.pinCheck.check",
-    "onCommand:hdlToolkit.pinCheck.query",
-    "onCommand:hdlToolkit.pinCheck.prepare",
-    "onCommand:hdlToolkit.pinCheck.run",
-    "onCommand:hdlToolkit.pinCheck.savePrepared",
-    "onCommand:hdlToolkit.pinCheck.stop",
-    "onCommand:hdlToolkit.installTools",
-    "onCommand:hdlToolkit.toolStatus",
-    "onCommand:hdlToolkit.verifyTools",
-    "onCommand:hdlToolkit.rollbackTool",
-    "onCommand:hdlToolkit.cancelToolOperation",
-    "onCommand:hdlToolkit.showVivadoHelp",
-    "onCommand:hdlToolkit.vivadoHelp.goBack",
-    "onCommand:hdlToolkit.vivadoHelp.goForward",
-    "onCommand:hdlToolkit.vivadoHelp.toggleLanguage",
-    "onView:hdlToolkit.project",
-    "onView:hdlToolkit.waveformView",
-    "onView:hdlToolkit.vivadoHelpView",
+    "onCommand:OneVerilog.vivado.openProject",
+    "onCommand:OneVerilog.vivado.clearProject",
+    "onCommand:OneVerilog.vivado.openProjectFolder",
+    "onCommand:OneVerilog.vivado.showProjectSummary",
+    "onCommand:OneVerilog.project.showTestImpact",
+    "onCommand:OneVerilog.project.generateAffectedTestTask",
+    "onCommand:OneVerilog.project.runAffectedTest",
+    "onCommand:OneVerilog.generateIpInstantiation",
+    "onCommand:OneVerilog.project.exportHierarchy",
+    "onCommand:OneVerilog.vivado.auditProject",
+    "onCommand:OneVerilog.vivado.showCompileDatabase",
+    "onCommand:OneVerilog.vivado.runLint",
+    "onCommand:OneVerilog.vivado.previewRepairTcl",
+    "onCommand:OneVerilog.vivado.showBlockDesigns",
+    "onCommand:OneVerilog.refactor.previewRename",
+    "onCommand:OneVerilog.refactor.previewAddPort",
+    "onCommand:OneVerilog.showLog",
+    "onCommand:OneVerilog.signalTrace.show",
+    "onCommand:OneVerilog.waveform.showVcd",
+    "onCommand:OneVerilog.waveform.openVcdWaveform",
+    "onCommand:OneVerilog.waveform.openFst",
+    "onCommand:OneVerilog.validation.showReport",
+    "onCommand:OneVerilog.validation.createBaseline",
+    "onCommand:OneVerilog.validation.showNewDiagnostics",
+    "onCommand:OneVerilog.doctor",
+    "onCommand:OneVerilog.restartLanguageServices",
+    "onCommand:OneVerilog.refreshHierarchy",
+    "onCommand:OneVerilog.setTop",
+    "onCommand:OneVerilog.initializeProject",
+    "onCommand:OneVerilog.generateInstantiation",
+    "onCommand:OneVerilog.copyInstantiation",
+    "onCommand:OneVerilog.insertInstantiationPreview",
+    "onCommand:OneVerilog.convertUcfToXdc",
+    "onCommand:OneVerilog.saveConvertedXdc",
+    "onCommand:OneVerilog.generateTestbench",
+    "onCommand:OneVerilog.generateSimulationTask",
+    "onCommand:OneVerilog.previewConfigurationMigration",
+    "onCommand:OneVerilog.openWaveformPreview",
+    "onCommand:OneVerilog.openWaveformPreviewInEditor",
+    "onCommand:OneVerilog.toggleWaveformLivePreview",
+    "onCommand:OneVerilog.generateSvaFromWaveform",
+    "onCommand:OneVerilog.exportSvaFromWaveform",
+    "onCommand:OneVerilog.createSpiWaveTemplate",
+    "onCommand:OneVerilog.validation.runDocument",
+    "onCommand:OneVerilog.validation.runAll",
+    "onCommand:OneVerilog.validation.stop",
+    "onCommand:OneVerilog.validation.availability",
+    "onCommand:OneVerilog.pinCheck.check",
+    "onCommand:OneVerilog.pinCheck.query",
+    "onCommand:OneVerilog.pinCheck.prepare",
+    "onCommand:OneVerilog.pinCheck.run",
+    "onCommand:OneVerilog.pinCheck.savePrepared",
+    "onCommand:OneVerilog.pinCheck.stop",
+    "onCommand:OneVerilog.installTools",
+    "onCommand:OneVerilog.toolStatus",
+    "onCommand:OneVerilog.verifyTools",
+    "onCommand:OneVerilog.rollbackTool",
+    "onCommand:OneVerilog.cancelToolOperation",
+    "onCommand:OneVerilog.showVivadoHelp",
+    "onCommand:OneVerilog.vivadoHelp.goBack",
+    "onCommand:OneVerilog.vivadoHelp.goForward",
+    "onCommand:OneVerilog.vivadoHelp.toggleLanguage",
+    "onView:OneVerilog.project",
+    "onView:OneVerilog.waveformView",
+    "onView:OneVerilog.vivadoHelpView",
     "onLanguage:json",
     "onLanguage:tcl",
     "onLanguage:xdc",
@@ -132,15 +132,15 @@
     "onLanguage:systemverilog",
     "onLanguageModelTool:one_verilog_project_context",
     "onLanguage:vhdl",
-    "onCommand:hdlToolkit.keywordPair.jump",
-    "onCommand:hdlToolkit.hierarchy.goParent",
-    "onCommand:hdlToolkit.hierarchy.goChild",
-    "onCommand:hdlToolkit.hierarchy.cycle",
-    "onCommand:hdlToolkit.constraints.generateVendor",
-    "onCommand:hdlToolkit.formatSevenStage",
-    "onCommand:hdlToolkit.formatConstraint",
-    "onCommand:hdlToolkit.validation.runStaticRules",
-    "onCommand:hdlToolkit.validation.clearStaticRules"
+    "onCommand:OneVerilog.keywordPair.jump",
+    "onCommand:OneVerilog.hierarchy.goParent",
+    "onCommand:OneVerilog.hierarchy.goChild",
+    "onCommand:OneVerilog.hierarchy.cycle",
+    "onCommand:OneVerilog.constraints.generateVendor",
+    "onCommand:OneVerilog.formatSevenStage",
+    "onCommand:OneVerilog.formatConstraint",
+    "onCommand:OneVerilog.validation.runStaticRules",
+    "onCommand:OneVerilog.validation.clearStaticRules"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -303,478 +303,478 @@
     ],
     "commands": [
       {
-        "command": "hdlToolkit.project.simulationResults",
-        "title": "%command.hdlToolkit.project.simulationResults.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.simulationResults",
+        "title": "%command.OneVerilog.project.simulationResults.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.slang.symbols",
-        "title": "%command.hdlToolkit.slang.symbols.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.slang.symbols",
+        "title": "%command.OneVerilog.slang.symbols.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.slang.factory",
-        "title": "%command.hdlToolkit.slang.factory.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.slang.factory",
+        "title": "%command.OneVerilog.slang.factory.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.slang.preprocess",
-        "title": "%command.hdlToolkit.slang.preprocess.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.slang.preprocess",
+        "title": "%command.OneVerilog.slang.preprocess.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.refactor.undoRename",
-        "title": "%command.hdlToolkit.refactor.undoRename.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.refactor.undoRename",
+        "title": "%command.OneVerilog.refactor.undoRename.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.runChangedTests",
-        "title": "%command.hdlToolkit.project.runChangedTests.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.runChangedTests",
+        "title": "%command.OneVerilog.project.runChangedTests.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.clearChanges",
-        "title": "%command.hdlToolkit.project.clearChanges.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.clearChanges",
+        "title": "%command.OneVerilog.project.clearChanges.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.slang.preview",
-        "title": "%command.hdlToolkit.slang.preview.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.preview",
+        "title": "%command.OneVerilog.slang.preview.title%",
+        "category": "One Verilog",
         "icon": "$(preview)"
       },
       {
-        "command": "hdlToolkit.slang.createConfig",
-        "title": "%command.hdlToolkit.slang.createConfig.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.createConfig",
+        "title": "%command.OneVerilog.slang.createConfig.title%",
+        "category": "One Verilog",
         "icon": "$(save)"
       },
       {
-        "command": "hdlToolkit.slang.elaborate",
-        "title": "%command.hdlToolkit.slang.elaborate.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.elaborate",
+        "title": "%command.OneVerilog.slang.elaborate.title%",
+        "category": "One Verilog",
         "icon": "$(type-hierarchy)"
       },
       {
-        "command": "hdlToolkit.slang.trace",
-        "title": "%command.hdlToolkit.slang.trace.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.trace",
+        "title": "%command.OneVerilog.slang.trace.title%",
+        "category": "One Verilog",
         "icon": "$(references)"
       },
       {
-        "command": "hdlToolkit.slang.definition",
-        "title": "%command.hdlToolkit.slang.definition.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.definition",
+        "title": "%command.OneVerilog.slang.definition.title%",
+        "category": "One Verilog",
         "icon": "$(go-to-file)"
       },
       {
-        "command": "hdlToolkit.slang.parent",
-        "title": "%command.hdlToolkit.slang.parent.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.slang.parent",
+        "title": "%command.OneVerilog.slang.parent.title%",
+        "category": "One Verilog",
         "icon": "$(arrow-up)"
       },
       {
-        "command": "hdlToolkit.restartLanguageServices",
-        "title": "%command.hdlToolkit.restartLanguageServices.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.restartLanguageServices",
+        "title": "%command.OneVerilog.restartLanguageServices.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.validation.showReport",
-        "title": "%command.hdlToolkit.validation.showReport.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.validation.showReport",
+        "title": "%command.OneVerilog.validation.showReport.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.validation.createBaseline",
-        "title": "%command.hdlToolkit.validation.createBaseline.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.validation.createBaseline",
+        "title": "%command.OneVerilog.validation.createBaseline.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.validation.showNewDiagnostics",
-        "title": "%command.hdlToolkit.validation.showNewDiagnostics.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.validation.showNewDiagnostics",
+        "title": "%command.OneVerilog.validation.showNewDiagnostics.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.waveform.openFst",
-        "title": "%command.hdlToolkit.waveform.openFst.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.waveform.openFst",
+        "title": "%command.OneVerilog.waveform.openFst.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.waveform.openVcdWaveform",
-        "title": "%command.hdlToolkit.waveform.openVcdWaveform.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.waveform.openVcdWaveform",
+        "title": "%command.OneVerilog.waveform.openVcdWaveform.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.waveform.showVcd",
-        "title": "%command.hdlToolkit.waveform.showVcd.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.waveform.showVcd",
+        "title": "%command.OneVerilog.waveform.showVcd.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.signalTrace.show",
-        "title": "%command.hdlToolkit.signalTrace.show.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.signalTrace.show",
+        "title": "%command.OneVerilog.signalTrace.show.title%",
+        "category": "One Verilog",
         "icon": "$(symbol-event)"
       },
       {
-        "command": "hdlToolkit.showLog",
-        "title": "%command.hdlToolkit.showLog.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.showLog",
+        "title": "%command.OneVerilog.showLog.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.doctor",
-        "title": "%command.hdlToolkit.doctor.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.doctor",
+        "title": "%command.OneVerilog.doctor.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.refreshHierarchy",
-        "title": "%command.hdlToolkit.refreshHierarchy.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.refreshHierarchy",
+        "title": "%command.OneVerilog.refreshHierarchy.title%",
+        "category": "One Verilog",
         "icon": "$(refresh)"
       },
       {
-        "command": "hdlToolkit.refactor.previewAddPort",
-        "title": "%command.hdlToolkit.refactor.previewAddPort.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.refactor.previewAddPort",
+        "title": "%command.OneVerilog.refactor.previewAddPort.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.refactor.previewRename",
-        "title": "%command.hdlToolkit.refactor.previewRename.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.refactor.previewRename",
+        "title": "%command.OneVerilog.refactor.previewRename.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.exportHierarchy",
-        "title": "%command.hdlToolkit.project.exportHierarchy.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.exportHierarchy",
+        "title": "%command.OneVerilog.project.exportHierarchy.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.runAffectedTest",
-        "title": "%command.hdlToolkit.project.runAffectedTest.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.runAffectedTest",
+        "title": "%command.OneVerilog.project.runAffectedTest.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.generateAffectedTestTask",
-        "title": "%command.hdlToolkit.project.generateAffectedTestTask.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.generateAffectedTestTask",
+        "title": "%command.OneVerilog.project.generateAffectedTestTask.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.project.showTestImpact",
-        "title": "%command.hdlToolkit.project.showTestImpact.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.project.showTestImpact",
+        "title": "%command.OneVerilog.project.showTestImpact.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.setTop",
-        "title": "%command.hdlToolkit.setTop.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.setTop",
+        "title": "%command.OneVerilog.setTop.title%",
+        "category": "One Verilog",
         "icon": "$(list-selection)"
       },
       {
-        "command": "hdlToolkit.clearTop",
-        "title": "%command.hdlToolkit.clearTop.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.clearTop",
+        "title": "%command.OneVerilog.clearTop.title%",
+        "category": "One Verilog",
         "icon": "$(clear-all)"
       },
       {
-        "command": "hdlToolkit.initializeProject",
-        "title": "%command.hdlToolkit.initializeProject.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.initializeProject",
+        "title": "%command.OneVerilog.initializeProject.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.openProject",
-        "title": "%command.hdlToolkit.vivado.openProject.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.openProject",
+        "title": "%command.OneVerilog.vivado.openProject.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.clearProject",
-        "title": "%command.hdlToolkit.vivado.clearProject.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.clearProject",
+        "title": "%command.OneVerilog.vivado.clearProject.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.previewRepairTcl",
-        "title": "%command.hdlToolkit.vivado.previewRepairTcl.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.previewRepairTcl",
+        "title": "%command.OneVerilog.vivado.previewRepairTcl.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.showBlockDesigns",
-        "title": "%command.hdlToolkit.vivado.showBlockDesigns.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.showBlockDesigns",
+        "title": "%command.OneVerilog.vivado.showBlockDesigns.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.runLint",
-        "title": "%command.hdlToolkit.vivado.runLint.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.runLint",
+        "title": "%command.OneVerilog.vivado.runLint.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.auditProject",
-        "title": "%command.hdlToolkit.vivado.auditProject.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.auditProject",
+        "title": "%command.OneVerilog.vivado.auditProject.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.showCompileDatabase",
-        "title": "%command.hdlToolkit.vivado.showCompileDatabase.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.showCompileDatabase",
+        "title": "%command.OneVerilog.vivado.showCompileDatabase.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.openProjectFolder",
-        "title": "%command.hdlToolkit.vivado.openProjectFolder.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.openProjectFolder",
+        "title": "%command.OneVerilog.vivado.openProjectFolder.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.vivado.showProjectSummary",
-        "title": "%command.hdlToolkit.vivado.showProjectSummary.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.vivado.showProjectSummary",
+        "title": "%command.OneVerilog.vivado.showProjectSummary.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.generateIpInstantiation",
-        "title": "%command.hdlToolkit.generateIpInstantiation.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.generateIpInstantiation",
+        "title": "%command.OneVerilog.generateIpInstantiation.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.generateInstantiation",
-        "title": "%command.hdlToolkit.generateInstantiation.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.generateInstantiation",
+        "title": "%command.OneVerilog.generateInstantiation.title%",
+        "category": "One Verilog",
         "icon": "$(symbol-snippet)"
       },
       {
-        "command": "hdlToolkit.copyInstantiation",
-        "title": "%command.hdlToolkit.copyInstantiation.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.copyInstantiation",
+        "title": "%command.OneVerilog.copyInstantiation.title%",
+        "category": "One Verilog",
         "icon": "$(copy)"
       },
       {
-        "command": "hdlToolkit.insertInstantiationPreview",
-        "title": "%command.hdlToolkit.insertInstantiationPreview.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.insertInstantiationPreview",
+        "title": "%command.OneVerilog.insertInstantiationPreview.title%",
+        "category": "One Verilog",
         "icon": "$(insert)"
       },
       {
-        "command": "hdlToolkit.convertUcfToXdc",
-        "title": "%command.hdlToolkit.convertUcfToXdc.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.convertUcfToXdc",
+        "title": "%command.OneVerilog.convertUcfToXdc.title%",
+        "category": "One Verilog",
         "icon": "$(arrow-swap)"
       },
       {
-        "command": "hdlToolkit.saveConvertedXdc",
-        "title": "%command.hdlToolkit.saveConvertedXdc.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.saveConvertedXdc",
+        "title": "%command.OneVerilog.saveConvertedXdc.title%",
+        "category": "One Verilog",
         "icon": "$(save)"
       },
       {
-        "command": "hdlToolkit.generateTestbench",
-        "title": "%command.hdlToolkit.generateTestbench.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.generateTestbench",
+        "title": "%command.OneVerilog.generateTestbench.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.generateSimulationTask",
-        "title": "%command.hdlToolkit.generateSimulationTask.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.generateSimulationTask",
+        "title": "%command.OneVerilog.generateSimulationTask.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.previewConfigurationMigration",
-        "title": "%command.hdlToolkit.previewConfigurationMigration.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.previewConfigurationMigration",
+        "title": "%command.OneVerilog.previewConfigurationMigration.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.openWaveformPreview",
-        "title": "%command.hdlToolkit.openWaveformPreview.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.openWaveformPreview",
+        "title": "%command.OneVerilog.openWaveformPreview.title%",
+        "category": "One Verilog",
         "icon": "$(pulse)"
       },
       {
-        "command": "hdlToolkit.openWaveformPreviewInEditor",
-        "title": "%command.hdlToolkit.openWaveformPreviewInEditor.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.openWaveformPreviewInEditor",
+        "title": "%command.OneVerilog.openWaveformPreviewInEditor.title%",
+        "category": "One Verilog",
         "icon": "$(pulse)"
       },
       {
-        "command": "hdlToolkit.toggleWaveformLivePreview",
-        "title": "%command.hdlToolkit.toggleWaveformLivePreview.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.toggleWaveformLivePreview",
+        "title": "%command.OneVerilog.toggleWaveformLivePreview.title%",
+        "category": "One Verilog",
         "icon": "$(pulse)"
       },
       {
-        "command": "hdlToolkit.generateSvaFromWaveform",
-        "title": "%command.hdlToolkit.generateSvaFromWaveform.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.generateSvaFromWaveform",
+        "title": "%command.OneVerilog.generateSvaFromWaveform.title%",
+        "category": "One Verilog",
         "icon": "$(checklist)"
       },
       {
-        "command": "hdlToolkit.exportSvaFromWaveform",
-        "title": "%command.hdlToolkit.exportSvaFromWaveform.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.exportSvaFromWaveform",
+        "title": "%command.OneVerilog.exportSvaFromWaveform.title%",
+        "category": "One Verilog",
         "icon": "$(export)"
       },
       {
-        "command": "hdlToolkit.createSpiWaveTemplate",
-        "title": "%command.hdlToolkit.createSpiWaveTemplate.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.createSpiWaveTemplate",
+        "title": "%command.OneVerilog.createSpiWaveTemplate.title%",
+        "category": "One Verilog",
         "icon": "$(beaker)"
       },
       {
-        "command": "hdlToolkit.validation.runDocument",
-        "title": "%command.hdlToolkit.validation.runDocument.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.validation.runDocument",
+        "title": "%command.OneVerilog.validation.runDocument.title%",
+        "category": "One Verilog",
         "icon": "$(check)"
       },
       {
-        "command": "hdlToolkit.validation.runAll",
-        "title": "%command.hdlToolkit.validation.runAll.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.validation.runAll",
+        "title": "%command.OneVerilog.validation.runAll.title%",
+        "category": "One Verilog",
         "icon": "$(run-all)"
       },
       {
-        "command": "hdlToolkit.validation.stop",
-        "title": "%command.hdlToolkit.validation.stop.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.validation.stop",
+        "title": "%command.OneVerilog.validation.stop.title%",
+        "category": "One Verilog",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "hdlToolkit.validation.availability",
-        "title": "%command.hdlToolkit.validation.availability.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.validation.availability",
+        "title": "%command.OneVerilog.validation.availability.title%",
+        "category": "One Verilog",
         "icon": "$(list-tree)"
       },
       {
-        "command": "hdlToolkit.pinCheck.check",
-        "title": "%command.hdlToolkit.pinCheck.check.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.check",
+        "title": "%command.OneVerilog.pinCheck.check.title%",
+        "category": "One Verilog",
         "icon": "$(check)"
       },
       {
-        "command": "hdlToolkit.pinCheck.query",
-        "title": "%command.hdlToolkit.pinCheck.query.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.query",
+        "title": "%command.OneVerilog.pinCheck.query.title%",
+        "category": "One Verilog",
         "icon": "$(database)"
       },
       {
-        "command": "hdlToolkit.pinCheck.prepare",
-        "title": "%command.hdlToolkit.pinCheck.prepare.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.prepare",
+        "title": "%command.OneVerilog.pinCheck.prepare.title%",
+        "category": "One Verilog",
         "icon": "$(preview)"
       },
       {
-        "command": "hdlToolkit.pinCheck.run",
-        "title": "%command.hdlToolkit.pinCheck.run.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.run",
+        "title": "%command.OneVerilog.pinCheck.run.title%",
+        "category": "One Verilog",
         "icon": "$(run-all)"
       },
       {
-        "command": "hdlToolkit.pinCheck.savePrepared",
-        "title": "%command.hdlToolkit.pinCheck.savePrepared.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.savePrepared",
+        "title": "%command.OneVerilog.pinCheck.savePrepared.title%",
+        "category": "One Verilog",
         "icon": "$(save)"
       },
       {
-        "command": "hdlToolkit.pinCheck.stop",
-        "title": "%command.hdlToolkit.pinCheck.stop.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.pinCheck.stop",
+        "title": "%command.OneVerilog.pinCheck.stop.title%",
+        "category": "One Verilog",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "hdlToolkit.installTools",
-        "title": "%command.hdlToolkit.installTools.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.installTools",
+        "title": "%command.OneVerilog.installTools.title%",
+        "category": "One Verilog",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "hdlToolkit.toolStatus",
-        "title": "%command.hdlToolkit.toolStatus.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.toolStatus",
+        "title": "%command.OneVerilog.toolStatus.title%",
+        "category": "One Verilog",
         "icon": "$(list-tree)"
       },
       {
-        "command": "hdlToolkit.verifyTools",
-        "title": "%command.hdlToolkit.verifyTools.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.verifyTools",
+        "title": "%command.OneVerilog.verifyTools.title%",
+        "category": "One Verilog",
         "icon": "$(verified)"
       },
       {
-        "command": "hdlToolkit.rollbackTool",
-        "title": "%command.hdlToolkit.rollbackTool.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.rollbackTool",
+        "title": "%command.OneVerilog.rollbackTool.title%",
+        "category": "One Verilog",
         "icon": "$(history)"
       },
       {
-        "command": "hdlToolkit.cancelToolOperation",
-        "title": "%command.hdlToolkit.cancelToolOperation.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.cancelToolOperation",
+        "title": "%command.OneVerilog.cancelToolOperation.title%",
+        "category": "One Verilog",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "hdlToolkit.showVivadoHelp",
-        "title": "%command.hdlToolkit.showVivadoHelp.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.showVivadoHelp",
+        "title": "%command.OneVerilog.showVivadoHelp.title%",
+        "category": "One Verilog",
         "icon": "$(book)"
       },
       {
-        "command": "hdlToolkit.vivadoHelp.goBack",
-        "title": "%command.hdlToolkit.vivadoHelp.goBack.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.vivadoHelp.goBack",
+        "title": "%command.OneVerilog.vivadoHelp.goBack.title%",
+        "category": "One Verilog",
         "icon": "$(arrow-left)"
       },
       {
-        "command": "hdlToolkit.vivadoHelp.goForward",
-        "title": "%command.hdlToolkit.vivadoHelp.goForward.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.vivadoHelp.goForward",
+        "title": "%command.OneVerilog.vivadoHelp.goForward.title%",
+        "category": "One Verilog",
         "icon": "$(arrow-right)"
       },
       {
-        "command": "hdlToolkit.vivadoHelp.toggleLanguage",
-        "title": "%command.hdlToolkit.vivadoHelp.toggleLanguage.title%",
-        "category": "one-verilog",
+        "command": "OneVerilog.vivadoHelp.toggleLanguage",
+        "title": "%command.OneVerilog.vivadoHelp.toggleLanguage.title%",
+        "category": "One Verilog",
         "icon": "$(globe)"
       },
       {
-        "command": "hdlToolkit.keywordPair.jump",
-        "title": "%command.hdlToolkit.keywordPair.jump.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.keywordPair.jump",
+        "title": "%command.OneVerilog.keywordPair.jump.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.hierarchy.goParent",
-        "title": "%command.hdlToolkit.hierarchy.goParent.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.hierarchy.goParent",
+        "title": "%command.OneVerilog.hierarchy.goParent.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.hierarchy.goChild",
-        "title": "%command.hdlToolkit.hierarchy.goChild.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.hierarchy.goChild",
+        "title": "%command.OneVerilog.hierarchy.goChild.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.hierarchy.cycle",
-        "title": "%command.hdlToolkit.hierarchy.cycle.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.hierarchy.cycle",
+        "title": "%command.OneVerilog.hierarchy.cycle.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.constraints.generateVendor",
-        "title": "%command.hdlToolkit.constraints.generateVendor.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.constraints.generateVendor",
+        "title": "%command.OneVerilog.constraints.generateVendor.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.formatSevenStage",
-        "title": "%command.hdlToolkit.formatSevenStage.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.formatSevenStage",
+        "title": "%command.OneVerilog.formatSevenStage.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.formatConstraint",
-        "title": "%command.hdlToolkit.formatConstraint.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.formatConstraint",
+        "title": "%command.OneVerilog.formatConstraint.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.validation.runStaticRules",
-        "title": "%command.hdlToolkit.validation.runStaticRules.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.validation.runStaticRules",
+        "title": "%command.OneVerilog.validation.runStaticRules.title%",
+        "category": "One Verilog"
       },
       {
-        "command": "hdlToolkit.validation.clearStaticRules",
-        "title": "%command.hdlToolkit.validation.clearStaticRules.title%",
-        "category": "one-verilog"
+        "command": "OneVerilog.validation.clearStaticRules",
+        "title": "%command.OneVerilog.validation.clearStaticRules.title%",
+        "category": "One Verilog"
       }
     ],
     "languageModelTools": [
       {
         "name": "one_verilog_project_context",
         "toolReferenceName": "projectContext",
-        "displayName": "one-verilog Project Context",
-        "userDescription": "Read the active one-verilog HDL project root, static declarations, hierarchy, and compilation context.",
-        "modelDescription": "Return a compact, deterministic, read-only summary of the one-verilog HDL project that contains the active editor or the optional `resource`: project root/name/index status, top declaration, bounded declaration details (kind, file, ports, parameters, instances), static hierarchy names, and compilation context (filelists, defines, include directories, diagnostics). Use this before answering questions about HDL project structure, module ports, hierarchy, or build configuration. The tool never runs external processes and never modifies files.",
+        "displayName": "One Verilog Project Context",
+        "userDescription": "Read the active One Verilog HDL project root, static declarations, hierarchy, and compilation context.",
+        "modelDescription": "Return a compact, deterministic, read-only summary of the One Verilog HDL project that contains the active editor or the optional `resource`: project root/name/index status, top declaration, bounded declaration details (kind, file, ports, parameters, instances), static hierarchy names, and compilation context (filelists, defines, include directories, diagnostics). Use this before answering questions about HDL project structure, module ports, hierarchy, or build configuration. The tool never runs external processes and never modifies files.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -800,337 +800,337 @@
     "viewsContainers": {
       "panel": [
         {
-          "id": "hdlToolkit-waveform",
-          "title": "%viewContainer.hdlToolkit-waveform.title%",
+          "id": "OneVerilog-waveform",
+          "title": "%viewContainer.OneVerilog-waveform.title%",
           "icon": "resources/waveform/pulse.svg"
         },
         {
-          "id": "hdlToolkit-vivado",
-          "title": "%viewContainer.hdlToolkit-vivado.title%",
+          "id": "OneVerilog-vivado",
+          "title": "%viewContainer.OneVerilog-vivado.title%",
           "icon": "resources/vivado/book.svg"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "hdlToolkit.instances",
+        "view": "OneVerilog.instances",
         "contents": "%slang.welcome%"
       }
     ],
     "views": {
-      "hdlToolkit-waveform": [
+      "OneVerilog-waveform": [
         {
           "type": "webview",
-          "id": "hdlToolkit.waveformView",
-          "name": "%view.hdlToolkit.waveformView.name%",
+          "id": "OneVerilog.waveformView",
+          "name": "%view.OneVerilog.waveformView.name%",
           "icon": "resources/waveform/pulse.svg"
         }
       ],
-      "hdlToolkit-vivado": [
+      "OneVerilog-vivado": [
         {
           "type": "webview",
-          "id": "hdlToolkit.vivadoHelpView",
-          "name": "%view.hdlToolkit.vivadoHelpView.name%",
+          "id": "OneVerilog.vivadoHelpView",
+          "name": "%view.OneVerilog.vivadoHelpView.name%",
           "icon": "resources/vivado/book.svg"
         }
       ],
       "explorer": [
         {
-          "id": "hdlToolkit.project",
-          "name": "%view.hdlToolkit.project.name%",
+          "id": "OneVerilog.project",
+          "name": "%view.OneVerilog.project.name%",
           "when": "workspaceFolderCount > 0"
         },
         {
-          "id": "hdlToolkit.instances",
-          "name": "%view.hdlToolkit.instances.name%",
+          "id": "OneVerilog.instances",
+          "name": "%view.OneVerilog.instances.name%",
           "when": "workspaceFolderCount > 0 && isWorkspaceTrusted"
         },
         {
-          "id": "hdlToolkit.projectFiles",
-          "name": "%view.hdlToolkit.projectFiles.name%",
+          "id": "OneVerilog.projectFiles",
+          "name": "%view.OneVerilog.projectFiles.name%",
           "when": "workspaceFolderCount > 0"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "hdlToolkit.project.jumpToSelected",
+        "command": "OneVerilog.project.jumpToSelected",
         "key": "F7",
-        "when": "view == hdlToolkit.project"
+        "when": "view == OneVerilog.project"
       }
     ],
     "menus": {
       "editor/context": [
         {
-          "command": "hdlToolkit.generateInstantiation",
+          "command": "OneVerilog.generateInstantiation",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "1_generation@1"
         },
         {
-          "command": "hdlToolkit.copyInstantiation",
+          "command": "OneVerilog.copyInstantiation",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "1_generation@2"
         },
         {
-          "command": "hdlToolkit.insertInstantiationPreview",
-          "when": "oneVerilog.instantiationPreviewAvailable && resourceScheme == untitled && editorLangId =~ /^(verilog|systemverilog)$/",
+          "command": "OneVerilog.insertInstantiationPreview",
+          "when": "OneVerilog.instantiationPreviewAvailable && resourceScheme == untitled && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "1_generation@3"
         },
         {
-          "command": "hdlToolkit.generateSvaFromWaveform",
+          "command": "OneVerilog.generateSvaFromWaveform",
           "when": "resourceExtname == .jwave",
           "group": "2_sva@1"
         },
         {
-          "command": "hdlToolkit.exportSvaFromWaveform",
+          "command": "OneVerilog.exportSvaFromWaveform",
           "when": "resourceExtname == .jwave",
           "group": "2_sva@2"
         },
         {
-          "command": "hdlToolkit.validation.runDocument",
+          "command": "OneVerilog.validation.runDocument",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "3_validation@1"
         },
         {
-          "command": "hdlToolkit.validation.stop",
+          "command": "OneVerilog.validation.stop",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "3_validation@2"
         },
         {
-          "command": "hdlToolkit.showVivadoHelp",
+          "command": "OneVerilog.showVivadoHelp",
           "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
           "group": "4_vivado@1"
         },
         {
-          "command": "hdlToolkit.convertUcfToXdc",
+          "command": "OneVerilog.convertUcfToXdc",
           "when": "resourceExtname == .ucf",
           "group": "5_constraints@1"
         },
         {
-          "command": "hdlToolkit.saveConvertedXdc",
-          "when": "oneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
+          "command": "OneVerilog.saveConvertedXdc",
+          "when": "OneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
           "group": "5_constraints@2"
         },
         {
-          "command": "hdlToolkit.signalTrace.show",
+          "command": "OneVerilog.signalTrace.show",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "navigation@1"
         },
         {
-          "command": "hdlToolkit.hierarchy.goParent",
+          "command": "OneVerilog.hierarchy.goParent",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
           "group": "navigation@1"
         },
         {
-          "command": "hdlToolkit.hierarchy.goChild",
+          "command": "OneVerilog.hierarchy.goChild",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
           "group": "navigation@2"
         },
         {
-          "command": "hdlToolkit.hierarchy.cycle",
+          "command": "OneVerilog.hierarchy.cycle",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
           "group": "navigation@3"
         },
         {
-          "command": "hdlToolkit.constraints.generateVendor",
+          "command": "OneVerilog.constraints.generateVendor",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog|vhdl)$/",
           "group": "constraints@1"
         },
         {
-          "command": "hdlToolkit.formatSevenStage",
+          "command": "OneVerilog.formatSevenStage",
           "when": "resourceScheme =~ /^(file|vscode-remote|untitled)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "1_format@1"
         },
         {
-          "command": "hdlToolkit.formatConstraint",
+          "command": "OneVerilog.formatConstraint",
           "when": "resourceScheme =~ /^(file|vscode-remote|untitled)$/ && editorLangId =~ /^(xdc|tcl|sdc)$/",
           "group": "1_format@2"
         },
         {
-          "command": "hdlToolkit.validation.runStaticRules",
+          "command": "OneVerilog.validation.runStaticRules",
           "when": "resourceScheme =~ /^(file|vscode-remote)$/ && editorLangId =~ /^(verilog|systemverilog)$/",
           "group": "3_validation@1"
         }
       ],
       "editor/title": [
         {
-          "command": "hdlToolkit.openWaveformPreview",
+          "command": "OneVerilog.openWaveformPreview",
           "when": "resourceExtname == .jwave",
           "group": "navigation@20"
         },
         {
-          "command": "hdlToolkit.generateSvaFromWaveform",
+          "command": "OneVerilog.generateSvaFromWaveform",
           "when": "resourceExtname == .jwave",
           "group": "navigation@21"
         },
         {
-          "command": "hdlToolkit.exportSvaFromWaveform",
+          "command": "OneVerilog.exportSvaFromWaveform",
           "when": "resourceExtname == .jwave",
           "group": "navigation@22"
         },
         {
-          "command": "hdlToolkit.showVivadoHelp",
+          "command": "OneVerilog.showVivadoHelp",
           "when": "editorLangId =~ /^(tcl|xdc|sdc)$/",
           "group": "navigation@23"
         },
         {
-          "command": "hdlToolkit.convertUcfToXdc",
+          "command": "OneVerilog.convertUcfToXdc",
           "when": "resourceExtname == .ucf",
           "group": "navigation@24"
         },
         {
-          "command": "hdlToolkit.saveConvertedXdc",
-          "when": "oneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
+          "command": "OneVerilog.saveConvertedXdc",
+          "when": "OneVerilog.ucfConversionPreviewAvailable && resourceScheme == untitled && editorLangId == xdc",
           "group": "navigation@25"
         }
       ],
       "commandPalette": [
-        { "command": "hdlToolkit.slang.parent", "when": "false" },
-        { "command": "hdlToolkit.slang.definition", "when": "false" }
+        { "command": "OneVerilog.slang.parent", "when": "false" },
+        { "command": "OneVerilog.slang.definition", "when": "false" }
       ],
       "view/item/context": [
-        { "command": "hdlToolkit.slang.trace", "when": "view == hdlToolkit.instances && (viewItem == slangScope || viewItem == slangSignal)", "group": "inline@1" },
-        { "command": "hdlToolkit.slang.definition", "when": "view == hdlToolkit.instances && viewItem == slangScope", "group": "inline@2" },
-        { "command": "hdlToolkit.slang.parent", "when": "view == hdlToolkit.instances && viewItem == slangScope", "group": "navigation" }
+        { "command": "OneVerilog.slang.trace", "when": "view == OneVerilog.instances && (viewItem == slangScope || viewItem == slangSignal)", "group": "inline@1" },
+        { "command": "OneVerilog.slang.definition", "when": "view == OneVerilog.instances && viewItem == slangScope", "group": "inline@2" },
+        { "command": "OneVerilog.slang.parent", "when": "view == OneVerilog.instances && viewItem == slangScope", "group": "navigation" }
       ],
       "view/title": [
         {
-          "command": "hdlToolkit.slang.preview",
-          "when": "view == hdlToolkit.instances",
+          "command": "OneVerilog.slang.preview",
+          "when": "view == OneVerilog.instances",
           "group": "navigation@0"
         },
         {
-          "command": "hdlToolkit.slang.createConfig",
-          "when": "view == hdlToolkit.instances",
+          "command": "OneVerilog.slang.createConfig",
+          "when": "view == OneVerilog.instances",
           "group": "navigation@1"
         },
         {
-          "command": "hdlToolkit.slang.elaborate",
-          "when": "view == hdlToolkit.instances",
+          "command": "OneVerilog.slang.elaborate",
+          "when": "view == OneVerilog.instances",
           "group": "navigation@2"
         },
         {
-          "command": "hdlToolkit.refreshHierarchy",
-          "when": "view == hdlToolkit.project",
+          "command": "OneVerilog.refreshHierarchy",
+          "when": "view == OneVerilog.project",
           "group": "navigation@1"
         },
         {
-          "command": "hdlToolkit.setTop",
-          "when": "view == hdlToolkit.project",
+          "command": "OneVerilog.setTop",
+          "when": "view == OneVerilog.project",
           "group": "navigation@2"
         },
         {
-          "command": "hdlToolkit.clearTop",
-          "when": "view == hdlToolkit.project",
+          "command": "OneVerilog.clearTop",
+          "when": "view == OneVerilog.project",
           "group": "navigation@3"
         },
         {
-          "command": "hdlToolkit.vivadoHelp.goBack",
-          "when": "view == hdlToolkit.vivadoHelpView",
+          "command": "OneVerilog.vivadoHelp.goBack",
+          "when": "view == OneVerilog.vivadoHelpView",
           "group": "navigation@1"
         },
         {
-          "command": "hdlToolkit.vivadoHelp.goForward",
-          "when": "view == hdlToolkit.vivadoHelpView",
+          "command": "OneVerilog.vivadoHelp.goForward",
+          "when": "view == OneVerilog.vivadoHelpView",
           "group": "navigation@2"
         },
         {
-          "command": "hdlToolkit.vivadoHelp.toggleLanguage",
-          "when": "view == hdlToolkit.vivadoHelpView",
+          "command": "OneVerilog.vivadoHelp.toggleLanguage",
+          "when": "view == OneVerilog.vivadoHelpView",
           "group": "navigation@3"
         }
       ]
     },
     "configuration": {
-      "title": "hdlToolkit",
+      "title": "One Verilog",
       "properties": {
-        "hdlToolkit.verible.path": {
+        "OneVerilog.verible.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "description": "%configuration.hdlToolkit.verible.path.description%"
+          "description": "%configuration.OneVerilog.verible.path.description%"
         },
-        "hdlToolkit.verible.formatArgs": {
+        "OneVerilog.verible.formatArgs": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.verible.formatArgs.description%"
+          "description": "%configuration.OneVerilog.verible.formatArgs.description%"
         },
-        "hdlToolkit.verible.serverArgs": {
+        "OneVerilog.verible.serverArgs": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.verible.serverArgs.description%"
+          "description": "%configuration.OneVerilog.verible.serverArgs.description%"
         },
-        "hdlToolkit.languageServices.backend": {
+        "OneVerilog.languageServices.backend": {
           "type": "string",
           "enum": ["auto", "slang", "verible"],
           "default": "auto",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.languageServices.backend.description%"
+          "description": "%configuration.OneVerilog.languageServices.backend.description%"
         },
-        "hdlToolkit.languageServices.slangServerPath": {
+        "OneVerilog.languageServices.slangServerPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.languageServices.slangServerPath.description%"
+          "description": "%configuration.OneVerilog.languageServices.slangServerPath.description%"
         },
-        "hdlToolkit.languageServices.enabled": {
+        "OneVerilog.languageServices.enabled": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.languageServices.enabled.description%"
+          "description": "%configuration.OneVerilog.languageServices.enabled.description%"
         },
-        "hdlToolkit.tools.timeoutMs": {
+        "OneVerilog.tools.timeoutMs": {
           "type": "integer",
           "default": 10000,
           "minimum": 1,
           "scope": "machine-overridable",
-          "description": "%configuration.hdlToolkit.tools.timeoutMs.description%"
+          "description": "%configuration.OneVerilog.tools.timeoutMs.description%"
         },
-        "hdlToolkit.pinCheck.vivadoPath": {
+        "OneVerilog.pinCheck.vivadoPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.pinCheck.vivadoPath.description%"
+          "description": "%configuration.OneVerilog.pinCheck.vivadoPath.description%"
         },
-        "hdlToolkit.pinCheck.timeoutSeconds": {
+        "OneVerilog.pinCheck.timeoutSeconds": {
           "type": "integer",
           "default": 7200,
           "minimum": 1,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.pinCheck.timeoutSeconds.description%"
+          "description": "%configuration.OneVerilog.pinCheck.timeoutSeconds.description%"
         },
-        "hdlToolkit.project.exclude": {
+        "OneVerilog.project.exclude": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.project.exclude.description%"
+          "description": "%configuration.OneVerilog.project.exclude.description%"
         },
-        "hdlToolkit.vivado.autoOpenProject": {
+        "OneVerilog.vivado.autoOpenProject": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.vivado.autoOpenProject.description%"
+          "description": "%configuration.OneVerilog.vivado.autoOpenProject.description%"
         },
-        "hdlToolkit.waveform.livePreviewDelayMs": {
+        "OneVerilog.waveform.livePreviewDelayMs": {
           "type": "integer",
           "default": 180,
           "minimum": 0,
           "maximum": 2000,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.waveform.livePreviewDelayMs.description%"
+          "description": "%configuration.OneVerilog.waveform.livePreviewDelayMs.description%"
         },
-        "hdlToolkit.waveform.skin": {
+        "OneVerilog.waveform.skin": {
           "type": "string",
           "enum": [
             "auto",
@@ -1140,15 +1140,15 @@
           ],
           "default": "auto",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.waveform.skin.description%"
+          "description": "%configuration.OneVerilog.waveform.skin.description%"
         },
-        "hdlToolkit.sva.sampling.clock": {
+        "OneVerilog.sva.sampling.clock": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.sampling.clock.description%"
+          "description": "%configuration.OneVerilog.sva.sampling.clock.description%"
         },
-        "hdlToolkit.sva.sampling.edge": {
+        "OneVerilog.sva.sampling.edge": {
           "type": "string",
           "enum": [
             "",
@@ -1157,9 +1157,9 @@
           ],
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.sampling.edge.description%"
+          "description": "%configuration.OneVerilog.sva.sampling.edge.description%"
         },
-        "hdlToolkit.sva.sampling.period": {
+        "OneVerilog.sva.sampling.period": {
           "type": [
             "integer",
             "null"
@@ -1167,30 +1167,30 @@
           "default": null,
           "minimum": 1,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.sampling.period.description%"
+          "description": "%configuration.OneVerilog.sva.sampling.period.description%"
         },
-        "hdlToolkit.sva.sampling.phase": {
+        "OneVerilog.sva.sampling.phase": {
           "type": [
             "integer",
             "null"
           ],
           "default": null,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.sampling.phase.description%"
+          "description": "%configuration.OneVerilog.sva.sampling.phase.description%"
         },
-        "hdlToolkit.sva.reset.enabled": {
+        "OneVerilog.sva.reset.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.reset.enabled.description%"
+          "description": "%configuration.OneVerilog.sva.reset.enabled.description%"
         },
-        "hdlToolkit.sva.reset.signal": {
+        "OneVerilog.sva.reset.signal": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.reset.signal.description%"
+          "description": "%configuration.OneVerilog.sva.reset.signal.description%"
         },
-        "hdlToolkit.sva.reset.active": {
+        "OneVerilog.sva.reset.active": {
           "type": "string",
           "enum": [
             "",
@@ -1199,15 +1199,15 @@
           ],
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.reset.active.description%"
+          "description": "%configuration.OneVerilog.sva.reset.active.description%"
         },
-        "hdlToolkit.sva.moduleName": {
+        "OneVerilog.sva.moduleName": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.moduleName.description%"
+          "description": "%configuration.OneVerilog.sva.moduleName.description%"
         },
-        "hdlToolkit.sva.flexibleBounds.minCycles": {
+        "OneVerilog.sva.flexibleBounds.minCycles": {
           "type": [
             "integer",
             "null"
@@ -1215,9 +1215,9 @@
           "default": null,
           "minimum": 0,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.flexibleBounds.minCycles.description%"
+          "description": "%configuration.OneVerilog.sva.flexibleBounds.minCycles.description%"
         },
-        "hdlToolkit.sva.flexibleBounds.maxCycles": {
+        "OneVerilog.sva.flexibleBounds.maxCycles": {
           "type": [
             "integer",
             "null"
@@ -1225,15 +1225,15 @@
           "default": null,
           "minimum": 0,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.sva.flexibleBounds.maxCycles.description%"
+          "description": "%configuration.OneVerilog.sva.flexibleBounds.maxCycles.description%"
         },
-        "hdlToolkit.vivado.enabled": {
+        "OneVerilog.vivado.enabled": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.vivado.enabled.description%"
+          "description": "%configuration.OneVerilog.vivado.enabled.description%"
         },
-        "hdlToolkit.vivado.language": {
+        "OneVerilog.vivado.language": {
           "type": "string",
           "enum": [
             "auto",
@@ -1242,18 +1242,18 @@
           ],
           "default": "auto",
           "scope": "window",
-          "description": "%configuration.hdlToolkit.vivado.language.description%"
+          "description": "%configuration.OneVerilog.vivado.language.description%"
         },
-        "hdlToolkit.vivado.version": {
+        "OneVerilog.vivado.version": {
           "type": "string",
           "enum": [
             "2024.2"
           ],
           "default": "2024.2",
           "scope": "window",
-          "description": "%configuration.hdlToolkit.vivado.version.description%"
+          "description": "%configuration.OneVerilog.vivado.version.description%"
         },
-        "hdlToolkit.vivado.help.autoOpen": {
+        "OneVerilog.vivado.help.autoOpen": {
           "type": "string",
           "enum": [
             "onCompletion",
@@ -1262,168 +1262,168 @@
           ],
           "default": "onCompletion",
           "scope": "window",
-          "description": "%configuration.hdlToolkit.vivado.help.autoOpen.description%"
+          "description": "%configuration.OneVerilog.vivado.help.autoOpen.description%"
         },
-        "hdlToolkit.validation.verible.enabled": {
+        "OneVerilog.validation.verible.enabled": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.verible.enabled.description%"
         },
-        "hdlToolkit.validation.verible-syntax.enabled": {
+        "OneVerilog.validation.verible-syntax.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-syntax.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.verible-syntax.enabled.description%"
         },
-        "hdlToolkit.validation.verible-syntax.path": {
+        "OneVerilog.validation.verible-syntax.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-syntax.path.description%"
+          "description": "%configuration.OneVerilog.validation.verible-syntax.path.description%"
         },
-        "hdlToolkit.validation.verible-syntax.args": {
+        "OneVerilog.validation.verible-syntax.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-syntax.args.description%"
+          "description": "%configuration.OneVerilog.validation.verible-syntax.args.description%"
         },
-        "hdlToolkit.validation.verible-lint.enabled": {
+        "OneVerilog.validation.verible-lint.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-lint.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.verible-lint.enabled.description%"
         },
-        "hdlToolkit.validation.verible-lint.path": {
+        "OneVerilog.validation.verible-lint.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-lint.path.description%"
+          "description": "%configuration.OneVerilog.validation.verible-lint.path.description%"
         },
-        "hdlToolkit.validation.verible-lint.args": {
+        "OneVerilog.validation.verible-lint.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verible-lint.args.description%"
+          "description": "%configuration.OneVerilog.validation.verible-lint.args.description%"
         },
-        "hdlToolkit.validation.xvlog.enabled": {
+        "OneVerilog.validation.xvlog.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.xvlog.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.xvlog.enabled.description%"
         },
-        "hdlToolkit.validation.xvlog.path": {
+        "OneVerilog.validation.xvlog.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.xvlog.path.description%"
+          "description": "%configuration.OneVerilog.validation.xvlog.path.description%"
         },
-        "hdlToolkit.validation.xvlog.args": {
+        "OneVerilog.validation.xvlog.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.xvlog.args.description%"
+          "description": "%configuration.OneVerilog.validation.xvlog.args.description%"
         },
-        "hdlToolkit.validation.vlog.enabled": {
+        "OneVerilog.validation.vlog.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.vlog.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.vlog.enabled.description%"
         },
-        "hdlToolkit.validation.vlog.path": {
+        "OneVerilog.validation.vlog.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.vlog.path.description%"
+          "description": "%configuration.OneVerilog.validation.vlog.path.description%"
         },
-        "hdlToolkit.validation.vlog.args": {
+        "OneVerilog.validation.vlog.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.vlog.args.description%"
+          "description": "%configuration.OneVerilog.validation.vlog.args.description%"
         },
-        "hdlToolkit.validation.iverilog.enabled": {
+        "OneVerilog.validation.iverilog.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.iverilog.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.iverilog.enabled.description%"
         },
-        "hdlToolkit.validation.iverilog.path": {
+        "OneVerilog.validation.iverilog.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.iverilog.path.description%"
+          "description": "%configuration.OneVerilog.validation.iverilog.path.description%"
         },
-        "hdlToolkit.validation.iverilog.args": {
+        "OneVerilog.validation.iverilog.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.iverilog.args.description%"
+          "description": "%configuration.OneVerilog.validation.iverilog.args.description%"
         },
-        "hdlToolkit.validation.verilator.enabled": {
+        "OneVerilog.validation.verilator.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verilator.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.verilator.enabled.description%"
         },
-        "hdlToolkit.validation.verilator.path": {
+        "OneVerilog.validation.verilator.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verilator.path.description%"
+          "description": "%configuration.OneVerilog.validation.verilator.path.description%"
         },
-        "hdlToolkit.validation.verilator.args": {
+        "OneVerilog.validation.verilator.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.verilator.args.description%"
+          "description": "%configuration.OneVerilog.validation.verilator.args.description%"
         },
-        "hdlToolkit.validation.slang.enabled": {
+        "OneVerilog.validation.slang.enabled": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.slang.enabled.description%"
+          "description": "%configuration.OneVerilog.validation.slang.enabled.description%"
         },
-        "hdlToolkit.validation.slang.path": {
+        "OneVerilog.validation.slang.path": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.slang.path.description%"
+          "description": "%configuration.OneVerilog.validation.slang.path.description%"
         },
-        "hdlToolkit.validation.slang.args": {
+        "OneVerilog.validation.slang.args": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.slang.args.description%"
+          "description": "%configuration.OneVerilog.validation.slang.args.description%"
         },
-        "hdlToolkit.validation.slang.autoEnable": {
+        "OneVerilog.validation.slang.autoEnable": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.validation.slang.autoEnable.description%"
+          "description": "%configuration.OneVerilog.validation.slang.autoEnable.description%"
         },
-        "hdlToolkit.generation.simulationToolchain": {
+        "OneVerilog.generation.simulationToolchain": {
           "type": "string",
           "enum": [
             "auto",
@@ -1432,43 +1432,43 @@
           ],
           "default": "auto",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.generation.simulationToolchain.description%"
+          "description": "%configuration.OneVerilog.generation.simulationToolchain.description%"
         },
-        "hdlToolkit.simulation.iverilogPath": {
+        "OneVerilog.simulation.iverilogPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.simulation.iverilogPath.description%"
+          "description": "%configuration.OneVerilog.simulation.iverilogPath.description%"
         },
-        "hdlToolkit.simulation.vvpPath": {
+        "OneVerilog.simulation.vvpPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.simulation.vvpPath.description%"
+          "description": "%configuration.OneVerilog.simulation.vvpPath.description%"
         },
-        "hdlToolkit.simulation.xvlogPath": {
+        "OneVerilog.simulation.xvlogPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.simulation.xvlogPath.description%"
+          "description": "%configuration.OneVerilog.simulation.xvlogPath.description%"
         },
-        "hdlToolkit.simulation.xelabPath": {
+        "OneVerilog.simulation.xelabPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.simulation.xelabPath.description%"
+          "description": "%configuration.OneVerilog.simulation.xelabPath.description%"
         },
-        "hdlToolkit.simulation.xsimPath": {
+        "OneVerilog.simulation.xsimPath": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.simulation.xsimPath.description%"
+          "description": "%configuration.OneVerilog.simulation.xsimPath.description%"
         },
-        "hdlToolkit.signalTrace.inlayHints": {
+        "OneVerilog.signalTrace.inlayHints": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "%configuration.hdlToolkit.signalTrace.inlayHints.description%"
+          "description": "%configuration.OneVerilog.signalTrace.inlayHints.description%"
         }
       }
     },

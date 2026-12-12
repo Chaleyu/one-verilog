@@ -96,11 +96,11 @@ writeFileSync(workspace, JSON.stringify({
   folders: folders.map((name) => ({ path: name })),
   settings: {
     ...(embedded ? {} : {
-      "hdlToolkit.verible.path": verible,
-      "hdlToolkit.languageServices.enabled": true,
-      "hdlToolkit.languageServices.backend": restricted || instances ? "slang" : "verible",
-      ...(instances ? { "hdlToolkit.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
-      "hdlToolkit.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
+      "OneVerilog.verible.path": verible,
+      "OneVerilog.languageServices.enabled": true,
+      "OneVerilog.languageServices.backend": restricted || instances ? "slang" : "verible",
+      ...(instances ? { "OneVerilog.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
+      "OneVerilog.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
     }),
     "files.enableTrash": false,
   },

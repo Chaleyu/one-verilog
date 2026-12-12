@@ -16,8 +16,8 @@ export class StaticRulesController implements vscode.Disposable {
     this.diagnostics = vscode.languages.createDiagnosticCollection("one-verilog-static");
     this.subscriptions.push(
       this.diagnostics,
-      vscode.commands.registerCommand("hdlToolkit.validation.runStaticRules", () => this.run()),
-      vscode.commands.registerCommand("hdlToolkit.validation.clearStaticRules", () => {
+      vscode.commands.registerCommand("OneVerilog.validation.runStaticRules", () => this.run()),
+      vscode.commands.registerCommand("OneVerilog.validation.clearStaticRules", () => {
         this.diagnostics.clear();
       }),
     );
@@ -61,6 +61,6 @@ function toDiagnostic(item: StaticRuleDiagnostic): vscode.Diagnostic {
       : item.severity === "information" ? vscode.DiagnosticSeverity.Information
         : vscode.DiagnosticSeverity.Hint;
   const diagnostic = new vscode.Diagnostic(new vscode.Range(start, end), `[${item.code}] ${item.message}`, severity);
-  diagnostic.source = "one-verilog static rules";
+  diagnostic.source = "One Verilog static rules";
   return diagnostic;
 }

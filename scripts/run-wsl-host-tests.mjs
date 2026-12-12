@@ -828,23 +828,23 @@ async function main(options) {
       { recursive: true },
     );
     const workspaceSettings = {
-      "hdlToolkit.verible.path": veribleDirectoryWsl,
-      "hdlToolkit.languageServices.enabled": true,
-      "hdlToolkit.tools.timeoutMs": 30_000,
-      "hdlToolkit.validation.verible.enabled": false,
-      "hdlToolkit.validation.iverilog.enabled": false,
-      "hdlToolkit.validation.iverilog.path": iverilogWsl,
-      "hdlToolkit.validation.iverilog.args": [],
-      "hdlToolkit.validation.slang.enabled": false,
-      "hdlToolkit.validation.slang.path": slangWsl,
-      "hdlToolkit.validation.slang.args": [],
+      "OneVerilog.verible.path": veribleDirectoryWsl,
+      "OneVerilog.languageServices.enabled": true,
+      "OneVerilog.tools.timeoutMs": 30_000,
+      "OneVerilog.validation.verible.enabled": false,
+      "OneVerilog.validation.iverilog.enabled": false,
+      "OneVerilog.validation.iverilog.path": iverilogWsl,
+      "OneVerilog.validation.iverilog.args": [],
+      "OneVerilog.validation.slang.enabled": false,
+      "OneVerilog.validation.slang.path": slangWsl,
+      "OneVerilog.validation.slang.args": [],
       ...(verilatorRuntime === undefined
         ? {}
         : {
-            "hdlToolkit.validation.verilator.enabled": false,
-            "hdlToolkit.validation.verilator.path":
+            "OneVerilog.validation.verilator.enabled": false,
+            "OneVerilog.validation.verilator.path":
               verilatorRuntime.executable,
-            "hdlToolkit.validation.verilator.args": [
+            "OneVerilog.validation.verilator.args": [
               "--top-module",
               verilatorRuntime.topModule,
             ],

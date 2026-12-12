@@ -112,10 +112,10 @@ exports.run = async function run() {
   assert.ok(api?.validation, "Validation extension API is missing");
   const globalCommands = await vscode.commands.getCommands(true);
   for (const command of [
-    "hdlToolkit.validation.runDocument",
-    "hdlToolkit.validation.runAll",
-    "hdlToolkit.validation.stop",
-    "hdlToolkit.validation.availability",
+    "OneVerilog.validation.runDocument",
+    "OneVerilog.validation.runAll",
+    "OneVerilog.validation.stop",
+    "OneVerilog.validation.availability",
   ]) {
     assert.ok(
       globalCommands.includes(command),
@@ -172,7 +172,7 @@ exports.run = async function run() {
       return report?.status === "ready" ? report : undefined;
     }, "global project compilation context");
     const svConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       svFolder.uri,
     );
     await svConfiguration.update(
@@ -186,7 +186,7 @@ exports.run = async function run() {
       vscode.ConfigurationTarget.WorkspaceFolder,
     );
     const visibleAvailability = await vscode.commands.executeCommand(
-      "hdlToolkit.validation.availability",
+      "OneVerilog.validation.availability",
     );
     assert.ok(
       Array.isArray(visibleAvailability) && visibleAvailability.length > 0,
@@ -246,7 +246,7 @@ exports.run = async function run() {
     );
 
     const filteredAvailability = await vscode.commands.executeCommand(
-      "hdlToolkit.validation.availability",
+      "OneVerilog.validation.availability",
       svFolder.uri.toString(),
     );
     assert.ok(Array.isArray(filteredAvailability) && filteredAvailability.length > 0);

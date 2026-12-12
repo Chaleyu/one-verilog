@@ -110,11 +110,11 @@ export class LanguageClientManager implements vscode.Disposable {
       vscode.workspace.onDidChangeConfiguration((event) => {
         const affected = (service: Service): boolean => {
           const settings = [
-            "hdlToolkit.languageServices.enabled",
-            "hdlToolkit.languageServices.backend",
-            ...(vscode.workspace.getConfiguration("hdlToolkit", service.folder.uri).get("languageServices.backend") === "verible"
-              ? [] : ["hdlToolkit.languageServices.slangServerPath"]),
-            ...(service.family === "verible" ? ["hdlToolkit.verible.path", "hdlToolkit.verible.serverArgs"] : []),
+            "OneVerilog.languageServices.enabled",
+            "OneVerilog.languageServices.backend",
+            ...(vscode.workspace.getConfiguration("OneVerilog", service.folder.uri).get("languageServices.backend") === "verible"
+              ? [] : ["OneVerilog.languageServices.slangServerPath"]),
+            ...(service.family === "verible" ? ["OneVerilog.verible.path", "OneVerilog.verible.serverArgs"] : []),
           ];
           return settings.some((setting) => event.affectsConfiguration(setting, service.folder.uri));
         };
@@ -127,19 +127,19 @@ export class LanguageClientManager implements vscode.Disposable {
         });
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (!event.affectsConfiguration("hdlToolkit.validation.verible.enabled")) return;
+        if (!event.affectsConfiguration("OneVerilog.validation.verible.enabled")) return;
         for (const service of [...this.services.values()]) {
           if (
             service.family !== "verible"
             || !event.affectsConfiguration(
-              "hdlToolkit.validation.verible.enabled",
+              "OneVerilog.validation.verible.enabled",
               service.folder.uri,
             )
           ) {
             continue;
           }
           const enabled = vscode.workspace
-            .getConfiguration("hdlToolkit", service.folder.uri)
+            .getConfiguration("OneVerilog", service.folder.uri)
             .get<boolean>("validation.verible.enabled", true);
           if (!enabled) {
             this.clearVeribleDiagnostics(service);
@@ -188,9 +188,9 @@ export class LanguageClientManager implements vscode.Disposable {
     await this.serial;
     const roots = (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
       root: folder.uri.toString(),
-      enabled: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<boolean>("languageServices.enabled", true),
+      enabled: vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<boolean>("languageServices.enabled", true),
       native: native(folder.uri),
-      backend: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string>("languageServices.backend", "auto"),
+      backend: vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string>("languageServices.backend", "auto"),
     }));
     const report = { trusted: vscode.workspace.isTrusted, roots, services: this.reports() };
     this.log(`Language services: ${JSON.stringify(report)}`);
@@ -246,7 +246,7 @@ export class LanguageClientManager implements vscode.Disposable {
   private async ensure(document: vscode.TextDocument): Promise<void> {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (this.disposed || !vscode.workspace.isTrusted || !SV_LANGUAGES.includes(document.languageId) || !folder || !native(document.uri) || !native(folder.uri)) return;
-    const configuration = vscode.workspace.getConfiguration("hdlToolkit", folder.uri);
+    const configuration = vscode.workspace.getConfiguration("OneVerilog", folder.uri);
     if (!configuration.get<boolean>("languageServices.enabled", true) || this.services.has(folder.uri.toString())) return;
     const preference = configuration.get<string>("languageServices.backend", "auto");
     const slangDirectory = configuration.get<string>("languageServices.slangServerPath", "").trim();
@@ -320,7 +320,7 @@ export class LanguageClientManager implements vscode.Disposable {
       };
       const ownsProtocolUri = (uri: string): boolean => owns(fromProtocol(uri));
       const client: ScopedLanguageClient = new ScopedLanguageClient(
-        `hdlToolkit.${family}.${service.report.generation}`, `${label} (${folder.name})`,
+        `OneVerilog.${family}.${service.report.generation}`, `${label} (${folder.name})`,
         async () => {
           if (this.disposed || service.stopping || !vscode.workspace.isTrusted) throw new Error("Language service start cancelled.");
           const child = spawn(resolution.executable!, args, { cwd: folder.uri.fsPath, shell: false, windowsHide: true, detached: process.platform !== "win32", stdio: "pipe" });
@@ -348,7 +348,7 @@ export class LanguageClientManager implements vscode.Disposable {
             language, scheme: folder.uri.scheme, pattern: `${folder.uri.fsPath.replaceAll("\\", "/").replace(/[\[\]{}*?]/g, "[$&]")}/**/*`,
           })),
           outputChannel: this.channel,
-          diagnosticCollectionName: `hdlToolkit.${family}.${service.report.generation}`,
+          diagnosticCollectionName: `OneVerilog.${family}.${service.report.generation}`,
           revealOutputChannelOn: RevealOutputChannelOn.Never,
           initializationFailedHandler: () => false,
           errorHandler: {
@@ -412,7 +412,7 @@ export class LanguageClientManager implements vscode.Disposable {
               if (service.stopping || !owns(uri)) return;
               service.diagnosticPublisher = next;
               const enabled = family === "slang" || vscode.workspace
-                .getConfiguration("hdlToolkit", folder.uri)
+                .getConfiguration("OneVerilog", folder.uri)
                 .get<boolean>("validation.verible.enabled", true);
               if (!enabled) {
                 service.publishedDiagnosticUris.set(uri.toString(), uri);

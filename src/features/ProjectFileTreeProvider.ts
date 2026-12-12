@@ -44,7 +44,7 @@ export class ProjectFilesRootItem extends vscode.TreeItem {
   ) {
     super(folder.name, vscode.TreeItemCollapsibleState.Expanded);
     this.id = `files:root:${folder.uri.toString()}`;
-    this.contextValue = "hdlToolkit.projectFilesRoot";
+    this.contextValue = "OneVerilog.projectFilesRoot";
     this.update();
   }
 
@@ -74,7 +74,7 @@ export class ProjectFilesDirectoryItem extends vscode.TreeItem {
   ) {
     super(record.name, vscode.TreeItemCollapsibleState.Collapsed);
     this.id = `files:dir:${folder.uri.toString()}:${record.relativePath}`;
-    this.contextValue = "hdlToolkit.projectFilesDirectory";
+    this.contextValue = "OneVerilog.projectFilesDirectory";
     this.iconPath = new vscode.ThemeIcon("folder");
   }
 }
@@ -87,12 +87,12 @@ export class ProjectFilesSourceItem extends vscode.TreeItem {
     super(record.name, vscode.TreeItemCollapsibleState.None);
     const source = record.source;
     this.id = `files:source:${folder.uri.toString()}:${record.relativePath}`;
-    this.contextValue = "hdlToolkit.projectFilesSource";
+    this.contextValue = "OneVerilog.projectFilesSource";
     this.resourceUri = vscode.Uri.file(source.path);
     this.description = originLabel(source);
     this.iconPath = new vscode.ThemeIcon("file-code");
     this.command = {
-      command: "hdlToolkit.openProjectLocation",
+      command: "OneVerilog.openProjectLocation",
       title: "Open HDL project source",
       arguments: [this.resourceUri, 0, 0],
     };
@@ -117,7 +117,7 @@ export class ProjectFilesStatusItem extends vscode.TreeItem {
   ) {
     super(message, vscode.TreeItemCollapsibleState.None);
     this.id = `files:status:${root}:${String(generation)}`;
-    this.contextValue = "hdlToolkit.projectFilesStatus";
+    this.contextValue = "OneVerilog.projectFilesStatus";
     this.iconPath = new vscode.ThemeIcon("info");
   }
 }

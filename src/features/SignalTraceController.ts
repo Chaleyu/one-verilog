@@ -33,7 +33,7 @@ export class SignalTraceController implements vscode.Disposable {
           this.provideInlayHints(document, range, token),
       }),
       vscode.commands.registerCommand(
-        "hdlToolkit.signalTrace.show",
+        "OneVerilog.signalTrace.show",
         (resource?: vscode.Uri, declarationId?: string, signal?: string) =>
           this.showTrace(resource, declarationId, signal),
       ),
@@ -56,7 +56,7 @@ export class SignalTraceController implements vscode.Disposable {
     token: vscode.CancellationToken,
   ): vscode.InlayHint[] {
     if (this.disposed || token.isCancellationRequested) return [];
-    if (!vscode.workspace.getConfiguration("hdlToolkit", document.uri)
+    if (!vscode.workspace.getConfiguration("OneVerilog", document.uri)
       .get<boolean>("signalTrace.inlayHints", true)) return [];
     const declarations = this.projects.declarations(document.uri);
     if (declarations.length === 0) return [];
@@ -84,7 +84,7 @@ export class SignalTraceController implements vscode.Disposable {
       );
       if (hint.signal !== undefined && hint.signal !== "") {
         part.command = {
-          command: "hdlToolkit.signalTrace.show",
+          command: "OneVerilog.signalTrace.show",
           title: "Trace signal",
           arguments: [
             document.uri,
@@ -143,8 +143,8 @@ export class SignalTraceController implements vscode.Disposable {
   private openPanel(result: SignalTraceResult, resource: vscode.Uri): void {
     if (this.panel === undefined) {
       this.panel = vscode.window.createWebviewPanel(
-        "hdlToolkit.signalTrace",
-        "one-verilog signal trace",
+        "OneVerilog.signalTrace",
+        "One Verilog signal trace",
         vscode.ViewColumn.Beside,
         { enableScripts: false, retainContextWhenHidden: true },
       );

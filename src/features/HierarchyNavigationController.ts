@@ -22,9 +22,9 @@ export class HierarchyNavigationController implements vscode.Disposable {
     private readonly log: (message: string) => void,
   ) {
     this.subscriptions.push(
-      vscode.commands.registerCommand("hdlToolkit.hierarchy.goParent", () => this.navigate("parent")),
-      vscode.commands.registerCommand("hdlToolkit.hierarchy.goChild", () => this.navigate("child")),
-      vscode.commands.registerCommand("hdlToolkit.hierarchy.cycle", () => this.cycle()),
+      vscode.commands.registerCommand("OneVerilog.hierarchy.goParent", () => this.navigate("parent")),
+      vscode.commands.registerCommand("OneVerilog.hierarchy.goChild", () => this.navigate("child")),
+      vscode.commands.registerCommand("OneVerilog.hierarchy.cycle", () => this.cycle()),
     );
   }
 

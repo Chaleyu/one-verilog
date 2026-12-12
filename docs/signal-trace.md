@@ -10,7 +10,7 @@
 
 ## 静态追溯
 
-`one-verilog` 0.2.0 为 Verilog/SystemVerilog 提供两类静态信号提示：
+`One Verilog` 0.2.0 为 Verilog/SystemVerilog 提供两类静态信号提示：
 
 1. 例化端口上的方向 inlay hint
 2. 跨层信号追溯面板
@@ -30,14 +30,14 @@
 
 参数覆盖（`#(.WIDTH(8))`）旁显示紫色圆点 `●`。箭头/圆点带有 tooltip；点击箭头打开该信号或参数的跨层追溯面板。
 
-设置 `hdlToolkit.signalTrace.inlayHints` 可以关闭/开启这些提示（默认开启）。
+设置 `OneVerilog.signalTrace.inlayHints` 可以关闭/开启这些提示（默认开启）。
 
 ## 跨层追溯
 
 命令：
 
 ```text
-one-verilog: Show Signal Trace
+One Verilog: Show Signal Trace
 ```
 
 或点击端口箭头。面板按层次展示：

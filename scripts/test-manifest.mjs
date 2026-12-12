@@ -89,15 +89,21 @@ for (const key of uniqueNlsReferences) {
   );
 }
 
-const displayBrand = "one-verilog";
+const displayBrand = "One Verilog";
 assert.equal(manifest.name, "one-verilog");
 assert.match(manifest.name, /^[a-z0-9][a-z0-9-]*$/i, "VSIX name must be a dot-free slug");
 assert.equal(manifest.displayName, displayBrand);
 assert.equal(`${manifest.publisher}.${manifest.name}`, "chale.one-verilog");
-assert.equal(contributes.configuration?.title, "hdlToolkit");
+assert.equal(contributes.configuration?.title, displayBrand);
+for (const { command } of contributes.commands) {
+  assert.match(command, /^OneVerilog[.]/u, "Unexpected command namespace: " + command);
+}
+for (const key of Object.keys(contributes.configuration.properties)) {
+  assert.match(key, /^OneVerilog[.]/u, "Unexpected setting namespace: " + key);
+}
 assert.ok(
   contributes.commands?.every((command) => command.category === displayBrand),
-  "Every contributed command must use the one-verilog display brand",
+  "Every contributed command must use the One Verilog display brand",
 );
 assert.equal(manifest.main, "./dist/extension.js");
 assert.ok(manifest.scripts?.package, "package script must exist");
@@ -257,49 +263,49 @@ assert.equal(manifest.dependencies?.["@vscode/codicons"], "0.0.46-24");
 assert.ok(manifest.scripts.compile.includes("bundle-lsp"));
 assert.ok(manifest.scripts.compile.includes("bundle-waveform"));
 assert.ok(manifest.scripts["check-types"].includes("waveform/webview/tsconfig.json"));
-assert.equal(manifest.activationEvents.includes("onCommand:hdlToolkit.doctor"), true);
+assert.equal(manifest.activationEvents.includes("onCommand:OneVerilog.doctor"), true);
 assert.ok(
-  contributes.commands?.some((command) => command.command === "hdlToolkit.doctor"),
+  contributes.commands?.some((command) => command.command === "OneVerilog.doctor"),
   "doctor command contribution",
 );
 for (const command of [
-  "hdlToolkit.initializeProject",
-  "hdlToolkit.refreshHierarchy",
-  "hdlToolkit.setTop",
-  "hdlToolkit.clearTop",
-  "hdlToolkit.generateInstantiation",
-  "hdlToolkit.copyInstantiation",
-  "hdlToolkit.insertInstantiationPreview",
-  "hdlToolkit.convertUcfToXdc",
-  "hdlToolkit.saveConvertedXdc",
-  "hdlToolkit.generateTestbench",
-  "hdlToolkit.generateSimulationTask",
-  "hdlToolkit.previewConfigurationMigration",
-  "hdlToolkit.openWaveformPreview",
-  "hdlToolkit.openWaveformPreviewInEditor",
-  "hdlToolkit.toggleWaveformLivePreview",
-  "hdlToolkit.generateSvaFromWaveform",
-  "hdlToolkit.exportSvaFromWaveform",
-  "hdlToolkit.createSpiWaveTemplate",
-  "hdlToolkit.validation.runDocument",
-  "hdlToolkit.validation.runAll",
-  "hdlToolkit.validation.stop",
-  "hdlToolkit.validation.availability",
-  "hdlToolkit.pinCheck.check",
-  "hdlToolkit.pinCheck.query",
-  "hdlToolkit.pinCheck.prepare",
-  "hdlToolkit.pinCheck.run",
-  "hdlToolkit.pinCheck.savePrepared",
-  "hdlToolkit.pinCheck.stop",
-  "hdlToolkit.installTools",
-  "hdlToolkit.toolStatus",
-  "hdlToolkit.verifyTools",
-  "hdlToolkit.rollbackTool",
-  "hdlToolkit.cancelToolOperation",
-  "hdlToolkit.showVivadoHelp",
-  "hdlToolkit.vivadoHelp.goBack",
-  "hdlToolkit.vivadoHelp.goForward",
-  "hdlToolkit.vivadoHelp.toggleLanguage",
+  "OneVerilog.initializeProject",
+  "OneVerilog.refreshHierarchy",
+  "OneVerilog.setTop",
+  "OneVerilog.clearTop",
+  "OneVerilog.generateInstantiation",
+  "OneVerilog.copyInstantiation",
+  "OneVerilog.insertInstantiationPreview",
+  "OneVerilog.convertUcfToXdc",
+  "OneVerilog.saveConvertedXdc",
+  "OneVerilog.generateTestbench",
+  "OneVerilog.generateSimulationTask",
+  "OneVerilog.previewConfigurationMigration",
+  "OneVerilog.openWaveformPreview",
+  "OneVerilog.openWaveformPreviewInEditor",
+  "OneVerilog.toggleWaveformLivePreview",
+  "OneVerilog.generateSvaFromWaveform",
+  "OneVerilog.exportSvaFromWaveform",
+  "OneVerilog.createSpiWaveTemplate",
+  "OneVerilog.validation.runDocument",
+  "OneVerilog.validation.runAll",
+  "OneVerilog.validation.stop",
+  "OneVerilog.validation.availability",
+  "OneVerilog.pinCheck.check",
+  "OneVerilog.pinCheck.query",
+  "OneVerilog.pinCheck.prepare",
+  "OneVerilog.pinCheck.run",
+  "OneVerilog.pinCheck.savePrepared",
+  "OneVerilog.pinCheck.stop",
+  "OneVerilog.installTools",
+  "OneVerilog.toolStatus",
+  "OneVerilog.verifyTools",
+  "OneVerilog.rollbackTool",
+  "OneVerilog.cancelToolOperation",
+  "OneVerilog.showVivadoHelp",
+  "OneVerilog.vivadoHelp.goBack",
+  "OneVerilog.vivadoHelp.goForward",
+  "OneVerilog.vivadoHelp.toggleLanguage",
 ]) {
   assert.ok(
     contributes.commands?.some((item) => item.command === command),
@@ -307,39 +313,39 @@ for (const command of [
   );
 }
 for (const command of [
-  "hdlToolkit.generateInstantiation",
-  "hdlToolkit.copyInstantiation",
-  "hdlToolkit.insertInstantiationPreview",
-  "hdlToolkit.convertUcfToXdc",
-  "hdlToolkit.saveConvertedXdc",
-  "hdlToolkit.generateTestbench",
-  "hdlToolkit.generateSimulationTask",
-  "hdlToolkit.previewConfigurationMigration",
-  "hdlToolkit.openWaveformPreview",
-  "hdlToolkit.openWaveformPreviewInEditor",
-  "hdlToolkit.toggleWaveformLivePreview",
-  "hdlToolkit.generateSvaFromWaveform",
-  "hdlToolkit.exportSvaFromWaveform",
-  "hdlToolkit.createSpiWaveTemplate",
-  "hdlToolkit.validation.runDocument",
-  "hdlToolkit.validation.runAll",
-  "hdlToolkit.validation.stop",
-  "hdlToolkit.validation.availability",
-  "hdlToolkit.pinCheck.check",
-  "hdlToolkit.pinCheck.query",
-  "hdlToolkit.pinCheck.prepare",
-  "hdlToolkit.pinCheck.run",
-  "hdlToolkit.pinCheck.savePrepared",
-  "hdlToolkit.pinCheck.stop",
-  "hdlToolkit.installTools",
-  "hdlToolkit.toolStatus",
-  "hdlToolkit.verifyTools",
-  "hdlToolkit.rollbackTool",
-  "hdlToolkit.cancelToolOperation",
-  "hdlToolkit.showVivadoHelp",
-  "hdlToolkit.vivadoHelp.goBack",
-  "hdlToolkit.vivadoHelp.goForward",
-  "hdlToolkit.vivadoHelp.toggleLanguage",
+  "OneVerilog.generateInstantiation",
+  "OneVerilog.copyInstantiation",
+  "OneVerilog.insertInstantiationPreview",
+  "OneVerilog.convertUcfToXdc",
+  "OneVerilog.saveConvertedXdc",
+  "OneVerilog.generateTestbench",
+  "OneVerilog.generateSimulationTask",
+  "OneVerilog.previewConfigurationMigration",
+  "OneVerilog.openWaveformPreview",
+  "OneVerilog.openWaveformPreviewInEditor",
+  "OneVerilog.toggleWaveformLivePreview",
+  "OneVerilog.generateSvaFromWaveform",
+  "OneVerilog.exportSvaFromWaveform",
+  "OneVerilog.createSpiWaveTemplate",
+  "OneVerilog.validation.runDocument",
+  "OneVerilog.validation.runAll",
+  "OneVerilog.validation.stop",
+  "OneVerilog.validation.availability",
+  "OneVerilog.pinCheck.check",
+  "OneVerilog.pinCheck.query",
+  "OneVerilog.pinCheck.prepare",
+  "OneVerilog.pinCheck.run",
+  "OneVerilog.pinCheck.savePrepared",
+  "OneVerilog.pinCheck.stop",
+  "OneVerilog.installTools",
+  "OneVerilog.toolStatus",
+  "OneVerilog.verifyTools",
+  "OneVerilog.rollbackTool",
+  "OneVerilog.cancelToolOperation",
+  "OneVerilog.showVivadoHelp",
+  "OneVerilog.vivadoHelp.goBack",
+  "OneVerilog.vivadoHelp.goForward",
+  "OneVerilog.vivadoHelp.toggleLanguage",
 ]) {
   assert.ok(
     manifest.activationEvents.includes(`onCommand:${command}`),
@@ -347,7 +353,7 @@ for (const command of [
   );
 }
 const waveformEditorMenu = contributes.menus?.["editor/title"]?.find(
-  (item) => item.command === "hdlToolkit.openWaveformPreview",
+  (item) => item.command === "OneVerilog.openWaveformPreview",
 );
 assert.equal(waveformEditorMenu?.when, "resourceExtname == .jwave");
 const editableHdlWhen =
@@ -355,96 +361,96 @@ const editableHdlWhen =
 const editorContextMenus = contributes.menus?.["editor/context"];
 assert.ok(
   editorContextMenus?.some((item) =>
-    item.command === "hdlToolkit.generateInstantiation"
+    item.command === "OneVerilog.generateInstantiation"
     && item.when === editableHdlWhen),
   "Generate Instantiation must be discoverable from the HDL editor context menu",
 );
 assert.ok(
   editorContextMenus?.some((item) =>
-    item.command === "hdlToolkit.copyInstantiation"
+    item.command === "OneVerilog.copyInstantiation"
     && item.when === editableHdlWhen),
   "Copy Instantiation must be discoverable from the HDL editor context menu",
 );
 assert.ok(
   editorContextMenus?.some((item) =>
-    item.command === "hdlToolkit.insertInstantiationPreview"
-    && item.when?.includes("oneVerilog.instantiationPreviewAvailable")),
+    item.command === "OneVerilog.insertInstantiationPreview"
+    && item.when?.includes("OneVerilog.instantiationPreviewAvailable")),
   "Insert Instantiation Preview must be context-menu gated to reviewed previews",
 );
 assert.equal(contributes.formatters, undefined, "JSON formatter must remain built-in");
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.generateInstantiation")?.icon,
+    item.command === "OneVerilog.generateInstantiation")?.icon,
   "$(symbol-snippet)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.copyInstantiation")?.icon,
+    item.command === "OneVerilog.copyInstantiation")?.icon,
   "$(copy)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.insertInstantiationPreview")?.icon,
+    item.command === "OneVerilog.insertInstantiationPreview")?.icon,
   "$(insert)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.convertUcfToXdc")?.icon,
+    item.command === "OneVerilog.convertUcfToXdc")?.icon,
   "$(arrow-swap)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.saveConvertedXdc")?.icon,
+    item.command === "OneVerilog.saveConvertedXdc")?.icon,
   "$(save)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.openWaveformPreview")?.icon,
+    item.command === "OneVerilog.openWaveformPreview")?.icon,
   "$(pulse)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.openWaveformPreviewInEditor")?.icon,
+    item.command === "OneVerilog.openWaveformPreviewInEditor")?.icon,
   "$(pulse)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.toggleWaveformLivePreview")?.icon,
+    item.command === "OneVerilog.toggleWaveformLivePreview")?.icon,
   "$(pulse)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.generateSvaFromWaveform")?.icon,
+    item.command === "OneVerilog.generateSvaFromWaveform")?.icon,
   "$(checklist)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.exportSvaFromWaveform")?.icon,
+    item.command === "OneVerilog.exportSvaFromWaveform")?.icon,
   "$(export)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.createSpiWaveTemplate")?.icon,
+    item.command === "OneVerilog.createSpiWaveTemplate")?.icon,
   "$(beaker)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.validation.runDocument")?.icon,
+    item.command === "OneVerilog.validation.runDocument")?.icon,
   "$(check)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.installTools")?.icon,
+    item.command === "OneVerilog.installTools")?.icon,
   "$(cloud-download)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.verifyTools")?.icon,
+    item.command === "OneVerilog.verifyTools")?.icon,
   "$(verified)",
 );
 assert.equal(
   contributes.commands?.find((item) =>
-    item.command === "hdlToolkit.showVivadoHelp")?.icon,
+    item.command === "OneVerilog.showVivadoHelp")?.icon,
   "$(book)",
 );
 const jwaveLanguage = contributes.languages?.find(
@@ -462,20 +468,20 @@ assert.equal(
 await readJson("resources/schemas/jwave.schema.json");
 await readFile(join(root, "resources/waveform/THIRD_PARTY_NOTICES.md"), "utf8");
 assert.ok(
-  contributes.views?.explorer?.some((view) => view.id === "hdlToolkit.project"),
+  contributes.views?.explorer?.some((view) => view.id === "OneVerilog.project"),
   "missing native project TreeView contribution",
 );
 assert.ok(
   contributes.views?.explorer?.some((view) =>
-    view.id === "hdlToolkit.projectFiles"
-    && view.name === "%view.hdlToolkit.projectFiles.name%"
+    view.id === "OneVerilog.projectFiles"
+    && view.name === "%view.OneVerilog.projectFiles.name%"
     && view.when === "workspaceFolderCount > 0"),
   "missing independent HDL project files TreeView contribution",
 );
 assert.ok(
   contributes.viewsContainers?.panel?.some((container) =>
-    container.id === "hdlToolkit-waveform"
-    && container.title === "%viewContainer.hdlToolkit-waveform.title%"
+    container.id === "OneVerilog-waveform"
+    && container.title === "%viewContainer.OneVerilog-waveform.title%"
     && container.icon === "resources/waveform/pulse.svg"),
   "missing Waveform bottom panel container",
 );
@@ -488,25 +494,25 @@ await readJson("resources/vivado/provenance.json");
 await readFile(join(root, "resources/vivado/LICENSE.Gladtbam-MIT"), "utf8");
 await readFile(join(root, "resources/vivado/NOTICE.md"), "utf8");
 assert.ok(
-  contributes.views?.["hdlToolkit-waveform"]?.some((view) =>
+  contributes.views?.["OneVerilog-waveform"]?.some((view) =>
     view.type === "webview"
-    && view.id === "hdlToolkit.waveformView"
-    && view.name === "%view.hdlToolkit.waveformView.name%"
+    && view.id === "OneVerilog.waveformView"
+    && view.name === "%view.OneVerilog.waveformView.name%"
     && view.icon === "resources/waveform/pulse.svg"),
   "missing default Waveform WebviewView",
 );
 assert.ok(
   contributes.viewsContainers?.panel?.some((container) =>
-    container.id === "hdlToolkit-vivado"
-    && container.title === "%viewContainer.hdlToolkit-vivado.title%"
+    container.id === "OneVerilog-vivado"
+    && container.title === "%viewContainer.OneVerilog-vivado.title%"
     && container.icon === "resources/vivado/book.svg"),
   "missing Vivado help bottom panel container",
 );
 assert.ok(
-  contributes.views?.["hdlToolkit-vivado"]?.some((view) =>
+  contributes.views?.["OneVerilog-vivado"]?.some((view) =>
     view.type === "webview"
-    && view.id === "hdlToolkit.vivadoHelpView"
-    && view.name === "%view.hdlToolkit.vivadoHelpView.name%"
+    && view.id === "OneVerilog.vivadoHelpView"
+    && view.name === "%view.OneVerilog.vivadoHelpView.name%"
     && view.icon === "resources/vivado/book.svg"),
   "missing Vivado help WebviewView",
 );
@@ -527,60 +533,60 @@ assert.ok(
 );
 
 const configuration = contributes.configuration?.properties;
-assert.equal(configuration?.["hdlToolkit.verible.path"]?.type, "string");
-assert.equal(configuration?.["hdlToolkit.verible.formatArgs"]?.type, "array");
-assert.equal(configuration?.["hdlToolkit.tools.timeoutMs"]?.default, 10000);
-assert.equal(configuration?.["hdlToolkit.verible.serverArgs"]?.type, "array");
-assert.equal(configuration?.["hdlToolkit.languageServices.enabled"]?.default, true);
-const backend = configuration["hdlToolkit.languageServices.backend"];
+assert.equal(configuration?.["OneVerilog.verible.path"]?.type, "string");
+assert.equal(configuration?.["OneVerilog.verible.formatArgs"]?.type, "array");
+assert.equal(configuration?.["OneVerilog.tools.timeoutMs"]?.default, 10000);
+assert.equal(configuration?.["OneVerilog.verible.serverArgs"]?.type, "array");
+assert.equal(configuration?.["OneVerilog.languageServices.enabled"]?.default, true);
+const backend = configuration["OneVerilog.languageServices.backend"];
 assert.equal(backend.default, "auto");
 assert.deepEqual(backend.enum, ["auto", "slang", "verible"]);
 assert.equal(backend.scope, "resource");
-assert.equal(configuration["hdlToolkit.languageServices.slangServerPath"].scope, "resource");
-assert.equal(configuration?.["hdlToolkit.project.exclude"]?.type, "array");
-assert.equal(configuration?.["hdlToolkit.waveform.livePreviewDelayMs"]?.default, 180);
-assert.equal(configuration?.["hdlToolkit.waveform.theme"], undefined);
-assert.equal(configuration?.["hdlToolkit.waveform.skin"]?.default, "auto");
+assert.equal(configuration["OneVerilog.languageServices.slangServerPath"].scope, "resource");
+assert.equal(configuration?.["OneVerilog.project.exclude"]?.type, "array");
+assert.equal(configuration?.["OneVerilog.waveform.livePreviewDelayMs"]?.default, 180);
+assert.equal(configuration?.["OneVerilog.waveform.theme"], undefined);
+assert.equal(configuration?.["OneVerilog.waveform.skin"]?.default, "auto");
 assert.deepEqual(
-  configuration?.["hdlToolkit.waveform.skin"]?.enum,
+  configuration?.["OneVerilog.waveform.skin"]?.enum,
   ["auto", "narrow", "narrower", "narrowerer"],
 );
-assert.equal(configuration?.["hdlToolkit.validation.verible.enabled"]?.type, "boolean");
-assert.equal(configuration?.["hdlToolkit.validation.verible.enabled"]?.default, true);
-assert.equal(configuration?.["hdlToolkit.validation.verible.enabled"]?.scope, "resource");
-assert.equal(configuration?.["hdlToolkit.vivado.enabled"]?.type, "boolean");
-assert.equal(configuration?.["hdlToolkit.vivado.enabled"]?.scope, "resource");
+assert.equal(configuration?.["OneVerilog.validation.verible.enabled"]?.type, "boolean");
+assert.equal(configuration?.["OneVerilog.validation.verible.enabled"]?.default, true);
+assert.equal(configuration?.["OneVerilog.validation.verible.enabled"]?.scope, "resource");
+assert.equal(configuration?.["OneVerilog.vivado.enabled"]?.type, "boolean");
+assert.equal(configuration?.["OneVerilog.vivado.enabled"]?.scope, "resource");
 assert.deepEqual(
-  configuration?.["hdlToolkit.vivado.language"]?.enum,
+  configuration?.["OneVerilog.vivado.language"]?.enum,
   ["auto", "en", "zh-cn"],
 );
 assert.deepEqual(
-  configuration?.["hdlToolkit.vivado.version"]?.enum,
+  configuration?.["OneVerilog.vivado.version"]?.enum,
   ["2024.2"],
 );
 assert.deepEqual(
-  configuration?.["hdlToolkit.vivado.help.autoOpen"]?.enum,
+  configuration?.["OneVerilog.vivado.help.autoOpen"]?.enum,
   ["onCompletion", "always", "never"],
 );
 for (const key of [
-  "hdlToolkit.sva.sampling.clock",
-  "hdlToolkit.sva.sampling.edge",
-  "hdlToolkit.sva.sampling.period",
-  "hdlToolkit.sva.sampling.phase",
-  "hdlToolkit.sva.reset.enabled",
-  "hdlToolkit.sva.reset.signal",
-  "hdlToolkit.sva.reset.active",
-  "hdlToolkit.sva.moduleName",
-  "hdlToolkit.sva.flexibleBounds.minCycles",
-  "hdlToolkit.sva.flexibleBounds.maxCycles",
+  "OneVerilog.sva.sampling.clock",
+  "OneVerilog.sva.sampling.edge",
+  "OneVerilog.sva.sampling.period",
+  "OneVerilog.sva.sampling.phase",
+  "OneVerilog.sva.reset.enabled",
+  "OneVerilog.sva.reset.signal",
+  "OneVerilog.sva.reset.active",
+  "OneVerilog.sva.moduleName",
+  "OneVerilog.sva.flexibleBounds.minCycles",
+  "OneVerilog.sva.flexibleBounds.maxCycles",
 ]) {
   assert.equal(configuration?.[key]?.scope, "resource", `${key} scope`);
 }
 for (const key of [
-  "hdlToolkit.sva.sampling.period",
-  "hdlToolkit.sva.sampling.phase",
-  "hdlToolkit.sva.flexibleBounds.minCycles",
-  "hdlToolkit.sva.flexibleBounds.maxCycles",
+  "OneVerilog.sva.sampling.period",
+  "OneVerilog.sva.sampling.phase",
+  "OneVerilog.sva.flexibleBounds.minCycles",
+  "OneVerilog.sva.flexibleBounds.maxCycles",
 ]) {
   assert.deepEqual(
     configuration?.[key]?.type,
@@ -594,7 +600,7 @@ for (const key of [
   );
 }
 assert.equal(
-  configuration?.["hdlToolkit.sva.sampling.period"]?.minimum,
+  configuration?.["OneVerilog.sva.sampling.period"]?.minimum,
   1,
   "SVA sampling period must remain positive",
 );
@@ -608,21 +614,21 @@ for (const backend of [
   "slang",
 ]) {
   assert.equal(
-    configuration?.[`hdlToolkit.validation.${backend}.enabled`]?.type,
+    configuration?.[`OneVerilog.validation.${backend}.enabled`]?.type,
     "boolean",
     `${backend} enabled type`,
   );
   assert.equal(
-    configuration?.[`hdlToolkit.validation.${backend}.enabled`]?.scope,
+    configuration?.[`OneVerilog.validation.${backend}.enabled`]?.scope,
     "resource",
     `${backend} enabled scope`,
   );
   assert.equal(
-    configuration?.[`hdlToolkit.validation.${backend}.path`]?.type,
+    configuration?.[`OneVerilog.validation.${backend}.path`]?.type,
     "string",
     `${backend} path type`,
   );
-  const args = configuration?.[`hdlToolkit.validation.${backend}.args`];
+  const args = configuration?.[`OneVerilog.validation.${backend}.args`];
   assert.equal(args?.type, "array", `${backend} args type`);
   assert.deepEqual(args?.items, { type: "string" }, `${backend} args items`);
   assert.deepEqual(args?.default, [], `${backend} args default`);

@@ -204,7 +204,7 @@ exports.run = async () => {
       waitFor(() => vscode.languages.getDiagnostics(validationDocumentB.uri)
         .some((diagnostic) => diagnostic.source === "Verible"), "Verible diagnostics in B"),
     ]);
-    const validationConfiguration = vscode.workspace.getConfiguration("hdlToolkit", folderA.uri);
+    const validationConfiguration = vscode.workspace.getConfiguration("OneVerilog", folderA.uri);
     await validationConfiguration.update(
       "validation.verible.enabled",
       false,
@@ -258,7 +258,7 @@ exports.run = async () => {
     );
     checks.push("Verible diagnostics setting clears/restores only its root; navigation stays available");
 
-    const configuration = vscode.workspace.getConfiguration("hdlToolkit", folderA.uri);
+    const configuration = vscode.workspace.getConfiguration("OneVerilog", folderA.uri);
     const previous = reports.find((report) => report.family === "verible" && report.root === folderA.uri.toString());
     await configuration.update("verible.serverArgs", ["--ruleset=none"], vscode.ConfigurationTarget.WorkspaceFolder);
     await waitFor(() => api.languageServices.reports().find((report) => report.root === previous.root && report.family === "verible" && report.generation !== previous.generation && report.state === "running"), "resource configuration restart");
@@ -280,7 +280,7 @@ exports.run = async () => {
     const formatterOnly = path.join(workspace, "formatter-only");
     fs.mkdirSync(formatterOnly);
     const formatterName = process.platform === "win32" ? "verible-verilog-format.exe" : "verible-verilog-format";
-    const previousDirectory = vscode.workspace.getConfiguration("hdlToolkit", folderA.uri).get("verible.path");
+    const previousDirectory = vscode.workspace.getConfiguration("OneVerilog", folderA.uri).get("verible.path");
     fs.copyFileSync(path.join(previousDirectory, formatterName), path.join(formatterOnly, formatterName));
     await configuration.update("verible.path", formatterOnly, vscode.ConfigurationTarget.WorkspaceFolder);
     await configuration.update("languageServices.enabled", true, vscode.ConfigurationTarget.WorkspaceFolder);
@@ -304,9 +304,9 @@ exports.run = async () => {
 
     const editor = await vscode.window.showTextDocument(formatting);
     assert.ok(editor);
-    await vscode.commands.executeCommand("hdlToolkit.restartLanguageServices");
+    await vscode.commands.executeCommand("OneVerilog.restartLanguageServices");
     assert.equal(api.languageServices.reports().find((report) => report.root === service.root).state, "running");
-    const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
+    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
     assert.equal(doctor.languageServices.services.length, 2);
     checks.push("manual restart and Doctor");
 
@@ -338,7 +338,7 @@ exports.run = async () => {
         .some((diagnostic) => diagnostic.source === "Slang"), "Slang syntax error");
       assert.ok(Array.isArray(await api.formatDocument(formatting, { tabSize: 2, insertSpaces: true })));
       checks.push(`auto selects ${selected.serverInfo?.name ?? "slang-server"} alongside B Verible, with diagnostics, navigation and independent formatting`);
-      const configB = vscode.workspace.getConfiguration("hdlToolkit", validationRootB.uri);
+      const configB = vscode.workspace.getConfiguration("OneVerilog", validationRootB.uri);
       await configB.update("languageServices.backend", "slang", vscode.ConfigurationTarget.WorkspaceFolder);
       await waitFor(() => rootService(validationRootB)?.family === "slang"
         && rootService(validationRootB).state === "running", "second Slang root");

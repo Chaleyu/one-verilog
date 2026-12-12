@@ -534,7 +534,7 @@ export class PinCheckController implements vscode.Disposable {
     requestedPath?: string,
   ): Promise<VivadoExecutableResolution | undefined> {
     const configured = requestedPath ?? vscode.workspace
-      .getConfiguration("hdlToolkit")
+      .getConfiguration("OneVerilog")
       .get<string>("pinCheck.vivadoPath", "");
     let resolution = resolveVivadoExecutable({ configuredPath: configured });
     if (resolution.executable !== undefined || resolution.batchScript !== undefined) {
@@ -562,7 +562,7 @@ export class PinCheckController implements vscode.Disposable {
 
   private timeoutSeconds(configUri: vscode.Uri): number {
     const value = vscode.workspace
-      .getConfiguration("hdlToolkit", configUri)
+      .getConfiguration("OneVerilog", configUri)
       .get<number>("pinCheck.timeoutSeconds", 7_200);
     return Number.isInteger(value) && value > 0 ? value : 7_200;
   }

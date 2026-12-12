@@ -68,7 +68,7 @@ async function executeGlobalGenerateWithNativeAction(
 ) {
   await vscode.window.showTextDocument(document);
   const tracked = trackCommand(() => vscode.commands.executeCommand(
-    "hdlToolkit.generateSvaFromWaveform",
+    "OneVerilog.generateSvaFromWaveform",
     document.uri,
   ));
   await primeQuickPick();
@@ -184,9 +184,9 @@ exports.run = async function run() {
   assert.equal(typeof extensionApi.sva.createSpiWaveTemplate, "function");
   const commands = await vscode.commands.getCommands(true);
   const registeredCommands = [
-    "hdlToolkit.generateSvaFromWaveform",
-    "hdlToolkit.exportSvaFromWaveform",
-    "hdlToolkit.createSpiWaveTemplate",
+    "OneVerilog.generateSvaFromWaveform",
+    "OneVerilog.exportSvaFromWaveform",
+    "OneVerilog.createSpiWaveTemplate",
   ];
   for (const command of registeredCommands) {
     assert.ok(commands.includes(command), `Global command missing: ${command}`);
@@ -237,7 +237,7 @@ exports.run = async function run() {
       "sva.flexibleBounds.maxCycles",
     ];
     const normalConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       normalDocument.uri,
     );
     for (const key of optionalConfigurationKeys) {
@@ -268,7 +268,7 @@ exports.run = async function run() {
         );
       }
       const freshUnsetConfiguration = vscode.workspace.getConfiguration(
-        "hdlToolkit",
+        "OneVerilog",
         normalDocument.uri,
       );
       unsetConfigurationSnapshot = optionalConfigurationKeys.map((key) => {
@@ -593,7 +593,7 @@ exports.run = async function run() {
       assert.equal(fs.existsSync(defaultSaveTarget), false);
       const cancelledExport = trackCommand(() =>
         vscode.commands.executeCommand(
-          "hdlToolkit.exportSvaFromWaveform",
+          "OneVerilog.exportSvaFromWaveform",
           normalDocument.uri,
         ));
       assert.equal(
@@ -616,14 +616,14 @@ exports.run = async function run() {
       assert.equal(fs.existsSync(defaultSaveTarget), false);
       nativeSaveDialogCancellation = {
         executed: true,
-        command: "hdlToolkit.exportSvaFromWaveform",
+        command: "OneVerilog.exportSvaFromWaveform",
         cancelled: true,
         title: dialogResult.title,
         className: dialogResult.className,
       };
     }
     const globalSpi = await vscode.commands.executeCommand(
-      "hdlToolkit.createSpiWaveTemplate",
+      "OneVerilog.createSpiWaveTemplate",
     );
     assert.equal(globalSpi.isUntitled, true);
     assert.equal(parseJwave(globalSpi.getText()).ok, true);
@@ -633,16 +633,16 @@ exports.run = async function run() {
       ? "installed-vsix"
       : "repository-development";
     const executedGlobalCommands = [
-      "hdlToolkit.generateSvaFromWaveform",
+      "OneVerilog.generateSvaFromWaveform",
       ...(nativeSaveDialogCancellation.executed
-        ? ["hdlToolkit.exportSvaFromWaveform"]
+        ? ["OneVerilog.exportSvaFromWaveform"]
         : []),
-      "hdlToolkit.createSpiWaveTemplate",
+      "OneVerilog.createSpiWaveTemplate",
     ];
     const unexecutedGlobalCommands = [
       ...(!nativeSaveDialogCancellation.executed
         ? [{
-          command: "hdlToolkit.exportSvaFromWaveform",
+          command: "OneVerilog.exportSvaFromWaveform",
           reason: nativeSaveDialogCancellation.reason,
         }]
         : []),
@@ -650,7 +650,7 @@ exports.run = async function run() {
     const unexecutedNativeOperations =
       nativeSaveDialogCancellation.executed
         ? [{
-          command: "hdlToolkit.exportSvaFromWaveform",
+          command: "OneVerilog.exportSvaFromWaveform",
           operation: "successful native save",
           reason:
             "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",

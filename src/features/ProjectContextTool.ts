@@ -26,7 +26,7 @@ export const PROJECT_CONTEXT_TOOL_NAME = "one_verilog_project_context";
 
 const MAX_MAPPED_HIERARCHY_NODES = 400;
 const MAX_MAPPED_HIERARCHY_DEPTH = 40;
-const CANCELLED_TEXT = "# one-verilog project context\n\nThe project context request was cancelled before project indexing completed.\n";
+const CANCELLED_TEXT = "# One Verilog project context\n\nThe project context request was cancelled before project indexing completed.\n";
 
 export interface ProjectContextToolInput {
   readonly resource?: string;
@@ -64,8 +64,8 @@ export function registerProjectContextTool(
       const resource = inputLabel(options.input?.resource);
       return {
         invocationMessage: resource === ""
-          ? "Reading one-verilog project context"
-          : `Reading one-verilog project context for ${resource}`,
+          ? "Reading One Verilog project context"
+          : `Reading One Verilog project context for ${resource}`,
       };
     },
   });
@@ -299,7 +299,7 @@ function displayPath(root: string, filePath: string): string {
 function unavailableText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const safe = message.replace(/\s+/gu, " ").trim().slice(0, 300);
-  return `# one-verilog project context\n\nProject context is unavailable: ${safe === "" ? "unknown error" : safe}\n`;
+  return `# One Verilog project context\n\nProject context is unavailable: ${safe === "" ? "unknown error" : safe}\n`;
 }
 
 function inputLabel(value: unknown): string {

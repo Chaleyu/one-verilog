@@ -83,7 +83,7 @@ exports.run = async function run() {
       })
       : { extension, api: await extension.activate() };
     assert.equal(extension.id, "chale.one-verilog");
-    assert.equal(extension.packageJSON.displayName, "one-verilog");
+    assert.equal(extension.packageJSON.displayName, "One Verilog");
     assert.equal(extension.packageJSON.version, manifest.version);
     api = activated.api;
     assert.ok(api?.waveform, "Waveform API is missing");
@@ -1146,7 +1146,7 @@ exports.run = async function run() {
     checks.push("SvaController AbortSignal blocks stale preview publication");
 
     const clockConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       firstUri,
     );
     const originalClock = clockConfiguration.get("sva.sampling.clock");
@@ -1597,7 +1597,7 @@ exports.run = async function run() {
     });
     assert.equal(disposalReport?.surface, "editor");
     const disposalConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       disposalUri,
     );
     const originalDisposalClock = disposalConfiguration.get(
@@ -1687,7 +1687,7 @@ exports.run = async function run() {
       vscode.workspace.textDocuments.map((document) => document.uri.toString()),
     );
     const svaConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       ambiguousUri,
     );
     const samplingKeys = [

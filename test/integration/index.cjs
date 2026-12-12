@@ -146,7 +146,7 @@ exports.run = async function run() {
     assert.ok(extension, `Development extension not found: ${extensionId}`);
     assert.equal(extension.id, "chale.one-verilog");
     assert.equal(extension.packageJSON.name, "one-verilog");
-    assert.equal(extension.packageJSON.displayName, "one-verilog");
+    assert.equal(extension.packageJSON.displayName, "One Verilog");
     assert.equal(
       samePath(extension.extensionPath, root),
       true,
@@ -171,7 +171,7 @@ exports.run = async function run() {
     const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR;
     assert.ok(veribleDirectory, "HDL_INTEGRATION_VERIBLE_DIR is required");
     setPhase("configuration");
-    const hdlConfiguration = vscode.workspace.getConfiguration("hdlToolkit");
+    const hdlConfiguration = vscode.workspace.getConfiguration("OneVerilog");
     await hdlConfiguration.update(
       "verible.path",
       veribleDirectory,
@@ -346,9 +346,9 @@ exports.run = async function run() {
           ["persistence-child.sv", "persistence-top.sv"],
         );
         const sourceItem = fileItems.find((item) =>
-          item.contextValue === "hdlToolkit.projectFilesSource");
+          item.contextValue === "OneVerilog.projectFilesSource");
         assert.ok(sourceItem);
-        assert.equal(sourceItem.command?.command, "hdlToolkit.openProjectLocation");
+        assert.equal(sourceItem.command?.command, "OneVerilog.openProjectLocation");
         assert.equal(
           samePath(
             sourceItem.command.arguments[0].fsPath,
@@ -358,7 +358,7 @@ exports.run = async function run() {
         );
         assert.deepEqual(
           fileTree.getChildren(secondFileRoot).map((item) =>
-            item.contextValue === "hdlToolkit.projectFilesSource"
+            item.contextValue === "OneVerilog.projectFilesSource"
               ? item.label
               : item.label),
           ["other-root.sv"],
@@ -367,7 +367,7 @@ exports.run = async function run() {
         fileTree.dispose();
       }
       await initialProbeController.setTop(probeFolder.uri, "persistence_top");
-      const topStateKey = `hdlToolkit.project.top:${probeFolder.uri.toString()}`;
+      const topStateKey = `OneVerilog.project.top:${probeFolder.uri.toString()}`;
       const storedTop = durable.get(topStateKey);
       assert.equal(storedTop?.name, "persistence_top");
       initialProbeController.dispose();
@@ -580,14 +580,14 @@ exports.run = async function run() {
       fs.rmSync(probeOtherFile, { force: true });
     }
 
-    await vscode.commands.executeCommand("hdlToolkit.showLog");
-    await vscode.commands.executeCommand("hdlToolkit.projectFiles.focus");
-    await vscode.commands.executeCommand("hdlToolkit.project.focus");
+    await vscode.commands.executeCommand("OneVerilog.showLog");
+    await vscode.commands.executeCommand("OneVerilog.projectFiles.focus");
+    await vscode.commands.executeCommand("OneVerilog.project.focus");
     api = extension.exports;
     assert.equal(typeof api?.formatDocument, "function", "Formatting API missing");
     assert.equal(typeof api?.formatRange, "function", "Range formatting API missing");
 
-    const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
+    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
     assert.equal(doctor?.workspaceTrusted, true, "Integration workspace is not trusted");
     assert.equal(doctor?.verible?.status, "available", "Verible Doctor status");
     assert.equal(doctor?.verible?.version, "v0.0-4298-g085eef05");
@@ -655,7 +655,7 @@ exports.run = async function run() {
     const childDeclaration = topHierarchy[0].children.find((node) => node.instance?.name === "u_child");
     assert.equal(childDeclaration?.instance?.nameSpan.start.line, 7);
     await vscode.commands.executeCommand(
-      "hdlToolkit.openProjectLocation",
+      "OneVerilog.openProjectLocation",
       vscode.Uri.file(projectTopFile),
       childDeclaration.instance.nameSpan.start.line,
       childDeclaration.instance.nameSpan.start.column,
@@ -826,7 +826,7 @@ exports.run = async function run() {
     const fullFormatDocument = await vscode.workspace.openTextDocument(fullFormatFile);
     const fullFormatEditor = await vscode.window.showTextDocument(fullFormatDocument);
     const resourceConfiguration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       fullFormatDocument.uri,
     );
 

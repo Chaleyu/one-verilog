@@ -487,7 +487,7 @@ export class FormatCoordinator implements vscode.Disposable {
 
   private readConfiguration(resource?: vscode.Uri): FormatterConfiguration {
     const configuration = vscode.workspace.getConfiguration(
-      "hdlToolkit",
+      "OneVerilog",
       resource,
     );
     const explicitPath = configuration.get<string>("verible.path", "");
@@ -501,7 +501,7 @@ export class FormatCoordinator implements vscode.Disposable {
     ) {
       throw new FormattingError(
         "invalid-configuration",
-        "hdlToolkit.verible.formatArgs must be an array of strings.",
+        "OneVerilog.verible.formatArgs must be an array of strings.",
       );
     }
     const timeoutMs = configuration.get<number>(
@@ -511,7 +511,7 @@ export class FormatCoordinator implements vscode.Disposable {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
       throw new FormattingError(
         "invalid-configuration",
-        "hdlToolkit.tools.timeoutMs must be a positive integer.",
+        "OneVerilog.tools.timeoutMs must be a positive integer.",
       );
     }
     return {

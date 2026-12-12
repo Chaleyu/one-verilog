@@ -11,7 +11,7 @@ exports.run = async () => {
   try {
     const extension=await activateExtensionFromRoot({extensionId:'chale.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
     assert.ok(extension);
-    const setting=vscode.workspace.getConfiguration('hdlToolkit');
+    const setting=vscode.workspace.getConfiguration('OneVerilog');
     for(const key of ['verible.path']) {
       const inspected=setting.inspect(key);
       assert.equal(inspected.globalValue,undefined);
@@ -120,10 +120,10 @@ exports.run = async () => {
     checks.push('created and deleted source files refresh navigation');
     const pinConfig=vscode.Uri.file(path.join(root,'pincheck.json'));
     const before=fs.readdirSync(root).sort();
-    const checked=await vscode.commands.executeCommand('hdlToolkit.pinCheck.check',pinConfig);
+    const checked=await vscode.commands.executeCommand('OneVerilog.pinCheck.check',pinConfig);
     assert.equal(checked.state,'checked');
     assert.equal(checked.result.report.pin_count,1);
-    const prepared=await vscode.commands.executeCommand('hdlToolkit.pinCheck.prepare',pinConfig);
+    const prepared=await vscode.commands.executeCommand('OneVerilog.pinCheck.prepare',pinConfig);
     assert.equal(prepared.state,'prepared');
     const pinPreview=vscode.Uri.parse(prepared.previewUri);
     const pinDocument=await vscode.workspace.openTextDocument(pinPreview);
@@ -142,7 +142,7 @@ exports.run = async () => {
     checks.push('public pincheck Check and Prepare work offline without writing output');
     const cancelled=new vscode.CancellationTokenSource();cancelled.cancel();
     try {
-      for(const command of ['hdlToolkit.pinCheck.check','hdlToolkit.pinCheck.prepare']) {
+      for(const command of ['OneVerilog.pinCheck.check','OneVerilog.pinCheck.prepare']) {
         const result=await vscode.commands.executeCommand(command,pinConfig,cancelled.token);
         assert.equal(result.state,'cancelled');
       }
@@ -157,7 +157,7 @@ exports.run = async () => {
       error=>error.code==='untrusted-workspace' && /source was left unchanged/u.test(error.message));
     assert.equal(top.getText(),beforeBlockedFormat);
     checks.push('installed formatter API reports restricted workspace and preserves SV document (notification UI pending)');
-    await vscode.commands.executeCommand('hdlToolkit.refreshHierarchy');
+    await vscode.commands.executeCommand('OneVerilog.refreshHierarchy');
     let projectSources=[];
     for(let attempt=0;attempt<100;attempt+=1){
       projectSources=extension.api.projects.sources(top.uri);
@@ -190,7 +190,7 @@ exports.run = async () => {
       'VHDL declarations must not be offered for generation');
     checks.push('restricted host: missing SV declarations and removed VHDL generation return no empty preview');
     const ucf=vscode.Uri.file(path.join(root,'pins.ucf'));
-    const unselected=await vscode.commands.executeCommand('hdlToolkit.convertUcfToXdc',ucf);
+    const unselected=await vscode.commands.executeCommand('OneVerilog.convertUcfToXdc',ucf);
     assert.equal(unselected.state,'preview');
     assert.equal(unselected.preview.conversion.xdc,'');
     assert.equal(unselected.preview.conversion.report.manualCount,1);
@@ -236,14 +236,14 @@ exports.run = async () => {
     assert.equal(await extension.api.waveform.export(wave.uri,'svg',invalidExport),false);
     assert.equal(fs.existsSync(invalidExport.fsPath),false);
     const beforeInvalidSva=fs.readdirSync(root).sort();
-    const invalidSva=await vscode.commands.executeCommand('hdlToolkit.generateSvaFromWaveform',wave.uri);
+    const invalidSva=await vscode.commands.executeCommand('OneVerilog.generateSvaFromWaveform',wave.uri);
     assert.equal(invalidSva.ok,false);
     assert.ok(invalidSva.diagnostics.length>0);
-    const invalidSvaExport=await vscode.commands.executeCommand('hdlToolkit.exportSvaFromWaveform',wave.uri);
+    const invalidSvaExport=await vscode.commands.executeCommand('OneVerilog.exportSvaFromWaveform',wave.uri);
     assert.equal(invalidSvaExport.ok,false);
     assert.equal(invalidSvaExport.cancelled,false);
     assert.deepEqual(fs.readdirSync(root).sort(),beforeInvalidSva);
-    for(const command of ['hdlToolkit.generateSvaFromWaveform','hdlToolkit.exportSvaFromWaveform']) {
+    for(const command of ['OneVerilog.generateSvaFromWaveform','OneVerilog.exportSvaFromWaveform']) {
       assert.equal(await vscode.commands.executeCommand(command,top.uri),undefined);
     }
     checks.push('public SVA generate/export reject malformed JWave and non-JWave input without creating files; positive interactive sampling pending');
@@ -308,7 +308,7 @@ exports.run = async () => {
     const separated=await extension.api.projects.initializePreviews(top.uri);
     for(const preview of separated) assert.doesNotMatch(preview.content,/nested-project/u);
     checks.push('removing and re-adding nested workspace updates parent discovery and initialization previews');
-    const doctor=await vscode.commands.executeCommand('hdlToolkit.doctor');
+    const doctor=await vscode.commands.executeCommand('OneVerilog.doctor');
     assert.ok(doctor);
     assert.equal(doctor.workspaceTrusted,vscode.workspace.isTrusted);
     assert.equal(doctor.verible.status,'blocked');
@@ -316,7 +316,7 @@ exports.run = async () => {
     assert.match(doctor.verible.diagnostic,/restriction/u);
     assert.ok(doctor.projects.some(item=>item.status==='missing-tool'));
     checks.push('registered Doctor reports actual restriction and no VHDL formatter');
-    const template=await vscode.commands.executeCommand('hdlToolkit.createSpiWaveTemplate');
+    const template=await vscode.commands.executeCommand('OneVerilog.createSpiWaveTemplate');
     assert.equal(template.isUntitled,true);
     const templateText=template.getText();
     const spiUri=vscode.Uri.file(path.join(root,'generated-spi.jwave'));

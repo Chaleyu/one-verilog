@@ -104,7 +104,7 @@ writeFileSync(join(workspace, "alt_top.sv"), [
   "",
 ].join("\n"));
 writeFileSync(join(workspace, ".vscode", "settings.json"), JSON.stringify({
-  "hdlToolkit.verible.path": veribleDirectory,
+  "OneVerilog.verible.path": veribleDirectory,
 }, null, 2));
 
 try {

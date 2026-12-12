@@ -110,7 +110,9 @@ interface WorkOwner extends StorageLockOwner {
   readonly workRoot: string;
 }
 
-const RECEIPT_NAME = ".hdl-toolkit-install.json";
+const RECEIPT_NAME = ".one-verilog-install.json";
+// Read existing 0.5.9 caches without rewriting them or reinstalling tools.
+const LEGACY_RECEIPT_NAME = ".hdl-toolkit-install.json";
 const WORK_OWNER_SUFFIX = ".owner.json";
 const DOWNLOAD_REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
 const VERSION_OUTPUT_LIMIT = 64 * 1024;
@@ -269,6 +271,19 @@ async function hashFile(
   return hash.digest("hex");
 }
 
+async function readReceipt(readyPath: string): Promise<{ name: string; receipt: InstalledReceipt }> {
+  let name = RECEIPT_NAME;
+  let raw: string;
+  try {
+    raw = await readFile(path.join(readyPath, name), "utf8");
+  } catch (error) {
+    if (!isNodeError(error, "ENOENT")) throw error;
+    name = LEGACY_RECEIPT_NAME;
+    raw = await readFile(path.join(readyPath, name), "utf8");
+  }
+  return { name, receipt: parseReceipt(raw) };
+}
+
 function parseReceipt(raw: string): InstalledReceipt {
   let value: unknown;
   try {
@@ -385,6 +400,7 @@ function parseReceipt(raw: string): InstalledReceipt {
       || typeof entry.relativePath !== "string"
       || !isSafeRelativePath(entry.relativePath)
       || entry.relativePath === RECEIPT_NAME
+      || entry.relativePath === LEGACY_RECEIPT_NAME
       || !("sha256" in entry)
       || typeof entry.sha256 !== "string"
       || !SHA256_PATTERN.test(entry.sha256)
@@ -1124,7 +1140,7 @@ export class ToolInstaller {
             signal: options.signal,
             headers: {
               accept: "application/octet-stream",
-              "user-agent": "one-verilog-toolkit-tool-installer",
+              "user-agent": "one-verilog-tool-installer",
             },
           });
         } catch (error) {
@@ -1394,9 +1410,7 @@ export class ToolInstaller {
     if (!isContained(path.join(this.storageRoot, "versions"), readyPath)) {
       throw new ToolDistributionError("cache", "Cached tool path escaped storage.");
     }
-    const receipt = parseReceipt(
-      await readFile(path.join(readyPath, RECEIPT_NAME), "utf8"),
-    );
+    const { receipt } = await readReceipt(readyPath);
     if (
       receipt.toolId !== toolId
       || receipt.platformKey !== this.platform.key
@@ -1418,9 +1432,7 @@ export class ToolInstaller {
   ): Promise<{ readonly installed: InstalledToolVersion }> {
     const finalRoot = this.versionRoot(toolId, installKey);
     const readyPath = path.join(finalRoot, "ready");
-    const receipt = parseReceipt(
-      await readFile(path.join(readyPath, RECEIPT_NAME), "utf8"),
-    );
+    const { receipt, name: receiptName } = await readReceipt(readyPath);
     if (
       receipt.toolId !== toolId
       || receipt.platformKey !== this.platform.key
@@ -1440,7 +1452,7 @@ export class ToolInstaller {
         .join("/");
       actualByPath.set(this.payloadPathKey(relativePath), filePath);
     }
-    if (!actualByPath.has(this.payloadPathKey(RECEIPT_NAME))) {
+    if (!actualByPath.has(this.payloadPathKey(receiptName))) {
       throw new ToolDistributionError(
         "cache",
         "Installed receipt disappeared during verification.",
@@ -1473,7 +1485,7 @@ export class ToolInstaller {
         );
       }
     }
-    const receiptKey = this.payloadPathKey(RECEIPT_NAME);
+    const receiptKey = this.payloadPathKey(receiptName);
     for (const [key, filePath] of actualByPath) {
       if (key !== receiptKey && !expectedByPath.has(key)) {
         throw new ToolDistributionError(
@@ -1917,10 +1929,7 @@ export class ToolInstaller {
       try {
         const info = await lstat(candidate);
         if (!info.isDirectory() || info.isSymbolicLink()) continue;
-        const receipt = parseReceipt(await readFile(
-          path.join(candidate, "ready", RECEIPT_NAME),
-          "utf8",
-        ));
+        const { receipt } = await readReceipt(path.join(candidate, "ready"));
         if (
           receipt.toolId !== toolId
           || receipt.platformKey !== this.platform.key

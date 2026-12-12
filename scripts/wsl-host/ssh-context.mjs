@@ -1752,12 +1752,12 @@ async function removeOwnedRemoteWorkspace(options) {
   );
   const expectedRunRoot = path.posix.join(
     workspaceRoot,
-    `verilog-toolkit-m6-${options.workspaceRunId}`,
+    `one-verilog-m6-${options.workspaceRunId}`,
   );
   if (
     options.workspaceRunRoot !== expectedRunRoot
     || path.posix.basename(expectedRunRoot)
-      !== `verilog-toolkit-m6-${options.workspaceRunId}`
+      !== `one-verilog-m6-${options.workspaceRunId}`
   ) {
     throw new WslHostError(
       `Refusing to remove an unexpected SSH workspace path: ${options.workspaceRunRoot}`,
@@ -1898,7 +1898,7 @@ export async function createSshWorkspace(options) {
   );
   const workspaceRunRoot = path.posix.join(
     workspaceRoot,
-    `verilog-toolkit-m6-${options.runId}`,
+    `one-verilog-m6-${options.runId}`,
   );
   if (await remotePathExists(options.distribution, workspaceRunRoot)) {
     throw new WslHostError(

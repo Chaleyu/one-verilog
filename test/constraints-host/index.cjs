@@ -160,7 +160,7 @@ exports.run = async function run() {
   const extension = vscode.extensions.getExtension(
     extensionId,
   );
-  assert.ok(extension, "one-verilog extension was not loaded");
+  assert.ok(extension, "One Verilog extension was not loaded");
   const expectedExtensionRoot =
     process.env.HDL_CONSTRAINTS_EXPECTED_EXTENSION_ROOT;
   const activated = expectedExtensionRoot
@@ -178,13 +178,13 @@ exports.run = async function run() {
   assert.ok(api?.constraints, "Constraint conversion API is missing");
   assert.ok(
     (await vscode.commands.getCommands(true)).includes(
-      "hdlToolkit.convertUcfToXdc",
+      "OneVerilog.convertUcfToXdc",
     ),
     "Global UCF conversion command is missing",
   );
   assert.ok(
     (await vscode.commands.getCommands(true)).includes(
-      "hdlToolkit.saveConvertedXdc",
+      "OneVerilog.saveConvertedXdc",
     ),
     "Global UCF preview save command is missing",
   );
@@ -212,7 +212,7 @@ exports.run = async function run() {
     assert.ok(project);
     await api.projects.setTop(folder.uri, "top");
     const previewUcf = (token, resource = sourceUri) => vscode.commands.executeCommand(
-      "hdlToolkit.convertUcfToXdc",
+      "OneVerilog.convertUcfToXdc",
       resource,
       token,
     );
@@ -225,7 +225,7 @@ exports.run = async function run() {
       try {
         vscode.window.showSaveDialog = async () => targetUri;
         return await vscode.commands.executeCommand(
-          "hdlToolkit.saveConvertedXdc",
+          "OneVerilog.saveConvertedXdc",
         );
       } finally {
         vscode.window.showSaveDialog = originalSaveDialog;
@@ -352,8 +352,8 @@ exports.run = async function run() {
     if (expectedExtensionRoot) {
       const commands = await vscode.commands.getCommands(true);
       const registeredCommands = [
-        "hdlToolkit.convertUcfToXdc",
-        "hdlToolkit.saveConvertedXdc",
+        "OneVerilog.convertUcfToXdc",
+        "OneVerilog.saveConvertedXdc",
       ];
       for (const command of registeredCommands) {
         assert.ok(commands.includes(command), `Global command missing: ${command}`);
@@ -387,7 +387,7 @@ exports.run = async function run() {
         );
         assert.equal(fs.existsSync(defaultTarget), false);
         const cancelledGlobalSave = trackCommand(() =>
-          vscode.commands.executeCommand("hdlToolkit.saveConvertedXdc"));
+          vscode.commands.executeCommand("OneVerilog.saveConvertedXdc"));
         assert.equal(
           cancelledGlobalSave.settled,
           false,
@@ -406,7 +406,7 @@ exports.run = async function run() {
         assert.equal(fs.existsSync(defaultTarget), false);
         nativeSaveDialogCancellation = {
           executed: true,
-          command: "hdlToolkit.saveConvertedXdc",
+          command: "OneVerilog.saveConvertedXdc",
           cancelled: true,
           title: dialogResult.title,
           className: dialogResult.className,
@@ -507,10 +507,10 @@ exports.run = async function run() {
           "api.constraints.convertUcfToXdc preview",
           "api.constraints.savePreview exclusive create",
           "api.constraints.savePreview existing-file rejection",
-          "global hdlToolkit.convertUcfToXdc preview",
+          "global OneVerilog.convertUcfToXdc preview",
           "api.projects.refresh indexing preview rejection and reconvert",
           ...(nativeSaveDialogCancellation.executed
-            ? ["global hdlToolkit.saveConvertedXdc native dialog cancellation"]
+            ? ["global OneVerilog.saveConvertedXdc native dialog cancellation"]
             : []),
         ],
         installedRootClassProbes: [
@@ -520,13 +520,13 @@ exports.run = async function run() {
         unexecutedInteractiveChecks: [
           ...(nativeSaveDialogCancellation.executed
             ? [{
-              command: "hdlToolkit.saveConvertedXdc",
+              command: "OneVerilog.saveConvertedXdc",
               operation: "successful native save",
               reason:
                 "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",
             }]
             : [{
-              command: "hdlToolkit.saveConvertedXdc",
+              command: "OneVerilog.saveConvertedXdc",
               reason: nativeSaveDialogCancellation.reason,
             }]),
           {
@@ -535,7 +535,7 @@ exports.run = async function run() {
               "Cross-extension vscode.window and workspace monkeypatches are development-only; all such checks remain in the development suite.",
           },
         ],
-        globalCommand: "hdlToolkit.convertUcfToXdc",
+        globalCommand: "OneVerilog.convertUcfToXdc",
         nativeSaveDialogCancellation,
         ucfRefreshCase: ucfRefreshSummary,
         ucfRefreshTrace: traceWrite,
@@ -617,7 +617,7 @@ exports.run = async function run() {
     ) {
       if (
         command === "setContext"
-        && args[0] === "oneVerilog.ucfConversionPreviewAvailable"
+        && args[0] === "OneVerilog.ucfConversionPreviewAvailable"
       ) {
         contextUpdates.push(args[1]);
       }
@@ -674,7 +674,7 @@ exports.run = async function run() {
         return vscode.Uri.file(dialogReportTarget);
       };
       dialogReportSave = await vscode.commands.executeCommand(
-        "hdlToolkit.saveConvertedXdc",
+        "OneVerilog.saveConvertedXdc",
       );
     } finally {
       vscode.window.showSaveDialog = originalReportDialog;
@@ -937,7 +937,7 @@ exports.run = async function run() {
         return vscode.Uri.file(dialogGuardTarget);
       };
       dialogGuardSave = await vscode.commands.executeCommand(
-        "hdlToolkit.saveConvertedXdc",
+        "OneVerilog.saveConvertedXdc",
       );
     } finally {
       vscode.window.showSaveDialog = originalDialog;
@@ -1240,7 +1240,7 @@ exports.run = async function run() {
       ) {
         if (
           command === "setContext"
-          && args[0] === "oneVerilog.ucfConversionPreviewAvailable"
+          && args[0] === "OneVerilog.ucfConversionPreviewAvailable"
         ) {
           lifecycleContextUpdates.push(args[1]);
         }
@@ -1480,7 +1480,7 @@ exports.run = async function run() {
       showDocument: async () => undefined,
     });
     const stalePending = conflictController.commandHandlers()
-      ["hdlToolkit.convertUcfToXdc"](sourceUri);
+      ["OneVerilog.convertUcfToXdc"](sourceUri);
     await delay(50);
     await vscode.window.showTextDocument(sourceDocument);
     const editor = vscode.window.activeTextEditor;
@@ -1508,7 +1508,7 @@ exports.run = async function run() {
       toolSourceRepoRoot: paths.repoRoot,
       previewCreated: true,
       explicitSave: true,
-      explicitSaveCommand: "hdlToolkit.saveConvertedXdc",
+      explicitSaveCommand: "OneVerilog.saveConvertedXdc",
       existingFileProtected: true,
       dialogReportChangeRejected: true,
       cancellation: true,
@@ -1549,7 +1549,7 @@ exports.run = async function run() {
         existingDisposeSuppressesNotification: true,
       },
       maliciousTclQuoted: true,
-      globalCommand: "hdlToolkit.convertUcfToXdc",
+      globalCommand: "OneVerilog.convertUcfToXdc",
       ucfRefreshCase: ucfRefreshSummary,
       ucfRefreshTrace: traceWrite,
     });

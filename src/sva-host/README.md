@@ -24,16 +24,16 @@ Normal `.json` and `.json5` files are rejected before parsing.
 
 Explicit options have highest priority. Complete settings may then supply:
 
-- `hdlToolkit.sva.sampling.clock`
-- `hdlToolkit.sva.sampling.edge` (`posedge` or `negedge`)
-- `hdlToolkit.sva.sampling.period`
-- `hdlToolkit.sva.sampling.phase`
-- `hdlToolkit.sva.reset.enabled`
-- `hdlToolkit.sva.reset.signal`
-- `hdlToolkit.sva.reset.active` (`high` or `low`)
-- `hdlToolkit.sva.moduleName`
-- `hdlToolkit.sva.flexibleBounds.minCycles`
-- `hdlToolkit.sva.flexibleBounds.maxCycles`
+- `OneVerilog.sva.sampling.clock`
+- `OneVerilog.sva.sampling.edge` (`posedge` or `negedge`)
+- `OneVerilog.sva.sampling.period`
+- `OneVerilog.sva.sampling.phase`
+- `OneVerilog.sva.reset.enabled`
+- `OneVerilog.sva.reset.signal`
+- `OneVerilog.sva.reset.active` (`high` or `low`)
+- `OneVerilog.sva.moduleName`
+- `OneVerilog.sva.flexibleBounds.minCycles`
+- `OneVerilog.sva.flexibleBounds.maxCycles`
 
 The manifest contribution belongs to Peirce.
 

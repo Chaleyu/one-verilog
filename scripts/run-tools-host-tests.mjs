@@ -87,7 +87,7 @@ writeFileSync(workspaceFile, JSON.stringify({
   folders: [{ path: "." }],
   settings: {
     "security.workspace.trust.enabled": false,
-    "hdlToolkit.languageServices.backend": "verible",
+    "OneVerilog.languageServices.backend": "verible",
   },
 }, null, 2));
 

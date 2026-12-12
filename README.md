@@ -1,8 +1,14 @@
-# one-verilog
+# One Verilog
 
 用于 VS Code 的 Verilog 和 SystemVerilog 扩展。用 Slang 解析工程语义、按参数展开实例并追溯连接，用 Verible 格式化代码。语言服务不可用时，仍可使用内置导航。
 
 [中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
+
+## 开发版命名变更
+
+扩展列表和命令面板使用 **One Verilog**，扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。扩展不会自动改写这些文件。
+
+工作区状态也使用新前缀。升级后如需沿用之前的工程选择，请重新打开 Vivado 工程、选择顶层并按需重建诊断基线。已有工具缓存可继续使用。
 
 ## 0.5.9 新功能
 
@@ -20,7 +26,7 @@
 
 1. 在 [GitHub Actions](https://github.com/Chaleyu/one-verilog/actions/workflows/verify.yml) 中打开成功的版本标签构建或手动构建，下载与扩展宿主匹配的 Artifact。
 2. 解压并核对同目录的 SHA-256 文件。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
-3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **one-verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
+3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One Verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
 平台包内置 Slang CLI、slang-server 和 Verible，首次使用时按需解压。本地工具路径可分别覆盖。Vivado 需另行安装。
 
@@ -78,8 +84,8 @@
   当前 `.jwave`，源码编辑器保留在上方，并支持手动刷新和按文档开启的 live preview
 - 波形 Webview 支持 VS Code native color theme、WaveDrom 版式皮肤、过滤后 SVG、真实 canvas PNG、
   SVG 文件导出和显式点击复制图像
-- 命令 `one-verilog: Doctor`：显示宿主、信任状态、Verible 路径与版本
-- 命令 `one-verilog: Show Log`：打开扩展输出日志
+- 命令 `One Verilog: Doctor`：显示宿主、信任状态、Verible 路径与版本
+- 命令 `One Verilog: Show Log`：打开扩展输出日志
 - Verilog/SV 选区格式化和 BOM、行尾、末尾换行保护
 - 同一文档的新请求取消旧请求；文档版本变化、取消、超时或失败时不产生编辑
 - 受限工作区禁止执行外部 Verible；VHDL 使用内置静态解析提供基础编辑/大纲/导航/补全
@@ -180,7 +186,7 @@ typed callback 已保留在 host 边界，但 SVA 生成与逐拍语义验收仍
 工程发现优先读取根目录原生 `verible.filelist`；没有该文件时扫描 HDL 源文件。
 VHDL-LS 原生 `vhdl_ls.toml` 的 `libraries` 文件集合会加入对应根。扫描忽略
 `.git`、`.hg`、`.svn`、`node_modules`、`build`、`dist`、`out`、`coverage`
-和 `hdlToolkit.project.exclude`，不跟随符号链接。VHDL library glob 从首个
+和 `OneVerilog.project.exclude`，不跟随符号链接。VHDL library glob 从首个
 通配符前的固定目录开始遍历，`rtl/**/*.vhd` 不会被误当成
 `rtl/**` 目录；起点或中间路径为 junction/symlink 时不向外根扫描。
 
@@ -201,14 +207,14 @@ conditional 标记展示；未找到类型、同名歧义、循环和宏派生�
 零候选或多候选都会清除旧选择并提示重新选择。
 
 SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具一致：
-`hdlToolkit.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
+`OneVerilog.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
 不启动原生索引进程，状态明确显示 SV 索引工具不可用；基础编辑、内置导航以及打包的
 VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
 ## 使用 Slang 实例层次和追溯
 
-1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneVerilog.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
 2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
 3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
@@ -218,9 +224,9 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
 
 每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
 
-- `hdlToolkit.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
-- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
-- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
+- `OneVerilog.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
+- `OneVerilog.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `OneVerilog.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 - Verible：定义、引用、大纲及带 `Verible` 来源的诊断；支持程度以原生后端为准，
   不承诺完整 UVM 语义、hover 或 SV rename。
@@ -231,7 +237,7 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
   新路径属于该根时保留对应条目，不发送空事件。
 - LSP 的全文、选区和输入时格式化 feature 均不注册，标准格式化继续由 M2 协调器负责。
 - 禁用服务、移除根目录或退出扩展时清理客户端、诊断和进程；异常退出最多自动重启
-  一次，之后使用 `one-verilog: Restart Language Services` 显式恢复。
+  一次，之后使用 `One Verilog: Restart Language Services` 显式恢复。
 - 该重启命令作用于当前编辑器所属根；没有所属根时重启已打开文档对应的全部根。
   Doctor 日志及返回报告包含每根状态、工具路径、PID、重启次数、后端能力、标准库
   配置路径及实际注册的格式化 feature 列表。
@@ -246,11 +252,11 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 
 ## Verible
 
-使用平台包时可以留空。若要覆盖内置 Verible，可将 `hdlToolkit.verible.path` 设为本地可执行文件所在的目录。
+使用平台包时可以留空。若要覆盖内置 Verible，可将 `OneVerilog.verible.path` 设为本地可执行文件所在的目录。
 
 ```json
 {
-  "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin"
+  "OneVerilog.verible.path": "C:\\Tools\\verible\\bin"
 }
 ```
 
@@ -260,7 +266,7 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 
 当前开发验收使用固定 release `v0.0-4298-g085eef05`。扩展从 stdin 读取
 编辑器当前缓冲区，以原文件名作为诊断提示，并将文档目录设为工作目录。它会
-向上查找 `.rules.verible_format`，也可通过 `hdlToolkit.verible.formatArgs`
+向上查找 `.rules.verible_format`，也可通过 `OneVerilog.verible.formatArgs`
 传入独立 argv 参数。调用使用 `shell: false` 和
 `--failsafe_success=false`；Verible 非零退出不会改写文档。
 
@@ -276,7 +282,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 所有规则文件合计最多 64 KiB。相对路径以文档工作目录为基准，路径可包含空格。
 规则内容与直接参数使用相同的样式允许列表；argv 尾部仍追加 `--inplace=false`。
 
-格式化超时由 `hdlToolkit.tools.timeoutMs` 控制，默认 10000 ms。一次请求的
+格式化超时由 `OneVerilog.tools.timeoutMs` 控制，默认 10000 ms。一次请求的
 时限包含等待格式化 slot 和执行时间；同一时间最多运行两个格式化任务。
 
 ## 格式化行为
@@ -298,16 +304,16 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 
 | 设置 | 默认值 | 用途 |
 |---|---:|---|
-| `hdlToolkit.verible.path` | 空 | `verible-verilog-format` 所在目录 |
-| `hdlToolkit.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
-| `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
-| `hdlToolkit.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
-| `hdlToolkit.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
-| `hdlToolkit.languageServices.enabled` | `true` | 按根懒启动语言服务 |
-| `hdlToolkit.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
-| `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
-| `hdlToolkit.waveform.livePreviewDelayMs` | `180` | JWave live preview 更新延迟 |
-| `hdlToolkit.waveform.skin` | `auto` | WaveDrom 版式宽度；颜色始终跟随 VSCode 主题 |
+| `OneVerilog.verible.path` | 空 | `verible-verilog-format` 所在目录 |
+| `OneVerilog.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
+| `OneVerilog.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
+| `OneVerilog.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
+| `OneVerilog.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
+| `OneVerilog.languageServices.enabled` | `true` | 按根懒启动语言服务 |
+| `OneVerilog.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
+| `OneVerilog.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
+| `OneVerilog.waveform.livePreviewDelayMs` | `180` | JWave live preview 更新延迟 |
+| `OneVerilog.waveform.skin` | `auto` | WaveDrom 版式宽度；颜色始终跟随 VSCode 主题 |
 
 ## 开发与检查
 
