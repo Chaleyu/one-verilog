@@ -9,10 +9,16 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
-## Unreleased
+## 0.6.0 - 2026-12-12
+
+**升级提示**  扩展显示名和命令分类改为 **One Verilog**。将设置、快捷键及任务引用中的旧前缀替换为 `OneVerilog.`，例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。按需重新选择工程顶层、打开 Vivado 工程并重建诊断基线。旧版工具缓存仍可用。
+
+**Installation**  Download the VSIX matching your extension host and verify it against the accompanying SHA-256 file. Choose **Extensions → Install from VSIX** in VS Code.
 
 - Use One Verilog in the Extensions view, Command Palette and Settings. The extension ID remains `chale.one-verilog`.
 - Change the command and setting prefix to `OneVerilog.`. Update custom settings, keybindings and task references when upgrading.
+- Reopen Vivado projects, select the top module and recreate diagnostic baselines as needed. Existing verified tool caches remain usable.
+- Publish the three tested VSIX packages and their checksums as a GitHub pre-release on version tag pushes.
 
 ## 0.5.9 - 2026-12-12
 

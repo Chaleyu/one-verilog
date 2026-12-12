@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "One Verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.5.9",
+  "version": "0.6.0",
   "publisher": "chale",
   "license": "MIT",
   "repository": {

@@ -340,3 +340,61 @@ jobs:
             artifacts/*.vsix.sha256
           if-no-files-found: error
           compression-level: 0
+
+  prerelease:
+    name: Publish GitHub pre-release
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted && needs.verify.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Collect and verify this run's three VSIX packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          mkdir release
+          for target in win32-x64 linux-x64 darwin-arm64; do
+            base="one-verilog-$version-$target"
+            gh run download "$GITHUB_RUN_ID" --name "$base" --dir "$base"
+            vsix="$base.vsix"
+            for file in "$vsix" "$vsix.sha256"; do
+              [[ -f "$base/$file" && -s "$base/$file" && ! -L "$base/$file" ]]
+              mv "$base/$file" release/
+            done
+            # PowerShell writes CRLF on Windows. Compare the digest and exact filename.
+            expected=$(tr -d '\r' < "release/$vsix.sha256")
+            actual=$(cd release && sha256sum "$vsix")
+            [[ "$expected" == "$actual" ]] || { echo "::error::Checksum mismatch for $vsix"; exit 1; }
+            echo "$actual"
+          done
+
+      - name: Publish the verified assets as a pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          [[ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" > changelog.md
+          awk -v version="${tag#v}" '/^## / { if (found) exit; found = ($2 == version); next } found' changelog.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          if ! gh release view "$tag" --json tagName > /dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --prerelease --latest=false \
+              --title "One Verilog $tag" --notes-file notes.md release/*.vsix release/*.sha256
+          fi
+          # A retry must never replace an existing release or silently accept different assets.
+          gh api "repos/$GH_REPO/releases/tags/$tag" > published.json
+          jq -e '.prerelease and (.draft | not) and (.assets | length == 6)' published.json
+          for file in release/*; do
+            digest=$(sha256sum "$file" | cut -d ' ' -f 1)
+            jq -e --arg name "${file##*/}" --arg digest "sha256:$digest" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' published.json
+          done
+          jq -r .html_url published.json >> "$GITHUB_STEP_SUMMARY"

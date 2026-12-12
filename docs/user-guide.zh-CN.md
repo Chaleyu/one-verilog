@@ -2,7 +2,7 @@
 
 > 0.3.0 起：VHDL 支持语法高亮、语言配置/片段、静态大纲/定义/悬停/补全和工程层次；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
 
-这份指南使用 **One Verilog** 开发版的名称。扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。
+这份指南适用于 **One Verilog 0.6.0**。扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。
 
 工作区状态也使用新前缀。请按需重新打开 Vivado 工程、选择顶层并重建诊断基线。已有工具缓存可以继续使用。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
 
@@ -10,7 +10,7 @@
 
 ## 环境要求与验证范围
 
-0.5.9 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
+0.6.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
@@ -27,7 +27,7 @@
 
 ## 安装扩展
 
-1. 在 GitHub Actions 的 verify 运行页选择对应平台的产物并解压。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
+1. 从 [GitHub 预发布页](https://github.com/Chaleyu/one-verilog/releases/tag/v0.6.0) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
 2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
 3. 如果 VS Code 要求重新加载窗口，按提示执行。
 4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
@@ -36,7 +36,7 @@
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.5.9-win32-x64.vsix
+code --install-extension .\one-verilog-0.6.0-win32-x64.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。

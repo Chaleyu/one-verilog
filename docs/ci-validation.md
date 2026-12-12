@@ -9,6 +9,7 @@
 | 本地源码检查 | `pnpm run check:source` 执行两套 TypeScript 检查、清单、编译及单元测试 |
 | 三平台回归 | Windows x64、Linux x64 glibc、macOS arm64 各自下载并校验固定工具，运行真实 Slang 编译、Verible、工程、波形和生成测试 |
 | 平台专用检查 | Linux 运行 VHDL-LS 工具回退测试，Windows 运行工具缓存宿主测试 |
+| 版本标签推送 | 三个平台安装验收全部通过后，复核 VSIX 摘要，创建 GitHub 预发布并校验六个附件 |
 | 标签和手动构建 | 校验平台包、安装到隔离宿主，测试内置工具、路径覆盖、受限模式与 LSP。Windows 额外执行已安装包集成测试 |
 
 VS Code 和 VHDL-LS 测试归档的版本与 SHA-256 见工作流。Slang CLI、slang-server 与 Verible 的版本、平台和摘要以[工具清单](../resources/tools/manifest.json)为准。VHDL-LS 只用于工具分发测试，扩展使用内置 VHDL 静态导航。实际产物及触发方式见[平台构建说明](ci-release.md)。
