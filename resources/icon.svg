@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 24 24" role="img" aria-label="One Verilog">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-label="One Verilog">
   <defs>
-    <linearGradient id="signal" x1="0" y1="0.35" x2="1" y2="0.65">
-      <stop offset="0.13" stop-color="#00978B"/>
-      <stop offset="0.5" stop-color="#068BB9"/>
-      <stop offset="0.88" stop-color="#316BF4"/>
+    <linearGradient id="signal" x1="0.08" y1="0.55" x2="0.82" y2="0.48">
+      <stop stop-color="#1357FB"/>
+      <stop offset="0.58" stop-color="#0099F5"/>
+      <stop offset="1" stop-color="#00CDBC"/>
     </linearGradient>
   </defs>
-  <path fill="url(#signal)" d="M1.5 8H4V5H10V8L13.65 14.75L18.5 5H22.5L15.25 19H11.55L8 10V7H6V10H1.5Z"/>
+  <path fill="url(#signal)" d="M12 84H32V42H122V84L143 140L180 42H240L172 220H118L80 118V76H62V118H12Z"/>
+  <path fill="#0029EC" d="M180 42H240L180 92Z"/>
 </svg>
