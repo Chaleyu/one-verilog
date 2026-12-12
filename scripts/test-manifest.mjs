@@ -97,6 +97,7 @@ assert.equal(manifest.icon, "resources/icon.png");
 const icon = await readFile(join(root, manifest.icon));
 assert.equal(icon.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "Expected a PNG extension icon");
 assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [256, 256]);
+assert.equal(icon[25], 6, "The extension icon must be an RGBA PNG");
 assert.equal(`${manifest.publisher}.${manifest.name}`, "chale.one-verilog");
 assert.equal(contributes.configuration?.title, displayBrand);
 for (const { command } of contributes.commands) {

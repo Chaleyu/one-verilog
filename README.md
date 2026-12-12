@@ -6,9 +6,9 @@
 
 [源码仓库](https://github.com/Chaleyu/vscode-one-verilog) · [版本下载](https://github.com/Chaleyu/vscode-one-verilog/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-verilog/issues)
 
-## 0.6.1 新图标
+## 0.6.2 透明图标
 
-扩展列表和详情页现在显示由数字方波和字母 V 组成的新图标。从 0.6.0 升级无需修改配置。
+扩展列表和详情页中的方波 V 使用透明背景和青绿至蓝色的渐变，适配浅色和深色主题。从 0.6.0 或 0.6.1 升级无需修改配置。
 
 ## 0.6.0 命名变更
 
@@ -26,11 +26,11 @@
 
 [中文操作指南](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.en.md)
 
-## 安装 0.6.1 预发布版
+## 安装 0.6.2 预发布版
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
-1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.1) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
+1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.2) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
 2. 核对 VSIX 的 SHA-256。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
 3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One Verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
@@ -332,7 +332,7 @@ pnpm install --frozen-lockfile
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.6.1`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.6.2`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
 
 [开发与贡献](https://github.com/Chaleyu/vscode-one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md)
 

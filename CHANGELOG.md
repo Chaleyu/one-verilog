@@ -9,6 +9,15 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.6.2 - 2026-12-13
+
+扩展图标改用透明背景，保留数字方波和字母 V。青绿色到蓝色的渐变在深浅主题上都清晰可见。升级无需修改配置。
+
+- Use a transparent, shadow-free waveform V with a continuous teal-to-blue gradient.
+- Size the mark to 87.5% of the canvas width and align the pulse to a 24 px grid for small extension lists.
+
+Install the VSIX for your extension host after checking its SHA-256. If the old icon remains visible, run **Developer: Reload Window**.
+
 ## 0.6.1 - 2026-12-13
 
 One Verilog 在 VS Code 扩展列表和详情页启用方波 V 图标。扩展 ID 仍为 `chale.one-verilog`，从 0.6.0 升级无需修改配置。
