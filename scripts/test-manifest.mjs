@@ -11,6 +11,17 @@ const hashFile = async (path) => createHash("sha256")
   .update(await readFile(join(root, path)))
   .digest("hex");
 const manifest = await readJson("package.json");
+const repository = new URL(manifest.repository.url);
+assert.equal(repository.protocol, "https:");
+assert.equal(repository.hostname, "github.com");
+const repositoryBase = repository.href.replace(/\.git$/u, "");
+assert.equal(manifest.homepage, repositoryBase + "#readme");
+assert.equal(manifest.bugs.url, repositoryBase + "/issues");
+const minimumVSCode = manifest.engines.vscode.replace(/^\^/u, "");
+for (const file of ["README.md", "docs/user-guide.zh-CN.md", "docs/user-guide.en.md"]) {
+  const guide = await readFile(join(root, file), "utf8");
+  assert.ok(guide.includes("VS Code " + minimumVSCode), file + " must document the VS Code minimum version");
+}
 const changelog = await readFile(join(root, "CHANGELOG.md"), "utf8");
 const contributes = manifest.contributes ?? {};
 const [englishNls, simplifiedChineseNls] = await Promise.all([

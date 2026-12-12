@@ -9,9 +9,9 @@
       "problemMatcher": []
     },
     {
-      "label": "one-verilog: Package",
+      "label": "one-verilog: Check source",
       "type": "shell",
-      "command": "pnpm run package",
+      "command": "pnpm run check:source",
       "group": "build",
       "problemMatcher": []
     }

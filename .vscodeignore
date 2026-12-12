@@ -6,6 +6,7 @@ artifacts/**
 .github/**
 .gitattributes
 AGENTS.md
+CONTRIBUTING.md
 .vscode/**
 docs/**
 !docs/user-guide.en.md
@@ -38,3 +39,9 @@ syntaxes/systemverilog.tmLanguage.yaml
 **/coverage/**
 **/Thumbs.db
 **/.DS_Store
+
+.editorconfig
+.idea/**
+**/*.p12
+**/*.pfx
+*.vsix.sha256

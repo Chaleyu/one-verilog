@@ -1,24 +1,27 @@
 # one-verilog
 
-> 0.4.0 支持 Slang 工程输入预览、按参数展开实例和实例级信号追溯。Verible 负责格式化，未安装 Slang 时可继续使用静态导航。
+用于 VS Code 的 Verilog 和 SystemVerilog 扩展。用 Slang 解析工程语义、按参数展开实例并追溯连接，用 Verible 格式化代码。语言服务不可用时，仍可使用内置导航。
 
-## 文档
+[中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
 
-- [中文用户指南][user-guide-zh]
-- [English user guide][user-guide-en]
-- 管脚检查：[中文][pincheck-zh] / [English][pincheck-en]
-- [更新日志 / Changelog][changelog]
+## 安装 0.4.0
 
-## 版本号
+需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。当前处于 0.y.z 初始开发阶段：
-PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏性变更；1.0.0 作为
-首个稳定版。版本号已于 2026-12-02 重置为 0.1.0，当前 0.4.0，历史记录见
-[CHANGELOG.md][changelog]。
+1. 在 [GitHub Actions](https://github.com/Chaleyu/one-verilog/actions/workflows/verify.yml) 中打开成功的版本标签构建或手动构建，下载与扩展宿主匹配的 Artifact。
+2. 解压并核对同目录的 SHA-256 文件。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
+3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **one-verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
-完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
+平台包内置 Slang CLI、slang-server 和 Verible，首次使用时按需解压。本地工具路径可分别覆盖。Vivado 需另行安装。
 
-从 GitHub Actions 的 verify 运行页下载与扩展宿主匹配的产物，解压后使用“从 VSIX 安装”。平台包包含 Slang CLI、slang-server 和 Verible，可离线使用。Vivado 需另行安装。
+## 常用工作流
+
+| 任务 | 入口 |
+| --- | --- |
+| 浏览设计 | 打开 XPR 或源文件，在资源管理器查看工程树与静态层次 |
+| 核对参数和连接 | 在 **Slang 实例层次与追溯** 中预览编译输入，再展开实例 |
+| 整理源文件 | 使用 VS Code 的格式化文档或格式化选区命令 |
+| 绘制时序图 | 打开 `.jwave` 文件，在底部面板预览波形并导出 SVG 或 PNG |
 
 [user-guide-zh]: docs/user-guide.zh-CN.md
 [user-guide-en]: docs/user-guide.en.md
@@ -26,16 +29,13 @@ PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏�
 [pincheck-en]: docs/pincheck.en.md
 [changelog]: CHANGELOG.md
 
-one-verilog 0.4.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义化版本重置）。
-当前基线提供 M5-W 的离线 WaveDrom 预览、静态工程索引、实例层次、具名例化、testbench 骨架、仿真任务模板与配置迁移预览，以及 Verilog/SystemVerilog 的 TextMate 高亮、格式化、端口方向 inlay 箭头和跨层信号追溯。VHDL 提供语法高亮、配置/片段、静态大纲/定义/悬停/补全和工程层次，但不提供 VHDL-LS、格式化、生成或校验。
-
 ## 支持范围
 
 - Verilog：`.v`、`.vh`、`.vl`
 - SystemVerilog：`.sv`、`.svh`
 - VHDL：`.vhd`、`.vhdl`，语法高亮、配置/片段、静态索引/大纲/定义/悬停/补全、工程层次；不提供 VHDL-LS、格式化、生成或校验
 - JWave：仅 `.jwave`，以标准 JSON 编辑并复用 VS Code 内置 JSON 格式化与 schema
-- Verilog/SystemVerilog：通过外部 Verible 格式化全文或完整行选区
+- Verilog/SystemVerilog：通过 Verible 格式化全文或完整行选区
 - 内置定义跳转与声明悬停：无需工具路径或手写清单，扫描普通工程中未打开的
   模块/entity，支持端口、参数与局部声明、未保存修改和多根隔离；原生语义结果优先。
 - Verilog/SystemVerilog：通过真实 `verible-verilog-syntax` CST 提取模块、
@@ -236,8 +236,7 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 
 ## Verible
 
-扩展不会自动下载 Verible。请自行安装 Verible，并把
-`hdlToolkit.verible.path` 设成包含这些可执行文件的**目录**，例如：
+使用平台包时可以留空。若要覆盖内置 Verible，可将 `hdlToolkit.verible.path` 设为本地可执行文件所在的目录。
 
 ```json
 {
@@ -302,26 +301,16 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 
 ## 开发与检查
 
-需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
+开发使用 Node.js 24、pnpm 11.25.0 和 VS Code。克隆仓库后先进行源码检查。
 
-用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，版本标签（例如 `v0.4.0`）触发平台构建。产物名为 `one-verilog-0.4.0-<target>.vsix`，target 为 `darwin-arm64`、`win32-x64` 或 `linux-x64`。固定使用的
-`@vscode/vsce` 4.1.0
-`out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
-并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
-保持不变。
-
-```powershell
-pnpm install
-pnpm run test
-pnpm run test:project
-pnpm run test:generation
-pnpm run test:generation-host
-pnpm run test:waveform
-pnpm run test:waveform-host
-pnpm run test:integration
-pnpm run test:lsp
+```sh
+pnpm install --frozen-lockfile
+pnpm run check:source
 ```
+
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.4.0`）会额外生成平台包。
+
+[开发与贡献](https://github.com/Chaleyu/one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)
 
 开发目录中的真实 Verible 测试和集成宿主默认查找固定研究工具目录。也可用
 `VERIBLE_FORMAT_EXECUTABLE` 或 `HDL_INTEGRATION_VERIBLE_DIR` 指定等价工具。

@@ -5,6 +5,14 @@
   "version": "0.4.0",
   "publisher": "chale",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Chaleyu/one-verilog.git"
+  },
+  "homepage": "https://github.com/Chaleyu/one-verilog#readme",
+  "bugs": {
+    "url": "https://github.com/Chaleyu/one-verilog/issues"
+  },
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "vscode": "^1.147.0"
@@ -1430,6 +1438,7 @@
     ]
   },
   "scripts": {
+    "check:source": "pnpm run check-types && pnpm run test:manifest && pnpm run test:unit",
     "package:prepare": "pnpm run build:grammars && pnpm run check-types && pnpm run clean && pnpm run compile",
     "build:grammars": "node scripts/build-grammars.mjs",
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p src/waveform/webview/tsconfig.json --noEmit",
@@ -1471,8 +1480,8 @@
     "test:grammar": "node scripts/run-grammar-tests.mjs",
     "test:integration": "pnpm run compile && node scripts/run-integration-tests.mjs",
     "test:lsp": "pnpm run compile && node scripts/run-lsp-tests.mjs && node scripts/run-lsp-tests.mjs --restricted",
-    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:vivado-project-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp && pnpm run package && pnpm run verify:vsix",
-    "package": "pnpm run package:prepare && vsce package --no-dependencies --allow-missing-repository",
+    "check": "pnpm run test && pnpm run test:verible && pnpm run test:generation-host && pnpm run test:vivado-project-host && pnpm run test:sva-host && pnpm run test:validation-host && pnpm run test:tools-host && pnpm run test:vivado-host && pnpm run test:constraints-host && pnpm run test:pincheck-host && pnpm run test:waveform && pnpm run test:waveform-host && pnpm run test:integration && pnpm run test:lsp",
+    "package": "pnpm run package:prepare && vsce package --no-dependencies --no-rewrite-relative-links",
     "verify:vsix": "node scripts/verify-vsix.mjs",
     "test:fst": "pnpm run compile && node --test test/waveform/fst-parser.test.mjs",
     "test:format": "pnpm run compile && node --test test/format/seven-stage.test.mjs test/format/constraint-formatter.test.mjs"

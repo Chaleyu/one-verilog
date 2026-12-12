@@ -270,7 +270,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          pnpm exec vsce package --target ${{ matrix.target }} --no-dependencies --allow-missing-repository --out $env:VSIX_PATH
+          pnpm exec vsce package --target ${{ matrix.target }} --no-dependencies --no-rewrite-relative-links --out $env:VSIX_PATH
           node scripts/verify-vsix.mjs $env:VSIX_PATH ${{ matrix.target }}
           $sha = (Get-FileHash -Algorithm SHA256 $env:VSIX_PATH).Hash.ToLowerInvariant()
           "HDL_LSP_VSIX_SHA256=$sha" | Add-Content -Encoding utf8 $env:GITHUB_ENV

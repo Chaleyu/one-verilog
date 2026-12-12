@@ -27,3 +27,14 @@ Thumbs.db
 # Native archives and per-platform provenance are staged in Actions.
 resources/embedded-tools/*/
 resources/embedded-tools/provenance.json
+
+# Local machine settings and private key material
+.idea/
+.vscode/*
+!.vscode/tasks.json
+!.vscode/extensions.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.vsix.sha256

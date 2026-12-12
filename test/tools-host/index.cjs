@@ -356,21 +356,22 @@ exports.run = async function run() {
     );
     await vscode.window.showTextDocument(vhdlDocument);
     await api.languageServices.ensureDocument(vhdlDocument);
-    const vhdlService = await waitFor(() => {
-      const report = api.languageServices.reports().find((item) =>
-        item.root === folder.uri.toString()
-        && item.family === "vhdl"
-        && item.state === "running");
-      return report;
-    }, "cached VHDL-LS service");
-    assert.equal(vhdlService.source, "cache");
-    checks.push("LanguageClientManager resolves the verified cache");
+    assert.equal(vhdlDocument.languageId, "vhdl");
+    assert.ok(!api.languageServices.reports().some(item => item.family === "vhdl"),
+      "Installing VHDL-LS must not start a VHDL language service");
+    await api.languageServices.ensureDocument(svDocument);
+    const veribleService = await waitFor(() => api.languageServices.reports().find(item =>
+      item.root === folder.uri.toString()
+      && item.family === "verible"
+      && item.state === "running"), "cached Verible language service");
+    assert.equal(veribleService.source, "cache");
+    checks.push("Verible LS uses the verified cache and VHDL stays on static navigation");
 
     const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
     assert.equal(doctor.verible.source, "cache");
     assert.equal(
       doctor.languageServices.services.some((item) =>
-        item.family === "vhdl"
+        item.family === "verible"
         && item.state === "running"
         && item.source === "cache"),
       true,
