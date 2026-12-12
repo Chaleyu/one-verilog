@@ -29,12 +29,12 @@ The source repository stores detailed records in `docs/m5-acceptance.md`, `docs/
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
-VHDL project analysis and the bundled VHDL formatter remain available. Native
+VHDL project analysis and built-in VHDL navigation remain available. Native
 formatters, language servers, native SV project indexing and validation are
 blocked. Fixed-tool installation is a separate
 explicit global operation; review the listed source and hash before invoking
 it because installation runs version probes. Virtual workspaces keep basic
-editing and the bundled VHDL formatter; native language servers are not started.
+editing and built-in VHDL navigation; native language servers are not started.
 
 The bundled fixed-tool manifest has assets for several platforms. The presence
 of an asset is not a support promise. Treat a platform as verified only when
@@ -60,9 +60,9 @@ code --install-extension .\one-verilog-0.3.0.vsix
 Replace the path with the VSIX actually built for the installed release. The
 extension does not require an account, API key, or background cloud service.
 
-For an offline installation, copy the VSIX to the test machine and follow the steps above. The package includes its UI resources, WaveDrom, bundled VHDL formatter, language clients and XLSX parsing dependencies. Installing the extension does not require Node.js, pnpm or Python.
+For an offline installation, copy the VSIX to the test machine and follow the steps above. The package includes its UI resources, WaveDrom, language clients and XLSX parsing dependencies. Installing the extension does not require Node.js, pnpm or Python.
 
-Verible, VHDL-LS, Vivado and compiler executables are not included. For fully offline use, install the tools you need separately, configure their paths and run Doctor. Tools are downloaded only through an explicit installation command, never during extension activation. Pin Check Check/Prepare do not execute Vivado; Query/Run require installed Vivado and a trusted workspace.
+Slang, Vivado and external compiler executables are not included. For fully offline use, install the tools you need separately, configure their paths and run Doctor. Tools are downloaded only through an explicit installation command, never during extension activation. Pin Check Check/Prepare do not execute Vivado; Query/Run require installed Vivado and a trusted workspace.
 
 ## File types and basic editing
 
@@ -91,8 +91,7 @@ save it with a `.jwave` suffix before using waveform preview or SVA generation.
 
 ## Configure external tools
 
-Native integration uses Verible for Verilog and SystemVerilog and VHDL-LS for
-VHDL. No tool is downloaded over the network when the extension activates.
+No tool is downloaded over the network when the extension activates.
 The macOS arm64 package embeds Verible `v0.0-4298-g085eef05`: the first format,
 language-service, or project-index request extracts the bundled archive into
 the extension tool cache, so no external Verible is required. Other platforms
@@ -160,11 +159,11 @@ extension does not have a separate format-on-save setting.
 
 ## Language services and navigation
 
-Language services start lazily, once per workspace root and language family.
-Verilog and SystemVerilog share Verible LS; VHDL uses VHDL-LS. Multiple roots
-keep separate clients and diagnostics. The extension removes the language
-servers' formatting features so the formatter behavior above stays
-authoritative.
+Each trusted, native workspace folder runs at most one Verilog/SystemVerilog language server. VHDL uses built-in static navigation.
+
+- `hdlToolkit.languageServices.backend` defaults to `auto`, which looks for `slang-server` first and uses Verible LS if missing. Select `slang` or `verible` to pin a backend. Built-in navigation remains available without a server. Doctor reports the selected server, path and state.
+- Install [slang-server](https://github.com/hudson-trading/slang-server) separately. Set `hdlToolkit.languageServices.slangServerPath` to its containing directory or leave it empty to search PATH. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). The extension does not translate XPR or verible.filelist into Slang configuration.
+- Automatic on-save `slang` CLI checks pause while slang-server is running. Explicitly set `hdlToolkit.validation.slang.enabled` to true to run both. Formatting still uses Verible and the SV project tree retains its static index.
 
 Open an HDL document and use VS Code's Go to Definition and hover actions.
 Built-in source navigation needs no external tool or handwritten filelist. It
@@ -189,17 +188,13 @@ never generate instances or perform elaboration. Comments, strings, macro
 directives, numeric/time literals, and unresolved qualifiers are not guessed.
 `.` and `:` are additional trigger characters. Once the suggest list is open, Tab
 acceptance is controlled by VS Code's `editor.tabCompletion` and suggest
-settings; the extension does not override the editor Tab key. Verible LS currently
-does not advertise completion, so local completion serves Verilog/SystemVerilog;
-VHDL remains served by VHDL-LS.
+settings; the extension does not override the editor Tab key. Built-in completion is used when the server does not advertise completion.
 
 Hover adds declaration dimensions and instance parameter overrides. With an `.xpr`, Ctrl+click on a top-level port navigates to its XDC constraints and hover shows `PACKAGE_PIN`, `IOSTANDARD`, and `create_clock`.
 
 - Verible supplies definitions, references, Document Symbols, and diagnostics
   according to its own support. Advanced UVM semantics, hover, and
   SystemVerilog rename are not guaranteed.
-- VHDL-LS supplies definitions, references, completion, Document Symbols,
-  hover, and rename when `prepareRename` succeeds.
 - A rename is refused as a whole if the server returns edits outside the owning
   workspace root or includes file resource operations. Navigation into an
   external shared library remains available; rename that shared source
@@ -211,7 +206,7 @@ command restarts that editor's root. Without a root binding it restarts the
 open-document services.
 
 Disable `hdlToolkit.languageServices.enabled` for a workspace root to stop its
-language clients. Project editing and the bundled VHDL formatter remain
+language clients. Project editing and built-in VHDL navigation remain
 available where their own restrictions allow them.
 
 ## Copilot Chat project context
@@ -790,7 +785,8 @@ General tool, formatting, service, and project settings:
 | `hdlToolkit.verible.path` | empty | Verible executable directory; empty uses verified cache and `PATH` |
 | `hdlToolkit.verible.formatArgs` | `[]` | Additional accepted Verible style arguments |
 | `hdlToolkit.verible.serverArgs` | `[]` | Verible LS arguments; a change restarts the affected root |
-| `hdlToolkit.vhdlLs.path` | empty | VHDL-LS executable path; empty uses verified cache and `PATH` |
+| `hdlToolkit.languageServices.backend` | `auto` | Per-folder choice of auto, slang or verible |
+| `hdlToolkit.languageServices.slangServerPath` | empty | Directory containing slang-server |
 | `hdlToolkit.languageServices.enabled` | `true` | Resource-scoped lazy language-service switch |
 | `hdlToolkit.tools.timeoutMs` | `10000` | Short formatter and tool-process timeout |
 | `hdlToolkit.project.exclude` | `[]` | Additional root-relative paths or globs excluded from discovery |
@@ -843,9 +839,9 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 
 - The static hierarchy is source analysis, not compiled elaboration.
 - Verilog and SystemVerilog depend on a compatible external Verible installation
-  for formatting, language services, syntax indexing, and the related
+  for formatting, syntax indexing, and the related
   validation paths.
-- VHDL selection formatting is not provided. VHDL rename depends on VHDL-LS.
+- VHDL selection formatting is not provided. VHDL rename is unavailable.
 - Generated testbenches are skeletons. Clock, reset, protocol stimulus, and
   timing intent are not inferred.
 - Waveform only accepts `.jwave`. It is not a VCD viewer, a general JSON

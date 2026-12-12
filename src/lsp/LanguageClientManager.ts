@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import * as path from "node:path";
+import { realpath } from "node:fs/promises";
 import * as vscode from "vscode";
 import { CloseAction, ErrorAction, State, RevealOutputChannelOn, CancellationToken, type ServerCapabilities, type WorkspaceEdit } from "vscode-languageclient/node";
 import {
@@ -10,7 +11,7 @@ import { BLOCKED_METHODS, ScopedLanguageClient } from "./ScopedLanguageClient";
 import { FILE_OPERATION_METHODS, filterWorkspaceFiles, fileOperationUris, checkRenameBoundary } from "./RootBoundary";
 import { resolveHoverResult } from "../navigation/HoverResult";
 
-export type LanguageFamily = "verible";
+export type LanguageFamily = "verible" | "slang";
 export interface LanguageServiceReport {
   readonly root: string;
   readonly family: LanguageFamily;
@@ -51,16 +52,10 @@ export interface NavigationFallback {
   hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined>;
 }
 
-const VERIBLE_LANGUAGES: readonly string[] = ["verilog", "systemverilog"];
+const SV_LANGUAGES: readonly string[] = ["verilog", "systemverilog"];
 
-function familyOf(language: string): LanguageFamily | undefined {
-  return VERIBLE_LANGUAGES.includes(language) ? "verible" : undefined;
-}
 function native(uri: vscode.Uri): boolean {
   return uri.scheme === "file" || uri.scheme === "vscode-remote";
-}
-function key(folder: vscode.WorkspaceFolder, family: LanguageFamily): string {
-  return `${folder.uri.toString()}::${family}`;
 }
 
 export class LanguageClientManager implements vscode.Disposable {
@@ -77,11 +72,10 @@ export class LanguageClientManager implements vscode.Disposable {
   }
 
   public hasNavigationCapability(document: vscode.TextDocument, kind: "definition" | "hover" | "completion"): boolean {
-    const family = familyOf(document.languageId);
-    if (!family || !native(document.uri)) return false;
+    if (!SV_LANGUAGES.includes(document.languageId) || !native(document.uri)) return false;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (!folder) return false;
-    const service = this.services.get(key(folder, family));
+    const service = this.services.get(folder.uri.toString());
     return service?.report.state === "running"
       && !service.stopping
       && Boolean(service.report.capabilities?.[`${kind}Provider`]);
@@ -111,8 +105,10 @@ export class LanguageClientManager implements vscode.Disposable {
         const affected = (service: Service): boolean => {
           const settings = [
             "hdlToolkit.languageServices.enabled",
-            "hdlToolkit.verible.path",
-            "hdlToolkit.verible.serverArgs",
+            "hdlToolkit.languageServices.backend",
+            ...(vscode.workspace.getConfiguration("hdlToolkit", service.folder.uri).get("languageServices.backend") === "verible"
+              ? [] : ["hdlToolkit.languageServices.slangServerPath"]),
+            ...(service.family === "verible" ? ["hdlToolkit.verible.path", "hdlToolkit.verible.serverArgs"] : []),
           ];
           return settings.some((setting) => event.affectsConfiguration(setting, service.folder.uri));
         };
@@ -143,13 +139,13 @@ export class LanguageClientManager implements vscode.Disposable {
             this.clearVeribleDiagnostics(service);
             continue;
           }
-          const serviceKey = key(service.folder, service.family);
+          const serviceKey = service.folder.uri.toString();
           const folder = service.folder;
           this.invalidate(service);
           void this.enqueue(async () => {
             const current = this.services.get(serviceKey);
             if (current) await this.remove(current);
-            await this.startOpenDocuments(folder, "verible");
+            await this.startOpenDocuments(folder);
           });
         }
       }),
@@ -160,6 +156,11 @@ export class LanguageClientManager implements vscode.Disposable {
 
   public ensureDocument(document: vscode.TextDocument): Promise<void> {
     return this.enqueue(() => this.ensure(document));
+  }
+
+  public runningBackend(root: string): LanguageFamily | undefined {
+    const service = this.services.get(root);
+    return service?.report.state === "running" && !service.stopping ? service.family : undefined;
   }
 
   public reports(): readonly LanguageServiceReport[] {
@@ -183,6 +184,7 @@ export class LanguageClientManager implements vscode.Disposable {
       root: folder.uri.toString(),
       enabled: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<boolean>("languageServices.enabled", true),
       native: native(folder.uri),
+      backend: vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string>("languageServices.backend", "auto"),
     }));
     const report = { trusted: vscode.workspace.isTrusted, roots, services: this.reports() };
     this.log(`Language services: ${JSON.stringify(report)}`);
@@ -223,10 +225,8 @@ export class LanguageClientManager implements vscode.Disposable {
 
   private async startOpenDocuments(
     folder?: vscode.WorkspaceFolder,
-    family?: LanguageFamily,
   ): Promise<void> {
     for (const document of vscode.workspace.textDocuments) {
-      if (family && familyOf(document.languageId) !== family) continue;
       if (
         !folder
         || vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString()
@@ -238,11 +238,19 @@ export class LanguageClientManager implements vscode.Disposable {
   }
 
   private async ensure(document: vscode.TextDocument): Promise<void> {
-    const family = familyOf(document.languageId);
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (this.disposed || !vscode.workspace.isTrusted || !family || !folder || !native(document.uri) || !native(folder.uri)) return;
+    if (this.disposed || !vscode.workspace.isTrusted || !SV_LANGUAGES.includes(document.languageId) || !folder || !native(document.uri) || !native(folder.uri)) return;
     const configuration = vscode.workspace.getConfiguration("hdlToolkit", folder.uri);
-    if (!configuration.get<boolean>("languageServices.enabled", true) || this.services.has(key(folder, family))) return;
+    if (!configuration.get<boolean>("languageServices.enabled", true) || this.services.has(folder.uri.toString())) return;
+    const preference = configuration.get<string>("languageServices.backend", "auto");
+    const slangDirectory = configuration.get<string>("languageServices.slangServerPath", "").trim();
+    const slang = preference === "verible" ? undefined : await this.resolver.resolve({
+      name: "slang-server", explicitDirectory: slangDirectory,
+    });
+    if (this.disposed || document.isClosed || !vscode.workspace.isTrusted
+      || vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString() !== folder.uri.toString()) return;
+    const family: LanguageFamily = preference === "slang" || slang?.executable ? "slang" : "verible";
+    const label = family === "slang" ? "Slang" : "Verible";
     const service: Service = {
       folder,
       family,
@@ -254,30 +262,47 @@ export class LanguageClientManager implements vscode.Disposable {
       publishedDiagnosticUris: new Map(),
       report: { root: folder.uri.toString(), family, state: "starting", restarts: 0, generation: ++this.generation, formatting: false },
     };
-    this.services.set(key(folder, family), service);
+    this.services.set(folder.uri.toString(), service);
     try {
-      const resolution = await this.resolveInstalled(
+      const resolution = family === "slang" && slang ? slang : await this.resolveInstalled(
         "verible",
         "verible-verilog-ls",
         configuration.get<string>("verible.path", ""),
       );
       if (!resolution.executable) {
-        service.report = { ...service.report, state: "missing", diagnostic: resolution.diagnostic };
-        this.log(`${family} unavailable in ${folder.name}: ${resolution.diagnostic}`);
+        const diagnostic = family === "slang"
+          ? `slang-server not found in ${slangDirectory || "PATH"}. Using built-in navigation.`
+          : resolution.diagnostic;
+        service.report = { ...service.report, state: "missing", diagnostic };
+        this.log(`${family} unavailable in ${folder.name}: ${diagnostic}`);
         return;
       }
       service.report = { ...service.report, executable: resolution.executable, source: resolution.source };
-      const rawArgs: unknown = configuration.get<unknown>("verible.serverArgs", []);
-      if (!Array.isArray(rawArgs) || rawArgs.some((argument) => typeof argument !== "string" || argument.includes("\0"))) throw new Error("verible.serverArgs must be an array of strings without NUL characters.");
-      const args = ["--rules_config_search=true", ...rawArgs] as string[];
+      const args: string[] = [];
+      if (family === "verible") {
+        const rawArgs = configuration.get<unknown>("verible.serverArgs", []);
+        if (!Array.isArray(rawArgs) || rawArgs.some((argument) => typeof argument !== "string" || argument.includes("\0"))) {
+          throw new Error("verible.serverArgs must be an array of strings without NUL characters.");
+        }
+        args.push("--rules_config_search=true", ...rawArgs);
+      }
       if (this.disposed || service.stopping) return;
       const owns = (uri: vscode.Uri): boolean => native(uri)
         && vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() === folder.uri.toString();
+      // Slang canonicalizes source paths, while VS Code keeps the opened folder spelling.
+      const canonicalRoot = family === "slang" ? await realpath(folder.uri.fsPath) : folder.uri.fsPath;
       const fromProtocol = (value: string): vscode.Uri => {
         const uri = vscode.Uri.parse(value);
-        const normalized = uri.scheme === "file"
+        let normalized = uri.scheme === "file"
           ? uri.with({ path: path.posix.normalize(uri.path) })
           : uri;
+        if (canonicalRoot !== folder.uri.fsPath && normalized.scheme === "file" && !normalized.authority) {
+          const relative = path.relative(canonicalRoot, normalized.fsPath);
+          if (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+            const mapped = vscode.Uri.file(path.join(folder.uri.fsPath, relative));
+            normalized = normalized.with({ path: mapped.path });
+          }
+        }
         return folder.uri.scheme === "vscode-remote" && normalized.scheme === "file"
           ? folder.uri.with({ path: normalized.path, query: "", fragment: "" })
           : normalized;
@@ -290,7 +315,7 @@ export class LanguageClientManager implements vscode.Disposable {
       };
       const ownsProtocolUri = (uri: string): boolean => owns(fromProtocol(uri));
       const client: ScopedLanguageClient = new ScopedLanguageClient(
-        `hdlToolkit.${family}.${service.report.generation}`, `Verible (${folder.name})`,
+        `hdlToolkit.${family}.${service.report.generation}`, `${label} (${folder.name})`,
         async () => {
           if (this.disposed || service.stopping || !vscode.workspace.isTrusted) throw new Error("Language service start cancelled.");
           const child = spawn(resolution.executable!, args, { cwd: folder.uri.fsPath, shell: false, windowsHide: true, detached: process.platform !== "win32", stdio: "pipe" });
@@ -314,7 +339,7 @@ export class LanguageClientManager implements vscode.Disposable {
         {
           workspaceFolder: folder,
           uriConverters: { code2Protocol: toProtocol, protocol2Code: fromProtocol },
-          documentSelector: VERIBLE_LANGUAGES.map((language) => ({
+          documentSelector: SV_LANGUAGES.map((language) => ({
             language, scheme: folder.uri.scheme, pattern: `${folder.uri.fsPath.replaceAll("\\", "/").replace(/[\[\]{}*?]/g, "[$&]")}/**/*`,
           })),
           outputChannel: this.channel,
@@ -373,9 +398,9 @@ export class LanguageClientManager implements vscode.Disposable {
               }
             },
             handleDiagnostics: (uri, diagnostics, next) => {
-              if (!owns(uri)) return;
+              if (service.stopping || !owns(uri)) return;
               service.diagnosticPublisher = next;
-              const enabled = vscode.workspace
+              const enabled = family === "slang" || vscode.workspace
                 .getConfiguration("hdlToolkit", folder.uri)
                 .get<boolean>("validation.verible.enabled", true);
               if (!enabled) {
@@ -384,7 +409,7 @@ export class LanguageClientManager implements vscode.Disposable {
                 return;
               }
               const converted = diagnostics.map((diagnostic) => {
-                diagnostic.source = "Verible";
+                diagnostic.source = label;
                 return diagnostic;
               });
               if (converted.length === 0) {
@@ -401,7 +426,7 @@ export class LanguageClientManager implements vscode.Disposable {
                 for (const filter of options?.filters ?? []) if (filter.scheme === null) delete filter.scheme;
               }
               await next({ registrations: params.registrations.filter((item) => !BLOCKED_METHODS.has(item.method)
-                && item.method !== "textDocument/rename") }, CancellationToken.None);
+                && (family !== "verible" || item.method !== "textDocument/rename")) }, CancellationToken.None);
             },
             workspace: {
               configuration: (params, token, next) => next({ items: params.items.map((item) => ({ ...item, scopeUri: item.scopeUri ?? folder.uri.toString() })) }, token),
@@ -417,17 +442,20 @@ export class LanguageClientManager implements vscode.Disposable {
           this.log(`${family} running for ${folder.name} (pid ${String(service.child?.pid)}). LSP formatting disabled.`);
         }
       }));
-      const configPattern = "**/{verible.filelist,.rules.verible_lint}";
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, configPattern));
-      const changed = (): void => {
-        this.invalidate(service);
-        void this.enqueue(async () => {
-          if (this.services.get(key(folder, family)) !== service) return;
-          await this.remove(service);
-          await this.startOpenDocuments(folder);
-        });
-      };
-      service.subscriptions.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
+      if (family === "verible") {
+        const configPattern = "**/{verible.filelist,.rules.verible_lint}";
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, configPattern));
+        const changed = (uri: vscode.Uri): void => {
+          if (!owns(uri)) return;
+          this.invalidate(service);
+          void this.enqueue(async () => {
+            if (this.services.get(folder.uri.toString()) !== service) return;
+            await this.remove(service);
+            await this.startOpenDocuments(folder);
+          });
+        };
+        service.subscriptions.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
+      }
       await client.start();
     } catch (error) {
       service.report = { ...service.report, state: "failed", diagnostic: error instanceof Error ? error.message : String(error) };
@@ -484,6 +512,6 @@ export class LanguageClientManager implements vscode.Disposable {
     try { await service.client?.stop(2000); } catch (error) { this.log(`Stopping ${service.family}: ${String(error)}`); }
     this.kill(service);
     service.report = { ...service.report, state: "stopped" };
-    if (this.services.get(key(service.folder, service.family)) === service) this.services.delete(key(service.folder, service.family));
+    if (this.services.get(service.folder.uri.toString()) === service) this.services.delete(service.folder.uri.toString());
   }
 }

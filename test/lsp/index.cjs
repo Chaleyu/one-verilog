@@ -310,6 +310,59 @@ exports.run = async () => {
     assert.equal(doctor.languageServices.services.length, 2);
     checks.push("manual restart and Doctor");
 
+    const rootService = (folder) => api.languageServices.reports().find((item) => item.root === folder.uri.toString());
+    let stableB = rootService(validationRootB);
+    const switchBackend = async (backend, family, state) => {
+      const old = rootService(folderA);
+      await configuration.update("languageServices.backend", backend, vscode.ConfigurationTarget.WorkspaceFolder);
+      const current = await waitFor(() => {
+        const item = rootService(folderA);
+        return item?.family === family && item.state === state && item.generation !== old.generation ? item : undefined;
+      }, `switch to ${backend} (${family} ${state})`);
+      if (old.pid) await waitFor(() => {
+        try { process.kill(old.pid, 0); return false; } catch (error) { return error.code === "ESRCH"; }
+      }, "previous language server exits");
+      assert.equal(api.languageServices.reports().length, 2);
+      assert.equal(rootService(validationRootB).pid, stableB.pid);
+      assert.equal(rootService(validationRootB).generation, stableB.generation);
+      assert.deepEqual(current.registeredFormattingFeatures, []);
+      return current;
+    };
+    if (process.env.HDL_LSP_SLANG_DIR) {
+      const selected = await switchBackend("auto", "slang", "running");
+      assert.equal(path.dirname(selected.executable), process.env.HDL_LSP_SLANG_DIR);
+      assert.ok(selected.capabilities.definitionProvider);
+      await definitions(formatting, 5, 3, navigationChild.uri.fsPath, 0);
+      await definitions(mixed, 4, 3, mixedFile, 2);
+      await waitFor(() => vscode.languages.getDiagnostics(validationDocumentA.uri)
+        .some((diagnostic) => diagnostic.source === "Slang"), "Slang syntax error");
+      assert.ok(Array.isArray(await api.formatDocument(formatting, { tabSize: 2, insertSpaces: true })));
+      checks.push(`auto selects ${selected.serverInfo?.name ?? "slang-server"} alongside B Verible, with diagnostics, navigation and independent formatting`);
+      const configB = vscode.workspace.getConfiguration("hdlToolkit", validationRootB.uri);
+      await configB.update("languageServices.backend", "slang", vscode.ConfigurationTarget.WorkspaceFolder);
+      await waitFor(() => rootService(validationRootB)?.family === "slang"
+        && rootService(validationRootB).state === "running", "second Slang root");
+      assert.notEqual(rootService(validationRootB).pid, selected.pid);
+      assert.equal(rootService(folderA).pid, selected.pid);
+      await definitions(untouchedTop, 5, 3, path.join(workspace, "sv-b", "child.sv"), 0);
+      await definitions(formatting, 5, 3, navigationChild.uri.fsPath, 0);
+      checks.push("two Slang roots resolve same-name modules independently");
+      await configB.update("languageServices.backend", "verible", vscode.ConfigurationTarget.WorkspaceFolder);
+      await waitFor(() => rootService(validationRootB)?.family === "verible"
+        && rootService(validationRootB).state === "running", "restore second Verible root");
+      stableB = rootService(validationRootB);
+      await switchBackend("verible", "verible", "running");
+      await configuration.update("languageServices.slangServerPath", path.join(workspace, "absent-server"),
+        vscode.ConfigurationTarget.WorkspaceFolder);
+      await api.languageServices.ensureDocument(formatting);
+    }
+    const missing = await switchBackend("slang", "slang", "missing");
+    assert.match(missing.diagnostic, /slang-server/);
+    assert.equal(missing.pid, undefined);
+    await definitions(formatting, 5, 3, navigationChild.uri.fsPath, 0);
+    await switchBackend("auto", "verible", "running");
+    checks.push("missing explicit Slang retains built-in navigation, auto restores Verible without restarting B");
+
     const removed = vscode.workspace.workspaceFolders.find((folder) => folder.name === "sv-b");
     const removedPid = api.languageServices.reports().find((report) => report.root === removed.uri.toString()).pid;
     assert.equal(vscode.workspace.updateWorkspaceFolders(removed.index, 1), true);

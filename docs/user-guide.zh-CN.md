@@ -16,7 +16,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 
 源码仓库的 `docs/m5-acceptance.md`、`docs/m6-acceptance.md` 和 `docs/pincheck-acceptance.md` 保存详细记录。
 
-原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析和内置 VHDL 格式化，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 格式化，不启动原生语言服务器。
+原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
 固定工具清单包含多个平台资产，但资产存在不等于平台已被验收。只有对应宿主和完整工作流都经过测试，才能把该平台写成已验证。
 
@@ -68,7 +68,7 @@ Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`�
 
 ## 配置外部工具
 
-Verilog 和 SystemVerilog 的原生集成使用 Verible，VHDL 使用 VHDL-LS。扩展激活时不会联网下载工具。macOS arm64 包内置 Verible `v0.0-4298-g085eef05`：首次格式化、语言服务或工程索引请求会把包内归档解压到扩展缓存，无需预装外部 Verible；其它平台仍使用固定工具安装或显式路径。
+Verilog 和 SystemVerilog 支持 Slang 与 Verible 语言服务。扩展激活时不会联网下载工具。macOS arm64 包内置 Verible `v0.0-4298-g085eef05`：首次格式化、语言服务或工程索引请求会把包内归档解压到扩展缓存，无需预装外部 Verible；其它平台仍使用固定工具安装或显式路径。
 
 直接安装固定工具的步骤是：
 
@@ -108,21 +108,24 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 语言服务与导航
 
-语言服务按工作区根和语言族懒启动。Verilog 与 SystemVerilog 使用 Verible LS；VHDL 不再启动语言服务。多根工作区为每个根分别保存客户端和诊断。扩展移除了语言服务器自带的格式化能力，由上一节的格式化行为负责。
+每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
+
+- `hdlToolkit.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
+- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时查找 PATH。需单独安装 [slang-server](https://github.com/hudson-trading/slang-server)。插件不会自动下载它。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 在目标根中打开 HDL 文档后，使用 VS Code 常规的转到定义和悬停。内置源码导航无需外部工具或手写工程清单，支持普通文件夹内未打开的模块/entity、端口、参数和局部声明，并显示声明及相邻注释。未保存的修改也会更新结果；不同工作区根的同名模块不会混用。受限工作区中也可使用这项只读功能。
 
 内置导航保留同名候选，不对歧义任意选择目标；它不执行预处理、宏展开或完整语义 elaboration。单文件只解析该文档，工程索引每个文件最多 2 MiB、每根最多 5,000 个文件及 32 MiB 源码，超限信息写入日志。原生语言服务的有效结果优先；引用、大纲、语义补全与重命名仍以服务器公布的能力为准。
 
-本地补全现在覆盖 Verilog/SystemVerilog 的 module/interface/program、当前作用域的端口、信号、参数、实例、类型、函数和任务；在 `.` 后补全 interface/modport/实例成员，在 `::` 后补全 package 成员（含 export 别名）。hover 会额外显示声明维度、实例参数覆盖；绑定 `.xpr` 后，顶层端口的 Ctrl+click 可跳到 XDC，hover 显示 `PACKAGE_PIN`、`IOSTANDARD` 和 `create_clock`。建议展示实际声明，不自动生成例化或执行 elaboration；同名来源分别保留。注释、字符串、宏指令、数字/时间字面量和未解析的限定符处不提供猜测。`.` 和 `:` 是额外触发字符。补全列表出现后，Tab 接受行为由 VS Code 的 `editor.tabCompletion` 与 suggest 设置控制，扩展不覆盖编辑器 Tab。Verible LS 当前未公布 completion，本地补全负责 Verilog/SystemVerilog；VHDL 仍由 VHDL-LS 提供。
+本地补全现在覆盖 Verilog/SystemVerilog 的 module/interface/program、当前作用域的端口、信号、参数、实例、类型、函数和任务；在 `.` 后补全 interface/modport/实例成员，在 `::` 后补全 package 成员（含 export 别名）。hover 会额外显示声明维度、实例参数覆盖；绑定 `.xpr` 后，顶层端口的 Ctrl+click 可跳到 XDC，hover 显示 `PACKAGE_PIN`、`IOSTANDARD` 和 `create_clock`。建议展示实际声明，不自动生成例化或执行 elaboration；同名来源分别保留。注释、字符串、宏指令、数字/时间字面量和未解析的限定符处不提供猜测。`.` 和 `:` 是额外触发字符。补全列表出现后，Tab 接受行为由 VS Code 的 `editor.tabCompletion` 与 suggest 设置控制，扩展不覆盖编辑器 Tab。服务器未提供补全时使用内置补全。
 
 - Verible 按其自身能力提供定义、引用、文档符号和诊断。高级 UVM 语义、hover 和 SystemVerilog rename 不做保证。
-- VHDL-LS 提供定义、引用、补全、文档符号、hover，并在 `prepareRename` 成功时提供 rename。
 - 如果服务器返回所属工作区根之外的编辑，或者包含文件资源操作，整个重命名会被拒绝。外部共享库仍可只读导航，修改时请手工处理。
 
 修改工具路径、服务器参数，或语言服务器无法恢复时，运行 **one-verilog: Restart Language Services**。存在活动编辑器时只重启该编辑器所属根；没有根绑定时重启已打开文档对应的服务。
 
-在资源级设置中关闭 `hdlToolkit.languageServices.enabled` 会停止该根的语言客户端。只要各自的限制允许，工程编辑和内置 VHDL 格式化仍然可用。
+在资源级设置中关闭 `hdlToolkit.languageServices.enabled` 会停止该根的语言客户端。只要各自的限制允许，工程编辑和内置 VHDL 导航仍然可用。
 
 ## Copilot Chat 工程上下文
 
@@ -446,6 +449,8 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 | `hdlToolkit.verible.path` | 空 | Verible 可执行目录；空时使用验证缓存和 `PATH` |
 | `hdlToolkit.verible.formatArgs` | `[]` | 额外允许的 Verible 样式参数 |
 | `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 参数；变化后重启受影响根 |
+| `hdlToolkit.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
+| `hdlToolkit.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
 | `hdlToolkit.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
 | `hdlToolkit.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
 | `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |
@@ -495,7 +500,7 @@ hdlToolkit.validation.<backend>.args      默认：[]
 
 - 静态层次是源码分析，不是编译 elaboration。
 - Verilog 和 SystemVerilog 的格式化、语言服务、语法索引及相应校验路径依赖兼容的外部 Verible。
-- 不提供 VHDL 选区格式化。VHDL rename 依赖 VHDL-LS。
+- 不提供 VHDL 选区格式化。不提供 VHDL rename。
 - 生成的 testbench 是骨架，不会推断时钟、复位、协议 stimulus 或时序意图。
 - 波形只接受 `.jwave`。它不是 VCD 查看器、通用 JSON 渲染器或完整协议解释器。
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。

@@ -61,6 +61,8 @@ writeFileSync(workspace, JSON.stringify({
   settings: {
     "hdlToolkit.verible.path": verible,
     "hdlToolkit.languageServices.enabled": true,
+    "hdlToolkit.languageServices.backend": restricted ? "slang" : "verible",
+    "hdlToolkit.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
     "files.enableTrash": false,
   },
 }));

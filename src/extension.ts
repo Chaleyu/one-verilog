@@ -482,6 +482,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       projects.reports().find((report) =>
         report.root === (resource ?? vscode.window.activeTextEditor?.document.uri)
           ?.toString())?.generation,
+    slangServerRunning: (root) => services.runningBackend(root) === "slang",
     veribleDiagnosticsEnabled: (resource) =>
       vscode.workspace
         .getConfiguration("hdlToolkit", resource)

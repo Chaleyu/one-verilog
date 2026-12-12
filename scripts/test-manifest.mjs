@@ -43,7 +43,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 133, "Expected 133 localized manifest strings");
+assert.equal(nlsReferences.length, 135, "Expected 135 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -519,6 +519,11 @@ assert.equal(configuration?.["hdlToolkit.verible.formatArgs"]?.type, "array");
 assert.equal(configuration?.["hdlToolkit.tools.timeoutMs"]?.default, 10000);
 assert.equal(configuration?.["hdlToolkit.verible.serverArgs"]?.type, "array");
 assert.equal(configuration?.["hdlToolkit.languageServices.enabled"]?.default, true);
+const backend = configuration["hdlToolkit.languageServices.backend"];
+assert.equal(backend.default, "auto");
+assert.deepEqual(backend.enum, ["auto", "slang", "verible"]);
+assert.equal(backend.scope, "resource");
+assert.equal(configuration["hdlToolkit.languageServices.slangServerPath"].scope, "resource");
 assert.equal(configuration?.["hdlToolkit.project.exclude"]?.type, "array");
 assert.equal(configuration?.["hdlToolkit.waveform.livePreviewDelayMs"]?.default, 180);
 assert.equal(configuration?.["hdlToolkit.waveform.theme"], undefined);

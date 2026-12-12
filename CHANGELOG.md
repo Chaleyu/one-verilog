@@ -11,6 +11,10 @@ baseline below instead of being kept as separate entries.
 
 ## Unreleased
 
+### Added
+
+- Prefer an installed slang-server for SystemVerilog and Verilog navigation and diagnostics. Select a server per workspace folder, retain Verible formatting and fall back to built-in navigation when unavailable.
+
 ### Fixed
 
 - Keep built-in VHDL navigation active when Verible serves Verilog or SystemVerilog files in the same workspace folder.

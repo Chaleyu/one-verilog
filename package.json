@@ -940,6 +940,19 @@
           "scope": "resource",
           "description": "%configuration.hdlToolkit.verible.serverArgs.description%"
         },
+        "hdlToolkit.languageServices.backend": {
+          "type": "string",
+          "enum": ["auto", "slang", "verible"],
+          "default": "auto",
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.languageServices.backend.description%"
+        },
+        "hdlToolkit.languageServices.slangServerPath": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%configuration.hdlToolkit.languageServices.slangServerPath.description%"
+        },
         "hdlToolkit.languageServices.enabled": {
           "type": "boolean",
           "default": true,

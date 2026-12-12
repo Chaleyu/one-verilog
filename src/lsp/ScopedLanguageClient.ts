@@ -2,6 +2,8 @@ import { LanguageClient } from "vscode-languageclient/node";
 import { FILE_OPERATION_METHODS } from "./RootBoundary";
 
 export const BLOCKED_METHODS = new Set([
+  // Server command names are global in VS Code and collide across workspace roots.
+  "workspace/executeCommand",
   "textDocument/formatting",
   "textDocument/rangeFormatting",
   "textDocument/onTypeFormatting",

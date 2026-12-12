@@ -45,6 +45,7 @@ export interface ValidationControllerOptions {
   readonly ownsRunner?: boolean;
   readonly maxConcurrency?: number;
   readonly backendTimeoutMs?: number;
+  readonly slangServerRunning?: (root: string) => boolean;
   readonly veribleDiagnosticsEnabled?: (resource?: vscode.Uri) => boolean;
   readonly currentProjectGeneration?: (
     resource?: vscode.Uri,
@@ -353,6 +354,7 @@ export class ValidationController implements vscode.Disposable {
       || inspected?.workspaceValue === false
       || inspected?.workspaceFolderValue === false;
     const autoSlang = backendId === "slang"
+      && !this.options.slangServerRunning?.(root.uri)
       && !explicitlyDisabled
       && configuration.get<boolean>("validation.slang.autoEnable", true);
     const configuredPath = typeof rawPath === "string" ? rawPath : "";

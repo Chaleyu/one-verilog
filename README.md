@@ -195,22 +195,19 @@ conditional 标记展示；未找到类型、同名歧义、循环和宏派生�
 SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具一致：
 `hdlToolkit.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
 不启动原生索引进程，状态明确显示 SV 索引工具不可用；基础编辑、内置导航以及打包的
-VHDL 工程分析和 formatter 保持可用。混合工程中即使 SV 工具缺失，已经解析的
+VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
 ## 语言服务
 
-首次打开工作区内的 Verilog/SystemVerilog 或 VHDL 文件时，每个根目录、
-每个语言族最多启动一个服务器。Verilog 与 SystemVerilog 共用 Verible LS；
-VHDL 使用 VHDL-LS。配置从文件所属的工作区根读取，多根同名模块不混用客户端。
-服务只处理 `file` 和原生远端文件；工作区外、untitled 与虚拟文档保留编辑和
-相应格式化能力，不为它们启动语言服务器。扩展声明 `extensionKind: workspace`，
-远端工具由远端工作区宿主执行。
+每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
+
+- `hdlToolkit.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
+- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时查找 PATH。需单独安装 [slang-server](https://github.com/hudson-trading/slang-server)。插件不会自动下载它。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 - Verible：定义、引用、大纲及带 `Verible` 来源的诊断；支持程度以原生后端为准，
   不承诺完整 UVM 语义、hover 或 SV rename。
-- VHDL-LS：定义、引用、补全、大纲、hover，以及服务器 prepareRename 成功后的
-  rename；不提供文本搜索或正则替代结果。
 - 项目库可映射到 `../shared` 等外部目录，允许只读导航；rename 的原始结果若包含
   任意外根目标或创建/删除/重命名文件的资源操作，则整次拒绝，不返回部分编辑。
   跨根或共享库重命名需手动处理。
@@ -223,20 +220,10 @@ VHDL 使用 VHDL-LS。配置从文件所属的工作区根读取，多根同名�
   Doctor 日志及返回报告包含每根状态、工具路径、PID、重启次数、后端能力、标准库
   配置路径及实际注册的格式化 feature 列表。
 
-Verible 目录需另含 `verible-verilog-ls`。VHDL-LS 的
-`（VHDL-LS 设置已移除）` 是**可执行文件路径**，留空查找 PATH；显式无效路径
-不回退、不下载。当前真实验收固定 Verible `v0.0-4298-g085eef05` 与 VHDL-LS
-`0.88.0`，已在 Windows x64 / VS Code 1.144.0 与 macOS arm64 / VS Code 1.147.0 实测；远端及其他平台尚未实测。
-
-工程使用原生 `verible.filelist`、`.rules.verible_lint` 和 `vhdl_ls.toml`。
-修改这些文件或工具路径、serverArgs、enabled 设置，会重启受影响的客户端。
-VHDL 的项目库名使用 `defaultlib` 等名称，不能配置为 `work`；引用库时需有
-`library defaultlib;` 声明。标准库优先查找可执行文件旁的
-`../vhdl_libraries/vhdl_ls.toml`；找到后将其**目录**传入 0.88.0 的 `--libraries`，
-否则使用服务器自身的标准库搜索。自定义库与诊断级别使用项目 TOML。
+Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint` 会重启该根的 Verible LS。
 初始化最多等待 15 秒；`tools.timeoutMs` 仅用于格式化，不用于长期运行的服务器。
 
-虚拟工作区仍可使用三语言编辑和内置 VHDL worker 全文格式化。Verible 只注册
+虚拟工作区仍可使用三语言编辑和内置 VHDL 导航。Verible 只注册
 到本地文件、未保存缓冲区和原生远端 host；仓库差异视图或虚拟文件系统不会因
 标准格式化命令启动外部工具。WSL、SSH 和 Dev Container 中使用
 `vscode-remote`/`file` 的扩展宿主不受此限制。
@@ -299,6 +286,8 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 | `hdlToolkit.verible.path` | 空 | `verible-verilog-format` 所在目录 |
 | `hdlToolkit.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
 | `hdlToolkit.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
+| `hdlToolkit.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
+| `hdlToolkit.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
 | `hdlToolkit.languageServices.enabled` | `true` | 按根懒启动语言服务 |
 | `hdlToolkit.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
 | `hdlToolkit.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
