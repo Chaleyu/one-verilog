@@ -28,9 +28,8 @@ const currentArchive = process.env.HDL_TOOLS_CURRENT_ARCHIVE
 const previousArchive = process.env.HDL_TOOLS_PREVIOUS_ARCHIVE
   ?? join(
     root,
-    "test",
+    ".research",
     "tools",
-    "fixtures",
     "vhdl_ls-v0.87.0-x86_64-pc-windows-msvc.zip",
   );
 const veribleArchive = process.env.HDL_TOOLS_VERIBLE_ARCHIVE

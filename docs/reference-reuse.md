@@ -1,6 +1,6 @@
 # 开源参考仓库复用策略
 
-日期：2026-11-19。目的：把项目开始时用户指定的参考仓库作为后续迭代的**首选机制来源**，避免重复发明已经过验证的实现。
+以下上游项目用于工程、语言服务与编辑工作流的设计参考。
 
 ## 参考仓库
 
@@ -27,18 +27,4 @@
 5. **不把参考当验收**：上游 README 或测试不能替代本机真实工具、VS Code 宿主和失败样本验收。
 6. **不覆盖用户工程**：任何生成先预览；`.xpr`、已有文件、未保存文档默认不改写。
 
-## 当前已复用
-
-- Verible：内置 macOS arm64 二进制；CST/格式化/lint/LS。
-- Better SystemVerilog Syntax：grammar 源与构建机制。
-- VHDLFormatter：内置 VHDL 格式化 worker 基础。
-- Verilog-Hdl-Format：模块树/例化/testbench 交互灵感；新增 `IpTemplate` 重写了 `.veo/.vho` 读取，并改为预览优先。
-- mshr-h：provider/工具生命周期与 LSP 能力所有权参考。
-- rust_hdl：外部 VHDL-LS 集成与库映射。
-
-## 下一批复用目标
-
-- `.veo/.vho` IP 模板：继续补齐参数、端口方向和 VHDL 模板。
-- Verilog-Hdl-Format 的 `.do`/仿真快速启动、UCF 排序、寄存器/参数文档导出。
-- waveform-render-vscode / WaveRenderSVA 的缩放、错误保留和 SVA 映射机制。
-- AMD Ross 的 Vivado RTL lint / 时序报告结构。
+具体随包资源与许可见[第三方声明](../THIRD_PARTY_NOTICES.md)。

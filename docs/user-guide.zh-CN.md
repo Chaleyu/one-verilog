@@ -6,15 +6,9 @@
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
-本轮已修复三项管脚检查边界：预先取消的 Check／Prepare 不再执行；XLSX 初读和内容复核在读取时执行大小上限；预览后输入不可读时，保存返回输入失效状态并且不创建输出。11 月 3 日的旧离线包仍含这些问题，请以新包的验收记录和校验值区分版本。
-
 ## 环境要求与验证范围
 
-0.4.0 要求 VS Code 1.147.0 或更新版本。以下为早期版本的测试记录。Windows x64 / VS Code 1.144.0 已有真实宿主证据；1.90 有独立的集成、语言服务和受限模式验证。包含管脚检查的固定候选包已通过 Fedora Linux 44 x64 的 Remote-WSL 139 项和 Remote-SSH 142 项检查，Windows 1.90 的已安装包也通过了管脚检查受限宿主测试。最终实机测试包与这些证据的内容对应关系在源码仓库的验收账本中记录。
-
-Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待验，界面验收按用户要求稍后进行。Dev Container 与 Questa/ModelSim 按用户要求暂缓；macOS arm64 已在 VS Code 1.145.2 / 1.146.0 完成当前候选的隔离安装宿主、真实 LSP、集成、波形、约束 API、双语清单和真实工具安装验收，但原生保存／取消、系统剪贴板、Vivado 与 SVA/pincheck host 仍未验收，因此不宣称完整 macOS 支持。Windows arm64 和 Linux arm64 尚未作为完整宿主验证。这些范围证据不代表 M5/M6 已完成。
-
-源码仓库的 `docs/m5-acceptance.md`、`docs/m6-acceptance.md` 和 `docs/pincheck-acceptance.md` 保存详细记录。
+0.4.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
@@ -315,12 +309,12 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 | `verible-syntax` | Verible Syntax | Verilog、SystemVerilog | 语法检查 | Windows x64 真实并发证据 |
 | `verible-lint` | Verible Lint | Verilog、SystemVerilog | Lint | Windows x64 真实诊断证据 |
 | `xvlog` | Vivado xvlog | Verilog、SystemVerilog | 仅编译 | Windows x64 Vivado 2026.1 与 2021.2 证据 |
-| `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
+| `vlog` | Questa/ModelSim vlog | Verilog、SystemVerilog | 仅编译 | 运行验收待完成 |
 | `iverilog` | Icarus Verilog | Verilog、SystemVerilog | 仅编译 | Fedora Linux WSL 证据 |
 | `verilator` | Verilator | Verilog、SystemVerilog | Lint | Fedora Linux 44 WSL，Verilator 5.052 真实核心 3/3；不宣称 VS Code 宿主或其它平台 |
 | `slang` | Slang | Verilog、SystemVerilog | 仅编译 | macOS arm64 Slang 12.6.0 真实核心 2/2；Fedora Linux 44 WSL 12.6.0 旧核心/Remote-WSL 证据保留。CLI 12.2.0 已在 macOS arm64 的 VS Code 1.150.0 通过宿主验证 |
 | `xvhdl` | Vivado xvhdl | VHDL | 仅编译 | Windows x64 Vivado 2026.1 证据 |
-| `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 用户暂缓运行验收，当前没有 Questa/ModelSim |
+| `vcom` | Questa/ModelSim vcom | VHDL | 仅编译 | 运行验收待完成 |
 | `ghdl` | GHDL | VHDL | 仅编译 | Windows x64 GHDL 6.0.0：命名库核心，以及固定 `8ed/a3e491…69589` 的开发版与隔离安装版 VS Code 宿主已验；中文路径仍为预期失败；其它平台及后续包未验 |
 
 相关命令：
@@ -514,11 +508,11 @@ hdlToolkit.validation.<backend>.args      默认：[]
 - 波形只接受 `.jwave`。它不是 VCD 查看器、通用 JSON 渲染器或完整协议解释器。
 - SVA 生成需要显式采样信息，并在需要时提供有限边界。它不会用永真断言填补未知 property，也不证明协议正确。
 - 多工具校验报告语法、lint 或编译检查，不报告综合或实现成功。
-- 用户已暂缓 Questa/ModelSim `vlog` 和 `vcom` 的运行验收，因为当前没有安装 Questa。适配器存在，但以后安装 Questa 本身不会产生测试证据。
+- Questa/ModelSim `vlog` 和 `vcom` 的运行验收待完成。适配器存在，但以后安装 Questa 本身不会产生测试证据。
 - Verilator 5.052 已在 Fedora Linux WSL 完成三项真实核心检查；不宣称 VS Code 宿主或其它平台的运行时验收。
 - Slang 12.6.0+545f88b2e 已在 Fedora Linux 44 WSL 完成真实核心检查，并通过 Remote-WSL 的 98/98 项 Icarus/Slang 双后端宿主检查；其它宿主和平台仍未验证。
 - Windows x64 GHDL 6.0.0 已有真实命名库核心，以及固定 `8ed/a3e491…69589` 候选包的开发版与隔离安装版 VS Code 宿主证据。中文源路径仍是上文所述工具自身库索引的预期失败边界；其它平台及后续包未验。
 - UCF 转换仅覆盖上文列出的确定性范围。partial 和 manual 项仍要人工审阅；端口级映射需要先选择带方向信息的静态顶层。
-- macOS arm64 的当前候选 `d5a85ef…` 已在 VS Code 1.145.2 / 1.146.0 完成隔离安装宿主 37 项、generation-host 25 项、waveform 22 项、constraints 6 项 API、LSP 18+7 项、integration 以及 en/zh-cn 清单验收，并用真实 macOS 归档安装 Verible 与 VHDL-LS。macOS 原生保存／取消、系统剪贴板、Vivado、SVA 与 pincheck host 仍未验收，不宣称完整 macOS 支持。固定 `f0c5bbcc` VSIX 的 Fedora Linux 44 Remote-WSL normal 与清理失败场景证据仍保留。Remote SSH 与 Dev Container 工作流尚未验收，WSL 结果也不代表 M6 整体完成。Linux x64 核心探测不能替代这些宿主验收。
+- 远端环境和本机环境的工具版本、权限可能不同。
 
 遇到难排查的环境问题时，先运行 **Doctor**、查看 **Show Log**、核对工程 filelist 或 `vhdl_ls.toml`，并在启用更多后端前检查显式工具路径。安全检查失败时，扩展会保留上一活动工具版本，不改动源文件。

@@ -4,8 +4,8 @@ This package is loaded temporarily by `scripts/run-wsl-host-tests.mjs`.
 It runs only when `wsl-host-request.json` is present in a workspace folder and
 uses the real product extension in a Remote-WSL extension host.
 
-The runner defaults to FedoraLinux-44 and the installed VS Code server commit.
-It can be overridden with:
+Set `WSL_CODE_SERVER` to the full Linux path of the installed code-server executable.
+The default distribution is FedoraLinux-44. Supported environment variables include
 
 - `WSL_DISTRO`
 - `WSL_CODE_SERVER`

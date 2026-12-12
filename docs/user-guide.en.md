@@ -12,20 +12,9 @@ preview, generation, and export features.
 
 For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
-The current source fixes three pin-check boundaries: pre-cancelled Check and
-Prepare requests stop before processing; XLSX initial reads and freshness
-checks enforce their byte budget while reading; an unreadable preview input
-returns a stale result without creating output. The November 3 offline package
-still contains these issues. Distinguish replacement candidates by their
-acceptance record and checksum.
-
 ## Requirements and tested environments
 
-Version 0.4.0 requires VS Code 1.147.0 or newer. The following checks cover earlier builds. Windows x64 / VS Code 1.144.0 has real host evidence, with separate integration and LSP checks on 1.90 in normal and restricted modes. The fixed candidate containing pin checks passed 139 Remote-WSL checks and 142 Remote-SSH checks on Fedora Linux 44 x64. Its installed pin-check commands also passed restricted-host tests on Windows VS Code 1.90. The source acceptance ledger records how the final test package relates to these scoped results.
-
-Windows native Save/Cancel and the trusted-host pin-check command chain remain pending; the user has deferred further GUI acceptance. Dev Container and Questa/ModelSim remain deferred. macOS arm64 now has installed-host evidence on VS Code 1.145.2 / 1.146.0 for ordinary install, generation, waveform, constraint APIs, real LSP, integration, locale manifests and real tool installation. macOS native Save/Cancel, system clipboard, Vivado, and the SVA/pin-check host suites remain unverified, so complete macOS support is not claimed. Windows arm64 and Linux arm64 are not verified as full hosts. These results do not complete M5 or M6.
-
-The source repository stores detailed records in `docs/m5-acceptance.md`, `docs/m6-acceptance.md` and `docs/pincheck-acceptance.md`.
+Version 0.4.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -550,12 +539,12 @@ The available adapters are:
 | `verible-syntax` | Verible Syntax | Verilog, SystemVerilog | Syntax check | Windows x64 real concurrency evidence |
 | `verible-lint` | Verible Lint | Verilog, SystemVerilog | Lint | Windows x64 real diagnostic evidence |
 | `xvlog` | Vivado xvlog | Verilog, SystemVerilog | Compile only | Windows x64 Vivado 2026.1 and 2021.2 evidence |
-| `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
+| `vlog` | Questa/ModelSim vlog | Verilog, SystemVerilog | Compile only | Runtime checks pending |
 | `iverilog` | Icarus Verilog | Verilog, SystemVerilog | Compile only | Fedora Linux WSL evidence |
 | `verilator` | Verilator | Verilog, SystemVerilog | Lint | Fedora Linux 44 WSL, Verilator 5.052 real core 3/3; no VS Code host or other-platform claim |
 | `slang` | Slang | Verilog, SystemVerilog | Compile only | macOS arm64 Slang 12.6.0 real core 2/2; Fedora Linux 44 WSL 12.6.0 core/Remote-WSL evidence retained. CLI 12.2.0 verified on macOS arm64 in VS Code 1.150.0 |
 | `xvhdl` | Vivado xvhdl | VHDL | Compile only | Windows x64 Vivado 2026.1 evidence |
-| `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime acceptance deferred by the user; Questa/ModelSim is not installed |
+| `vcom` | Questa/ModelSim vcom | VHDL | Compile only | Runtime checks pending |
 | `ghdl` | GHDL | VHDL | Compile only | Windows x64 GHDL 6.0.0: named-library core plus development and isolated-installed VS Code hosts for fixed `8ed/a3e491…69589`; Unicode remains an expected failure; other platforms and future packages unverified |
 
 Use these commands:
@@ -841,8 +830,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
   certify protocol correctness.
 - Multi-tool validation reports syntax, lint, or compile checks. It does not
   report synthesis or implementation success.
-- Questa/ModelSim `vlog` and `vcom` runtime acceptance is deferred by the user
-  because Questa is not installed. The adapters exist, but installing Questa
+- Questa/ModelSim `vlog` and `vcom` runtime checks are pending. The adapters exist, but installing Questa
   later does not create test evidence by itself.
 - Verilator 5.052 has three real core checks in Fedora Linux WSL. No VS Code
   host or other-platform runtime verification is claimed.
@@ -853,12 +841,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 - UCF conversion is limited to the deterministic subset described above.
   Partial and manual items require review, and a selected static top with
   typed directions is required for port-level mappings.
-- macOS arm64 runtime acceptance is deferred by the user until a test machine
-  is available; no macOS support is claimed. The fixed `f0c5bbcc` VSIX has
-  the Fedora Linux 44 Remote-WSL normal and cleanup-failure evidence described
-  above. Remote SSH and Dev Container workflows remain unverified, and the WSL
-  result does not complete M6 overall. Linux x64 core probes do not replace
-  those host checks.
+- Remote and desktop hosts may differ in tool availability and permissions.
 
 For a difficult setup, run **Doctor**, inspect **Show Log**, verify the project
 filelist or `vhdl_ls.toml`, and check the explicit tool path before enabling

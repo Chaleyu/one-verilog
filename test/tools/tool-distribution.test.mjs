@@ -32,7 +32,7 @@ const veribleZip = join(projectRoot, ".research/tools/verible-win64.zip");
 const vhdlZip = join(projectRoot, ".research/tools/vhdl-ls-win64.zip");
 const vhdl087Zip = join(
   projectRoot,
-  "test/tools/fixtures/vhdl_ls-v0.87.0-x86_64-pc-windows-msvc.zip",
+  ".research/tools/vhdl_ls-v0.87.0-x86_64-pc-windows-msvc.zip",
 );
 
 async function realManifest() {

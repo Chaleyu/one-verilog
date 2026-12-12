@@ -2,11 +2,10 @@
 
 ## Pincheck integration and spreadsheet reader
 
-The pincheck feature derives from the user's explicitly authorized local
-`pin_check` 0.2.0 source. That source did not declare a license; no MIT grant
-for that source is inferred. Its provenance is recorded in
-`dist/pincheck/provenance.js` and `docs/pincheck-acceptance.md`. The original
-source is not modified and this integration is for the authorized local build.
+The pincheck TypeScript and Tcl implementation in this repository is covered
+by the project MIT license. The author of pin_check 0.2.0 authorized this
+implementation for public distribution. The original standalone project is
+not included.
 
 The XLSX worker uses pinned ExcelJS and yauzl packages. Complete notices,
 actual bundled package versions, integrity values and portable input paths
@@ -199,9 +198,7 @@ or contact AMD services. License: MIT, reproduced in
 
 ## VHDL-LS rollback test archive
 
-The repository retains the unmodified VHDL-LS v0.87.0 Windows x64 archive in
-`test/tools/fixtures/` solely for actual offline upgrade/rollback tests. It is
-excluded from the VSIX. The fixed archive hash and official source/license
+CI retrieves the unmodified VHDL-LS v0.87.0 Windows x64 archive for offline upgrade and rollback tests. It is excluded from Git and the VSIX. The fixed archive hash and official source/license
 links are recorded in `test/tools/fixtures/README.md`; the corresponding
 source is https://github.com/VHDL-LS/rust_hdl/tree/v0.87.0 (MPL-2.0).
 

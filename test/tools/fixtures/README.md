@@ -1,8 +1,7 @@
 # Native rollback fixture
 
 `vhdl_ls-v0.87.0-x86_64-pc-windows-msvc.zip` is the unmodified official
-VHDL-LS Windows x64 v0.87.0 release archive, retained for actual offline
-upgrade/rollback tests. It is test data and is excluded from the VSIX.
+VHDL-LS Windows x64 v0.87.0 release archive for offline upgrade and rollback tests. CI verifies the download against the tool manifest. For local runs place the file in `.research/tools/`. It is excluded from Git and the VSIX.
 
 - Asset: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-pc-windows-msvc.zip
 - SHA-256: `f1b9ecb9977289d2823ac4db153440f21b3ce0efd1dcd85d21f9efed4caa9fd6`

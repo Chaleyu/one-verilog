@@ -1,0 +1,945 @@
+{
+  "status": "failed",
+  "benchmarks": [
+    {
+      "id": "verible-format-1k",
+      "gate": {
+        "passed": true,
+        "budgetMs": 500,
+        "p95BelowBudget": true,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 106.533
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 100.691
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 128.4
+          }
+        ],
+        "summary": {
+          "p95Ms": 128.4
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 132.888
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 108.984
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 101.109
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 94.722
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 109.896
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 125.104
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 95.335
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 95.657
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 99.681
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 96.885
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 99.79
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 107.161
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 108.856
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 94.761
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 98.96
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 108.014
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 105.622
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 102.925
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 119.144
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 101.029
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 98.442
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 117.046
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 100.089
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 96.842
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 123.616
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 92.532
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 96.335
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 102.508
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 146.293
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 94.503
+          }
+        ],
+        "summary": {
+          "p95Ms": 132.888
+        }
+      }
+    },
+    {
+      "id": "verible-format-10k",
+      "gate": {
+        "passed": true,
+        "budgetMs": 2000,
+        "p95BelowBudget": true,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 788.754
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 741.653
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 908.691
+          }
+        ],
+        "summary": {
+          "p95Ms": 908.691
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 1320.902
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 1139.979
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 1145.144
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 1159.133
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 1237.624
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 809.791
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 938.219
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 1059.971
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 1052.724
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 945.494
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 1210.503
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 846.486
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 1033.513
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 861.463
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 894.682
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 981.333
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 1080.632
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 1115.405
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 878.227
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 784.605
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 715.692
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 787.256
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 817.418
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 803.77
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 896.358
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 1072.573
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 1639.054
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 1015.147
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 862.274
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 799.589
+          }
+        ],
+        "summary": {
+          "p95Ms": 1320.902
+        }
+      }
+    },
+    {
+      "id": "vhdl-worker-format-1k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 500,
+        "p95BelowBudget": true,
+        "allSamplesValid": false
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 211.03
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 217.935
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 202.026
+          }
+        ],
+        "summary": {
+          "p95Ms": 217.935
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 218.694
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 206.738
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 207.014
+          },
+          {
+            "index": 3,
+            "status": "failure",
+            "durationMs": 186.655
+          },
+          {
+            "index": 4,
+            "status": "failure",
+            "durationMs": 192.025
+          },
+          {
+            "index": 5,
+            "status": "failure",
+            "durationMs": 175.26
+          },
+          {
+            "index": 6,
+            "status": "failure",
+            "durationMs": 167.416
+          },
+          {
+            "index": 7,
+            "status": "failure",
+            "durationMs": 177.552
+          },
+          {
+            "index": 8,
+            "status": "failure",
+            "durationMs": 247.913
+          },
+          {
+            "index": 9,
+            "status": "failure",
+            "durationMs": 254.712
+          },
+          {
+            "index": 10,
+            "status": "failure",
+            "durationMs": 170.6
+          },
+          {
+            "index": 11,
+            "status": "failure",
+            "durationMs": 243.945
+          },
+          {
+            "index": 12,
+            "status": "failure",
+            "durationMs": 215.361
+          },
+          {
+            "index": 13,
+            "status": "failure",
+            "durationMs": 215.448
+          },
+          {
+            "index": 14,
+            "status": "failure",
+            "durationMs": 201.379
+          },
+          {
+            "index": 15,
+            "status": "failure",
+            "durationMs": 220.675
+          },
+          {
+            "index": 16,
+            "status": "failure",
+            "durationMs": 234.404
+          },
+          {
+            "index": 17,
+            "status": "failure",
+            "durationMs": 175.359
+          },
+          {
+            "index": 18,
+            "status": "failure",
+            "durationMs": 149.39
+          },
+          {
+            "index": 19,
+            "status": "failure",
+            "durationMs": 151.03
+          },
+          {
+            "index": 20,
+            "status": "failure",
+            "durationMs": 141.473
+          },
+          {
+            "index": 21,
+            "status": "failure",
+            "durationMs": 149.731
+          },
+          {
+            "index": 22,
+            "status": "failure",
+            "durationMs": 129.183
+          },
+          {
+            "index": 23,
+            "status": "failure",
+            "durationMs": 132.018
+          },
+          {
+            "index": 24,
+            "status": "failure",
+            "durationMs": 169.76
+          },
+          {
+            "index": 25,
+            "status": "failure",
+            "durationMs": 179.763
+          },
+          {
+            "index": 26,
+            "status": "failure",
+            "durationMs": 169.649
+          },
+          {
+            "index": 27,
+            "status": "failure",
+            "durationMs": 204.881
+          },
+          {
+            "index": 28,
+            "status": "failure",
+            "durationMs": 208.886
+          },
+          {
+            "index": 29,
+            "status": "failure",
+            "durationMs": 203.17
+          }
+        ],
+        "summary": {
+          "p95Ms": 247.913
+        }
+      }
+    },
+    {
+      "id": "vhdl-worker-format-10k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 2000,
+        "p95BelowBudget": true,
+        "allSamplesValid": false
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 726.342
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 754.314
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 777.515
+          }
+        ],
+        "summary": {
+          "p95Ms": 777.515
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 802.3
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 676.09
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 692.997
+          },
+          {
+            "index": 3,
+            "status": "failure",
+            "durationMs": 606.963
+          },
+          {
+            "index": 4,
+            "status": "failure",
+            "durationMs": 648.813
+          },
+          {
+            "index": 5,
+            "status": "failure",
+            "durationMs": 666.71
+          },
+          {
+            "index": 6,
+            "status": "failure",
+            "durationMs": 620.821
+          },
+          {
+            "index": 7,
+            "status": "failure",
+            "durationMs": 860.192
+          },
+          {
+            "index": 8,
+            "status": "failure",
+            "durationMs": 692.165
+          },
+          {
+            "index": 9,
+            "status": "failure",
+            "durationMs": 735.904
+          },
+          {
+            "index": 10,
+            "status": "failure",
+            "durationMs": 565.527
+          },
+          {
+            "index": 11,
+            "status": "failure",
+            "durationMs": 739.644
+          },
+          {
+            "index": 12,
+            "status": "failure",
+            "durationMs": 780.163
+          },
+          {
+            "index": 13,
+            "status": "failure",
+            "durationMs": 1146.493
+          },
+          {
+            "index": 14,
+            "status": "failure",
+            "durationMs": 635.92
+          },
+          {
+            "index": 15,
+            "status": "failure",
+            "durationMs": 431.236
+          },
+          {
+            "index": 16,
+            "status": "failure",
+            "durationMs": 374.561
+          },
+          {
+            "index": 17,
+            "status": "failure",
+            "durationMs": 350.709
+          },
+          {
+            "index": 18,
+            "status": "failure",
+            "durationMs": 351.96
+          },
+          {
+            "index": 19,
+            "status": "failure",
+            "durationMs": 363.315
+          },
+          {
+            "index": 20,
+            "status": "failure",
+            "durationMs": 373.312
+          },
+          {
+            "index": 21,
+            "status": "failure",
+            "durationMs": 472.542
+          },
+          {
+            "index": 22,
+            "status": "failure",
+            "durationMs": 516.045
+          },
+          {
+            "index": 23,
+            "status": "failure",
+            "durationMs": 586.899
+          },
+          {
+            "index": 24,
+            "status": "failure",
+            "durationMs": 450.05
+          },
+          {
+            "index": 25,
+            "status": "failure",
+            "durationMs": 438.114
+          },
+          {
+            "index": 26,
+            "status": "failure",
+            "durationMs": 499.301
+          },
+          {
+            "index": 27,
+            "status": "failure",
+            "durationMs": 565.122
+          },
+          {
+            "index": 28,
+            "status": "failure",
+            "durationMs": 607.478
+          },
+          {
+            "index": 29,
+            "status": "failure",
+            "durationMs": 435.124
+          }
+        ],
+        "summary": {
+          "p95Ms": 860.192
+        }
+      }
+    },
+    {
+      "id": "project-index-500-files-100k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 10000,
+        "p95BelowBudget": true,
+        "allSamplesValid": false
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 3.408
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 0.892
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 0.714
+          }
+        ],
+        "summary": {
+          "p95Ms": 3.408
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 0.7
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 0.777
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 0.67
+          },
+          {
+            "index": 3,
+            "status": "failure",
+            "durationMs": 0.781
+          },
+          {
+            "index": 4,
+            "status": "failure",
+            "durationMs": 0.65
+          },
+          {
+            "index": 5,
+            "status": "failure",
+            "durationMs": 0.612
+          },
+          {
+            "index": 6,
+            "status": "failure",
+            "durationMs": 0.801
+          },
+          {
+            "index": 7,
+            "status": "failure",
+            "durationMs": 0.76
+          },
+          {
+            "index": 8,
+            "status": "failure",
+            "durationMs": 0.805
+          },
+          {
+            "index": 9,
+            "status": "failure",
+            "durationMs": 0.84
+          },
+          {
+            "index": 10,
+            "status": "failure",
+            "durationMs": 1.375
+          },
+          {
+            "index": 11,
+            "status": "failure",
+            "durationMs": 0.683
+          },
+          {
+            "index": 12,
+            "status": "failure",
+            "durationMs": 0.91
+          },
+          {
+            "index": 13,
+            "status": "failure",
+            "durationMs": 0.817
+          },
+          {
+            "index": 14,
+            "status": "failure",
+            "durationMs": 0.665
+          },
+          {
+            "index": 15,
+            "status": "failure",
+            "durationMs": 0.695
+          },
+          {
+            "index": 16,
+            "status": "failure",
+            "durationMs": 0.68
+          },
+          {
+            "index": 17,
+            "status": "failure",
+            "durationMs": 0.656
+          },
+          {
+            "index": 18,
+            "status": "failure",
+            "durationMs": 0.782
+          },
+          {
+            "index": 19,
+            "status": "failure",
+            "durationMs": 0.975
+          },
+          {
+            "index": 20,
+            "status": "failure",
+            "durationMs": 0.688
+          },
+          {
+            "index": 21,
+            "status": "failure",
+            "durationMs": 0.733
+          },
+          {
+            "index": 22,
+            "status": "failure",
+            "durationMs": 0.454
+          },
+          {
+            "index": 23,
+            "status": "failure",
+            "durationMs": 0.546
+          },
+          {
+            "index": 24,
+            "status": "failure",
+            "durationMs": 0.417
+          },
+          {
+            "index": 25,
+            "status": "failure",
+            "durationMs": 0.583
+          },
+          {
+            "index": 26,
+            "status": "failure",
+            "durationMs": 0.78
+          },
+          {
+            "index": 27,
+            "status": "failure",
+            "durationMs": 0.832
+          },
+          {
+            "index": 28,
+            "status": "failure",
+            "durationMs": 0.83
+          },
+          {
+            "index": 29,
+            "status": "failure",
+            "durationMs": 0.846
+          }
+        ],
+        "summary": {
+          "p95Ms": 0.975
+        }
+      }
+    }
+  ]
+}

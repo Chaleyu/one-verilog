@@ -38,3 +38,14 @@ resources/embedded-tools/provenance.json
 *.p12
 *.pfx
 *.vsix.sha256
+
+# Keep benchmark reports and local profiles out of Git.
+test/performance/results/
+test/performance/activation-host/results/
+*.code-workspace
+# Machine-specific reports and local assistant instructions
+/AGENTS.md
+/docs/continuation.md
+/docs/history/
+/docs/*-acceptance*.json
+/test/tools/fixtures/*.zip

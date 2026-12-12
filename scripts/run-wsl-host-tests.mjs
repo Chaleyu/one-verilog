@@ -192,7 +192,7 @@ async function main(options) {
     distribution = process.env.WSL_DISTRO ?? "FedoraLinux-44";
     let codeServer = process.env.WSL_CODE_SERVER;
     if (!codeServer && remoteMode !== "ssh-remote") {
-      throw new Error("Set WSL_CODE_SERVER to the installed VS Code Server executable in WSL.");
+      throw new WslHostError("Set WSL_CODE_SERVER to the installed VS Code Server executable in WSL.");
     }
     const codeExecutable = process.env.VSCODE_EXECUTABLE
       ?? "D:\\Programs\\VS Code\\Code.exe";

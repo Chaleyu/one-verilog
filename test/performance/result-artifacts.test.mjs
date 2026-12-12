@@ -29,7 +29,7 @@ async function readAttempt(fileName) {
     repositoryRoot,
     "test",
     "performance",
-    "results",
+    "fixtures",
     fileName,
   );
   return {

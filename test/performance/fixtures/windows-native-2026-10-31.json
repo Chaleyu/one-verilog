@@ -1,0 +1,1044 @@
+{
+  "status": "failed",
+  "benchmarks": [
+    {
+      "id": "verible-format-1k",
+      "gate": {
+        "passed": true,
+        "budgetMs": 500,
+        "p95BelowBudget": true,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 183.623
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 171.354
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 174.182
+          }
+        ],
+        "summary": {
+          "p95Ms": 183.623
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 179.957
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 200.171
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 150.071
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 152.202
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 143.682
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 150.212
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 129.101
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 123.258
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 138.22
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 138.537
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 155.002
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 148.21
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 155.385
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 159.125
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 153.912
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 185.895
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 161.847
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 153.727
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 171.78
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 145.445
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 203.36
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 194.458
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 185.616
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 225.609
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 244.998
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 306.676
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 279.885
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 285.936
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 282.106
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 267.312
+          }
+        ],
+        "summary": {
+          "p95Ms": 285.936
+        }
+      }
+    },
+    {
+      "id": "verible-format-10k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 2000,
+        "p95BelowBudget": false,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 2163.299
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 2342.077
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 1925.475
+          }
+        ],
+        "summary": {
+          "p95Ms": 2342.077
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 1301.381
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 1138.843
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 1201.867
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 1355.087
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 1389.139
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 2049.865
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 1586.569
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 2099.013
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 1565.458
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 1543.468
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 1434.18
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 1523.344
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 1815.538
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 2129.013
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 1887.002
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 1356.321
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 1530.468
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 1602.147
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 1429.921
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 1374.682
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 1405.234
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 1266.301
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 1089.712
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 1012.867
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 980.216
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 1009.514
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 1140.457
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 1088.549
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 1369.242
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 1066.515
+          }
+        ],
+        "summary": {
+          "p95Ms": 2099.013
+        }
+      }
+    },
+    {
+      "id": "vhdl-worker-format-1k",
+      "gate": {
+        "passed": true,
+        "budgetMs": 500,
+        "p95BelowBudget": true,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 126.093
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 130.665
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 114.808
+          }
+        ],
+        "summary": {
+          "p95Ms": 130.665
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 142.27
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 136.402
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 113.861
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 111.29
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 98.725
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 107.018
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 96.174
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 96.656
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 111.32
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 137.69
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 121.872
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 114.969
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 162.61
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 171.982
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 152.935
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 108.325
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 119.371
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 117.703
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 157.432
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 126.391
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 126.582
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 129.24
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 149.804
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 135.084
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 127.176
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 100.764
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 99.49
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 89.809
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 85.476
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 104.011
+          }
+        ],
+        "summary": {
+          "p95Ms": 162.61
+        }
+      }
+    },
+    {
+      "id": "vhdl-worker-format-10k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 2000,
+        "p95BelowBudget": false,
+        "allSamplesValid": true
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 3513.859
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 3581.003
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 4151.904
+          }
+        ],
+        "summary": {
+          "p95Ms": 4151.904
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "success",
+            "durationMs": 7769.726
+          },
+          {
+            "index": 1,
+            "status": "success",
+            "durationMs": 7853.191
+          },
+          {
+            "index": 2,
+            "status": "success",
+            "durationMs": 6428.859
+          },
+          {
+            "index": 3,
+            "status": "success",
+            "durationMs": 4628.72
+          },
+          {
+            "index": 4,
+            "status": "success",
+            "durationMs": 4096.943
+          },
+          {
+            "index": 5,
+            "status": "success",
+            "durationMs": 4610.829
+          },
+          {
+            "index": 6,
+            "status": "success",
+            "durationMs": 3853.756
+          },
+          {
+            "index": 7,
+            "status": "success",
+            "durationMs": 2690.02
+          },
+          {
+            "index": 8,
+            "status": "success",
+            "durationMs": 2709.454
+          },
+          {
+            "index": 9,
+            "status": "success",
+            "durationMs": 2780.078
+          },
+          {
+            "index": 10,
+            "status": "success",
+            "durationMs": 2830.633
+          },
+          {
+            "index": 11,
+            "status": "success",
+            "durationMs": 2652.295
+          },
+          {
+            "index": 12,
+            "status": "success",
+            "durationMs": 2658.142
+          },
+          {
+            "index": 13,
+            "status": "success",
+            "durationMs": 2767.86
+          },
+          {
+            "index": 14,
+            "status": "success",
+            "durationMs": 2779.709
+          },
+          {
+            "index": 15,
+            "status": "success",
+            "durationMs": 2776.772
+          },
+          {
+            "index": 16,
+            "status": "success",
+            "durationMs": 2673.813
+          },
+          {
+            "index": 17,
+            "status": "success",
+            "durationMs": 2735.315
+          },
+          {
+            "index": 18,
+            "status": "success",
+            "durationMs": 2707.505
+          },
+          {
+            "index": 19,
+            "status": "success",
+            "durationMs": 2599.119
+          },
+          {
+            "index": 20,
+            "status": "success",
+            "durationMs": 2599.124
+          },
+          {
+            "index": 21,
+            "status": "success",
+            "durationMs": 2648.438
+          },
+          {
+            "index": 22,
+            "status": "success",
+            "durationMs": 2820.615
+          },
+          {
+            "index": 23,
+            "status": "success",
+            "durationMs": 2638.454
+          },
+          {
+            "index": 24,
+            "status": "success",
+            "durationMs": 2672.977
+          },
+          {
+            "index": 25,
+            "status": "success",
+            "durationMs": 2627.891
+          },
+          {
+            "index": 26,
+            "status": "success",
+            "durationMs": 2598.132
+          },
+          {
+            "index": 27,
+            "status": "success",
+            "durationMs": 2608.91
+          },
+          {
+            "index": 28,
+            "status": "success",
+            "durationMs": 2586.915
+          },
+          {
+            "index": 29,
+            "status": "success",
+            "durationMs": 2650.517
+          }
+        ],
+        "summary": {
+          "p95Ms": 7769.726
+        }
+      }
+    },
+    {
+      "id": "project-index-500-files-100k",
+      "gate": {
+        "passed": false,
+        "budgetMs": 10000,
+        "p95BelowBudget": false,
+        "allSamplesValid": false
+      },
+      "warmup": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 14469.042,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 17941.893,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 22400.883,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          }
+        ],
+        "summary": {
+          "p95Ms": 22400.883
+        }
+      },
+      "measured": {
+        "samples": [
+          {
+            "index": 0,
+            "status": "failure",
+            "durationMs": 22796.997,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 1,
+            "status": "failure",
+            "durationMs": 18683.554,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 2,
+            "status": "failure",
+            "durationMs": 23426.127,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 3,
+            "status": "failure",
+            "durationMs": 22318.484,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 4,
+            "status": "failure",
+            "durationMs": 22882.63,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 5,
+            "status": "failure",
+            "durationMs": 22145.26,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 6,
+            "status": "failure",
+            "durationMs": 22166.426,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 7,
+            "status": "failure",
+            "durationMs": 21447.991,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 8,
+            "status": "failure",
+            "durationMs": 22789.385,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 9,
+            "status": "failure",
+            "durationMs": 22334.564,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 10,
+            "status": "failure",
+            "durationMs": 22734.153,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 11,
+            "status": "failure",
+            "durationMs": 22624.212,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 12,
+            "status": "failure",
+            "durationMs": 22311.741,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 13,
+            "status": "failure",
+            "durationMs": 18015.972,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 14,
+            "status": "failure",
+            "durationMs": 18205.583,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 15,
+            "status": "failure",
+            "durationMs": 21255.205,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 16,
+            "status": "failure",
+            "durationMs": 20293.159,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 17,
+            "status": "failure",
+            "durationMs": 16775.581,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 18,
+            "status": "failure",
+            "durationMs": 17394.792,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 19,
+            "status": "failure",
+            "durationMs": 18644.518,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 20,
+            "status": "failure",
+            "durationMs": 20288.806,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 21,
+            "status": "failure",
+            "durationMs": 19793.187,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 22,
+            "status": "failure",
+            "durationMs": 15921.63,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 23,
+            "status": "failure",
+            "durationMs": 16964.943,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 24,
+            "status": "failure",
+            "durationMs": 17812.868,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 25,
+            "status": "failure",
+            "durationMs": 15133.228,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 26,
+            "status": "failure",
+            "durationMs": 14136.865,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 27,
+            "status": "failure",
+            "durationMs": 14911.604,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 28,
+            "status": "failure",
+            "durationMs": 15349.821,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          },
+          {
+            "index": 29,
+            "status": "failure",
+            "durationMs": 18443.275,
+            "error": {
+              "message": "Indexer dropped project files. 500 !== undefined"
+            }
+          }
+        ],
+        "summary": {
+          "p95Ms": 22882.63
+        }
+      }
+    }
+  ]
+}
