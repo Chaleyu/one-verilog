@@ -7,11 +7,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Chaleyu/one-verilog.git"
+    "url": "https://github.com/Chaleyu/vscode-one-verilog.git"
   },
-  "homepage": "https://github.com/Chaleyu/one-verilog#readme",
+  "homepage": "https://github.com/Chaleyu/vscode-one-verilog#readme",
   "bugs": {
-    "url": "https://github.com/Chaleyu/one-verilog/issues"
+    "url": "https://github.com/Chaleyu/vscode-one-verilog/issues"
   },
   "packageManager": "pnpm@11.25.0",
   "engines": {

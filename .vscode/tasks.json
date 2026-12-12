@@ -2,14 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "one-verilog: Test",
+      "label": "One Verilog: Test",
       "type": "shell",
       "command": "pnpm run test",
       "group": "test",
       "problemMatcher": []
     },
     {
-      "label": "one-verilog: Check source",
+      "label": "One Verilog: Check source",
       "type": "shell",
       "command": "pnpm run check:source",
       "group": "build",

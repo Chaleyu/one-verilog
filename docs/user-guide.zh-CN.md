@@ -10,7 +10,7 @@
 
 ## 环境要求与验证范围
 
-0.6.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
+0.6.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
@@ -27,9 +27,9 @@
 
 ## 安装扩展
 
-1. 从 [GitHub 预发布页](https://github.com/Chaleyu/one-verilog/releases/tag/v0.6.0) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
+1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.0) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
 2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
-3. 如果 VS Code 要求重新加载窗口，按提示执行。
+3. 如果 VS Code 提示重新加载或列表仍显示旧名称，运行 **开发人员: 重新加载窗口**（Developer: Reload Window）。在扩展列表搜索 `@id:chale.one-verilog`，核对 **One Verilog** 名称和版本。
 4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
 5. 运行 **One Verilog: Doctor** 和 **One Verilog: Show Log**。Doctor 会显示宿主、工作区信任状态、Verible 状态、语言服务报告、工程报告和工具缓存预览。
 

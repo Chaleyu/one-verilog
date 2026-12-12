@@ -16,7 +16,7 @@
 
 ## 下载与验收
 
-标签构建完成后，可直接从 [GitHub Releases](https://github.com/Chaleyu/one-verilog/releases) 下载 VSIX 和同名 `.sha256` 文件。手动构建仍从同一次运行的 Artifacts 区域选择与 **扩展宿主** 匹配的文件。解压后核对 VSIX 的 SHA-256 与同名 .sha256 文件，再从 VS Code 的扩展菜单安装。Remote SSH 和 WSL 应以远端操作系统和架构为准，远端运行仍待独立验证。
+标签构建完成后，可直接从 [GitHub Releases](https://github.com/Chaleyu/vscode-one-verilog/releases) 下载 VSIX 和同名 `.sha256` 文件。手动构建仍从同一次运行的 Artifacts 区域选择与 **扩展宿主** 匹配的文件。解压后核对 VSIX 的 SHA-256 与同名 .sha256 文件，再从 VS Code 的扩展菜单安装。Remote SSH 和 WSL 应以远端操作系统和架构为准，远端运行仍待独立验证。
 
 | 扩展宿主 | 0.6.0 输出 |
 | --- | --- |

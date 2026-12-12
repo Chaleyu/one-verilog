@@ -2,7 +2,7 @@
 
 ## 当前工作流
 
-以 [verify 工作流](../.github/workflows/verify.yml)和[对应提交的运行结果](https://github.com/Chaleyu/one-verilog/actions/workflows/verify.yml)为准。对照提交 SHA、事件和平台查看结果。普通分支回归不包含 VSIX 安装验收。
+以 [verify 工作流](../.github/workflows/verify.yml)和[对应提交的运行结果](https://github.com/Chaleyu/vscode-one-verilog/actions/workflows/verify.yml)为准。对照提交 SHA、事件和平台查看结果。普通分支回归不包含 VSIX 安装验收。
 
 | 检查范围 | 执行方式 |
 | --- | --- |

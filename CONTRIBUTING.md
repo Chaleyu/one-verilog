@@ -1,6 +1,15 @@
-# 参与 one-verilog 开发
+# 参与 One Verilog 开发
 
 默认分支为 `main`。请在独立分支中完成一组相关改动，提交 Pull Request 时说明用户能观察到的变化、验证步骤和未覆盖的平台。项目结构和使用说明见[文档索引](docs/README.md)。原生工具、工作区和异步任务应按根隔离，禁止在受限工作区启动外部进程。
+
+## 获取源码
+
+```sh
+git clone https://github.com/Chaleyu/vscode-one-verilog.git
+cd vscode-one-verilog
+```
+
+已有克隆可以在仓库根目录运行 `git remote set-url origin https://github.com/Chaleyu/vscode-one-verilog.git`。仓库名为 `vscode-one-verilog`，扩展包名仍为 `one-verilog`，安装 ID 为 `chale.one-verilog`。
 
 ## 本地检查
 
@@ -11,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm run check:source
 ```
 
-源码检查会执行类型检查、清单检查、编译和单元测试，无需安装原生 HDL 工具。也可从 VS Code 的“运行生成任务”启动 `one-verilog: Check source`。需要验证真实后端和扩展宿主时，按改动范围运行对应测试，参见 [CI 验证范围](docs/ci-validation.md)。
+源码检查会执行类型检查、清单检查、编译和单元测试，无需安装原生 HDL 工具。也可从 VS Code 的“运行生成任务”启动 `One Verilog: Check source`。需要验证真实后端和扩展宿主时，按改动范围运行对应测试，参见 [CI 验证范围](docs/ci-validation.md)。
 
 | 改动 | 额外验证 |
 | --- | --- |
@@ -29,4 +38,4 @@ pnpm run check:source
 
 ## 构建与分发
 
-推送主分支和提交 PR 会运行 [verify](https://github.com/Chaleyu/one-verilog/actions/workflows/verify.yml)。手动构建用于检查候选包。版本标签必须与扩展清单一致，详细步骤见[平台构建说明](docs/ci-release.md)。
+推送主分支和提交 PR 会运行 [verify](https://github.com/Chaleyu/vscode-one-verilog/actions/workflows/verify.yml)。手动构建用于检查候选包。版本标签必须与扩展清单一致，详细步骤见[平台构建说明](docs/ci-release.md)。

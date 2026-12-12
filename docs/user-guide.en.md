@@ -19,7 +19,7 @@ For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
 ## Requirements and tested environments
 
-Version 0.6.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.6.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -36,10 +36,10 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/one-verilog/releases/tag/v0.6.0). Verify the checksum before installing.
+1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.0). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
-3. Reload the window if VS Code asks you to do so.
+3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-verilog` and confirm the **One Verilog** name and version.
 4. Open a local or remote HDL workspace and trust it before using native tools.
 5. Run **One Verilog: Doctor** and **One Verilog: Show Log**. The Doctor report
    shows the host, workspace trust, Verible status, language-service reports,
