@@ -365,11 +365,9 @@ test("joins every worker after a real mid-index cancellation", async () => {
         onPhase: (observation) => {
           if (settled) callbacksAfterRejection += 1;
           phases.push(observation);
-          if (
-            !abortTriggered
-            && observation.phase === "file-read"
-            && observation.batchIndex === 1
-          ) {
+          // Any worker can reach its first read first. Waiting for a specific
+          // batch lets a faster sibling finish and dequeue the fourth batch.
+          if (!abortTriggered && observation.phase === "file-read") {
             abortTriggered = true;
             controller.abort();
           }
