@@ -19,6 +19,8 @@ export interface NativeConfigurationOptions {
   /** Applies to discovery, not explicit nested filelist references. */
   readonly ownsScanPath?: (candidate: string) => boolean;
   readonly exclude?: readonly string[];
+  readonly filelistBase?: string;
+  readonly onTop?: (name: string, line: number) => void;
   readonly maxFilelistBytes?: number;
   readonly maxNestedFilelists?: number;
   readonly signal?: AbortSignal;
@@ -145,7 +147,7 @@ export function parseCompilerFilelist(
   depth = 0,
   visited: ReadonlySet<string> = new Set(),
 ): CompilerFilelist {
-  const baseDirectory = path.dirname(filelistPath);
+  const baseDirectory = options.filelistBase ?? path.dirname(filelistPath);
   const files: string[] = [];
   const nestedFilelists: string[] = [];
   const includeDirectories: string[] = [];
@@ -346,6 +348,11 @@ export function parseCompilerFilelist(
           `Macro definition ${definition} is retained as configuration metadata; macro expansion is not inferred for the static hierarchy.`,
           filelistPath,
         ));
+        continue;
+      }
+      if (options.onTop && (value === "--top" || value.startsWith("--top="))) {
+        const name = value === "--top" ? nextValue() : value.slice(6);
+        if (name) options.onTop(name, token.line);
         continue;
       }
       if (value === "-y" || value === "-v" || value === "-l" || value === "-s") {

@@ -280,6 +280,7 @@ function pathOutsideProject(projectDirectory: string, filePath: string): boolean
 export function parseVivadoProject(
   source: string,
   xprPath: string,
+  target?: "design" | "simulation",
 ): VivadoProjectModel {
   const resolvedXprPath = path.resolve(xprPath);
   const projectDirectory = path.dirname(resolvedXprPath);
@@ -304,6 +305,7 @@ export function parseVivadoProject(
   let part: string | undefined;
   let designTop: string | undefined;
   let otherTop: string | undefined;
+  let simulationTop: string | undefined;
   let currentFileSet: FileSetState | undefined;
   let currentLibrary: string | undefined;
   const openElements: string[] = [];
@@ -355,6 +357,8 @@ export function parseVivadoProject(
       currentLibrary = undefined;
       continue;
     }
+    const simulation = /^sim/i.test(currentFileSet?.type ?? currentFileSet?.name ?? "");
+    if (target === "design" && simulation) continue;
     if (lowerName === "file") {
       const rawPath = tag.attributes.get("Path")?.trim();
       if (!rawPath) {
@@ -440,6 +444,7 @@ export function parseVivadoProject(
         const isDesign = currentFileSet?.type === undefined
           || /design/iu.test(currentFileSet.type)
           || /sources/iu.test(currentFileSet.type);
+        if (simulation) simulationTop ??= value;
         if (isDesign && designTop === undefined) designTop = value;
         else if (otherTop === undefined) otherTop = value;
       } else if (normalized === "library") {
@@ -468,12 +473,13 @@ export function parseVivadoProject(
       resolvedXprPath,
     ));
   }
+  const selectedTop = target === "simulation" ? simulationTop ?? designTop : designTop ?? otherTop;
   return {
     xprPath: resolvedXprPath,
     projectDirectory,
     projectName,
     ...(part === undefined ? {} : { part }),
-    ...((designTop ?? otherTop) === undefined ? {} : { top: designTop ?? otherTop }),
+    ...(selectedTop === undefined ? {} : { top: selectedTop }),
     sources,
     constraintFiles,
     ipFiles,
