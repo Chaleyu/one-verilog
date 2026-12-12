@@ -79,6 +79,24 @@ exports.run = async () => {
       assert.ok(references.some((item) => item.uri.toString() === top.uri.toString() && item.range.start.line === 5));
       checks.push(`${folder}: cross-file definition/references`);
     }
+    const mixedFile = path.join(workspace, "sv-a", "mixed.vhd");
+    fs.writeFileSync(mixedFile, [
+      "entity mixed is port (clk: in bit); end entity;",
+      "architecture rtl of mixed is",
+      "  signal sample: bit;",
+      "begin",
+      "  sample <= CLK;",
+      "end architecture;",
+    ].join("\n"));
+    const mixed = await document("sv-a", "mixed.vhd");
+    assert.equal(mixed.languageId, "vhdl");
+    const veribleA = api.languageServices.reports().find((report) => report.root.endsWith("sv-a"));
+    assert.equal(veribleA.state, "running");
+    assert.ok(veribleA.capabilities.definitionProvider, "Exercise coexistence with Verible definitions");
+    await definitions(mixed, 4, 3, mixedFile, 2);
+    await definitions(mixed, 4, 13, mixedFile, 0);
+    checks.push("VHDL signal and case-insensitive port definitions coexist with Verible in A");
+
     const beforeFileEvents = api.languageServices.reports();
     const rootAEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-a"));
     const rootBEvents = beforeFileEvents.find((report) => report.root.endsWith("sv-b"));

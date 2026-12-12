@@ -51,10 +51,10 @@ export interface NavigationFallback {
   hover(document: vscode.TextDocument, position: vscode.Position, token: vscode.CancellationToken): Promise<vscode.Hover | undefined>;
 }
 
+const VERIBLE_LANGUAGES: readonly string[] = ["verilog", "systemverilog"];
+
 function familyOf(language: string): LanguageFamily | undefined {
-  return language === "verilog" || language === "systemverilog"
-    ? "verible"
-    : undefined;
+  return VERIBLE_LANGUAGES.includes(language) ? "verible" : undefined;
 }
 function native(uri: vscode.Uri): boolean {
   return uri.scheme === "file" || uri.scheme === "vscode-remote";
@@ -77,12 +77,14 @@ export class LanguageClientManager implements vscode.Disposable {
   }
 
   public hasNavigationCapability(document: vscode.TextDocument, kind: "definition" | "hover" | "completion"): boolean {
+    const family = familyOf(document.languageId);
+    if (!family || !native(document.uri)) return false;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     if (!folder) return false;
-    return [...this.services.values()].some(service => service.folder.uri.toString() === folder.uri.toString()
-      && service.report.state === "running"
-      && Boolean(service.report.capabilities?.[`${kind}Provider`])
-      && service.family === "verible");
+    const service = this.services.get(key(folder, family));
+    return service?.report.state === "running"
+      && !service.stopping
+      && Boolean(service.report.capabilities?.[`${kind}Provider`]);
   }
 
   public constructor(
@@ -312,7 +314,7 @@ export class LanguageClientManager implements vscode.Disposable {
         {
           workspaceFolder: folder,
           uriConverters: { code2Protocol: toProtocol, protocol2Code: fromProtocol },
-          documentSelector: ["verilog", "systemverilog"].map((language) => ({
+          documentSelector: VERIBLE_LANGUAGES.map((language) => ({
             language, scheme: folder.uri.scheme, pattern: `${folder.uri.fsPath.replaceAll("\\", "/").replace(/[\[\]{}*?]/g, "[$&]")}/**/*`,
           })),
           outputChannel: this.channel,

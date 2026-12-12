@@ -9,6 +9,12 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## Unreleased
+
+### Fixed
+
+- Keep built-in VHDL navigation active when Verible serves Verilog or SystemVerilog files in the same workspace folder.
+
 ## 0.3.0 - 2026-12-02
 
 ### Added
