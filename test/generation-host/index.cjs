@@ -107,6 +107,9 @@ function requireFolder(name) {
   return folder;
 }
 
+// Existing Windows development setups use WSL. Hosted runners use native Icarus.
+const useWsl = process.platform === "win32" && process.env.HDL_GENERATION_NATIVE_ICARUS !== "1";
+
 function toWslPath(value) {
   const normalized = value.replace(/\\/g, "/");
   const drive = /^([A-Za-z]):\/(.*)$/u.exec(normalized);
@@ -114,11 +117,11 @@ function toWslPath(value) {
 }
 
 function nativePath(value) {
-  return process.platform === "win32" ? toWslPath(value) : value;
+  return useWsl ? toWslPath(value) : value;
 }
 
 function executeNativeTool(command, args, cwd, label) {
-  const result = process.platform === "win32"
+  const result = useWsl
     ? spawnSync("wsl.exe", ["-e", command, ...args], {
       cwd,
       encoding: "utf8",
@@ -139,10 +142,10 @@ function executeNativeTool(command, args, cwd, label) {
 function executeTaskCommand(workspacePath, task) {
   assert.ok(task, "Simulation task is missing");
   const expandedArgs = task.args.map((argument) =>
-    argument.replaceAll("${workspaceFolder}", process.platform === "win32"
+    argument.replaceAll("${workspaceFolder}", useWsl
       ? toWslPath(workspacePath)
       : workspacePath));
-  const result = process.platform === "win32"
+  const result = useWsl
     ? spawnSync(
       "wsl.exe",
       ["-e", task.command, ...expandedArgs],

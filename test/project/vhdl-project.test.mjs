@@ -74,7 +74,7 @@ test("discovers and statically indexes VHDL sources without a language server", 
     configuration: emptyConfiguration(root),
   });
   assert.deepEqual(
-    discovered.sources.map((source) => `${source.language}:${source.origin}:${path.relative(root, source.path)}`),
+    discovered.sources.map((source) => `${source.language}:${source.origin}:${path.relative(root, source.path).split(path.sep).join("/")}`),
     [
       "vhdl:scan:rtl/child.vhdl",
       "systemverilog:scan:rtl/ignore.sv",

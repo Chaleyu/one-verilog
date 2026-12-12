@@ -89,7 +89,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           sudo apt-get update
-          sudo apt-get install -y xvfb libx11-xcb1 libxkbfile1 libsecret-1-0 libgbm1 libasound2t64
+          sudo apt-get install -y iverilog xvfb libx11-xcb1 libxkbfile1 libsecret-1-0 libgbm1 libasound2t64
         shell: pwsh
 
       - name: Install fixed VS Code
@@ -114,6 +114,12 @@ jobs:
           } | Select-Object -First 1
           if (-not $code) { throw 'VS Code executable not found after extraction.' }
           if ($env:RUNNER_OS -ne 'Windows') { & chmod +x $code.FullName }
+          if ($env:RUNNER_OS -eq 'Linux') {
+            # Use the sandbox shipped in the verified VS Code archive.
+            $helper = Join-Path $code.DirectoryName 'chrome-sandbox'
+            sudo chown root:root $helper
+            sudo chmod 4755 $helper
+          }
           if ($env:RUNNER_OS -eq 'macOS') { "TMPDIR=/private/tmp" | Add-Content -Encoding utf8 $env:GITHUB_ENV }
           # A Windows profile TEMP may contain an 8.3 alias such as RUNNER~1.
           # Keep fixture paths canonical for profile ownership and bundle checks.
@@ -254,10 +260,32 @@ jobs:
           pnpm run test:tools-host
         shell: pwsh
 
-      - name: Run generation host with real Verible
+      - name: Install Icarus Verilog on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: brew install icarus-verilog
+
+      - name: Install native Icarus Verilog on Windows
+        if: runner.os == 'Windows'
+        id: icarus
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-iverilog
+
+      - name: Run generation host with real Verible and Icarus
+        env:
+          MSYS2_ROOT: ${{ steps.icarus.outputs.msys2-location }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $bin = Join-Path $env:MSYS2_ROOT 'ucrt64/bin'
+            $env:PATH = "$bin;$env:PATH"
+            $env:HDL_GENERATION_NATIVE_ICARUS = '1'
+          }
+          Get-Command iverilog, vvp -CommandType Application -ErrorAction Stop
           if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a pnpm run test:generation-host }
           else { pnpm run test:generation-host }
         shell: pwsh

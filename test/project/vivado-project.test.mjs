@@ -53,9 +53,9 @@ test("parses Vivado design, simulation and constraint entries", () => {
   assert.equal(model.part, "xc7a35tcpg236-1");
   assert.equal(model.top, "top");
   assert.deepEqual(model.sources.map((source) => path.relative(projectDirectory, source.path)), [
-    "rtl/top.sv",
-    "rtl/child.v",
-    "tb/tb_top.sv",
+    path.normalize("rtl/top.sv"),
+    path.normalize("rtl/child.v"),
+    path.normalize("tb/tb_top.sv"),
   ]);
   assert.deepEqual(model.sources.map((source) => source.language), [
     "systemverilog",
@@ -76,13 +76,13 @@ test("recognizes IP, block design and generated sources", () => {
   </FileSet>`);
   const model = parseVivadoProject(xml, xprPath);
   assert.deepEqual(model.ipFiles?.map((file) => path.relative(projectDirectory, file.path)), [
-    "ip/fifo.xci",
+    path.normalize("ip/fifo.xci"),
   ]);
   assert.deepEqual(model.blockDesignFiles?.map((file) => path.relative(projectDirectory, file.path)), [
-    "bd/system.bd",
+    path.normalize("bd/system.bd"),
   ]);
   assert.ok(model.sources.some((source) =>
-    source.path.endsWith("blinky.gen/sources_1/ip/fifo/synth/fifo.v")
+    source.path.endsWith(path.normalize("blinky.gen/sources_1/ip/fifo/synth/fifo.v"))
     && source.generated === true));
   assert.ok(model.sources.every((source) =>
     !source.path.endsWith("fifo.xci") && !source.path.endsWith("system.bd")));

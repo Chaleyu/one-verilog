@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
 
 import {
@@ -59,7 +60,7 @@ test("default plan is empty, non-destructive, and explains why", () => {
   assert.match(plan.script, /review-only/u);
   assert.match(plan.script, /# No commands: /u);
   assert.doesNotMatch(plan.script, /^add_files |^remove_files |^set_property |^update_compile_order /mu);
-  assert.equal(plan.root, PROJECT);
+  assert.equal(plan.root, path.resolve(PROJECT));
   assert.equal(plan.xprPath, `${PROJECT}/blinky.xpr`);
 });
 
@@ -242,7 +243,7 @@ test("accepts a real audit report as input", () => {
       { path: `${audited}/design.gen/wrapper.v`, language: "verilog", fileSet: "sources_1", generated: true },
     ],
   };
-  const present = new Set([`${audited}/rtl/top.v`]);
+  const present = new Set([path.join(audited, "rtl", "top.v")]);
   const report = auditVivadoProject(model, {
     probe: {
       stat(candidate) {
@@ -256,7 +257,7 @@ test("accepts a real audit report as input", () => {
   });
 
   const plan = buildVivadoRepairTcl(report);
-  assert.equal(plan.projectDirectory, audited);
+  assert.equal(plan.projectDirectory, path.resolve(audited));
   assert.equal(plan.xprPath, `${audited}/design.xpr`);
   assert.equal(plan.commands.length, 0);
   assert.ok(plan.blocked.some((item) => item.reason === "missing" && item.path === `${audited}/rtl/missing.v`));
