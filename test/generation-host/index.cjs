@@ -44,10 +44,11 @@ async function settleWithQuickPickCommand(factory, command, label) {
       error = failure;
     },
   );
+  await primeQuickPick(label);
   const deadline = Date.now() + 20_000;
   while (!settled && Date.now() < deadline) {
     await vscode.commands.executeCommand(command);
-    await delay(75);
+    await delay(300);
   }
   if (!settled) {
     throw new Error(`Timed out controlling QuickPick: ${label}`);
@@ -89,6 +90,14 @@ async function primeQuickPick(label) {
   // and make the command's showQuickPick resolve undefined before selection.
   await delay(350);
   return label;
+}
+
+// Leave generated buffers open in the isolated test window. Closing an
+// unsaved preview can prompt to save or race a pending editor focus change.
+async function joinPreviewGroups() {
+  if (vscode.window.tabGroups.all.length <= 1) return;
+  await vscode.commands.executeCommand("workbench.action.joinAllGroups");
+  await waitFor(() => vscode.window.tabGroups.all.length === 1, "joined preview groups");
 }
 
 function samePath(left, right) {
@@ -468,8 +477,11 @@ exports.run = async function run() {
       /\.value\(parent_bus\[EXPR_DEPTH-1:0\]\)/,
     );
 
+    // Compiler-only wrappers must not trigger project refresh while the host
+    // exercises copy/insert against the selected declaration in root B.
+    const wrapperRoot = fs.mkdtempSync(path.join(process.env.HDL_GENERATION_WORKSPACE, "wrappers-"));
     const writeVerilogWrapper = (name, top, content, declarations = []) => {
-      const wrapperPath = path.join(rootBPath, name);
+      const wrapperPath = path.join(wrapperRoot, name);
       fs.writeFileSync(wrapperPath, [
         `module ${top};`,
         ...declarations.map((line) => `  ${line}`),
@@ -527,7 +539,7 @@ exports.run = async function run() {
           "-s",
           wrapper.top,
           "-o",
-          nativePath(path.join(rootBPath, `${wrapper.top}.vvp`)),
+          nativePath(path.join(wrapperRoot, `${wrapper.top}.vvp`)),
           nativePath(rootBSourcePath),
           nativePath(wrapper.path),
         ],
@@ -563,7 +575,7 @@ exports.run = async function run() {
           "-s",
           wrapper.top,
           "-o",
-          nativePath(path.join(rootBPath, `${wrapper.top}.vvp`)),
+          nativePath(path.join(wrapperRoot, `${wrapper.top}.vvp`)),
           nativePath(wrapper.dut),
           nativePath(wrapper.path),
         ],
@@ -591,7 +603,7 @@ exports.run = async function run() {
         includeCompanionSignals: true,
       }),
       true,
-      "Copy Instantiation failed",
+      `Copy Instantiation failed (root B: ${api.projects.reports().find(r=>r.root===rootB.uri.toString())?.status})`,
     );
     assert.match(copiedInstantiation, /^\s+logic clk;/m);
     assert.match(copiedInstantiation, /same_name/);
@@ -670,8 +682,8 @@ exports.run = async function run() {
     assert.equal(fs.readFileSync(insertionPath, "utf8"), insertionOriginal);
     assert.equal(rootASourceDocument.getText(), rootASourceBeforeInsert);
 
-    await vscode.window.showTextDocument(insertPreview.document);
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await joinPreviewGroups();
+    insertionEditor = await showAndFocus(insertionDocument);
     if (insertionEditor.document.isClosed) {
       insertionEditor = await showAndFocus(insertionDocument);
     } else {
@@ -711,8 +723,8 @@ exports.run = async function run() {
     const beforeSelectionRejection = insertionDocument.getText();
     assert.equal(await api.generation.insertInstantiationPreview(), false);
     assert.equal(insertionDocument.getText(), beforeSelectionRejection);
-    await vscode.window.showTextDocument(changedSelectionPreview.document);
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await joinPreviewGroups();
+    insertionEditor = await showAndFocus(insertionDocument);
     checks.push("changed target selection rejects insertion");
 
     insertionEditor.selection = originalSelection;
@@ -738,8 +750,7 @@ exports.run = async function run() {
       () => insertionDocument.getText() === insertionOriginal,
       "target edit revert after rejected insert",
     );
-    await vscode.window.showTextDocument(changedTargetPreview.document);
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await joinPreviewGroups();
     checks.push("changed target document rejects insertion");
 
     insertionEditor = await vscode.window.showTextDocument(insertionDocument);
@@ -770,8 +781,7 @@ exports.run = async function run() {
     });
     assert.equal(await rootBSourceDocument.save(), true);
     assert.equal(fs.readFileSync(rootBSourcePath, "utf8"), rootBSourceBefore);
-    await vscode.window.showTextDocument(changedSourcePreview.document);
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await joinPreviewGroups();
     checks.push("changed declaration source rejects insertion");
 
     const selectQuickPick = async (tracked, label, selectCount) => {
@@ -791,6 +801,9 @@ exports.run = async function run() {
       command,
       includeCompanionSignals = true,
     ) => {
+      // Side-by-side instantiation previews accumulate groups. Ensure a single
+      // target group before opening a new native declaration picker.
+      await joinPreviewGroups();
       await showAndFocus(rootBSourceDocument);
       await delay(500);
       const commandDeclarations = api.generation.declarations(rootB.uri);
