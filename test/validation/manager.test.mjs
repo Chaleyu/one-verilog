@@ -423,7 +423,21 @@ test("the cancellation key includes the project root", async (t) => {
     rm(firstRoot, { recursive: true, force: true }),
     rm(secondRoot, { recursive: true, force: true }),
   ]));
-  const runner = new ControlledRunner();
+  // Filesystem preparation can start either root first. Hold both native
+  // calls until the test has cancelled the requested root by identity.
+  const pending = [];
+  const runner = {
+    run({ signal }) {
+      return new Promise((resolve,reject) => {
+        const abort = () => reject(new ToolRunError("aborted","cancelled"));
+        signal.addEventListener("abort",abort,{once:true});
+        pending.push({ signal, complete() {
+          signal.removeEventListener("abort",abort);
+          resolve({ stdout:"completed", stderr:"", exitCode:0 });
+        } });
+      });
+    },
+  };
   const manager = new ValidationManager({
     backends: configurations(["xvlog"], process.execPath),
     maxConcurrency: 2,
@@ -441,10 +455,12 @@ test("the cancellation key includes the project root", async (t) => {
     ["xvlog"],
   );
   await waitUntil(
-    () => runner.calls.length === 2,
+    () => pending.length === 2,
     "both roots did not start their xvlog generation",
   );
   assert.equal(manager.cancel(firstRoot, "xvlog", 1), true);
+  assert.equal(pending.filter(call => call.signal.aborted).length,1);
+  for (const call of pending) call.complete();
   const [firstBatch, secondBatch] = await Promise.all([first, second]);
   assert.equal(firstBatch.results[0].status, "cancelled");
   assert.equal(secondBatch.results[0].status, "completed");
