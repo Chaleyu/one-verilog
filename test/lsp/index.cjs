@@ -66,7 +66,7 @@ exports.run = async () => {
         const values = await vscode.commands.executeCommand("vscode.executeDefinitionProvider", doc.uri, new vscode.Position(line, character));
         return values?.length ? values : undefined;
       }, `definition ${doc.uri.fsPath}:${line}:${character}`);
-      assert.ok(locations.some((item) => path.normalize(targetUri(item).fsPath) === path.normalize(expectedFile)
+      assert.ok(locations.some((item) => normalizedPath(targetUri(item).fsPath) === normalizedPath(expectedFile)
         && targetRange(item).start.line === expectedLine), JSON.stringify(locations));
       return locations;
     };
@@ -330,7 +330,7 @@ exports.run = async () => {
     };
     if (process.env.HDL_LSP_SLANG_DIR) {
       const selected = await switchBackend("auto", "slang", "running");
-      assert.equal(path.dirname(selected.executable), process.env.HDL_LSP_SLANG_DIR);
+      assert.equal(normalizedPath(path.dirname(selected.executable)), normalizedPath(process.env.HDL_LSP_SLANG_DIR));
       assert.ok(selected.capabilities.definitionProvider);
       await definitions(formatting, 5, 3, navigationChild.uri.fsPath, 0);
       await definitions(mixed, 4, 3, mixedFile, 2);

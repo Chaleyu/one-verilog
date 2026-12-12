@@ -57,7 +57,7 @@ exports.run = async () => {
     assert.equal(project.declarations, 0, "Restricted SV indexing must not invent declarations");
     const sources = api.projects.sources(svFolder.uri);
     assert.ok(
-      sources.some((source) => source.path === path.join(svFolder.uri.fsPath, "top.sv")),
+      sources.some((source) => normalizedPath(source.path) === normalizedPath(path.join(svFolder.uri.fsPath, "top.sv"))),
       "Restricted discovery must still list SV sources",
     );
     const mixedFolder = vscode.workspace.workspaceFolders.find((folder) => folder.name === "sv-b");
@@ -65,7 +65,7 @@ exports.run = async () => {
     await api.projects.refresh(mixedFolder.uri);
     const mixedVhdlPath = path.join(mixedFolder.uri.fsPath, "mixed.vhd");
     assert.ok(api.projects.sources(mixedFolder.uri).some((source) =>
-      source.path === mixedVhdlPath && source.language === "vhdl"), "Restricted discovery must list mixed.vhd");
+      normalizedPath(source.path) === normalizedPath(mixedVhdlPath) && source.language === "vhdl"), "Restricted discovery must list mixed.vhd");
     const mixedProject = api.projects.reports().find((report) => report.root === mixedFolder.uri.toString());
     assert.equal(mixedProject.declarations, 1, "Only the built-in VHDL parser should produce a declaration");
     const doctor = await vscode.commands.executeCommand("hdlToolkit.doctor");
