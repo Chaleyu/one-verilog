@@ -9,6 +9,15 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.6.3 - 2026-12-13
+
+加粗并居中了透明方波 V 图标，沿用 One Markdown 的蓝青渐变与折角。更新扩展简介、搜索关键词和双语指南链接。扩展 ID 仍为 `chale.one-verilog`，从 0.6.x 升级无需更改设置。
+
+- Center the waveform V and give it a bolder silhouette for small extension icons.
+- Refresh the extension description and keywords. Link directly to the bilingual guides and changelog from the extension details page.
+
+Download the VSIX for your extension host and check its SHA-256 before installation.
+
 ## 0.6.2 - 2026-12-13
 
 扩展图标改用透明背景，保留数字方波和字母 V。青绿色到蓝色的渐变在深浅主题上都清晰可见。升级无需修改配置。

@@ -1,22 +1,16 @@
 # One Verilog
 
+Explore Verilog and SystemVerilog designs with Slang, trace signal connections, find UVM factory registrations and format code with Verible. Preview WaveDrom timing diagrams in the editor.
+
+Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS Apple Silicon packages include Slang CLI, slang-server and Verible. For remote workspaces, choose the package for the extension host.
+
 用于 VS Code 的 Verilog 和 SystemVerilog 扩展。用 Slang 解析工程语义、按参数展开实例并追溯连接，用 Verible 格式化代码。语言服务不可用时，仍可使用内置导航。
 
 [中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
 
 [源码仓库](https://github.com/Chaleyu/vscode-one-verilog) · [版本下载](https://github.com/Chaleyu/vscode-one-verilog/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-verilog/issues)
 
-## 0.6.2 透明图标
-
-扩展列表和详情页中的方波 V 使用透明背景和青绿至蓝色的渐变，适配浅色和深色主题。从 0.6.0 或 0.6.1 升级无需修改配置。
-
-## 0.6.0 命名变更
-
-扩展列表和命令面板使用 **One Verilog**，扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。扩展不会自动改写这些文件。
-
-工作区状态也使用新前缀。升级后如需沿用之前的工程选择，请重新打开 Vivado 工程、选择顶层并按需重建诊断基线。已有工具缓存可继续使用。
-
-## 0.5.9 新功能
+## 工程导航、重构与仿真
 
 - 基于 Slang 的编译结果浏览包成员、接口、modport、类继承和引用，查看只读宏展开结果。
 - 查找 UVM Factory 注册、创建及覆盖位置，结合已展开的类声明进行跨文件导航。
@@ -24,19 +18,25 @@
 - 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
 - 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
 
-[中文操作指南](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.en.md)
-
-## 安装 0.6.2 预发布版
+## 安装 0.6.3 预发布版
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
-1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.2) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
+1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.3) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
 2. 核对 VSIX 的 SHA-256。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
 3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One Verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
 平台包内置 Slang CLI、slang-server 和 Verible，首次使用时按需解压。本地工具路径可分别覆盖。Vivado 需另行安装。
 
-升级后如扩展列表仍显示旧名称，请在当前窗口执行 `Developer: Reload Window`（开发人员: 重新加载窗口），再在扩展列表中搜索 `@id:chale.one-verilog`，核对显示名 **One Verilog** 和已安装版本。
+升级后如扩展列表仍显示旧名称或图标，请在当前窗口执行 `Developer: Reload Window`（开发人员: 重新加载窗口），再在扩展列表中搜索 `@id:chale.one-verilog`，核对显示名 **One Verilog** 和已安装版本。
+
+## 升级说明
+
+0.6.3 加粗并居中了透明方波 V 图标，与 One Markdown 的蓝青渐变和折角风格保持一致。从 0.6.x 升级无需修改配置。
+
+扩展列表和命令面板使用 **One Verilog**，扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。扩展不会自动改写这些文件。
+
+工作区状态也使用新前缀。升级后如需沿用之前的工程选择，请重新打开 Vivado 工程、选择顶层并按需重建诊断基线。已有工具缓存可继续使用。
 
 ## 常用工作流
 
@@ -47,11 +47,11 @@
 | 整理源文件 | 使用 VS Code 的格式化文档或格式化选区命令 |
 | 绘制时序图 | 打开 `.jwave` 文件，在底部面板预览波形并导出 SVG 或 PNG |
 
-[user-guide-zh]: docs/user-guide.zh-CN.md
-[user-guide-en]: docs/user-guide.en.md
-[pincheck-zh]: docs/pincheck.zh-CN.md
-[pincheck-en]: docs/pincheck.en.md
-[changelog]: CHANGELOG.md
+[user-guide-zh]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.zh-CN.md
+[user-guide-en]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.en.md
+[pincheck-zh]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/pincheck.zh-CN.md
+[pincheck-en]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/pincheck.en.md
+[changelog]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/CHANGELOG.md
 
 ## 支持范围
 
@@ -332,7 +332,7 @@ pnpm install --frozen-lockfile
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.6.2`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.6.3`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
 
 [开发与贡献](https://github.com/Chaleyu/vscode-one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md)
 

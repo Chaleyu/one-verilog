@@ -10,7 +10,7 @@
 | 在 Actions → verify → Run workflow 选择分支 | 用该分支的版本生成候选包，适合首次接入或发布前试跑 |
 | 推送匹配 `v*.*.*` 的版本标签 | 校验标签与 package.json 的版本严格一致，通过后执行构建与安装验收 |
 
-发布 0.6.2 时，在已通过回归的提交上创建标签 `v0.6.2` 并推送该标签。仅修改版本字段并推送分支不会生成包。三个验收任务仅有仓库读取权限。仅推送版本标签时，全部验收成功后才启动独立发布任务。该任务拥有读取本次 Actions 产物和写入 GitHub Release 的权限，不发布到 Marketplace。
+发布 0.6.3 时，在已通过回归的提交上创建标签 `v0.6.3` 并推送该标签。仅修改版本字段并推送分支不会生成包。三个验收任务仅有仓库读取权限。仅推送版本标签时，全部验收成功后才启动独立发布任务。该任务拥有读取本次 Actions 产物和写入 GitHub Release 的权限，不发布到 Marketplace。
 
 发布任务按本次运行 ID 和平台名下载三个产物，逐项核对文件名与 SHA-256，确认标签仍指向本次构建提交，取对应版本的更新日志作为说明。发布后核对六个附件的摘要。重试时只核对已有发布，不覆盖附件或修改正式发布。
 
@@ -18,11 +18,11 @@
 
 标签构建完成后，可直接从 [GitHub Releases](https://github.com/Chaleyu/vscode-one-verilog/releases) 下载 VSIX 和同名 `.sha256` 文件。手动构建仍从同一次运行的 Artifacts 区域选择与 **扩展宿主** 匹配的文件。解压后核对 VSIX 的 SHA-256 与同名 .sha256 文件，再从 VS Code 的扩展菜单安装。Remote SSH 和 WSL 应以远端操作系统和架构为准，远端运行仍待独立验证。
 
-| 扩展宿主 | 0.6.2 输出 |
+| 扩展宿主 | 0.6.3 输出 |
 | --- | --- |
-| macOS Apple Silicon | `one-verilog-0.6.2-darwin-arm64.vsix` |
-| Windows x64 | `one-verilog-0.6.2-win32-x64.vsix` |
-| Linux x64 glibc | `one-verilog-0.6.2-linux-x64.vsix` |
+| macOS Apple Silicon | `one-verilog-0.6.3-darwin-arm64.vsix` |
+| Windows x64 | `one-verilog-0.6.3-win32-x64.vsix` |
+| Linux x64 glibc | `one-verilog-0.6.3-linux-x64.vsix` |
 
 每个任务仅上传本平台通过验收的包。某一平台失败时，其余平台继续执行。确认三个任务都成功后再将该次构建视为完整交付。当前矩阵未覆盖 macOS Intel、Linux musl 或其他架构。
 
@@ -34,3 +34,21 @@
 4. 可信工作区首次使用时在扩展缓存中按需解压工具。Slang CLI、slang-server 和 Verible 的本地路径可独立覆盖，参见[用户指南](./user-guide.zh-CN.md)。无需全局安装，也无需首次联网下载。
 
 升级工具时同步更新清单、[下载白名单](../src/tools/manifest.ts)、[来源证据](./tool-release-evidence.json)、许可证及受影响的版本断言，再在 Actions 手动运行完整矩阵。不要在校验失败时跳过摘要或版本检查。
+
+## VS Code Marketplace 上架准备
+
+GitHub 的预发布标记只影响 GitHub。当前工作流生成普通渠道的 VSIX，推送标签不会触发市场上传。若要发布到市场预览渠道，需先用 `vsce package --pre-release` 构建并重新验收，已用过的市场版本号不能在另一渠道复用。参见[微软扩展发布指南](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)。
+
+1. 在[发布者中心](https://marketplace.visualstudio.com/manage)确认团队拥有发布者 ID `chale`，且有权发布 `chale.one-verilog`。首次上架时先核对名称可用性。如果 ID 不可用，暂停上架，避免更改现有用户的扩展标识。
+2. 在受信任的发布环境完成认证，运行 `pnpm exec vsce verify-pat chale` 核验权限。凭据由本机安全存储或受保护的环境变量提供，不写入仓库、命令参数或日志。
+3. 核对 GitHub 标签、通过安装验收的 Actions 提交和发布说明。将同一版本的六个附件放入空目录 `release/`，逐一核对上表三个文件名和 SHA-256。Linux 可在该目录运行 `sha256sum -c *.vsix.sha256`，macOS 可运行 `shasum -a 256 -c *.vsix.sha256`。
+4. 仅在获准正式上架后，从仓库根目录向普通渠道提交这三个已验收的文件。以下命令会公开发布，不能用于试跑。
+
+```sh
+pnpm exec vsce publish --packagePath \
+  release/one-verilog-0.6.3-darwin-arm64.vsix \
+  release/one-verilog-0.6.3-win32-x64.vsix \
+  release/one-verilog-0.6.3-linux-x64.vsix
+```
+
+发布后检查市场页面的名称、图标、指南和更新日志，逐平台核实已发布版本及安装结果。若上传中断，先核对已生效的平台，只补传缺少的文件。

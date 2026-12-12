@@ -313,16 +313,16 @@ for (const entry of requiredDocumentationEntries) {
 const packagedReadme = readEntry(
   entries.get("extension/readme.md"),
 ).toString("utf8");
-for (const link of [
-  "[user-guide-zh]: docs/user-guide.zh-CN.md",
-  "[user-guide-en]: docs/user-guide.en.md",
-  "[pincheck-zh]: docs/pincheck.zh-CN.md",
-  "[pincheck-en]: docs/pincheck.en.md",
+const repositoryBase = manifest.repository.url.replace(/\.git$/u, "");
+for (const [label, path] of [
+  ["user-guide-zh", "docs/user-guide.zh-CN.md"],
+  ["user-guide-en", "docs/user-guide.en.md"],
+  ["pincheck-zh", "docs/pincheck.zh-CN.md"],
+  ["pincheck-en", "docs/pincheck.en.md"],
+  ["changelog", "CHANGELOG.md"],
 ]) {
-  assert.ok(
-    packagedReadme.includes(link),
-    `Packaged README link missing: ${link}`,
-  );
+  const link = `[${label}]: ${repositoryBase}/blob/main/${path}`;
+  assert.ok(packagedReadme.includes(link), `Packaged README link missing: ${link}`);
 }
 
 const xlsxProvenance = JSON.parse(
@@ -629,6 +629,9 @@ const packagedManifest = JSON.parse(
 );
 assert.equal(packagedManifest.name, "one-verilog");
 assert.equal(packagedManifest.displayName, "One Verilog");
+for (const field of ["description", "keywords", "categories", "license", "homepage", "bugs"]) {
+  assert.deepEqual(packagedManifest[field], manifest[field], "Packaged metadata mismatch: " + field);
+}
 assert.equal(packagedManifest.icon, manifest.icon);
 const packagedIcon = entries.get("extension/" + manifest.icon);
 assert.ok(packagedIcon, "Missing extension icon");

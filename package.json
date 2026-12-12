@@ -2,8 +2,8 @@
   "name": "one-verilog",
   "displayName": "One Verilog",
   "icon": "resources/icon.png",
-  "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.6.2",
+  "description": "Verilog and SystemVerilog tools for VS Code with Slang navigation, UVM lookup, Verible formatting, design hierarchy, WaveDrom previews and VHDL highlighting.",
+  "version": "0.6.3",
   "publisher": "chale",
   "license": "MIT",
   "repository": {
@@ -40,7 +40,11 @@
     "vhdl",
     "hdl",
     "syntax highlighting",
-    "verible"
+    "verible",
+    "slang",
+    "uvm",
+    "wavedrom",
+    "fpga"
   ],
   "activationEvents": [
     "onCommand:OneVerilog.slang.symbols",

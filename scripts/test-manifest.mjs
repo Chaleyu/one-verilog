@@ -17,9 +17,17 @@ assert.equal(repository.hostname, "github.com");
 const repositoryBase = repository.href.replace(/\.git$/u, "");
 assert.equal(manifest.homepage, repositoryBase + "#readme");
 assert.equal(manifest.bugs.url, repositoryBase + "/issues");
+assert.ok(manifest.description.trim(), "Marketplace description is required");
+assert.ok(manifest.categories.includes("Programming Languages"));
+assert.ok(manifest.keywords.length > 0 && manifest.keywords.length <= 30);
+const keywords = manifest.keywords.map(word => word.trim().toLowerCase());
+assert.ok(!keywords.includes("") && new Set(keywords).size === keywords.length,
+  "Marketplace keywords must be nonempty and unique");
 const minimumVSCode = manifest.engines.vscode.replace(/^\^/u, "");
 for (const file of ["README.md", "docs/user-guide.zh-CN.md", "docs/user-guide.en.md"]) {
   const guide = await readFile(join(root, file), "utf8");
+  assert.ok(guide.includes(repositoryBase + "/releases/tag/v" + manifest.version),
+    file + " must link to the current GitHub release");
   assert.ok(guide.includes("VS Code " + minimumVSCode), file + " must document the VS Code minimum version");
 }
 const changelog = await readFile(join(root, "CHANGELOG.md"), "utf8");
