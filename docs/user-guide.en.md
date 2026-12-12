@@ -4,7 +4,7 @@
 
 
 
-This guide covers **One Verilog 0.6.0**. The extension ID
+This guide covers **One Verilog 0.6.1**. The extension ID
 remains `chale.one-verilog`. When upgrading from 0.5.9 or earlier, change the
 extension prefix in user and workspace settings, keybindings and tasks to
 `OneVerilog.`, keeping each suffix. Examples include `OneVerilog.verible.path`
@@ -19,7 +19,7 @@ For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
 ## Requirements and tested environments
 
-Version 0.6.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.6.1 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -36,7 +36,7 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.0). Verify the checksum before installing.
+1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.1). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
 3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-verilog` and confirm the **One Verilog** name and version.
@@ -48,7 +48,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.6.0-win32-x64.vsix
+code --install-extension .\one-verilog-0.6.1-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

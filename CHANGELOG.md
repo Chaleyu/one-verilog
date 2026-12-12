@@ -9,6 +9,15 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.6.1 - 2026-12-13
+
+One Verilog 在 VS Code 扩展列表和详情页启用方波 V 图标。扩展 ID 仍为 `chale.one-verilog`，从 0.6.0 升级无需修改配置。
+
+- Add the waveform V icon to the Extensions view and details page. Verify the packaged PNG against the source file on all three platforms.
+- Update repository, documentation and issue links to [Chaleyu/vscode-one-verilog](https://github.com/Chaleyu/vscode-one-verilog).
+
+Download the VSIX for your extension host and check its SHA-256 file before installing. If the old icon remains visible, run **Developer: Reload Window**.
+
 ## 0.6.0 - 2026-12-12
 
 **升级提示**  扩展显示名和命令分类改为 **One Verilog**。将设置、快捷键及任务引用中的旧前缀替换为 `OneVerilog.`，例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。按需重新选择工程顶层、打开 Vivado 工程并重建诊断基线。旧版工具缓存仍可用。
