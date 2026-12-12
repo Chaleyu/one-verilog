@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import * as path from "node:path";
-import { realpath } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
+import { SLANG_BUILD_FILE } from "../project/SlangPlan";
 import * as vscode from "vscode";
 import { CloseAction, ErrorAction, State, RevealOutputChannelOn, CancellationToken, type ServerCapabilities, type WorkspaceEdit } from "vscode-languageclient/node";
 import {
@@ -446,6 +447,39 @@ export class LanguageClientManager implements vscode.Disposable {
       );
       service.client = client;
       if (family === "slang") {
+        // Linux and remote mounts can miss a watcher event immediately after
+        // .slang is created. Sample before launch, then check only the build
+        // file acknowledged by this server. No polling of project sources.
+        const buildUri = vscode.Uri.joinPath(folder.uri, SLANG_BUILD_FILE);
+        const stamp = async () => {
+          try {
+            const info = await stat(buildUri.fsPath, { bigint: true });
+            return [info.ino, info.mtimeNs, info.ctimeNs, info.size].join("/");
+          } catch (error) {
+            return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : undefined;
+          }
+        };
+        const loaded = await stamp();
+        if (this.disposed || service.stopping) return;
+        let checking = false;
+        const timer = setInterval(async () => {
+          if (checking || service.stopping || service.report.state !== "running" ||
+              service.report.slangBuild !== SLANG_BUILD_FILE || !owns(buildUri)) return;
+          checking = true;
+          try {
+            const current = await stamp();
+            if (current === undefined || loaded === undefined || current === loaded || service.stopping ||
+                service.report.slangBuild !== SLANG_BUILD_FILE || !owns(buildUri)) return;
+            this.invalidate(service);
+            await this.enqueue(async () => {
+              if (this.services.get(folder.uri.toString()) !== service) return;
+              await this.remove(service);
+              await this.startOpenDocuments(folder);
+            });
+          } finally { checking = false; }
+        }, 1000);
+        timer.unref();
+        service.subscriptions.push({ dispose: () => clearInterval(timer) });
         service.subscriptions.push(client.onNotification("slang/setConfig", (config: { build?: unknown }) => {
           if (!service.stopping && config) {
             service.report = { ...service.report, slangBuild: typeof config.build === "string" ? config.build : null };

@@ -89,7 +89,10 @@ exports.run = async () => {
     const generated = await exec("elaborate",folder.uri);
     assert.equal(generated.roots[0].path,"selected");
     checks.push("Doctor and CLI reuse the reviewed XPR after creation");
+    const beforeReload = service().generation;
     fs.writeFileSync(file(plan.build).fsPath,plan.filelist.replace('"-D"\n"PICK"\n',""));
+    await wait(()=>service()?.generation > beforeReload && service()?.state==="running"
+      && service()?.slangBuild===plan.build,"new Slang process acknowledges the modified build");
     await locate(selected,6);
     await locate(sibling,6,neighbor);
     assert.equal(neighbor().pid,otherPid);

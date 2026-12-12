@@ -7,6 +7,8 @@ import { buildVivadoCompileDatabase } from "./VivadoCompileDatabase";
 import { canonicalPath, languageForPath } from "./PathUtils";
 import type { ProjectCompilationContext, ProjectDiagnostic } from "./ProjectTypes";
 
+export const SLANG_BUILD_FILE = ".slang/one-verilog/project.f";
+
 export interface SlangInput {
   root: string;
   generation: number;
@@ -153,7 +155,7 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
   }
   const args = [...Array.from(includes).flatMap(x => ["-I", x]), ...Array.from(defines).flatMap(x => ["-D", x]),
     ...(timescale ? ["--timescale",timescale] : []), ...(top ? ["--top", top] : []), ...files];
-  const build = ".slang/one-verilog/project.f";
+  const build = SLANG_BUILD_FILE;
   const filelist = args.map(arg => {
     if (/["\r\n\0$]/.test(arg)) issues.push(`Cannot safely encode response file argument: ${JSON.stringify(arg)}`);
     const value = path.isAbsolute(arg) ? arg.replaceAll("\\", "/") : arg;
