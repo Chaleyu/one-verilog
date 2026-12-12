@@ -16,6 +16,7 @@ import Module, {
   createRequire,
 } from "node:module";
 import { tmpdir } from "node:os";
+import { checkArchive, embeddedRoot, platformTools, manifestPath } from "./embedded-tools.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -169,9 +170,9 @@ const requiredEntries = [
   "extension/dist/tools/manifest.js",
   "extension/dist/tools/types.js",
   "extension/resources/tools/manifest.json",
-  "extension/resources/embedded-tools/darwin-arm64/verible.tar.gz",
   "extension/resources/embedded-tools/LICENSE.verible.txt",
-  "extension/resources/embedded-tools/provenance.json",
+  "extension/resources/embedded-tools/LICENSE.slang.txt",
+  "extension/resources/embedded-tools/LICENSE.slang-server.txt",
   "extension/dist/validation/backends.js",
   "extension/dist/validation/index.js",
   "extension/dist/validation/launcher.js",
@@ -280,6 +281,30 @@ const readEntry = (entry) => {
   }
   throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
 };
+
+const packageEntry = name => {
+  assert.ok(entries.has(name), `Missing VSIX entry: ${name}`);
+  return readEntry(entries.get(name));
+};
+const identity = packageEntry("extension.vsixmanifest").toString("utf8").match(/<Identity\b[^>]*>/u)?.[0] ?? "";
+const target = identity.match(/\bTargetPlatform="([^"]+)"/u)?.[1];
+if (process.argv[3]) assert.equal(target, process.argv[3], "Incorrect VSIX platform");
+assert.equal(JSON.parse(packageEntry("extension/package.json")).version, manifest.version);
+assert.ok(packageEntry("extension/resources/tools/manifest.json").equals(readFileSync(manifestPath)),
+  "Packaged tool manifest differs from the checked-in manifest");
+const prefix = "extension/resources/embedded-tools/";
+const archives = [...entries.keys()].filter(k=>k.startsWith(prefix) && /\.(zip|tar\.gz)$/.test(k));
+if (target || archives.length) {
+  const tools = platformTools(target ?? process.platform+"-"+process.arch);
+  assert.deepEqual(archives.sort(), tools.map(t => prefix+t.archive).sort(), "Unexpected native tool payloads");
+  const provenance = JSON.parse(packageEntry(prefix+"provenance.json"));
+  assert.deepEqual(provenance,{version:1,tools});
+  for (const tool of tools) {
+    checkArchive(tool,packageEntry(prefix+tool.archive));
+    assert.ok(packageEntry(prefix+tool.licenseFile).equals(readFileSync(join(embeddedRoot,tool.licenseFile))),
+      "Packaged license mismatch for " + tool.id);
+  }
+}
 
 for (const entry of requiredDocumentationEntries) {
   const content = readEntry(entries.get(entry)).toString("utf8");

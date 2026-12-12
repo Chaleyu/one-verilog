@@ -34,18 +34,16 @@ rewritten, preview-first adaptation of the template-reading workflow in
 clipboard side effect, or webview is copied. The original project and its MIT
 license remain with its authors; see `docs/reference-reuse.md`.
 
-## Embedded Verible (macOS arm64)
+## Embedded native tools
 
-`resources/embedded-tools/darwin-arm64/verible.tar.gz` contains the official
-Verible `v0.0-4298-g085eef05` macOS release used by the built-in Verilog and
-SystemVerilog syntax index, formatter, linter, and language server on macOS
-arm64. The archive is extracted into the extension-managed tool cache on first
-use; it is not loaded from the network.
+Each platform VSIX ships the upstream archives for its extension host under
+`resources/embedded-tools/`. The generated `provenance.json` in that directory
+records the selected platform, versions, upstream URLs and SHA-256 digests.
+The extension extracts the tools on demand into its local cache.
 
-- Source: https://github.com/chipsalliance/verible
-- Release: https://github.com/chipsalliance/verible/releases/tag/v0.0-4298-g085eef05
-- License: Apache-2.0, complete text in `resources/embedded-tools/LICENSE.verible.txt`
-- SHA-256 and version: `resources/embedded-tools/provenance.json`
+- [Verible v0.0-4298-g085eef05](https://github.com/chipsalliance/verible/releases/tag/v0.0-4298-g085eef05) — Apache-2.0, `resources/embedded-tools/LICENSE.verible.txt`
+- [Slang CLI v12.2](https://github.com/MikePopoloski/slang/releases/tag/v12.2) — MIT, `resources/embedded-tools/LICENSE.slang.txt`
+- [slang-server v0.3.1](https://github.com/hudson-trading/slang-server/releases/tag/v0.3.1) — MIT, `resources/embedded-tools/LICENSE.slang-server.txt`
 
 ## Bundled language client runtime
 

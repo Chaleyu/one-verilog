@@ -119,6 +119,19 @@ async function rejectsArchive(archive, description) {
   return root;
 }
 
+test("TAR accepts one root marker and still rejects unsafe prefixed paths", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "archive-prefix-"));
+  t.after(() => rm(root, {recursive:true,force:true}));
+  const file = join(root,"server.tar.gz");
+  await writeFile(file,tarGzip([{name:"./",type:"5"},{name:"./server",data:"server"}]));
+  await extractArchiveSafely(file,join(root,"out"),"tar.gz");
+  assert.equal(await readFile(join(root,"out/server"),"utf8"),"server");
+  for (const name of ["./../bad",".//bad","././bad","./C:/bad"]) {
+    const tmp = await rejectsArchive(tarGzip([{name}]),name);
+    t.after(() => rm(tmp,{recursive:true,force:true}));
+  }
+});
+
 test("extracts the real Verible ZIP without executing archive content", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "archive-real-zip-"));
   t.after(() => rm(root, { recursive: true, force: true }));

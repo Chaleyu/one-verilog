@@ -18,7 +18,7 @@ PATCH 发布修复，MINOR 发布向后兼容的新功能，MAJOR 发布破坏�
 
 完整里程碑仍在实施与独立验收中，当前版本不代表 M6 已签收。
 
-当前离线安装包为 `artifacts/one-verilog-0.4.0.vsix`。安装扩展无需 Node.js、pnpm、Python 或网络连接。macOS arm64 包含 Verible。Slang CLI、slang-server 和 Vivado 需另行准备，详见用户指南。
+从 GitHub Actions 的 verify 运行页下载与扩展宿主匹配的产物，解压后使用“从 VSIX 安装”。平台包包含 Slang CLI、slang-server 和 Verible，可离线使用。Vivado 需另行安装。
 
 [user-guide-zh]: docs/user-guide.zh-CN.md
 [user-guide-en]: docs/user-guide.en.md
@@ -48,7 +48,7 @@ one-verilog 0.4.0 是面向 VS Code 的 HDL 编辑扩展（2026-12-02 按语义�
 - XDC/Tcl/SDC 格式化：`#` 注释、块缩进、续行和 `-dict` 对齐。
 - 五厂商约束：Xilinx XDC、Altera QSF/SDC、Anlogic ADC/SDC、Pango PDC/SDC、Microchip PDC/SDC 保守子集。
 - 内置静态规则：23 条 Verilog/SystemVerilog 检查，10k 行语料中位 <10ms（开发机）。
-- macOS arm64 内置 Verible：首次使用自动解压到扩展缓存，无需预装外部 Verible；SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
+- macOS arm64、Windows x64 和 Linux x64（glibc）平台包在首次使用时将对应工具解压到扩展缓存。SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
 - Explorer 中的 `HDL Static Hierarchy` TreeView：静态实例树、顶层选择、
   引用/歧义/循环/generate 状态和源码位置跳转
 - `Initialize Project Configuration` 只在未命名文档中预览原生
@@ -198,7 +198,7 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
 
 ## 0.4.0 使用 Slang 实例层次和追溯
 
-1. 在可信工程中准备好 `slang` 编译器。将 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录，也可使用 PATH。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
 2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
 3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
@@ -209,7 +209,7 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
 每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
 
 - `hdlToolkit.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
-- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时查找 PATH。需单独安装 [slang-server](https://github.com/hudson-trading/slang-server)。插件不会自动下载它。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
 - Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 - Verible：定义、引用、大纲及带 `Verible` 来源的诊断；支持程度以原生后端为准，
@@ -246,7 +246,7 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 ```
 
 该目录必须包含 `verible-verilog-format.exe`（Windows）或
-`verible-verilog-format`（Linux/macOS）。留空时只搜索 `PATH`。配置的目录
+`verible-verilog-format`（Linux/macOS）。留空时优先使用内置或已验证的工具，再搜索 `PATH`。配置的目录
 无效时 Doctor 会直接报告，不会静默改用其他版本，也不会联网下载。
 
 当前开发验收使用固定 release `v0.0-4298-g085eef05`。扩展从 stdin 读取
@@ -305,7 +305,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 需要 Node.js 24 或更新版本、pnpm 11 和 VS Code。
 
 用户可见品牌和 VS Code 清单内部名称均为 `one-verilog`，开发扩展 ID 为
-`chale.one-verilog`，0.4.0 产物名为 `one-verilog-0.4.0.vsix`。固定使用的
+`chale.one-verilog`，版本标签（例如 `v0.4.0`）触发平台构建。产物名为 `one-verilog-0.4.0-<target>.vsix`，target 为 `darwin-arm64`、`win32-x64` 或 `linux-x64`。固定使用的
 `@vscode/vsce` 4.1.0
 `out/validation.js` 以 `/^[a-z0-9][a-z0-9\-]*$/i` 校验 `package.json.name`
 并拒绝点号，所以不能让内部名称代替展示品牌。`hdlToolkit.*` 命令和设置 ID
@@ -321,8 +321,6 @@ pnpm run test:waveform
 pnpm run test:waveform-host
 pnpm run test:integration
 pnpm run test:lsp
-pnpm run package
-pnpm run verify:vsix
 ```
 
 开发目录中的真实 Verible 测试和集成宿主默认查找固定研究工具目录。也可用
@@ -343,15 +341,15 @@ Panel 后会话保留与恢复，以及复制操作的焦点和结果处理。
 工程回归专门覆盖真实 Verible SV CST、UTF-8 源位置、VHDL 跨文件 architecture、
 显式 library/architecture、glob/junction 边界、深层与循环 filelist、重名 top、
 Manager 取消、完成通知以及“初次 3 文件、增量 1 文件”的实际索引调用计数。
-`test:lsp` 使用真实 Verible / VHDL-LS 与多根宿主，再运行真正受限的宿主，
-测试导航、补全、rename、诊断、清理和崩溃恢复。可通过 `VHDL_LS_EXECUTABLE`
-指定服务器；`HDL_LSP_KEEP_OUTPUT=1` 保留临时目录及日志。
+`test:lsp` 在多根和受限宿主里检查语言服务、导航、诊断、清理和崩溃恢复。CI 从固定清单准备当前平台的原生工具，安装后再分别测试内置工具和外部路径覆盖。
 将 `HDL_LSP_VSIX` 设为最终包绝对路径后运行 `node scripts/run-lsp-tests.mjs`，
 会先安装至隔离目录，再从已安装扩展执行同一组用例，避免开发目录依赖掩盖漏包。
 客户端固定 `vscode-languageclient 9.0.1`，通过 esbuild 打入独立 LSP 模块；
 构建拒绝任何未打包的第三方 runtime import，完整依赖许可证随 VSIX 分发。
 
 ## 第三方资源
+
+内置工具的版本、来源和 SHA-256 见包内 `resources/embedded-tools/provenance.json`，许可证随附在同一目录。
 
 文本 grammar、snippets、行配置和 VHDL formatter 的来源 commit、归档
 SHA-256、文件 SHA-256、修改说明和许可证记录在

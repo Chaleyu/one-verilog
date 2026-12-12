@@ -457,7 +457,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   context.subscriptions.push(hierarchyNavigationController);
   vendorConstraintsController = new VendorConstraintsController(projects, log);
   context.subscriptions.push(vendorConstraintsController);
-  const slang = new SlangController(projects, services);
+  const slang = new SlangController(projects, services, resolveInstalledTool);
   context.subscriptions.push(slang);
   signalTraceController = new SignalTraceController(projects, (uri, name, owner) => slang.traceFromSource(uri, name, owner));
   context.subscriptions.push(signalTraceController);
@@ -486,6 +486,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         report.root === (resource ?? vscode.window.activeTextEditor?.document.uri)
           ?.toString())?.generation,
     slangServerRunning: (root) => services.runningBackend(root) === "slang",
+    resolveTool: resolveInstalledTool,
+    hasEmbeddedTool: id => tools.hasEmbeddedTool(id),
     veribleDiagnosticsEnabled: (resource) =>
       vscode.workspace
         .getConfiguration("hdlToolkit", resource)
@@ -944,7 +946,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
           languageServices: await services.doctor(),
           slangProjects: await slang.reports(),
           projects: projects.reports(),
-          tools: await tools.preview(),
+          tools: vscode.workspace.isTrusted ? await tools.preview() : [],
         };
         log(`Slang projects: ${JSON.stringify(report.slangProjects)}`);
         channel.show(true);

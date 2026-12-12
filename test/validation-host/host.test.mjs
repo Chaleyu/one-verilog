@@ -171,6 +171,31 @@ function createHost(options = {}) {
   return { host, runner, sinks, roots };
 }
 
+test("bundled validation stays lazy and checks cancellation before running", async t => {
+  let trusted = false, resolves = 0;
+  const started = Promise.withResolvers();
+  const tool = Promise.withResolvers();
+  const {host,runner} = createHost({
+    isTrusted:()=>trusted,
+    readBackendConfiguration:(_,id)=>id==="slang"
+      ? {enabled:true,path:"",args:[],resolveDefault:async()=>{ resolves++; started.resolve(); return tool.promise; }}
+      : userConfiguration(false),
+  });
+  t.after(()=>host.dispose());
+  await host.validateDocument(document());
+  trusted = true;
+  host.availability();
+  assert.equal(resolves,0);
+  const pending = host.validateDocument(document());
+  await started.promise;
+  host.stop(root().key,"slang");
+  tool.resolve(process.execPath);
+  assert.equal((await pending)[0].state,"stale");
+  assert.equal(runner.calls.length,0);
+  await host.validateDocument(document());
+  assert.equal(runner.calls[0].configuration.backends.slang.executable,process.execPath);
+});
+
 test("reports independent availability and LSP ownership without CLI runs", () => {
   const { host } = createHost({
     readBackendConfiguration: (_root, backendId) =>

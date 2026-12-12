@@ -54,7 +54,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.4.0.vsix
+code --install-extension .\one-verilog-0.4.0-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -62,7 +62,7 @@ extension does not require an account, API key, or background cloud service.
 
 For an offline installation, copy the VSIX to the test machine and follow the steps above. The package includes its UI resources, WaveDrom, language clients and XLSX parsing dependencies. Installing the extension does not require Node.js, pnpm or Python.
 
-Slang, Vivado and external compiler executables are not included. For fully offline use, install the tools you need separately, configure their paths and run Doctor. Tools are downloaded only through an explicit installation command, never during extension activation. Pin Check Check/Prepare do not execute Vivado; Query/Run require installed Vivado and a trusted workspace.
+Choose the Actions artifact for the extension host, including the remote host for remote workspaces. Extract the artifact and install the VSIX for darwin-arm64, win32-x64 or linux-x64 (glibc). Vivado requires a separate installation. Tools are downloaded only through an explicit installation command, never during extension activation. Pin Check Check/Prepare do not execute Vivado; Query/Run require installed Vivado and a trusted workspace.
 
 ## File types and basic editing
 
@@ -92,12 +92,7 @@ save it with a `.jwave` suffix before using waveform preview or SVA generation.
 ## Configure external tools
 
 No tool is downloaded over the network when the extension activates.
-The macOS arm64 package embeds Verible `v0.0-4298-g085eef05`: the first format,
-language-service, or project-index request extracts the bundled archive into
-the extension tool cache, so no external Verible is required. Other platforms
-use the explicit tool installer or a configured path.
-
-The most direct setup is:
+Platform packages include Slang CLI 12.2.0, slang-server 0.3.1 and Verible v0.0-4298-g085eef05. The extension verifies each archive, architecture and version on first use and stores tools in the extension host cache. Manual installation is optional.
 
 1. Install the fixed tools with **one-verilog: Install Fixed Tools**.
 2. Select the tools you want in the multi-select list.
@@ -111,17 +106,12 @@ Alternatively, install compatible tools yourself:
 ```json
 {
   "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin",
-  "hdlToolkit.vhdlLs.path": "C:\\Tools\\vhdl-ls\\bin\\vhdl_ls.exe"
+  "hdlToolkit.languageServices.slangServerPath": "C:\\Tools\\slang-server",
+  "hdlToolkit.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
 }
 ```
 
-`hdlToolkit.verible.path` is a directory. `hdlToolkit.vhdlLs.path` is the
-executable itself. When the Verible directory is empty, lookup checks the
-verified extension cache formed by explicit or embedded installation and then
-`PATH`. When `hdlToolkit.vhdlLs.path` is
-empty, the managed cache and `PATH` are also considered. An explicit invalid
-path is reported and does not silently fall back to another version or start a
-download.
+Explicit paths take priority. Verible and slang-server use directories. Slang CLI accepts a file or directory. Empty settings use the verified cache or bundled tool before PATH. An invalid explicit path prevents fallback to another copy of the same tool. In auto mode, Verible LS can take over if slang-server is missing.
 
 ## Format HDL documents
 
@@ -159,7 +149,7 @@ extension does not have a separate format-on-save setting.
 
 ## Slang instances and signal tracing in 0.4.0
 
-1. In a trusted workspace, point `hdlToolkit.validation.slang.path` at the Slang executable or its directory, or use PATH. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
+1. Use the platform package in a trusted workspace. To override the bundled CLI, point `hdlToolkit.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
 2. In **Slang Instances & Trace**, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
 3. Optionally run **Create Slang Config from Preview** in the preview tab. It only creates new `.slang/server.json` and `.slang/one-verilog/project.f` files. Review and merge existing files manually. Doctor reports the build path acknowledged by the server.
 4. Save your HDL files and run **Elaborate Slang Instances** using the reviewed inputs. Click a node to open its source. Use the node actions for its definition, parent or signal trace. Port arrows offer instance selection when needed. Preview and elaborate again after changing inputs.
@@ -170,7 +160,7 @@ extension does not have a separate format-on-save setting.
 Each trusted, native workspace folder runs at most one Verilog/SystemVerilog language server. VHDL uses built-in static navigation.
 
 - `hdlToolkit.languageServices.backend` defaults to `auto`, which looks for `slang-server` first and uses Verible LS if missing. Select `slang` or `verible` to pin a backend. Built-in navigation remains available without a server. Doctor reports the selected server, path and state.
-- Install [slang-server](https://github.com/hudson-trading/slang-server) separately. Set `hdlToolkit.languageServices.slangServerPath` to its containing directory or leave it empty to search PATH. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). To supply reviewed project inputs, use the preview and create commands above.
+- To override [slang-server](https://github.com/hudson-trading/slang-server), set `hdlToolkit.languageServices.slangServerPath` to its containing directory. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). To supply reviewed project inputs, use the preview and create commands above.
 - Automatic on-save `slang` CLI checks pause while slang-server is running. Explicitly set `hdlToolkit.validation.slang.enabled` to true to run both. Formatting still uses Verible and the SV project tree retains its static index.
 
 Open an HDL document and use VS Code's Go to Definition and hover actions.
@@ -529,9 +519,7 @@ Enable the tools for the current workspace root in Settings, for example:
 }
 ```
 
-Slang is an optional strict compile validator and is not embedded. Install it,
-enable `hdlToolkit.validation.slang.enabled`, and point
-`hdlToolkit.validation.slang.path` at the executable or its directory. It uses
+Set `hdlToolkit.validation.slang.enabled` to true to run the bundled CLI alongside the language server. It uses
 the same shared filelist/include/define/top compilation plan as Verible and is
 useful for type, parameter, package/interface and missing-module errors. Do
 not treat it as the only diagnostic source when the project context is
@@ -694,17 +682,11 @@ executed.
 
 ## Slang syntax check on save
 
-The validation host already supports Slang. `hdlToolkit.validation.slang.autoEnable`
-defaults to `true`: when `hdlToolkit.validation.slang.path` is configured or
-`slang` is found on PATH, saving an HDL document runs Slang automatically and
-publishes Problems/editor markers unless slang-server is running for that folder. A missing tool does not auto-enable the
-backend, avoiding an error storm. Set `hdlToolkit.validation.slang.enabled` to
-`false` to disable it explicitly. Slang remains an optional external tool and is
-not bundled.
+`hdlToolkit.validation.slang.autoEnable` defaults to true. On-save checks use the available CLI unless slang-server is running for that folder. Set `hdlToolkit.validation.slang.enabled` to true to run both, or false to disable CLI validation while keeping on-demand instance analysis.
 
 ## Install, verify, cache, and roll back tools
 
-The fixed installer manages Verible `v0.0-4298-g085eef05`, VHDL-LS `0.88.0`,
+The fixed installer manages Slang CLI 12.2.0, slang-server 0.3.1, Verible `v0.0-4298-g085eef05`, VHDL-LS `0.88.0`,
 and the rollback-compatible VHDL-LS `0.87.0` entry. Installation is per VS Code
 extension host under the extension's global storage. A Remote SSH or Dev
 Container host therefore has its own cache.
@@ -846,7 +828,7 @@ The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,
 ## Known limitations
 
 - The static hierarchy is source analysis, not compiled elaboration.
-- Verilog and SystemVerilog depend on a compatible external Verible installation
+- Verilog and SystemVerilog use the bundled or configured Verible tools
   for formatting, syntax indexing, and the related
   validation paths.
 - VHDL selection formatting is not provided. VHDL rename is unavailable.

@@ -48,6 +48,7 @@ export class ToolResolver {
     const executableNames = this.executableNames(options.name, platform);
     const searchedExecutables: string[] = [];
     const explicitDirectory = options.explicitDirectory?.trim();
+    const label = options.name.startsWith("verible-") ? "Verible" : options.name;
 
     if (explicitDirectory) {
       const directory = path.resolve(trimDirectory(explicitDirectory));
@@ -56,7 +57,7 @@ export class ToolResolver {
         return {
           searchedExecutables,
           diagnostic:
-            `Configured Verible path is not a readable directory: ${directory}`,
+            `Configured ${label} path is not a readable directory: ${directory}`,
         };
       }
 
@@ -74,7 +75,7 @@ export class ToolResolver {
       return {
         searchedExecutables,
         diagnostic:
-          `Configured Verible directory does not contain ${executableNames.join(" or ")}: ${directory}`,
+          `Configured ${label} directory does not contain ${executableNames.join(" or ")}: ${directory}`,
       };
     }
 
@@ -113,7 +114,7 @@ export class ToolResolver {
     return {
       searchedExecutables,
       diagnostic:
-        `${options.name} was not found in hdlToolkit.verible.path, the verified cache, or PATH. `
+        `${options.name} was not found in the configured directory, the verified cache, or PATH. `
         + "No download was attempted.",
     };
   }

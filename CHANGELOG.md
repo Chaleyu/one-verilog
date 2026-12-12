@@ -13,6 +13,8 @@ baseline below instead of being kept as separate entries.
 
 ### Added
 
+- Build offline VSIX packages for macOS arm64, Windows x64 and Linux x64 (glibc) in GitHub Actions. Each package includes Slang CLI, slang-server and Verible with independent local path overrides.
+
 - Preview ordered Slang inputs from Vivado design or simulation sources, a selected filelist or the indexed project. Create new configuration files explicitly from a reviewed preview.
 - Compile an instance hierarchy on demand with the Slang CLI. Inspect parameters, generate blocks and instance arrays, open source locations and trace structural drivers and loads in the Explorer.
 - Report the Slang build path and definition source in Doctor. Keep automatic CLI validation separate from explicitly enabled checks.

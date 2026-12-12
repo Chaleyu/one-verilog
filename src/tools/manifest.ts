@@ -15,6 +15,8 @@ import { ToolDistributionError } from "./types";
 
 export const OFFICIAL_TOOL_DOWNLOAD_ALLOWLIST = [
   "https://github.com/chipsalliance/verible/releases/download/",
+  "https://github.com/MikePopoloski/slang/releases/download/",
+  "https://github.com/hudson-trading/slang-server/releases/download/",
   "https://github.com/VHDL-LS/rust_hdl/releases/download/",
   "https://objects.githubusercontent.com/github-production-release-asset-",
   "https://release-assets.githubusercontent.com/github-production-release-asset-",

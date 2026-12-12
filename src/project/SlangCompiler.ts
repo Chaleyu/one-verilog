@@ -1,17 +1,14 @@
 import { Worker } from "node:worker_threads";
 import * as path from "node:path";
-import { stat, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { ToolResolver } from "../core/ToolResolver";
 import { ToolRunner, ToolRunError } from "../core/ToolRunner";
 import type { SlangPlan } from "./SlangPlan";
 import type { SlangDesign } from "./SlangDesign";
 
-export async function compileInstances(plan: SlangPlan, configured: string, signal: AbortSignal): Promise<SlangDesign> {
+export async function compileInstances(plan: SlangPlan, executable: string, signal: AbortSignal): Promise<SlangDesign> {
   if (plan.issues.length) throw new Error(plan.issues.join("\n"));
-  const executable = configured && (await stat(configured)).isFile() ? configured
-    : (await new ToolResolver().resolve({ name: "slang", explicitDirectory: configured })).executable;
-  if (!executable) throw new Error("Set hdlToolkit.validation.slang.path to Slang CLI. Static hierarchy remains available.");
+  signal.throwIfAborted();
   const runner = new ToolRunner();
   const temp = await mkdtemp(path.join(tmpdir(),"one-verilog-slang-"));
   try {

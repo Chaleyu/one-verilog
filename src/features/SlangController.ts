@@ -7,6 +7,8 @@ import { createSlangConfig, makeSlangPlan, type SlangInput, type SlangPlan } fro
 import { compileInstances } from "../project/SlangCompiler";
 import { traceInstance, type SlangDesign, type Scope, type Site } from "../project/SlangDesign";
 import { pathsEqual } from "../project/PathUtils";
+import type { ToolResolutionProvider } from "../core/ToolResolver";
+import { resolveValidationExecutable } from "../validation";
 
 interface Review {
   folder: vscode.WorkspaceFolder;
@@ -50,7 +52,8 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
   private disposed = false;
   private readonly previews = new Map<string, string>();
 
-  constructor(private readonly projects: ProjectWorkspaceController, private readonly services: LanguageClientManager) {
+  constructor(private readonly projects: ProjectWorkspaceController, private readonly services: LanguageClientManager,
+    private readonly resolveTool: ToolResolutionProvider) {
     this.tree = vscode.window.createTreeView("hdlToolkit.instances", { treeDataProvider: this, showCollapseAll: true });
     const watcher = vscode.workspace.createFileSystemWatcher("**/{*.v,*.sv,*.vl,*.vh,*.svh,*.xpr,*.fl,*.f,verible.filelist,server.json}");
     const invalidate = (uri: vscode.Uri) => {
@@ -262,7 +265,14 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
       const design = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification,
         title: "Slang · compiling " + folder.name, cancellable: true }, async (_,token) => {
         const cancellation = token.onCancellationRequested(() => job.abort());
-        try { return await compileInstances(plan, cli, job.signal); }
+        try {
+          if (plan.issues.length) throw new Error(plan.issues.join("\n"));
+          const resolved = cli
+            ? resolveValidationExecutable({ backendId:"slang", configuration:{enabled:true, executable:cli} })
+            : await this.resolveTool("slang", "slang");
+          if (!resolved.executable) throw new Error(resolved.diagnostic ?? "Set hdlToolkit.validation.slang.path to Slang CLI.");
+          return await compileInstances(plan, resolved.executable, job.signal);
+        }
         finally { cancellation.dispose(); }
       });
       await this.checked(review);

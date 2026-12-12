@@ -191,7 +191,7 @@ test("fixed manifest exposes only the official verified platform mappings", asyn
     ])));
   assert.deepEqual(
     [...new Set(manifest.tools.map((tool) => tool.id))],
-    ["verible", "vhdl-ls"],
+    ["verible", "vhdl-ls", "slang", "slang-server"],
   );
   assert.deepEqual(
     manifest.tools.filter((tool) => tool.id === "vhdl-ls")

@@ -20,6 +20,7 @@ import {
 } from "./vscode-host-vsix.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const embedded = process.argv.includes("--embedded");
 const verible = process.env.HDL_INTEGRATION_VERIBLE_DIR
   ?? join(
     root,
@@ -27,15 +28,16 @@ const verible = process.env.HDL_INTEGRATION_VERIBLE_DIR
   );
 const executableSuffix = process.platform === "win32" ? ".exe" : "";
 const codeExecutable = findVsCodeExecutable();
-for (const file of [
+if (!embedded) for (const file of [
   join(verible, `verible-verilog-ls${executableSuffix}`),
 ]) {
   assert.ok(existsSync(file), `Real tool required: ${file}`);
 }
 
 const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_LSP_VSIX");
-const instances = process.argv.includes("--instances");
-if (instances) {
+const instances = process.argv.includes("--instances") || embedded;
+if (embedded) assert.ok(vsixPath, "--embedded requires an installed VSIX");
+if (instances && !embedded) {
   assert.ok(vsixPath && existsSync(process.env.HDL_SLANG_CLI ?? "") && process.env.HDL_LSP_SLANG_DIR,
     "Instance tests require --vsix, HDL_SLANG_CLI and HDL_LSP_SLANG_DIR");
 }
@@ -89,11 +91,13 @@ if (restricted) {
 writeFileSync(workspace, JSON.stringify({
   folders: folders.map((name) => ({ path: name })),
   settings: {
-    "hdlToolkit.verible.path": verible,
-    "hdlToolkit.languageServices.enabled": true,
-    "hdlToolkit.languageServices.backend": restricted || instances ? "slang" : "verible",
-    ...(instances ? { "hdlToolkit.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
-    "hdlToolkit.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
+    ...(embedded ? {} : {
+      "hdlToolkit.verible.path": verible,
+      "hdlToolkit.languageServices.enabled": true,
+      "hdlToolkit.languageServices.backend": restricted || instances ? "slang" : "verible",
+      ...(instances ? { "hdlToolkit.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
+      "hdlToolkit.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
+    }),
     "files.enableTrash": false,
   },
 }));
@@ -158,6 +162,7 @@ try {
     env: {
       ...process.env,
       HDL_LSP_ROOT: root,
+      HDL_LSP_EMBEDDED: embedded ? "1" : "0",
       HDL_LSP_EXTENSION_ROOT: extensionRoot,
       HDL_LSP_WORKSPACE: tempRoot,
       HDL_LSP_OUTPUT: output,
@@ -193,7 +198,7 @@ try {
     };
   const evidence = restricted
     ? "m3-lsp-restricted-result.json"
-    : instances ? "slang-instances-result.json" : vsixHost
+    : embedded ? "slang-embedded-result.json" : instances ? "slang-instances-result.json" : vsixHost
         ? "m3-lsp-installed-result.json"
         : "m3-lsp-host-result.json";
   mkdirSync(join(root, ".research"), { recursive: true });

@@ -15,6 +15,7 @@ async function wait(probe,label) {
 }
 exports.run = async () => {
   const checks = [];
+  const embedded = process.env.HDL_LSP_EMBEDDED==="1";
   const evidence = { checks, vscodeVersion:vscode.version };
   const save = () => fs.writeFileSync(process.env.HDL_LSP_OUTPUT,JSON.stringify(evidence,null,2));
   async function inspect(stage) {
@@ -36,6 +37,21 @@ exports.run = async () => {
     await api.languageServices.ensureDocument(selected);
     await api.projects.refresh(folder.uri);
     assert.equal(service().family,"slang");
+    assert.equal(service().source,embedded ? "cache" : "explicit");
+    if (embedded) {
+      const config = vscode.workspace.getConfiguration("hdlToolkit",folder.uri);
+      for (const setting of ["verible.path","validation.slang.path","languageServices.slangServerPath"]) {
+        assert.equal(config.get(setting),"");
+      }
+      assert.equal(config.get("languageServices.backend"),"auto");
+      assert.equal((await api.tools.status("slang")).active,undefined,"CLI should stay lazy");
+      const status = await api.tools.status("slang-server");
+      assert.equal(status.verified,true);
+      assert.equal(status.active.executables[0].path,service().executable);
+      assert.ok(Array.isArray(await api.formatDocument(selected,{tabSize:2,insertSpaces:true})));
+      assert.equal((await api.tools.status("verible")).verified,true);
+      checks.push("empty settings use verified embedded Slang server and Verible formatter, CLI remains lazy");
+    }
     const other = vscode.workspace.workspaceFolders[1];
     const sibling = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(other.uri,"selected.sv"));
     await api.languageServices.ensureDocument(sibling);
@@ -97,12 +113,29 @@ exports.run = async () => {
     await update("validation.slang.enabled",true);
     const manual = await run();
     assert.ok(manual.result?.invocations?.length, JSON.stringify(manual));
+    if (embedded) {
+      const status = await api.tools.status("slang");
+      assert.equal(status.verified,true);
+      const binary = status.active.executables[0].path;
+      assert.equal(manual.result.invocations[0].executable,binary);
+      assert.equal(cli().executable,binary);
+      assert.equal((await api.tools.resolveTool("slang","slang",{environment:{PATH:""}})).executable,binary);
+      await update("validation.slang.path",file("missing-cli").fsPath);
+      assert.equal(cli().state,"tool-missing");
+      assert.equal((await run()).result.status,"unavailable");
+      await update("validation.slang.path",undefined);
+      checks.push("validation reuses verified CLI and refuses an invalid explicit override");
+    } else {
+      assert.equal(manual.result.invocations[0].executable,process.env.HDL_SLANG_CLI);
+      checks.push("explicit Slang server and CLI paths take priority over embedded binaries");
+    }
     await update("validation.slang.enabled",false);
     assert.equal(cli().enabled,false);
     assert.equal(await run(),undefined);
     await update("validation.slang.enabled",undefined);
     await update("languageServices.backend","verible");
     await wait(()=>service()?.family==="verible" && service().state==="running","switch to Verible");
+    assert.equal(service().source,embedded ? "cache" : "explicit");
     await saveTarget();
     await wait(()=>cli().lastRun?.documentVersion===target.version,"automatic Slang CLI on save");
     checks.push("real saves suppress duplicate validation and restore it after switching");

@@ -23,3 +23,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Native archives and per-platform provenance are staged in Actions.
+resources/embedded-tools/*/
+resources/embedded-tools/provenance.json

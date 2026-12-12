@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { ToolResolutionProvider } from "../core/ToolResolver";
 
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 import {
@@ -46,6 +47,8 @@ export interface ValidationControllerOptions {
   readonly maxConcurrency?: number;
   readonly backendTimeoutMs?: number;
   readonly slangServerRunning?: (root: string) => boolean;
+  readonly resolveTool?: ToolResolutionProvider;
+  readonly hasEmbeddedTool?: (id: string) => boolean;
   readonly veribleDiagnosticsEnabled?: (resource?: vscode.Uri) => boolean;
   readonly currentProjectGeneration?: (
     resource?: vscode.Uri,
@@ -81,6 +84,7 @@ function slangExecutableAvailable(configuredPath: string): boolean {
 }
 
 export class ValidationController implements vscode.Disposable {
+  private readonly resolvedDefaults = new Map<ValidationBackendId, string>();
   private readonly host: ValidationHost;
   private readonly subscriptions: vscode.Disposable[] = [];
   private disposed = false;
@@ -272,10 +276,10 @@ export class ValidationController implements vscode.Disposable {
       vscode.workspace.onDidChangeConfiguration((event) => {
         for (const backend of backendDescriptorIds()) {
           for (const root of this.workspaceRoots()) {
-            if (event.affectsConfiguration(
-              `hdlToolkit.validation.${backend}`,
-              vscode.Uri.parse(root.uri),
-            )) {
+            const scope = vscode.Uri.parse(root.uri);
+            const verible = backend === "verible-syntax" || backend === "verible-lint";
+            if (event.affectsConfiguration(`hdlToolkit.validation.${backend}`, scope)
+              || (verible && event.affectsConfiguration("hdlToolkit.verible.path", scope))) {
               this.host.handleConfigurationChange(root.key, backend);
             }
           }
@@ -357,11 +361,28 @@ export class ValidationController implements vscode.Disposable {
       && !this.options.slangServerRunning?.(root.uri)
       && !explicitlyDisabled
       && configuration.get<boolean>("validation.slang.autoEnable", true);
-    const configuredPath = typeof rawPath === "string" ? rawPath : "";
+    const verible = backendId === "verible-syntax" || backendId === "verible-lint";
+    const configuredPath = (typeof rawPath === "string" ? rawPath.trim() : "")
+      || (verible ? configuration.get<string>("verible.path", "").trim() : "");
+    const tool = verible ? "verible" : backendId === "slang" ? "slang" : undefined;
+    const resolver = this.options.resolveTool;
+    const resolveDefault = !configuredPath && tool && resolver && this.options.hasEmbeddedTool?.(tool)
+      ? async () => {
+        const name = verible ? `verible-verilog-${backendId.slice("verible-".length)}` : "slang";
+        const result = await resolver(tool, name);
+        if (!result.executable) {
+          this.resolvedDefaults.delete(backendId);
+          throw new Error(result.diagnostic ?? `${name} is unavailable.`);
+        }
+        this.resolvedDefaults.set(backendId, result.executable);
+        return result.executable;
+      } : undefined;
     return {
       enabled: rawEnabled === true
-        || (autoSlang && slangExecutableAvailable(configuredPath)),
+        || (autoSlang && (!!resolveDefault || slangExecutableAvailable(configuredPath))),
       path: configuredPath,
+      resolveDefault,
+      lastResolvedDefault: resolveDefault && this.resolvedDefaults.get(backendId),
       args,
       problems,
     };

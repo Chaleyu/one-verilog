@@ -385,7 +385,13 @@ function parseTarEntries(
     if (type !== "\u0000" && type !== "0" && type !== "5") {
       fail(`TAR special entry type ${JSON.stringify(type)} rejected: ${fullName}`);
     }
-    const normalized = normalizeArchivePath(fullName);
+    // GNU tar can include a root directory marker and a single "./" prefix.
+    // Only strip that prefix. The remaining path must pass the usual checks.
+    if (fullName === "./" && type === "5" && sizeBytes === 0) {
+      cursor += 512;
+      continue;
+    }
+    const normalized = normalizeArchivePath(fullName.replace(/^\.\//u, ""));
     const dataOffset = cursor + 512;
     if (dataOffset + sizeBytes > archive.length) {
       fail(`TAR entry exceeds archive bounds: ${fullName}`);

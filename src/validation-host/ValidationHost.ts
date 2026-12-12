@@ -413,14 +413,19 @@ export class ValidationHost {
       contentHash,
       document,
     );
-    const configuration: ValidationConfiguration = {
-      backends: {
-        [backendId]: backendConfiguration(user, this.backendTimeoutMs),
-      },
-      maxConcurrency: this.options.maxConcurrency ?? 2,
-    };
     let result: ValidationRunResult | undefined;
     try {
+      const executable = !user.path.trim() && user.resolveDefault ? await user.resolveDefault() : user.path;
+      if (user.resolveDefault) {
+        const stale = this.staleReason(runtime, token) ?? this.blockingReason(root)?.message;
+        if (stale) return this.staleOutcome(token, stale);
+      }
+      const configuration: ValidationConfiguration = {
+        backends: {
+          [backendId]: backendConfiguration({ ...user, path: executable }, this.backendTimeoutMs),
+        },
+        maxConcurrency: this.options.maxConcurrency ?? 2,
+      };
       const batch = await this.runner.validate(request, [backendId], configuration);
       result = batch.results.find((item) => item.backendId === backendId);
       if (!result) {
@@ -436,6 +441,8 @@ export class ValidationHost {
         });
       }
     } catch (error) {
+      const stale = this.staleReason(runtime, token);
+      if (stale) return this.staleOutcome(token, stale);
       runtime.sinks.get(backendId)?.clear();
       return this.recordOutcome(runtime, {
         backendId,
@@ -449,23 +456,7 @@ export class ValidationHost {
     }
 
     const staleReason = this.staleReason(runtime, token);
-    if (staleReason) {
-      const outcome: ValidationHostRunOutcome = {
-        rootKey: root.key,
-        rootPath: root.fsPath,
-        backendId,
-        state: "stale",
-        requestVersion,
-        projectGeneration: context.generation,
-        documentVersion: document?.version,
-        diagnostics: [],
-        message: staleReason,
-        result,
-        published: false,
-        completedAt: Date.now(),
-      };
-      return outcome;
-    }
+    if (staleReason) return this.staleOutcome(token, staleReason, result);
     const sink = this.sinkFor(runtime, backendId);
     sink.replace(result.diagnostics);
     return this.recordOutcome(runtime, {
@@ -479,6 +470,15 @@ export class ValidationHost {
       result,
       published: true,
     });
+  }
+
+  private staleOutcome(token: BackendRunToken, message: string, result?: ValidationRunResult): ValidationHostRunOutcome {
+    return {
+      rootKey: token.root.key, rootPath: token.root.fsPath, backendId: token.backendId,
+      requestVersion: token.requestVersion, projectGeneration: token.projectGeneration,
+      documentVersion: token.documentUri ? token.documentVersion : undefined,
+      state: "stale", message, diagnostics: [], result, published: false, completedAt: Date.now(),
+    };
   }
 
   private staleReason(
@@ -555,9 +555,12 @@ export class ValidationHost {
           : "External validation backend is disabled.",
       };
     }
+    if (user.resolveDefault && !user.lastResolvedDefault) {
+      return { ...common, state: "available", message: "Bundled tool will be verified on first use." };
+    }
     const resolution = resolveValidationExecutable({
       backendId,
-      configuration: backendConfiguration(user, this.backendTimeoutMs),
+      configuration: backendConfiguration({ ...user, path: user.path || user.lastResolvedDefault || "" }, this.backendTimeoutMs),
       environment: this.environment,
       platform: this.platform,
     });

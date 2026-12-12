@@ -6,6 +6,8 @@ on:
     branches:
       - main
       - master
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
 
 permissions:
@@ -16,23 +18,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: 24.22.1
-  PNPM_VERSION: 11.25.0
-  VSCODE_VERSION: 1.144.0
-  VSCODE_COMMIT: 2c33b50b16c472efe58357d1d2a8a5414bc23fbf
-  VERIBLE_WINDOWS_URL: https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-win64.zip
-  VERIBLE_WINDOWS_SHA256: 5d22bb16318ec8b1134fdff95ecdcf64a493dfddea7f5ce8fd47c23c63c1da3f
-  VERIBLE_LINUX_URL: https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-linux-static-x86_64.tar.gz
-  VERIBLE_LINUX_SHA256: ca83778c7c2b73272277bd670d1851c8caf973fd3283688aeb0d36d4b3598a90
+  BUILD_VSIX: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
+  VSCODE_VERSION: 1.150.0
+  VSCODE_COMMIT: c1c08d4bc39acf595a956a93846b9cd257d466af
   VHDL_WINDOWS_URL: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-pc-windows-msvc.zip
   VHDL_WINDOWS_SHA256: 999f644aeb86bba19ab1b4bcda7460925186a3a5ca287d2f2f865cb4c1f4579d
-  SLANG_LINUX_URL: https://github.com/MikePopoloski/slang/releases/download/v12.0/slang-linux-x86_64.tar.gz
-  SLANG_LINUX_SHA256: d1f680e2c90b95daab3b812a6431055e3d8828fde281dbf89b72ee3eceb90dd5
   VHDL_LINUX_087_URL: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.87.0/vhdl_ls-x86_64-unknown-linux-gnu.zip
   VHDL_LINUX_087_SHA256: 271289e48db945f9a1dba2421d806cb726792092d4cdb4aec483bb0248a6c9e3
 
 jobs:
   verify:
+    if: github.event_name != 'push' || !github.event.deleted
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -41,33 +37,36 @@ jobs:
       matrix:
         include:
           - name: windows-x64
+            target: win32-x64
             os: windows-latest
-            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/2c33b50b16c472efe58357d1d2a8a5414bc23fbf/VSCode-win32-x64-1.144.0.zip
-            vscode-sha256: 055722269e3c9531af0c50a8b757c14e8062a0d02fc973b038863d9732c567ea
-            verible-url: https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-win64.zip
-            verible-sha256: 5d22bb16318ec8b1134fdff95ecdcf64a493dfddea7f5ce8fd47c23c63c1da3f
+            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/c1c08d4bc39acf595a956a93846b9cd257d466af/VSCode-win32-x64-1.150.0.zip
+            vscode-sha256: 8c9d11299e55e46248c344542a9aa0b4943297ff06665fed4c3033b1c6e30f01
             vhdl-ls-url: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-pc-windows-msvc.zip
             vhdl-ls-sha256: 999f644aeb86bba19ab1b4bcda7460925186a3a5ca287d2f2f865cb4c1f4579d
           - name: linux-x64
+            target: linux-x64
             os: ubuntu-24.04
-            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/2c33b50b16c472efe58357d1d2a8a5414bc23fbf/code-stable-x64-1793133762.tar.gz
-            vscode-sha256: 17b72a7e6f40a5b5dce9850f10eea13ce734a63052b67fa021cc01e715ad4cf1
-            verible-url: https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-linux-static-x86_64.tar.gz
-            verible-sha256: ca83778c7c2b73272277bd670d1851c8caf973fd3283688aeb0d36d4b3598a90
+            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/c1c08d4bc39acf595a956a93846b9cd257d466af/code-stable-x64-1796795888.tar.gz
+            vscode-sha256: eec9b2fef7f202ea964c29f4ad27a0925f5980e4b9932207a6555cd875661105
             vhdl-ls-url: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-unknown-linux-gnu.zip
             vhdl-ls-sha256: 8cba241c6df50c9d6d8c2bd7e8ddd592b15c54f5b7656c440265de25bc3335f3
           - name: macos-arm64
+            target: darwin-arm64
             os: macos-15
-            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/2c33b50b16c472efe58357d1d2a8a5414bc23fbf/VSCode-darwin-arm64.zip
-            vscode-sha256: cf2a21dbcb23c4213b91243e3cdd37197e9169f905652587113f16329fc92b87
-            verible-url: https://github.com/chipsalliance/verible/releases/download/v0.0-4298-g085eef05/verible-v0.0-4298-g085eef05-macOS.tar.gz
-            verible-sha256: 260ff58d63188e175d2f63be2823a65dcea21383ee4a83f370fd3e1b05f0e977
+            vscode-url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/c1c08d4bc39acf595a956a93846b9cd257d466af/VSCode-darwin-arm64.zip
+            vscode-sha256: 31a90ddefe68a95eb6164aa6e34e9fcbf565ca0fd500f9135fc85629ff1a8a33
             vhdl-ls-url: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-aarch64-apple-darwin.zip
             vhdl-ls-sha256: 685a95065d464a8578dc06fc816bc8e58ab2ca152f2337943269cf6300d865e3
 
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate release tag before downloading tools
+        if: github.ref_type == 'tag'
+        run: node -e "require('node:assert/strict').equal(process.env.GITHUB_REF_NAME, 'v' + require('./package.json').version)"
 
       - name: Install pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -110,71 +109,20 @@ jobs:
           else { unzip -q $archive -d $destination }
           $code = Get-ChildItem -Path $destination -Recurse -File | Where-Object {
             ($env:RUNNER_OS -eq 'Windows' -and $_.Name -eq 'Code.exe') -or
-            ($env:RUNNER_OS -eq 'Linux' -and $_.Name -eq 'code' -and $_.FullName -match 'bin') -or
-            ($env:RUNNER_OS -eq 'macOS' -and $_.Name -eq 'Electron')
+            ($env:RUNNER_OS -eq 'Linux' -and $_.Name -eq 'code' -and $_.Directory.Name -eq 'VSCode-linux-x64') -or
+            ($env:RUNNER_OS -eq 'macOS' -and $_.Name -in @('Code','Electron') -and $_.Directory.Name -eq 'MacOS')
           } | Select-Object -First 1
           if (-not $code) { throw 'VS Code executable not found after extraction.' }
           if ($env:RUNNER_OS -ne 'Windows') { & chmod +x $code.FullName }
+          if ($env:RUNNER_OS -eq 'macOS') { "TMPDIR=/private/tmp" | Add-Content -Encoding utf8 $env:GITHUB_ENV }
           "VSCODE_EXECUTABLE=$($code.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
         shell: pwsh
 
-      - name: Install fixed real tools
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          $toolRoot = Join-Path $env:RUNNER_TEMP 'one-verilog-tools'
-          New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
-          $veribleArchiveExtension = if ($env:RUNNER_OS -eq 'Windows') { '.zip' } else { '.tar.gz' }
-          $veribleArchive = Join-Path $toolRoot "verible-download$veribleArchiveExtension"
-          $vhdlArchive = Join-Path $toolRoot 'vhdl-ls.zip'
-          if ($env:RUNNER_OS -eq 'Windows') {
-            curl.exe -fL --retry 3 --retry-all-errors -o $veribleArchive '${{ matrix.verible-url }}'
-          } else {
-            curl -fL --retry 3 --retry-all-errors -o $veribleArchive '${{ matrix.verible-url }}'
-          }
-          if ($env:RUNNER_OS -eq "Windows") {
-            curl.exe -fL --retry 3 --retry-all-errors -o $vhdlArchive "${{ matrix.vhdl-ls-url }}"
-          } else {
-            curl -fL --retry 3 --retry-all-errors -o $vhdlArchive "${{ matrix.vhdl-ls-url }}"
-          }
-          $veribleHash = (Get-FileHash -Algorithm SHA256 $veribleArchive).Hash.ToLowerInvariant()
-          $vhdlHash = (Get-FileHash -Algorithm SHA256 $vhdlArchive).Hash.ToLowerInvariant()
-          if ($veribleHash -ne '${{ matrix.verible-sha256 }}') { throw "Verible SHA-256 mismatch: $veribleHash" }
-          if ($vhdlHash -ne '${{ matrix.vhdl-ls-sha256 }}') { throw "VHDL-LS SHA-256 mismatch: $vhdlHash" }
-          $veribleRoot = Join-Path $toolRoot 'verible'
-          $vhdlRoot = Join-Path $toolRoot 'vhdl-ls'
-          New-Item -ItemType Directory -Force -Path $veribleRoot, $vhdlRoot | Out-Null
-          if ($env:RUNNER_OS -eq 'Windows') {
-            Expand-Archive -Path $veribleArchive -DestinationPath $veribleRoot
-            Expand-Archive -Path $vhdlArchive -DestinationPath $vhdlRoot
-          } elseif ($env:RUNNER_OS -eq 'Linux') {
-            tar -xzf $veribleArchive -C $veribleRoot
-            unzip -q $vhdlArchive -d $vhdlRoot
-          } else {
-            tar -xzf $veribleArchive -C $veribleRoot
-            unzip -q $vhdlArchive -d $vhdlRoot
-          }
-          $suffix = if ($env:RUNNER_OS -eq 'Windows') { '.exe' } else { '' }
-          $syntax = Get-ChildItem -Path $veribleRoot -Recurse -File | Where-Object { $_.Name -eq "verible-verilog-syntax$suffix" } | Select-Object -First 1
-          $format = Get-ChildItem -Path $veribleRoot -Recurse -File | Where-Object { $_.Name -eq "verible-verilog-format$suffix" } | Select-Object -First 1
-          $lint = Get-ChildItem -Path $veribleRoot -Recurse -File | Where-Object { $_.Name -eq "verible-verilog-lint$suffix" } | Select-Object -First 1
-          $vhdl = Get-ChildItem -Path $vhdlRoot -Recurse -File | Where-Object { $_.Name -eq "vhdl_ls$suffix" } | Select-Object -First 1
-          if (-not $syntax -or -not $format -or -not $lint -or -not $vhdl) { throw 'One or more real tool executables were not found.' }
-          if ($env:RUNNER_OS -ne 'Windows') {
-            & chmod +x $syntax.FullName
-            & chmod +x $format.FullName
-            & chmod +x $lint.FullName
-            & chmod +x $vhdl.FullName
-          }
-          "VERIBLE_DIR=$($syntax.DirectoryName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "VERIBLE_SYNTAX_DIRECTORY=$($syntax.DirectoryName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "VERIBLE_SYNTAX=$($syntax.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "VERIBLE_FORMAT_EXECUTABLE=$($format.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "VERIBLE_LINT=$($lint.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "HDL_INTEGRATION_VERIBLE_DIR=$($syntax.DirectoryName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "HDL_GENERATION_VERIBLE_DIR=$($syntax.DirectoryName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-          "VHDL_LS_EXECUTABLE=$($vhdl.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
-        shell: pwsh
+      - name: Compile and check source
+        run: pnpm run package:prepare
+
+      - name: Verify and stage native tools for this runner
+        run: node scripts/stage-ci-tools.mjs ${{ matrix.target }}
 
       - name: Prepare fixed tool test archives
         run: |
@@ -192,23 +140,22 @@ jobs:
             $actual = (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant()
             if ($actual -ne $Sha256) { throw "$Path SHA-256 mismatch: $actual" }
           }
-          Download-FixedArchive -Path (Join-Path $archiveRoot 'verible-win64.zip') -Url $env:VERIBLE_WINDOWS_URL -Sha256 $env:VERIBLE_WINDOWS_SHA256
-          Download-FixedArchive -Path (Join-Path $archiveRoot 'verible-linux-x64.tar.gz') -Url $env:VERIBLE_LINUX_URL -Sha256 $env:VERIBLE_LINUX_SHA256
-          Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl-ls-win64.zip') -Url $env:VHDL_WINDOWS_URL -Sha256 $env:VHDL_WINDOWS_SHA256
+          $vhdlArchive = Join-Path $archiveRoot 'vhdl-ls.zip'
+          Download-FixedArchive -Path $vhdlArchive -Url '${{ matrix.vhdl-ls-url }}' -Sha256 '${{ matrix.vhdl-ls-sha256 }}'
+          if ($env:RUNNER_OS -eq 'Windows') {
+            Copy-Item $vhdlArchive (Join-Path $archiveRoot 'vhdl-ls-win64.zip')
+          } else {
+            Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl-ls-win64.zip') -Url $env:VHDL_WINDOWS_URL -Sha256 $env:VHDL_WINDOWS_SHA256
+          }
+          $vhdlRoot = Join-Path $env:RUNNER_TEMP 'vhdl-ls'
+          Expand-Archive -Path $vhdlArchive -DestinationPath $vhdlRoot
+          $vhdl = Get-ChildItem -Path $vhdlRoot -Recurse -File | Where-Object { $_.Name -in @('vhdl_ls','vhdl_ls.exe') } | Select-Object -First 1
+          if (-not $vhdl) { throw 'Missing VHDL-LS test executable.' }
+          if ($env:RUNNER_OS -ne 'Windows') { & chmod +x $vhdl.FullName }
+          "VHDL_LS_EXECUTABLE=$($vhdl.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
           if ($env:RUNNER_OS -eq 'Linux') {
             Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl_ls-v0.87.0-x86_64-unknown-linux-gnu.zip') -Url $env:VHDL_LINUX_087_URL -Sha256 $env:VHDL_LINUX_087_SHA256
-            Download-FixedArchive -Path (Join-Path $archiveRoot 'vhdl_ls-v0.88.0-x86_64-unknown-linux-gnu.zip') -Url '${{ matrix.vhdl-ls-url }}' -Sha256 '${{ matrix.vhdl-ls-sha256 }}'
-            $slangVersionRoot = Join-Path $archiveRoot 'slang/v12.0'
-            New-Item -ItemType Directory -Force -Path $slangVersionRoot | Out-Null
-            $slangArchive = Join-Path $slangVersionRoot 'slang-linux-x86_64.tar.gz'
-            Download-FixedArchive -Path $slangArchive -Url $env:SLANG_LINUX_URL -Sha256 $env:SLANG_LINUX_SHA256
-            $slangRoot = Join-Path $slangVersionRoot 'linux-x86_64'
-            New-Item -ItemType Directory -Force -Path $slangRoot | Out-Null
-            tar -xzf $slangArchive -C $slangRoot
-            $slang = Join-Path $slangRoot 'slang'
-            if (-not (Test-Path -LiteralPath $slang -PathType Leaf)) { throw 'Slang executable was not found after extraction.' }
-            & chmod +x $slang
-            "SLANG_EXECUTABLE=$slang" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+            Copy-Item $vhdlArchive (Join-Path $archiveRoot 'vhdl_ls-v0.88.0-x86_64-unknown-linux-gnu.zip')
           }
         shell: pwsh
 
@@ -222,16 +169,13 @@ jobs:
           & $env:VHDL_LS_EXECUTABLE --version
         shell: pwsh
 
-      - name: Compile from clean checkout
-        run: pnpm run compile
-        shell: pwsh
-
       - name: Run manifest and unit tests
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           pnpm run test:manifest
           pnpm run test:unit
+          node --test test/tools/embedded-tools.test.mjs
         shell: pwsh
 
       - name: Run portable core feature tests
@@ -244,14 +188,6 @@ jobs:
           pnpm run test:grammar
         shell: pwsh
 
-      - name: Package and verify VSIX
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          pnpm run package
-          pnpm run verify:vsix
-        shell: pwsh
-
       - name: Run real Verible formatter tests
         run: pnpm run test:verible
         shell: pwsh
@@ -260,9 +196,8 @@ jobs:
         run: pnpm run test:project
         shell: pwsh
 
-      - name: Run built-in VHDL tests
-        run: pnpm run test:vhdl
-        shell: pwsh
+      - name: Run real Slang compilation checks
+        run: pnpm run test:validation-slang
 
       - name: Run tools core tests
         run: pnpm run test:tools
@@ -276,12 +211,11 @@ jobs:
         run: pnpm run test:validation
         shell: pwsh
 
-      - name: Run explicit Linux Slang and rollback tests
+      - name: Run Linux rollback tests
         if: runner.os == 'Linux'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          pnpm run test:validation-slang
           pnpm run test:tools-linux-rollback
         shell: pwsh
 
@@ -329,18 +263,41 @@ jobs:
           else { pnpm run test:waveform-host }
         shell: pwsh
 
-      - name: Run installed VSIX integration and LSP on Windows
-        if: runner.os == 'Windows'
+      - name: Package and check the platform VSIX
+        if: env.BUILD_VSIX == 'true'
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $vsix = Get-ChildItem -Path . -Filter '*.vsix' | Select-Object -First 1
-          if (-not $vsix) { throw 'VSIX was not produced.' }
-          $argument = "--vsix=$($vsix.FullName)"
-          $sha256 = (Get-FileHash -Algorithm SHA256 $vsix.FullName).Hash.ToLowerInvariant()
-          $env:HDL_INTEGRATION_VSIX_SHA256 = $sha256
-          $env:HDL_LSP_VSIX_SHA256 = $sha256
-          node scripts/run-integration-tests.mjs $argument
-          node scripts/run-lsp-tests.mjs $argument
-          node scripts/run-lsp-tests.mjs --restricted $argument
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          pnpm exec vsce package --target ${{ matrix.target }} --no-dependencies --allow-missing-repository --out $env:VSIX_PATH
+          node scripts/verify-vsix.mjs $env:VSIX_PATH ${{ matrix.target }}
+          $sha = (Get-FileHash -Algorithm SHA256 $env:VSIX_PATH).Hash.ToLowerInvariant()
+          "HDL_LSP_VSIX_SHA256=$sha" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          "HDL_INTEGRATION_VSIX_SHA256=$sha" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          "$sha  $([IO.Path]::GetFileName($env:VSIX_PATH))" | Set-Content -Encoding ascii "$env:VSIX_PATH.sha256"
+
+      - name: Test the installed VSIX with bundled tools and local overrides
+        if: env.BUILD_VSIX == 'true'
         shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($mode in @('--embedded','--instances','--restricted','--normal')) {
+            $arguments = @('scripts/run-lsp-tests.mjs', '--vsix', $env:VSIX_PATH)
+            if ($mode -ne '--normal') { $arguments += $mode }
+            if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a node @arguments }
+            else { node @arguments }
+          }
+          if ($env:RUNNER_OS -eq 'Windows') { node scripts/run-integration-tests.mjs --vsix $env:VSIX_PATH }
+
+      - name: Upload verified platform files
+        if: env.BUILD_VSIX == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: one-verilog-${{ env.VSIX_VERSION }}-${{ matrix.target }}
+          path: |
+            artifacts/*.vsix
+            artifacts/*.vsix.sha256
+          if-no-files-found: error
+          compression-level: 0

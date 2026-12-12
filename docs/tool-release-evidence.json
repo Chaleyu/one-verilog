@@ -75,5 +75,47 @@
         "digest": "sha256:5cb90333e5f93e11d83d4f980b7c7ff204b11283c854efcafe2ff0b5cf41f7ec"
       }
     ]
+  },
+  {
+    "repository": "MikePopoloski/slang",
+    "tag": "v12.2",
+    "assets": [
+      {
+        "name": "slang-macos-arm64.tar.gz",
+        "browser_download_url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-macos-arm64.tar.gz",
+        "digest": "sha256:30ff30545de1693a3f1dd756c716f227b1828c7f89c5f2e4b69d7f79e615ab77"
+      },
+      {
+        "name": "slang-windows-x86_64.zip",
+        "browser_download_url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-windows-x86_64.zip",
+        "digest": "sha256:064cfc53f8b0ea2b49c32d96006357c66e2027aa27a99323221f8a2f5d470230"
+      },
+      {
+        "name": "slang-linux-x86_64.tar.gz",
+        "browser_download_url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-linux-x86_64.tar.gz",
+        "digest": "sha256:5115a2db6a12fa0a9535a95c536d8ca3de0ab0c5149c7668d898d4758cc197d7"
+      }
+    ]
+  },
+  {
+    "repository": "hudson-trading/slang-server",
+    "tag": "v0.3.1",
+    "assets": [
+      {
+        "name": "slang-server-macos.tar.gz",
+        "browser_download_url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-macos.tar.gz",
+        "digest": "sha256:301294c9e28a8b5305210e36415a308500ea41a1495c97211653899cb0a7fa64"
+      },
+      {
+        "name": "slang-server-windows-x64.zip",
+        "browser_download_url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-windows-x64.zip",
+        "digest": "sha256:8ceac5165ad30f0a7bd2cf2501a8152e2dfb9deb370dc72d706daded5ab6a623"
+      },
+      {
+        "name": "slang-server-linux-x64.tar.gz",
+        "browser_download_url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-linux-x64.tar.gz",
+        "digest": "sha256:5162701e675e5b2cc8b43eab1b98a2af8bc2081667fc80d07aa971866bc9b867"
+      }
+    ]
   }
 ]

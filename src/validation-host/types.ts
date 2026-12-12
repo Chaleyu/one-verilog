@@ -57,6 +57,9 @@ export interface ValidationBackendUserConfiguration {
   readonly enabled: boolean;
   /** Empty means PATH/plugin-managed resolution according to core rules. */
   readonly path: string;
+  /** Only resolved after trust, root, configuration and target checks have passed. */
+  readonly resolveDefault?: () => Promise<string>;
+  readonly lastResolvedDefault?: string;
   readonly args: readonly string[];
   /** Host-authored validation problems, such as a non-string `args` setting. */
   readonly problems?: readonly string[];

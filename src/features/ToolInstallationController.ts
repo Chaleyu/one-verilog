@@ -170,10 +170,15 @@ export class ToolInstallationController implements vscode.Disposable {
       "embedded-tools",
       this.installer.platformKey,
     );
-    const veribleArchive = path.join(embeddedRoot, "verible.tar.gz");
-    if (existsSync(veribleArchive)) {
-      this.embeddedArchives.set("verible", veribleArchive);
+    const suffix = process.platform === "win32" ? "zip" : "tar.gz";
+    for (const id of ["verible", "slang", "slang-server"]) {
+      const archive = path.join(embeddedRoot, `${id}.${suffix}`);
+      if (existsSync(archive)) this.embeddedArchives.set(id, archive);
     }
+  }
+
+  public hasEmbeddedTool(id: string): boolean {
+    return this.embeddedArchives.has(id);
   }
 
   public async preview(): Promise<readonly ToolInstallationPreview[]> {
@@ -439,7 +444,7 @@ export class ToolInstallationController implements vscode.Disposable {
     if (pending === undefined) {
       pending = (async () => {
         try {
-          const result = await this.installer.install(toolId, { archivePath });
+          const result = await this.installer.install(toolId, { archivePath, offline: true });
           if (result.changed) {
             this.append(
               `${toolId}: installed the embedded ${this.installer.platformKey} package into the local tool cache.`,

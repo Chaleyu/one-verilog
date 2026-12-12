@@ -31,7 +31,7 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 
 ## 安装扩展
 
-1. 取得要测试版本的 VSIX。
+1. 在 GitHub Actions 的 verify 运行页选择对应平台的产物并解压。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
 2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
 3. 如果 VS Code 要求重新加载窗口，按提示执行。
 4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
@@ -40,14 +40,14 @@ Windows 的原生保存／取消和可信宿主管脚检查命令链仍保留待
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.4.0.vsix
+code --install-extension .\one-verilog-0.4.0-win32-x64.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
 
 离线安装时，将 VSIX 复制到测试机后执行上述步骤即可。插件内含界面资源、WaveDrom、Verible 语言客户端和 XLSX 解析依赖，无需另外安装 Node.js、pnpm 或 Python。
 
-Verible、Vivado 和各编译器不包含在 VSIX 中。完全离线使用时，先在测试机安装所需工具，再通过插件设置指定路径，并运行 Doctor 检查。只有显式执行工具安装命令才会下载工具；激活插件不会自动下载。管脚检查的 Check／Prepare 不运行 Vivado，Query／Run 需要已安装的 Vivado 和可信工作区。
+平台包内置 Verible、Slang CLI 和 slang-server。Vivado 与其他外部编译器需自行安装。只有显式执行工具安装命令才会下载工具；激活插件不会自动下载。管脚检查的 Check／Prepare 不运行 Vivado，Query／Run 需要已安装的 Vivado 和可信工作区。
 
 ## 文件类型与基础编辑
 
@@ -68,9 +68,9 @@ Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`�
 
 ## 配置外部工具
 
-Verilog 和 SystemVerilog 支持 Slang 与 Verible 语言服务。扩展激活时不会联网下载工具。macOS arm64 包内置 Verible `v0.0-4298-g085eef05`：首次格式化、语言服务或工程索引请求会把包内归档解压到扩展缓存，无需预装外部 Verible；其它平台仍使用固定工具安装或显式路径。
+首次使用时，扩展按需解压 Slang CLI 12.2.0、slang-server 0.3.1 和 Verible v0.0-4298-g085eef05，检查 SHA-256、可执行架构和版本。缓存属于当前扩展宿主。激活时不会联网下载。
 
-直接安装固定工具的步骤是：
+如果需要手动安装固定工具，可按以下步骤操作。
 
 1. 运行 **one-verilog: Install Fixed Tools**。
 2. 在可多选列表中选择需要的工具。
@@ -83,11 +83,12 @@ Verilog 和 SystemVerilog 支持 Slang 与 Verible 语言服务。扩展激活�
 ```json
 {
   "hdlToolkit.verible.path": "C:\\Tools\\verible\\bin",
-  "hdlToolkit.vhdlLs.path": "C:\\Tools\\vhdl-ls\\bin\\vhdl_ls.exe"
+  "hdlToolkit.languageServices.slangServerPath": "C:\\Tools\\slang-server",
+  "hdlToolkit.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
 }
 ```
 
-`hdlToolkit.verible.path` 指向可执行文件所在目录，`hdlToolkit.vhdlLs.path` 指向可执行文件本身。Verible 目录留空时，先使用显式安装/内置工具形成的验证缓存，再查找 `PATH`。`hdlToolkit.vhdlLs.path` 留空时也会查找托管缓存和 `PATH`。显式路径无效时会直接报告，不会悄悄回退到别的版本，也不会启动下载。
+配置路径优先。服务器和 Verible 使用可执行文件所在的目录，Slang CLI 使用可执行文件或目录。留空时先用已验证的缓存或内置工具，再搜索 PATH。显式路径无效时不会改用同一工具的其他版本。选择 auto 时，Slang 服务不可用可改用 Verible LS。
 
 ## 格式化 HDL 文档
 
@@ -108,7 +109,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 0.4.0 使用 Slang 实例层次和追溯
 
-1. 在可信工程中准备好 `slang` 编译器。将 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录，也可使用 PATH。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
 2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
 3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
@@ -119,7 +120,7 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
 
 - `hdlToolkit.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
-- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时查找 PATH。需单独安装 [slang-server](https://github.com/hudson-trading/slang-server)。插件不会自动下载它。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- `hdlToolkit.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
 - Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 在目标根中打开 HDL 文档后，使用 VS Code 常规的转到定义和悬停。内置源码导航无需外部工具或手写工程清单，支持普通文件夹内未打开的模块/entity、端口、参数和局部声明，并显示声明及相邻注释。未保存的修改也会更新结果；不同工作区根的同名模块不会混用。受限工作区中也可使用这项只读功能。
@@ -301,7 +302,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 }
 ```
 
-Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 Slang，再启用 `hdlToolkit.validation.slang.enabled` 并给出可执行文件或目录；它使用与 Verible 相同的共享 filelist/include/define/top 编译计划。Slang 适合发现类型、参数、package/interface 和缺失模块等编译问题，不适合在工程上下文不完整时作为唯一诊断来源。
+平台包内置 Slang。显式启用 `hdlToolkit.validation.slang.enabled` 即可与 Slang 服务并行校验。它使用与 Verible 相同的共享 filelist/include/define/top 编译计划。Slang 适合发现类型、参数、package/interface 和缺失模块等编译问题，不适合在工程上下文不完整时作为唯一诊断来源。
 
 每个后端还接受字符串数组形式的 `.args`。参数以 argv 传递，不经过 shell。源文件、filelist、include、define 和 work library 来自共享工程编译计划。会重复选择这些输入的参数会被后端拒绝。
 
@@ -376,11 +377,11 @@ Slang 是**可选**的严格编译校验后端，不随扩展内嵌。先安装 
 
 ## 保存时 Slang 语法检查
 
-验证后端已有 Slang。默认 `hdlToolkit.validation.slang.autoEnable` 为 `true`：当配置了 `hdlToolkit.validation.slang.path` 或 PATH 中能找到 `slang` 时，保存 HDL 自动运行 Slang 并发布 Problems/编辑器标记。同根 slang-server 运行时自动检查暂停；找不到工具时不会自动启用，避免错误风暴。显式把 `hdlToolkit.validation.slang.enabled` 设为 `false` 可关闭；也可用同一设置手动启用。Slang 仍是可选外部工具，扩展不内置它。
+`hdlToolkit.validation.slang.autoEnable` 默认为 true。可用的 Slang CLI 会在保存时运行检查。同根 slang-server 运行时暂停自动检查。显式设置 `hdlToolkit.validation.slang.enabled` 为 true 可同时运行两者，设为 false 可关闭 CLI 校验，不影响按需展开实例。
 
 ## 安装、验证、缓存与回退工具
 
-固定安装器管理 Verible `v0.0-4298-g085eef05`、VHDL-LS `0.88.0`，以及可回退的 VHDL-LS `0.87.0` 记录。安装位置属于当前 VS Code 扩展宿主的 global storage，因此 Remote SSH 或 Dev Container 宿主各有自己的缓存。
+固定安装器管理 Slang CLI `12.2.0`、slang-server `0.3.1`、Verible `v0.0-4298-g085eef05`、VHDL-LS `0.88.0`，以及可回退的 VHDL-LS `0.87.0` 记录。安装位置属于当前 VS Code 扩展宿主的 global storage，因此 Remote SSH 或 Dev Container 宿主各有自己的缓存。
 
 安装器会：
 

@@ -249,9 +249,8 @@ export class LanguageClientManager implements vscode.Disposable {
     if (!configuration.get<boolean>("languageServices.enabled", true) || this.services.has(folder.uri.toString())) return;
     const preference = configuration.get<string>("languageServices.backend", "auto");
     const slangDirectory = configuration.get<string>("languageServices.slangServerPath", "").trim();
-    const slang = preference === "verible" ? undefined : await this.resolver.resolve({
-      name: "slang-server", explicitDirectory: slangDirectory,
-    });
+    const slang = preference === "verible" ? undefined
+      : await this.resolveInstalled("slang-server", "slang-server", slangDirectory);
     if (this.disposed || document.isClosed || !vscode.workspace.isTrusted
       || vscode.workspace.getWorkspaceFolder(document.uri)?.uri.toString() !== folder.uri.toString()) return;
     const family: LanguageFamily = preference === "slang" || slang?.executable ? "slang" : "verible";

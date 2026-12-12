@@ -162,6 +162,96 @@
           "sha256": "8e2b810a05e91393e3e845d52c4aa06290cf320d42beb7b2d29175ce74833493"
         }
       ]
+    },
+    {
+      "id": "slang",
+      "displayName": "Slang CLI",
+      "version": "v12.2",
+      "repository": "https://github.com/MikePopoloski/slang",
+      "license": "MIT",
+      "rollbackCompatible": true,
+      "requiredExecutables": [
+        "slang"
+      ],
+      "versionProbe": {
+        "args": [
+          "--version"
+        ],
+        "contains": "slang version 12.2.0",
+        "timeoutMs": 10000
+      },
+      "platformAssets": [
+        {
+          "platform": "darwin",
+          "arch": "arm64",
+          "format": "tar.gz",
+          "url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-macos-arm64.tar.gz",
+          "sha256": "30ff30545de1693a3f1dd756c716f227b1828c7f89c5f2e4b69d7f79e615ab77",
+          "sizeBytes": 2661968
+        },
+        {
+          "platform": "win32",
+          "arch": "x64",
+          "format": "zip",
+          "url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-windows-x86_64.zip",
+          "sha256": "064cfc53f8b0ea2b49c32d96006357c66e2027aa27a99323221f8a2f5d470230",
+          "sizeBytes": 2368152
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "gnu",
+          "format": "tar.gz",
+          "url": "https://github.com/MikePopoloski/slang/releases/download/v12.2/slang-linux-x86_64.tar.gz",
+          "sha256": "5115a2db6a12fa0a9535a95c536d8ca3de0ab0c5149c7668d898d4758cc197d7",
+          "sizeBytes": 3711033
+        }
+      ]
+    },
+    {
+      "id": "slang-server",
+      "displayName": "Slang Server",
+      "version": "v0.3.1",
+      "repository": "https://github.com/hudson-trading/slang-server",
+      "license": "MIT",
+      "rollbackCompatible": true,
+      "requiredExecutables": [
+        "slang-server"
+      ],
+      "versionProbe": {
+        "args": [
+          "--version"
+        ],
+        "contains": "slang-server version 0.3.1",
+        "timeoutMs": 10000
+      },
+      "platformAssets": [
+        {
+          "platform": "darwin",
+          "arch": "arm64",
+          "format": "tar.gz",
+          "url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-macos.tar.gz",
+          "sha256": "301294c9e28a8b5305210e36415a308500ea41a1495c97211653899cb0a7fa64",
+          "sizeBytes": 8005706
+        },
+        {
+          "platform": "win32",
+          "arch": "x64",
+          "format": "zip",
+          "url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-windows-x64.zip",
+          "sha256": "8ceac5165ad30f0a7bd2cf2501a8152e2dfb9deb370dc72d706daded5ab6a623",
+          "sizeBytes": 3258314
+        },
+        {
+          "platform": "linux",
+          "arch": "x64",
+          "libc": "gnu",
+          "format": "tar.gz",
+          "url": "https://github.com/hudson-trading/slang-server/releases/download/v0.3.1/slang-server-linux-x64.tar.gz",
+          "sha256": "5162701e675e5b2cc8b43eab1b98a2af8bc2081667fc80d07aa971866bc9b867",
+          "sizeBytes": 5269067
+        }
+      ]
     }
   ]
 }
