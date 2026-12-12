@@ -4,7 +4,7 @@
 
 
 
-This guide describes the behavior of `one-verilog` 0.5.0 in VS Code (version
+This guide describes the behavior of `one-verilog` 0.5.9 in VS Code (version
 reset under Semantic Versioning on 2026-12-02). Use the commands and settings
 that appear in the installed extension, and keep the workspace under source
 control while you try
@@ -14,7 +14,7 @@ For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
 ## Requirements and tested environments
 
-Version 0.5.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.5.9 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -43,7 +43,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.5.0-win32-x64.vsix
+code --install-extension .\one-verilog-0.5.9-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -136,7 +136,7 @@ under the extension's control.
 You can enable the normal VS Code **Editor: Format On Save** setting. The
 extension does not have a separate format-on-save setting.
 
-## 0.5.0 semantic navigation, rename and test selection
+## 0.5.9 semantic navigation, rename and test selection
 
 ### Explore compiled symbols and UVM source sites
 
@@ -157,7 +157,15 @@ After saving HDL files, run **Run Tests Affected by Saved Changes**. The extensi
 
 Select one or more Verilog/SystemVerilog testbenches. Review and confirm each generated task sequence. Failure, cancellation or a missing exit code stops the sequence. Check assertions and simulation output even when the process exits successfully. Saving alone never starts a task. Use **Clear Saved HDL Change List** to start a fresh selection without editing files.
 
-## Slang instances and signal tracing in 0.5.0
+### Inspect simulation results
+
+**Show Simulation Results** reopens the latest batch per workspace folder. Select a step for its output or a diagnostic to open the source. Icarus `ERROR:` and `FATAL:` messages stop the run even if the tool returns zero. Editing HDL clears stale diagnostics. Each step has a ten-minute timeout and an 8 MiB output limit. Review the proposed tasks before writing simulation outputs into the project directory.
+
+Enable waveform dumping in the testbench, for example `$dumpfile("trace.vcd"); $dumpvars(0, tb);`. Select a new or modified VCD or FST file in the result list to open a waveform preview. Overwritten files invalidate older links. Detection compares up to 1,000 files per folder and may include files changed by other processes during the run.
+
+Saved changes stay pending until every dependent test for that input passes. Cancellation, failures or partial selection preserve pending work. The extension caches parsed file dependencies separately per folder.
+
+## Slang instances and signal tracing
 
 1. Use the platform package in a trusted workspace. To override the bundled CLI, point `hdlToolkit.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
 2. In **Slang Instances & Trace**, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.

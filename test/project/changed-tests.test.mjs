@@ -56,3 +56,78 @@ test("an affected testbench actually compiles and simulates with Icarus", {
   });
   assert.match(output.join(""),/executed/);
 });
+
+import { DependencyCache, coveredChanges } from "../../dist/project/ChangedTests.js";
+import { simulationDiagnostics, executeSimulationStep, changedWaves } from "../../dist/project/SimulationResults.js";
+
+test("partial selection retains shared changes until all dependent tests pass", () => {
+  const tests = [{declarationId:"left",causes:["input","shared"]},{declarationId:"right",causes:["shared"]}];
+  assert.deepEqual(coveredChanges(tests,[]),[]);
+  assert.deepEqual(coveredChanges(tests,["left"]),["input"]);
+  assert.deepEqual(coveredChanges(tests,["left","right"]),["input","shared"]);
+});
+
+test("dependency cache reuses unchanged files and replaces stale include and package edges",async t=>{
+  const root = await mkdtemp(path.join(tmpdir(),"impact-"));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const f = path.join(root,"sample.sv");
+  const cache = new DependencyCache();
+  const collect = async () => (await cache.collect([f],()=>{})).get(f);
+  await writeFile(f,'`include "first.svh"\nimport one::*;');
+  const first = await collect();
+  assert.deepEqual(first.imports,["one"]);
+  assert.equal(first,await collect());
+  await writeFile(f,'import second::*;\n');
+  const second = await collect();
+  assert.deepEqual(second.includes,[]);
+  assert.deepEqual(second.imports,["second"]);
+  cache.invalidate(f);
+  assert.notEqual(second,await collect());
+  await assert.rejects(cache.collect([f],()=>{throw new Error("stale")}),/stale/);
+});
+
+test("wave links exclude unchanged and removed files",()=>{
+  const before = new Map([["unchanged.vcd","1"],["rewrite.fst","2"],["gone.vcd","3"]]);
+  assert.deepEqual([...changedWaves(before,new Map([["unchanged.vcd","1"],["rewrite.fst","4"],["new.vcd","9"]]))],
+    [["rewrite.fst","4"],["new.vcd","9"]]);
+});
+
+test("simulation diagnostics include runtime and Vivado locations and reject external files",()=>{
+  const parsed = simulationDiagnostics([
+    "ERROR: tb.sv:19: bad handshake",
+    "FATAL: ../external.sv:1: unrelated",
+    "rtl/a.v:12: syntax error",
+    "WARNING: [VRFC 10-11] unknown label [dir/b.sv:2]",
+  ].join("\n"),path.resolve("example"));
+  assert.deepEqual(parsed.map(d=>[path.basename(d.path),d.line,d.severity]).sort(),
+    [["a.v",12,"error"],["b.sv",2,"warning"],["tb.sv",19,"error"]]);
+});
+
+test("a failed assertion at exit 0 and cancellation are recorded separately",async ()=>{
+  const step = {label:"simulate",command:process.execPath,args:["-e",'console.log("ERROR: test.sv:5: mismatched")']};
+  const signal = new AbortController();
+  const failed = await executeSimulationStep(process.cwd(),step,signal.signal);
+  assert.equal(failed.exitCode,0);
+  assert.equal(failed.status,"failed");
+  assert.equal(failed.diagnostics[0].line,5);
+  signal.abort();
+  assert.equal((await executeSimulationStep(process.cwd(),step,signal.signal)).status,"cancelled");
+});
+
+test("actual Icarus and vvp produce a fresh trace and a runtime source error", {
+  skip:spawnSync("iverilog",["-V"]).status!==0 || spawnSync("vvp",["-V"]).status!==0,
+},async t=>{
+  const root = await mkdtemp(path.join(tmpdir(),"test system "));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  await writeFile(path.join(root,"tb.sv"),'module tb; reg a = 0; initial begin\n$dumpfile("trace.vcd"); $dumpvars(0,tb); #1 a=1;\n$error("bad edge"); #1 $finish; end endmodule');
+  const {tasks} = JSON.parse(generateSimulationTask({language:"systemverilog",top:"tb",files:["${workspaceFolder}/tb.sv"]}).content);
+  const signal = new AbortController().signal;
+  const build = await executeSimulationStep(root,tasks[0],signal);
+  assert.equal(build.status,"passed",build.output);
+  const run = await executeSimulationStep(root,tasks[1],signal);
+  assert.equal(run.status,"failed");
+  assert.equal(run.diagnostics[0].line,3);
+  assert.equal(path.resolve(run.diagnostics[0].path),path.resolve(root,"tb.sv"));
+  const {stat} = await import("node:fs/promises");
+  assert.ok((await stat(path.join(root,"trace.vcd"))).size>0);
+});

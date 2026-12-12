@@ -1,4 +1,5 @@
 {
+  "command.hdlToolkit.project.simulationResults.title": "Show Simulation Results",
   "command.hdlToolkit.slang.symbols.title": "Browse SV Symbols, Class Hierarchy and References",
   "command.hdlToolkit.slang.factory.title": "Find UVM Factory Sites",
   "command.hdlToolkit.slang.preprocess.title": "Preview Slang Macro Expansion",

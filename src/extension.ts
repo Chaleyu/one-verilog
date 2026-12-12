@@ -471,6 +471,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   generationController = new GenerationController(projects, channel, log);
   const generation = generationController;
   const testRunner = new AffectedTestRunner(projects,generation);
+  context.subscriptions.push(testRunner);
   svaController = new SvaController({ log });
   const sva = svaController;
   const svaCommands = sva.commandHandlers();
@@ -775,13 +776,14 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       await vscode.window.showTextDocument(preview, { preview: true });
       return parsed;
     }),
-    vscode.commands.registerCommand("hdlToolkit.waveform.openVcdWaveform", async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
+    vscode.commands.registerCommand("hdlToolkit.waveform.openVcdWaveform", async (resource?: vscode.Uri) => {
+      const document = resource instanceof vscode.Uri
+        ? await vscode.workspace.openTextDocument(resource) : vscode.window.activeTextEditor?.document;
+      if (!document || !document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
         void vscode.window.showWarningMessage("Open a .vcd file first.");
         return undefined;
       }
-      const parsed = parseVcd(editor.document.getText());
+      const parsed = parseVcd(document.getText());
       if (parsed.document === undefined) {
         void vscode.window.showWarningMessage(
           `VCD could not be parsed: ${parsed.diagnostics[0]?.message ?? "unknown error"}`,
@@ -789,7 +791,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         return undefined;
       }
       const converted = convertVcdToJwave(parsed.document, {
-        title: path.basename(editor.document.uri.fsPath),
+        title: path.basename(document.uri.fsPath),
       });
       const directory = context.globalStorageUri.fsPath;
       await fs.promises.mkdir(directory, { recursive: true });
@@ -806,19 +808,19 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       );
       return report;
     }),
-    vscode.commands.registerCommand("hdlToolkit.waveform.openFst", async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".fst")) {
+    vscode.commands.registerCommand("hdlToolkit.waveform.openFst", async (resource?: vscode.Uri) => {
+      const uri = resource instanceof vscode.Uri ? resource : vscode.window.activeTextEditor?.document.uri;
+      if (!uri || !uri.fsPath.toLowerCase().endsWith(".fst")) {
         void vscode.window.showWarningMessage("Open a .fst file first.");
         return undefined;
       }
       const directory = context.globalStorageUri.fsPath;
       await fs.promises.mkdir(directory, { recursive: true });
-      const bytes = await fs.promises.readFile(editor.document.uri.fsPath);
+      const bytes = await fs.promises.readFile(uri.fsPath);
       const native = parseFst(new Uint8Array(bytes));
       if (native.ok && native.document !== undefined) {
         const converted = convertFstToJwave(native.document, {
-          title: path.basename(editor.document.uri.fsPath),
+          title: path.basename(uri.fsPath),
         });
         const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
         await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
@@ -840,7 +842,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       }
       const vcdPath = path.join(directory, `fst-preview-${String(Date.now())}.vcd`);
       try {
-        await execFileAsync("fst2vcd", [editor.document.uri.fsPath, vcdPath], {
+        await execFileAsync("fst2vcd", [uri.fsPath, vcdPath], {
           timeout: 30_000,
           maxBuffer: 64 * 1024 * 1024,
         });
@@ -859,7 +861,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         return undefined;
       }
       const converted = convertVcdToJwave(parsed.document, {
-        title: path.basename(editor.document.uri.fsPath),
+        title: path.basename(uri.fsPath),
       });
       const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
       await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");

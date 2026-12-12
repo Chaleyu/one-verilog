@@ -23,21 +23,25 @@ async function runSlang(plan: SlangPlan, executable: string, signal: AbortSignal
   const temp = await mkdtemp(path.join(tmpdir(),"one-verilog-slang-"));
   try {
     const list = path.join(temp, "project.f");
+    const file = path.join(temp, "design.json");
     await writeFile(list, plan.filelist, { flag: "wx" });
     const result = await runner.run({
       executable, cwd: plan.root, timeoutMs: 60000, signal, maxOutputBytes: 64 * 1024 * 1024,
       args: preprocess ? ["-q", "-E", "--preprocess-source", "-f", list] : ["-q", "--disable-instance-caching", "--ignore-unknown-modules", "--ast-json-source-info",
-        "--ast-json", "-", "-f", list],
+        "--ast-json", file, "-f", list],
     });
     signal.throwIfAborted();
     if (preprocess) return result.stdout;
     const worker = new Worker(path.join(__dirname, "SlangWorker.js"), {
-      workerData: { text: result.stdout, root: plan.root }, resourceLimits: { maxOldGenerationSizeMb: 512 },
+      workerData: { file, root: plan.root }, resourceLimits: { maxOldGenerationSizeMb: 512 },
     });
     const cancel = () => { void worker.terminate(); };
     try {
       return await new Promise<SlangDesign>((resolve, reject) => {
-        worker.once("message", resolve);
+        worker.once("message", (value: SlangDesign | { error:string }) => {
+          if ("error" in value) reject(new Error(value.error));
+          else resolve(value);
+        });
         worker.once("error", reject);
         worker.once("exit", code => reject(new Error(`Slang parser stopped (${code})`)));
         signal.addEventListener("abort", cancel, { once: true });

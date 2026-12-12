@@ -4,16 +4,16 @@
 
 [中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
 
-## 0.5.0 新功能
+## 0.5.9 新功能
 
 - 基于 Slang 的编译结果浏览包成员、接口、modport、类继承和引用，查看只读宏展开结果。
 - 查找 UVM Factory 注册、创建及覆盖位置，结合已展开的类声明进行跨文件导航。
 - 预览跨文件重命名，检查名称冲突和缓冲区变化，按工程撤销上一次重命名。
-- 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
+- 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。\n- 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
 
 [中文操作指南](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.en.md)
 
-## 安装 0.5.0
+## 安装 0.5.9
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
@@ -317,7 +317,7 @@ pnpm install --frozen-lockfile
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.5.0`）会额外生成平台包。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.5.9`）会额外生成平台包。
 
 [开发与贡献](https://github.com/Chaleyu/one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)
 

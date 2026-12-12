@@ -9,6 +9,19 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.5.9 - 2026-12-12
+
+### Added
+
+- Inspect per-step simulation results and source diagnostics, then open VCD or FST files created or changed during that test.
+- Track saved changes until all their affected tests have passed. Reuse per-folder dependency data across runs.
+- Pass explicit filelist timescales to Slang. Read large compiler dumps in a worker and deduplicate semantic references.
+
+### Fixed
+
+- Stop a simulation that reports a runtime error even when its process exits successfully.
+- Preserve workspace ownership for result navigation and invalidate stale simulation diagnostics.
+
 ## 0.5.0 - 2026-12-12
 
 ### Added

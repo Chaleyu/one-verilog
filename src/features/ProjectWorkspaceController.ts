@@ -1,4 +1,4 @@
-import { testsForChanges } from "../project/ChangedTests";
+import { testsForChanges, coveredChanges, DependencyCache } from "../project/ChangedTests";
 import { isWithinRoot } from "../project/PathUtils";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -95,6 +95,7 @@ export interface ProjectRootReport {
 interface RootRuntime {
   undo?: RenameUndo;
   readonly saved: Set<string>;
+  readonly dependencies: DependencyCache;
   readonly folder: vscode.WorkspaceFolder;
   readonly manager: ProjectManager;
   readonly subscriptions: vscode.Disposable[];
@@ -546,10 +547,11 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           /\.(s?vh?|vl|vhdl?|fl?|xpr)$/i.test(d.fileName))) throw new Error("Save changed project files before running tests.");
     };
     checkSaved();
-    // This full refresh subsumes pending incremental notifications.
-    for (const timer of runtime.timers.values()) clearTimeout(timer);
-    runtime.timers.clear();
-    await runtime.manager.refresh("analyze saved test changes");
+    if (runtime.timers.size || runtime.manager.snapshot().status !== "ready") {
+      for (const timer of runtime.timers.values()) clearTimeout(timer);
+      runtime.timers.clear();
+      await runtime.manager.refresh("analyze saved test changes");
+    }
     const snapshot = runtime.manager.snapshot();
     if (snapshot.status !== "ready" || snapshot.truncated) throw new Error("Refresh the complete project index before running tests.");
     const ensureCurrent = () => {
@@ -559,16 +561,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
         throw new Error("Project changed. Review affected tests again.");
       }
     };
-    const sources = new Map<string,string>();
-    for (const file of snapshot.sources) {
-      if (file.language !== "vhdl") sources.set(file.path,await fs.promises.readFile(file.path,"utf8"));
-    }
-    ensureCurrent();
+    const sources = await runtime.dependencies.collect(
+      snapshot.sources.filter(s => s.language !== "vhdl").map(s=>s.path),ensureCurrent);
     const analysis = analyzeImpact(snapshot.declarations);
     const context = runtime.manager.compilationContext();
     if (!context) throw new Error("No current compilation context.");
     const tests = testsForChanges(analysis,sources,context.includeDirectories,changed);
-    return { tests, ensureCurrent };
+    const acknowledge = (completed: string[]) => {
+      ensureCurrent();
+      for (const file of coveredChanges(tests,completed)) runtime.saved.delete(file);
+    };
+    return { tests, ensureCurrent, acknowledge };
   }
 
   /** Testbenches that depend on a file, without opening a report. */
@@ -1448,6 +1451,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       subscriptions: [],
       timers: new Map(),
       saved: new Set(),
+      dependencies: new DependencyCache(),
     };
     runtimeRef.current = runtime;
     const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.vhd,*.vhdl,*.f,verible.filelist}";
@@ -1473,6 +1477,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   }
 
   private schedule(runtime: RootRuntime, uri: vscode.Uri, change: ProjectChange): void {
+    runtime.dependencies.invalidate(uri.fsPath);
     const key = `${change.kind}:${uri.toString()}`;
     const existing = runtime.timers.get(key);
     if (existing) clearTimeout(existing);

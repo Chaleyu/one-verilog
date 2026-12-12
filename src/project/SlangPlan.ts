@@ -40,6 +40,7 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
   const origins: string[] = [], exclusions: string[] = [], issues: string[] = [];
   const hash = createHash("sha256");
   let top = input.top;
+  let timescale: string | undefined;
   function diagnostics(items: readonly ProjectDiagnostic[]): void {
     for (const item of items) {
       if (["macro-unresolved", "outside-root", "missing-tool", "unresolved-instance", "generate"].includes(item.code)) continue;
@@ -91,6 +92,12 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
       try {
         const list = parseCompilerFilelist(await read(file), file, {
           root, filelistBase: base,
+          onTimescale(value, line) {
+            origins.push(`${file}:${line} --timescale ${value}`);
+            if (!/^10{0,2}[munpf]?s\/10{0,2}[munpf]?s$/.test(value) || (timescale && timescale !== value)) {
+              issues.push("Invalid or conflicting timescale: " + value);
+            } else timescale = value;
+          },
           onTop(name, line) {
             origins.push(`${file}:${line} --top ${name}`);
             if (!input.top && top && top !== name) issues.push(`Conflicting tops: ${top}, ${name}`);
@@ -145,7 +152,7 @@ export async function makeSlangPlan(input: SlangInput): Promise<SlangPlan> {
     stamps.forEach((entry, j) => entry ? hash.update(JSON.stringify(entry)) : issues.push(`Missing input: ${inputs[i+j]}`));
   }
   const args = [...Array.from(includes).flatMap(x => ["-I", x]), ...Array.from(defines).flatMap(x => ["-D", x]),
-    ...(top ? ["--top", top] : []), ...files];
+    ...(timescale ? ["--timescale",timescale] : []), ...(top ? ["--top", top] : []), ...files];
   const build = ".slang/one-verilog/project.f";
   const filelist = args.map(arg => {
     if (/["\r\n\0$]/.test(arg)) issues.push(`Cannot safely encode response file argument: ${JSON.stringify(arg)}`);

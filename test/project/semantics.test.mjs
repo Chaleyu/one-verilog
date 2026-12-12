@@ -70,3 +70,16 @@ test("real preprocessor handles nested macros, default parameters, token concate
   controller.abort();
   await assert.rejects(preprocessSlang(plan,cli,controller.signal),{name:"AbortError"});
 });
+
+test("Slang filelists support explicit timescales without accepting injected options",async t=>{
+  const plan=await project(t,{"top.sv":"module top; endmodule"});
+  const options={root:plan.root,generation:2,source:{kind:"filelist",file:plan.source}};
+  for (const input of ["--timescale 1ns/1ps","--timescale=1ns/1ps"]) {
+    await writeFile(plan.source,input+"\ntop.sv\n");
+    const parsed=await makeSlangPlan(options);
+    assert.deepEqual(parsed.issues,[]);
+    assert.deepEqual(parsed.args.slice(0,2),["--timescale","1ns/1ps"]);
+  }
+  await writeFile(plan.source,"--timescale=invalid\ntop.sv\n");
+  assert.match((await makeSlangPlan(options)).issues.join("\n"),/timescale/);
+});

@@ -1,37 +1,24 @@
 import * as vscode from "vscode";
-import { runSimulationSteps, type SimulationStep } from "../project/ChangedTests";
+import { type SimulationStep } from "../project/ChangedTests";
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 import type { GenerationController } from "./GenerationController";
 
-// Subscribe before launch so a short-lived compiler cannot race the listener.
-// Task end without a process result (including cancellation) must fail closed.
-export async function runStep(folder: vscode.WorkspaceFolder, step: SimulationStep): Promise<number | undefined> {
-  const task = new vscode.Task(
-    { type:"one-verilog-simulation", task:step.label }, folder, step.label, "one-verilog",
-    new vscode.ProcessExecution(step.command,step.args ?? [],{ cwd:step.options?.cwd ?? folder.uri.fsPath }),[],
-  );
-  task.presentationOptions = { reveal:vscode.TaskRevealKind.Always, panel:vscode.TaskPanelKind.Dedicated, clear:true };
-  const early = new Map<vscode.TaskExecution,number | undefined>();
-  let running: vscode.TaskExecution | undefined;
-  let finish: (code: number | undefined) => void;
-  const result = new Promise<number | undefined>(resolve => { finish = resolve; });
-  function ended(execution: vscode.TaskExecution, code?: number): void {
-    if (execution === running) finish(code);
-    else if (!running && !early.has(execution)) early.set(execution,code);
-  }
-  const processEnd = vscode.tasks.onDidEndTaskProcess(e => ended(e.execution,e.exitCode));
-  const taskEnd = vscode.tasks.onDidEndTask(e => ended(e.execution));
-  try {
-    running = await vscode.tasks.executeTask(task);
-    return early.has(running) ? early.get(running) : await result;
-  } finally {
-    processEnd.dispose();
-    taskEnd.dispose();
-  }
-}
+import { changedWaves, executeSimulationStep, type TestResult } from "../project/SimulationResults";
+import { SimulationReport, waveSnapshot } from "./SimulationReport";
 
-export class AffectedTestRunner {
-  private readonly running = new Set<string>();
+export class AffectedTestRunner implements vscode.Disposable {
+  private readonly reports = new SimulationReport();
+  private readonly active = new Map<string,AbortController>();
+  private readonly folders = vscode.workspace.onDidChangeWorkspaceFolders(e => {
+    for (const folder of e.removed) this.active.get(folder.uri.toString())?.abort();
+  });
+
+  public dispose(): void {
+    for (const job of this.active.values()) job.abort();
+    this.folders.dispose();
+    this.reports.dispose();
+  }
+
   constructor(private readonly projects: ProjectWorkspaceController, private readonly generation: GenerationController) {}
 
   public async run(saved: boolean): Promise<boolean> {
@@ -44,8 +31,9 @@ export class AffectedTestRunner {
     if (!vscode.workspace.isTrusted || !["file","vscode-remote"].includes(folder.uri.scheme)) {
       throw new Error("Simulation requires a trusted native workspace.");
     }
-    if (this.running.has(key)) throw new Error("An affected-test run is already active in this project.");
-    this.running.add(key);
+    if (this.active.has(key)) throw new Error("An affected-test run is already active in this project.");
+    const job = new AbortController();
+    this.active.set(key,job);
     try {
       const changes = await this.projects.testsForChanges(folder,saved ? undefined : resource);
       const affected = changes.tests;
@@ -59,7 +47,9 @@ export class AffectedTestRunner {
         title:"Review affected tests", canPickMany:true, matchOnDetail:true, placeHolder:"Select one or more tests to preview",
       });
       if (!selection?.length) return false;
+      let started = false;
       for (const {test} of selection) {
+        job.signal.throwIfAborted();
         changes.ensureCurrent();
         const preview = await this.generation.previewSimulationTask({
           declarationId:test.declarationId, resource:folder.uri.with({ path:vscode.Uri.file(test.filePath).path }),
@@ -71,15 +61,61 @@ export class AffectedTestRunner {
           { modal:true, detail:template.tasks.map(t => t.label + " · " + t.command).join("\n") }, "Run Test");
         if (answer !== "Run Test") return false;
         if (preview.document.getText().replaceAll("\r\n","\n") !== preview.content.replaceAll("\r\n","\n")) throw new Error("Task preview changed. Review the generated tasks again.");
-        await runSimulationSteps(template.tasks,step => {
-          changes.ensureCurrent();
-          return runStep(folder,step);
-        });
+        if (!started) {
+          this.reports.reset(folder);
+          started = true;
+        }
+        const result: TestResult = {name:test.name, causes:test.causes, steps:[], waves:new Map()};
+        const before = await this.waves(folder);
+        let success = false;
+        try {
+          success = await vscode.window.withProgress({ location:vscode.ProgressLocation.Notification,
+            title:"Simulation · " + test.name, cancellable:true }, async (progress,token) => {
+            const cancel = token.onCancellationRequested(() => job.abort());
+            try {
+              if (!template.tasks.length) throw new Error("Empty simulation task list.");
+              for (const task of template.tasks) {
+                changes.ensureCurrent();
+                progress.report({message:task.label});
+                const step = await executeSimulationStep(folder.uri.fsPath,task,job.signal);
+                result.steps.push(step);
+                changes.ensureCurrent();
+                if (step.status !== "passed") return false;
+              }
+              return true;
+            } finally { cancel.dispose(); }
+          });
+        } catch (error) {
+          result.stale = true;
+          throw error;
+        } finally {
+          if (before && !job.signal.aborted) {
+            const after = await this.waves(folder);
+            if (after) result.waves = changedWaves(before,after);
+          }
+          if (vscode.workspace.workspaceFolders?.some(f => f.uri.toString() === key) && this.active.get(key) === job) {
+            this.reports.add(folder,result);
+          }
+        }
+        if (!success) {
+          if (!job.signal.aborted) await this.reports.show(folder);
+          return false;
+        }
       }
-      void vscode.window.showInformationMessage("Completed " + selection.length + " test(s) with zero exit codes. Review simulation output.");
+      changes.ensureCurrent();
+      if (saved) changes.acknowledge(selection.map(s=>s.test.declarationId));
+      await this.reports.show(folder);
       return true;
     } finally {
-      this.running.delete(key);
+      this.active.delete(key);
+    }
+  }
+
+  private async waves(folder: vscode.WorkspaceFolder) {
+    try { return await waveSnapshot(folder); }
+    catch (error) {
+      void vscode.window.showWarningMessage("Waveform scan skipped: " + String(error));
+      return undefined;
     }
   }
 }

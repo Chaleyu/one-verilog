@@ -20,6 +20,7 @@ export interface NativeConfigurationOptions {
   readonly ownsScanPath?: (candidate: string) => boolean;
   readonly exclude?: readonly string[];
   readonly filelistBase?: string;
+  readonly onTimescale?: (value: string, line: number) => void;
   readonly onTop?: (name: string, line: number) => void;
   readonly maxFilelistBytes?: number;
   readonly maxNestedFilelists?: number;
@@ -348,6 +349,11 @@ export function parseCompilerFilelist(
           `Macro definition ${definition} is retained as configuration metadata; macro expansion is not inferred for the static hierarchy.`,
           filelistPath,
         ));
+        continue;
+      }
+      if (options.onTimescale && (value === "--timescale" || value.startsWith("--timescale="))) {
+        const scale = value === "--timescale" ? nextValue() : value.slice(12);
+        if (scale !== undefined) options.onTimescale(scale, token.line);
         continue;
       }
       if (options.onTop && (value === "--top" || value.startsWith("--top="))) {

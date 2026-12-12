@@ -33,6 +33,7 @@ function address(value: unknown): number | undefined {
 export function indexSemantics(ast: unknown, root: string): SemanticIndex {
   const symbols = new Map<number, SemanticSymbol>();
   const refs: { to: number; location: SemanticLocation }[] = [];
+  const seen = new Set<string>();
   const index = { symbols, truncated: false };
   const scopes = new Set(["Package","ClassType","GenericClassDef","Modport","InstanceBody","Subroutine"]);
   const visible = new Set([...scopes, "Definition","InterfacePort","ClassProperty","ModportPort",
@@ -76,7 +77,10 @@ export function indexSemantics(ast: unknown, root: string): SemanticIndex {
         if (key === "type" && !name) continue;
         const to = address(value[key]);
         if (!to) continue;
+        const use = [to,key,site.file,site.line,site.column].join("\0");
+        if (seen.has(use)) continue;
         if (refs.length >= 100000) { index.truncated = true; break; }
+        seen.add(use);
         refs.push({ to, location: { site, label: scope?.label ?? (name || kind), relation: kind + " · " + key } });
       }
     }

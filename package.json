@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.5.0",
+  "version": "0.5.9",
   "publisher": "chale",
   "license": "MIT",
   "repository": {
@@ -46,6 +46,7 @@
     "onCommand:hdlToolkit.slang.factory",
     "onCommand:hdlToolkit.slang.preprocess",
     "onCommand:hdlToolkit.refactor.undoRename",
+    "onCommand:hdlToolkit.project.simulationResults",
     "onCommand:hdlToolkit.project.runChangedTests",
     "onCommand:hdlToolkit.project.clearChanges",
     "onCommand:hdlToolkit.slang.preview",
@@ -301,6 +302,11 @@
       }
     ],
     "commands": [
+      {
+        "command": "hdlToolkit.project.simulationResults",
+        "title": "%command.hdlToolkit.project.simulationResults.title%",
+        "category": "one-verilog"
+      },
       {
         "command": "hdlToolkit.slang.symbols",
         "title": "%command.hdlToolkit.slang.symbols.title%",
