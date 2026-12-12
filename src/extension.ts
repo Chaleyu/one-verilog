@@ -63,6 +63,7 @@ import type {
   ValidationHostRoot,
 } from "./validation-host/types";
 import { parseIpTemplate, renderIpTemplate } from "./generation/IpTemplate";
+import { simulationPreview } from "./waveform/SimulationPreview";
 import { parseVcd } from "./waveform/vcd/VcdParser";
 import { convertVcdToJwave } from "./waveform/vcd/VcdToJwave";
 import { parseFst } from "./waveform/fst/FstParser";
@@ -790,16 +791,14 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         );
         return undefined;
       }
-      const converted = convertVcdToJwave(parsed.document, {
-        title: path.basename(document.uri.fsPath),
-      });
+      const converted = simulationPreview(parsed.document, path.basename(document.uri.fsPath), convertVcdToJwave);
       const directory = context.globalStorageUri.fsPath;
       await fs.promises.mkdir(directory, { recursive: true });
       const target = path.join(
         directory,
         `vcd-preview-${String(Date.now())}.jwave`,
       );
-      await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+      await fs.promises.writeFile(target, converted.content, "utf8");
       const report = await waveform.open(vscode.Uri.file(target));
       void vscode.window.showInformationMessage(
         `VCD schematic waveform opened (${String(converted.signalCount)} signals, ${String(converted.steps)} columns${
@@ -819,14 +818,12 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       const bytes = await fs.promises.readFile(uri.fsPath);
       const native = parseFst(new Uint8Array(bytes));
       if (native.ok && native.document !== undefined) {
-        const converted = convertFstToJwave(native.document, {
-          title: path.basename(uri.fsPath),
-        });
+        const converted = simulationPreview(native.document, path.basename(uri.fsPath), convertFstToJwave);
         const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
-        await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+        await fs.promises.writeFile(target, converted.content, "utf8");
         const report = await waveform.open(vscode.Uri.file(target));
         void vscode.window.showInformationMessage(
-          `FST parsed natively and opened as a schematic waveform (${String(converted.signalCount)} signals, ${String(converted.steps)} columns).`,
+          `FST parsed natively and opened as a schematic waveform (${String(converted.signalCount)} signals, ${String(converted.steps)} columns${converted.truncated ? ", truncated" : ""}).`,
         );
         return report;
       }
@@ -860,14 +857,12 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
         );
         return undefined;
       }
-      const converted = convertVcdToJwave(parsed.document, {
-        title: path.basename(uri.fsPath),
-      });
+      const converted = simulationPreview(parsed.document, path.basename(uri.fsPath), convertVcdToJwave);
       const target = path.join(directory, `fst-preview-${String(Date.now())}.jwave`);
-      await fs.promises.writeFile(target, `${JSON.stringify(converted.document, null, 2)}\n`, "utf8");
+      await fs.promises.writeFile(target, converted.content, "utf8");
       const report = await waveform.open(vscode.Uri.file(target));
       void vscode.window.showInformationMessage(
-        `FST converted via external fst2vcd fallback and opened as a schematic waveform (${String(converted.signalCount)} signals).`,
+        `FST converted via external fst2vcd fallback and opened as a schematic waveform (${String(converted.signalCount)} signals${converted.truncated ? ", truncated" : ""}).`,
       );
       return report;
     }),

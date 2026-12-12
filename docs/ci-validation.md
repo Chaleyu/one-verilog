@@ -14,3 +14,11 @@
 VS Code 和 VHDL-LS 测试归档的版本与 SHA-256 见工作流。Slang CLI、slang-server 与 Verible 的版本、平台和摘要以[工具清单](../resources/tools/manifest.json)为准。VHDL-LS 只用于工具分发测试，扩展使用内置 VHDL 静态导航。实际产物及触发方式见[平台构建说明](ci-release.md)。
 
 代码生成测试使用 `iverilog` 编译、`vvp` 运行生成的任务。Linux 通过 apt 安装，macOS 使用 [Homebrew](https://formulae.brew.sh/formula/icarus-verilog)，Windows 使用 [MSYS2 UCRT64](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-iverilog) 原生工具。这些测试依赖不随 VSIX 分发。Windows 本地已有 WSL 的测试环境继续默认使用 WSL，原生环境可设置 `HDL_GENERATION_NATIVE_ICARUS=1`。
+
+## 0.5.9 本地补充验证
+
+在 macOS arm64、VS Code 1.150.0 中使用本地 Slang CLI 验证以下工程。外部源码和工具不随测试记录提交。
+
+- [Accellera UVM 2020.3.1](https://github.com/accellera-official/uvm-core/tree/78c06547a2a0a29b3dc9dcafae62b75b2ff61544) 使用 `-I src`、`-DUVM_NO_DPI`、`src/uvm_pkg.sv` 和包含 transaction、test 的小型测试平台。核对 `uvm_sequence_item` 与 `uvm_test` 基类、两个 Factory 注册位置、`type_id::create` 和 `run_test`。约 198 MiB 的 Slang AST 由工作线程读取，符号索引未触发截断。验收范围为编译和导航，未运行 UVM 仿真。
+- [taxi](https://github.com/fpganinja/taxi/tree/cc70b270b910d369ab1ad7b3855e76399fd461f1) 使用 `--timescale 1ns/1ps`、`-F rtl/taxi_axis_fifo_adapter.f` 和 `test_taxi_axis_fifo_adapter.sv`，核对顶层、三个直接子实例和 180 个信号。另取 `src` 下 531 个 SV 文件，跳过符号链接，执行 30 轮依赖收集。每轮新建缓存、首次收集、使一个文件失效、再次收集。首次中位数 119.9 ms，复用缓存中位数 2.5 ms。仅测文件依赖收集，不代表完整编译或语言服务延迟。
+- Icarus/vvp 生成 VCD 并触发 `$error`，进程返回 0 时依然定位到测试文件第 3 行。另用 965 路 FST 样本验证预览截断和非空图形输出。

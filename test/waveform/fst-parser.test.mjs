@@ -53,3 +53,18 @@ test("rejects truncated and non-FST buffers with structured diagnostics", () => 
   assert.equal(garbage.ok, false);
   assert.deepEqual(garbage.diagnostics.map((diagnostic) => diagnostic.code), ["invalid-magic"]);
 });
+
+test("the 965-lane Icarus recording fits the JWave preview budget before rendering",async () => {
+  const { simulationPreview } = await import("../../dist/waveform/SimulationPreview.js");
+  const { convertFstToJwave } = await import("../../dist/waveform/fst/FstToJwave.js");
+  const { parseJwave } = await import("../../dist/waveform/model/Parser.js");
+  const original = parseFst(REAL_FST).document;
+  const result = simulationPreview(original,"test1.vcd.fst",convertFstToJwave);
+  assert.equal(result.signalCount,64);
+  assert.equal(result.steps,128);
+  assert.equal(result.truncated,true);
+  const parsed = parseJwave(result.content);
+  assert.equal(parsed.ok,true,JSON.stringify(parsed.diagnostics.slice(0,3)));
+  assert.equal(original.signals().length,965);
+  assert.equal(original.times().length,162);
+});

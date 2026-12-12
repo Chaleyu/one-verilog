@@ -48,3 +48,13 @@ test("keeps x/z and survives an empty time table", () => {
   assert.equal(converted.steps, 0);
   assert.equal(converted.document.signal[0].wave, "");
 });
+
+test("large labels reduce the preview time range to stay under the serialized byte cap",async () => {
+  const { simulationPreview } = await import("../../dist/waveform/SimulationPreview.js");
+  const input={signals:()=>[{name:"bus",width:8192}],times:()=>Array.from({length:500},(_,i)=>i),
+    valueAt:()=>({text:"1".repeat(8192)})};
+  const preview=simulationPreview(input,"trace",convertVcdToJwave);
+  assert.ok(preview.steps>0 && preview.steps<500);
+  assert.ok(Buffer.byteLength(preview.content)<2*1024*1024);
+  assert.ok(preview.truncated);
+});

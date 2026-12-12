@@ -9,7 +9,8 @@
 - 基于 Slang 的编译结果浏览包成员、接口、modport、类继承和引用，查看只读宏展开结果。
 - 查找 UVM Factory 注册、创建及覆盖位置，结合已展开的类声明进行跨文件导航。
 - 预览跨文件重命名，检查名称冲突和缓冲区变化，按工程撤销上一次重命名。
-- 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。\n- 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
+- 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
+- 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
 
 [中文操作指南](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.en.md)
 

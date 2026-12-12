@@ -161,7 +161,7 @@ Select one or more Verilog/SystemVerilog testbenches. Review and confirm each ge
 
 **Show Simulation Results** reopens the latest batch per workspace folder. Select a step for its output or a diagnostic to open the source. Icarus `ERROR:` and `FATAL:` messages stop the run even if the tool returns zero. Editing HDL clears stale diagnostics. Each step has a ten-minute timeout and an 8 MiB output limit. Review the proposed tasks before writing simulation outputs into the project directory.
 
-Enable waveform dumping in the testbench, for example `$dumpfile("trace.vcd"); $dumpvars(0, tb);`. Select a new or modified VCD or FST file in the result list to open a waveform preview. Overwritten files invalidate older links. Detection compares up to 1,000 files per folder and may include files changed by other processes during the run.
+Enable waveform dumping in the testbench, for example `$dumpfile("trace.vcd"); $dumpvars(0, tb);`. Select a new or modified VCD or FST file in the result list to open a waveform preview. The preview shows up to the first 64 signals and 1,000 timestamps within an 8,192-cell budget. Large labels can reduce the timestamp count further. The preview reports truncation and leaves the source untouched. Overwritten files invalidate older links. Detection compares up to 1,000 files per folder and may include files changed by other processes during the run.
 
 Saved changes stay pending until every dependent test for that input passes. Cancellation, failures or partial selection preserve pending work. The extension caches parsed file dependencies separately per folder.
 

@@ -19,6 +19,7 @@ baseline below instead of being kept as separate entries.
 
 ### Fixed
 
+- Bound waveform preview size for large VCD/FST captures and indicate truncation.
 - Stop a simulation that reports a runtime error even when its process exits successfully.
 - Preserve workspace ownership for result navigation and invalidate stale simulation diagnostics.
 

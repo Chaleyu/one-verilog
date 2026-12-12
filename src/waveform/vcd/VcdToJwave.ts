@@ -9,6 +9,7 @@ import type { VcdDocument, VcdSignal } from "./VcdParser";
 export interface VcdToJwaveOptions {
   /** Maximum number of timestamp columns; defaults to 1,000. */
   readonly maxSteps?: number;
+  readonly maxSignals?: number;
   /** Optional title shown in the WaveDrom head. */
   readonly title?: string;
 }
@@ -57,7 +58,8 @@ export function convertVcdToJwave(
   const allTimes = document.times();
   const times = allTimes.slice(0, maxSteps);
   const truncated = allTimes.length > times.length;
-  const signals = document.signals();
+  const allSignals = document.signals();
+  const signals = options.maxSignals === undefined ? allSignals : allSignals.slice(0, options.maxSignals);
   return {
     document: {
       ...(options.title === undefined ? {} : { head: { text: options.title } }),
@@ -65,7 +67,7 @@ export function convertVcdToJwave(
       config: { hscale: 1 },
     },
     steps: times.length,
-    truncated,
+    truncated: truncated || signals.length < allSignals.length,
     signalCount: signals.length,
   };
 }
