@@ -282,14 +282,14 @@ test("preserves order while indexing multiple native batches concurrently", asyn
 test("retains the real 64 MiB output-limit boundary", async () => {
   const marker = `limit_${randomUUID().replaceAll("-", "")}`;
   const files = [];
-  for (let index = 0; index < 24; index += 1) {
+  for (let index = 0; index < VERIBLE_INDEX_BATCH_SIZE; index += 1) {
     const filePath = path.join(
       tempRoot,
       `${marker}_${String(index).padStart(2, "0")}.v`,
     );
     await writeFile(filePath, largeProjectModule(
       `${marker}_${String(index)}`,
-      330,
+      Math.ceil(24 * 330 / VERIBLE_INDEX_BATCH_SIZE),
     ));
     files.push({
       path: filePath,
@@ -315,7 +315,7 @@ test("retains the real 64 MiB output-limit boundary", async () => {
     assert.equal(result.files.length, 0);
     assert.ok(result.diagnostics.some((item) => item.code === "limit"));
     assert.equal(nativePhases.length, 1);
-    assert.equal(nativePhases[0].fileCount, 24);
+    assert.equal(nativePhases[0].fileCount, VERIBLE_INDEX_BATCH_SIZE);
     assert.equal(nativePhases[0].succeeded, false);
     assert.deepEqual(liveSyntaxProcessIds(marker), []);
   } finally {
@@ -390,7 +390,7 @@ test("joins every worker after a real mid-index cancellation", async () => {
     );
     assert.deepEqual(
       nativePhases.map((observation) => observation.fileCount),
-      [24, 24, 24],
+      Array(3).fill(VERIBLE_INDEX_BATCH_SIZE),
     );
     assert.deepEqual(liveSyntaxProcessIds(marker), []);
     const phaseCountAtReturn = phases.length;
@@ -520,7 +520,7 @@ test("joins every worker and preserves the first batch failure", async () => {
     files.push({
       path: path.join(
         tempRoot,
-        `${marker}_${"x".repeat(70_000)}_${String(index)}.sv`,
+        `${marker}_${"x".repeat(Math.ceil(2_200_000 / VERIBLE_INDEX_BATCH_SIZE))}_${String(index)}.sv`,
       ),
       language: "systemverilog",
       origin: "scan",
