@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-label="One Verilog">
+  <defs>
+    <linearGradient id="tile" x2="0.75" y2="1">
+      <stop stop-color="#171E44"/>
+      <stop offset="1" stop-color="#090E28"/>
+    </linearGradient>
+    <linearGradient id="pulse" x2="0.9" y2="1">
+      <stop stop-color="#50F5CF"/>
+      <stop offset="1" stop-color="#26E4C6"/>
+    </linearGradient>
+    <linearGradient id="rise" x1="0.25" y1="1" x2="0.6" y2="0">
+      <stop stop-color="#4772FF"/>
+      <stop offset="1" stop-color="#819DFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="52" fill="url(#tile)"/>
+  <path fill="url(#pulse)" d="M16 92H40V60H92V92H100L143 172L126 200L76 108V76H56V108H16Z"/>
+  <path fill="url(#rise)" d="M122 194L195 60H240L160 206H128Z"/>
+  <path fill="#274DD0" d="M122 194L139 163L160 206H128Z"/>
+</svg>

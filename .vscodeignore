@@ -15,6 +15,7 @@ docs/**
 !docs/pincheck.zh-CN.md
 node_modules/**
 scripts/**
+resources/icon.svg
 src/**
 test/**
 *.vsix

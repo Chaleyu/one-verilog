@@ -629,6 +629,10 @@ const packagedManifest = JSON.parse(
 );
 assert.equal(packagedManifest.name, "one-verilog");
 assert.equal(packagedManifest.displayName, "One Verilog");
+assert.equal(packagedManifest.icon, manifest.icon);
+const packagedIcon = entries.get("extension/" + manifest.icon);
+assert.ok(packagedIcon, "Missing extension icon");
+assert.ok(readEntry(packagedIcon).equals(readFileSync(join(root, manifest.icon))), "Extension icon mismatch");
 assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "chale.one-verilog");
 for (const [name, entry] of entries) {
   if (!textExtensions.test(name)) {
