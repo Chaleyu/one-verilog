@@ -38,8 +38,8 @@ const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_LSP_VSIX");
 const instances = process.argv.includes("--instances") || embedded;
 if (embedded) assert.ok(vsixPath, "--embedded requires an installed VSIX");
 if (instances && !embedded) {
-  assert.ok(vsixPath && existsSync(process.env.HDL_SLANG_CLI ?? "") && process.env.HDL_LSP_SLANG_DIR,
-    "Instance tests require --vsix, HDL_SLANG_CLI and HDL_LSP_SLANG_DIR");
+  assert.ok(existsSync(process.env.HDL_SLANG_CLI ?? "") && process.env.HDL_LSP_SLANG_DIR,
+    "Instance tests require HDL_SLANG_CLI and HDL_LSP_SLANG_DIR");
 }
 const restricted = process.argv.includes("--restricted");
 const packageManifest = JSON.parse(
@@ -63,6 +63,10 @@ for (const folder of folders) {
 if (instances) {
   const dir = join(tempRoot, "sv-a");
   cpSync(join(root,"test/fixtures/slang/design.sv"),join(dir,"design.sv"));
+  writeFileSync(join(dir,"tb_saved.sv"), "module tb_saved; top dut(); endmodule\n");
+  writeFileSync(join(dir,"verible.filelist"), "child.sv\ntop.sv\ntb_saved.sv\n");
+  cpSync(join(root,"test/fixtures/slang/classes.sv"),join(dir,"classes.sv"));
+  writeFileSync(join(dir,"classes.fl"), "classes.sv\n");
   for (const name of ["first","second"]) {
     mkdirSync(join(dir,name));
     writeFileSync(join(dir,name,"choice.svh"), '`define ' + name.toUpperCase() + '\n');

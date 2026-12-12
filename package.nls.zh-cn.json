@@ -1,4 +1,10 @@
 {
+  "command.hdlToolkit.slang.symbols.title": "浏览 SV 符号、类层次与引用",
+  "command.hdlToolkit.slang.factory.title": "查找 UVM Factory 注册与创建位置",
+  "command.hdlToolkit.slang.preprocess.title": "预览 Slang 宏展开结果",
+  "command.hdlToolkit.refactor.undoRename.title": "撤销上一次 HDL 重命名",
+  "command.hdlToolkit.project.runChangedTests.title": "运行受保存修改影响的测试",
+  "command.hdlToolkit.project.clearChanges.title": "清空已保存的 HDL 修改列表",
   "command.hdlToolkit.slang.preview.title": "预览 Slang 编译输入",
   "command.hdlToolkit.slang.createConfig.title": "从预览创建 Slang 配置",
   "command.hdlToolkit.slang.elaborate.title": "展开 Slang 实例层次",

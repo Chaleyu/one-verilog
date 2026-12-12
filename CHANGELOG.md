@@ -9,6 +9,19 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.5.0 - 2026-12-12
+
+### Added
+
+- Browse Slang package members, interface modports, class hierarchies and references. Preview preprocessed SystemVerilog and locate UVM factory registrations and creation calls.
+- Review tests affected by saved HDL changes, including literal includes and package dependencies. Select multiple testbenches and confirm each simulation after reviewing its generated tasks.
+- Undo the last HDL rename in each workspace folder after checking the affected buffers.
+
+### Fixed
+
+- Reject incomplete rename inputs and name collisions. Check open buffers and project state before applying cross-file edits.
+- Stop the simulation sequence on a failed or cancelled compiler task.
+
 ## 0.4.0 - 2026-12-12
 
 ### Added

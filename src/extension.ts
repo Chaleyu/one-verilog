@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
+import { AffectedTestRunner } from "./features/AffectedTestRunner";
 import { FormatCoordinator } from "./format/FormatCoordinator";
 import {
   GenerationController,
@@ -192,6 +193,7 @@ export interface VerilogToolkitApi {
     readonly showTestImpact: (
       resource?: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["showTestImpact"]>;
+    readonly savedTestImpact: (folder: vscode.WorkspaceFolder) => Promise<readonly import("./project/ChangedTests").ChangedTest[]>;
     readonly affectedTestbenches: (
       resource?: vscode.Uri,
     ) => ReturnType<ProjectWorkspaceController["affectedTestbenches"]>;
@@ -468,6 +470,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
   const ucfHandlers = ucf.handlers();
   generationController = new GenerationController(projects, channel, log);
   const generation = generationController;
+  const testRunner = new AffectedTestRunner(projects,generation);
   svaController = new SvaController({ log });
   const sva = svaController;
   const svaCommands = sva.commandHandlers();
@@ -649,80 +652,8 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       );
       return rendered;
     }),
-    vscode.commands.registerCommand("hdlToolkit.project.runAffectedTest", async () => {
-      const affected = projects.affectedTestbenches();
-      if (affected.length === 0) {
-        void vscode.window.showInformationMessage(
-          "No testbench depends on the active file through resolved static instances.",
-        );
-        return false;
-      }
-      const selected = await vscode.window.showQuickPick(
-        affected.map((item) => ({
-          label: item.name,
-          description: item.chainText,
-          detail: item.filePath,
-          item,
-        })),
-        { title: "Run affected testbench", placeHolder: "Select a testbench to compile and run" },
-      );
-      if (!selected) return false;
-      const preview = await generation.previewSimulationTask({
-        declarationId: selected.item.declarationId,
-        resource: vscode.Uri.file(selected.item.filePath),
-      });
-      if (!preview) return false;
-      let template: { readonly tasks?: readonly {
-        readonly label: string;
-        readonly command: string;
-        readonly args?: readonly string[];
-        readonly options?: { readonly cwd?: string };
-      }[] };
-      try {
-        template = JSON.parse(preview.content) as typeof template;
-      } catch (error) {
-        void vscode.window.showErrorMessage(
-          `Simulation task preview is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        return false;
-      }
-      const tasks = template.tasks ?? [];
-      if (tasks.length === 0) {
-        void vscode.window.showWarningMessage("The simulation task preview contains no tasks.");
-        return false;
-      }
-      for (const item of tasks) {
-        const execution = new vscode.Task(
-          { type: "one-verilog-simulation", task: item.label },
-          vscode.TaskScope.Workspace,
-          item.label,
-          "one-verilog",
-          new vscode.ProcessExecution(
-            item.command,
-            [...(item.args ?? [])],
-            item.options?.cwd === undefined ? {} : { cwd: item.options.cwd },
-          ),
-          [],
-        );
-        execution.presentationOptions = {
-          reveal: vscode.TaskRevealKind.Always,
-          panel: vscode.TaskPanelKind.Dedicated,
-          clear: true,
-        };
-        const running = await vscode.tasks.executeTask(execution);
-        await new Promise<void>((resolve) => {
-          const listener = vscode.tasks.onDidEndTask((event) => {
-            if (event.execution !== running) return;
-            listener.dispose();
-            resolve();
-          });
-        });
-      }
-      void vscode.window.showInformationMessage(
-        `Affected testbench ${selected.item.name} finished. Review the terminal output.`,
-      );
-      return true;
-    }),
+    vscode.commands.registerCommand("hdlToolkit.project.runAffectedTest", () => testRunner.run(false)),
+    vscode.commands.registerCommand("hdlToolkit.project.runChangedTests", () => testRunner.run(true)),
     vscode.commands.registerCommand("hdlToolkit.project.generateAffectedTestTask", async () => {
       const affected = projects.affectedTestbenches();
       if (affected.length === 0) {
@@ -1030,6 +961,7 @@ export function activate(context: vscode.ExtensionContext): VerilogToolkitApi {
       showVivadoProjectSummary: (resource) =>
         projects.showVivadoProjectSummary(resource),
       showTestImpact: (resource) => projects.showTestImpact(resource),
+      savedTestImpact: async folder => (await projects.testsForChanges(folder)).tests,
       affectedTestbenches: (resource) => projects.affectedTestbenches(resource),
       exportHierarchyDocumentation: (resource) =>
         projects.exportHierarchyDocumentation(resource),

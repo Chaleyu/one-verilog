@@ -54,6 +54,7 @@ export interface RenameFileEdits {
 }
 
 export type RenameRefusalCode =
+  | "name-collision"
   | "invalid-new-name"
   | "target-missing"
   | "target-ambiguous"
@@ -215,6 +216,15 @@ export function planRename(request: RenameRequest): RenamePlan {
       },
     };
   }
+  // Even an unresolved use of the proposed spelling might bind differently
+  // after the edit. Refuse capture across imports and shadowed scopes.
+  for (const source of sources) {
+    const collision = source.tokens.find(t => t.identifier &&
+      normalizeName(t.text, source.language) === normalizeName(request.newName, source.language));
+    if (collision) return refuse(sources, "name-collision",
+      `"${request.newName}" already occurs in ${source.uri}. Choose an unused name to avoid capture`,
+      source.uri, collision.start);
+  }
   return collectPreview(sources, target, request.newName);
 }
 
@@ -332,11 +342,18 @@ function collectPreview(
     const regions = macroRegions(file);
     for (let index = 0; index < file.tokens.length; index += 1) {
       const token = file.tokens[index];
+      if (["port","variable"].includes(target.symbol.kind) && token.text === "." && file.tokens[index+1]?.text === "*") {
+        return refuse(sources,"unsupported-construct","Wildcard port connections can bind by spelling",file.uri,token.start);
+      }
       if (!token.identifier) continue;
       if (normalizeName(token.text, file.language) !== normalizeName(target.symbol.name, language)) continue;
       if (isInsideAny(regions, token.start)) {
         return refuse(sources, "macro-generated",
           `"${token.text}" appears in macro-generated text; refusing to rename it`, file.uri, token.start);
+      }
+      if (["port","variable"].includes(target.symbol.kind) && file.tokens[index-1]?.text === "." &&
+          ["(",","].includes(file.tokens[index-2]?.text) && [")",","].includes(file.tokens[index+1]?.text)) {
+        return refuse(sources,"unsupported-construct","Implicit port connections can bind by spelling",file.uri,token.start);
       }
       if (isAssignmentPatternKey(file.tokens, index)) {
         return refuse(sources, "unsupported-construct",
@@ -631,4 +648,32 @@ function isAssignmentPatternKey(tokens: readonly SourceToken[], index: number): 
     }
   }
   return false;
+}
+
+export interface RenameUndo {
+  readonly files: readonly RenameFileEdits[];
+  readonly expected: ReadonlyMap<string,string>;
+}
+
+/** Inverse offsets refer to the post-edit buffers, including UTF-16 length changes. */
+export function inverseRename(preview: RenamePreview, texts: ReadonlyMap<string,string>): RenameUndo {
+  const expected = new Map<string,string>();
+  const files = preview.files.map(({ uri, edits }) => {
+    const original = texts.get(uri);
+    if (original === undefined) throw new Error("Missing source " + uri);
+    let result = "", cursor = 0;
+    const inverse = edits.map(edit => {
+      if (edit.start < cursor || original.slice(edit.start, edit.end) !== edit.oldText) {
+        throw new Error("Stale or overlapping edit in " + uri);
+      }
+      result += original.slice(cursor,edit.start);
+      const start = result.length;
+      result += edit.newText;
+      cursor = edit.end;
+      return { start, end: result.length, oldText:edit.newText, newText:edit.oldText, kind:edit.kind };
+    });
+    expected.set(uri,result + original.slice(cursor));
+    return { uri, edits:inverse };
+  });
+  return { files, expected };
 }

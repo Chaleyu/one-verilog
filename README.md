@@ -4,7 +4,16 @@
 
 [中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
 
-## 安装 0.4.0
+## 0.5.0 新功能
+
+- 基于 Slang 的编译结果浏览包成员、接口、modport、类继承和引用，查看只读宏展开结果。
+- 查找 UVM Factory 注册、创建及覆盖位置，结合已展开的类声明进行跨文件导航。
+- 预览跨文件重命名，检查名称冲突和缓冲区变化，按工程撤销上一次重命名。
+- 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
+
+[中文操作指南](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/user-guide.en.md)
+
+## 安装 0.5.0
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
@@ -196,7 +205,7 @@ SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具�
 VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
 
-## 0.4.0 使用 Slang 实例层次和追溯
+## 使用 Slang 实例层次和追溯
 
 1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `hdlToolkit.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
 2. 在资源管理器的 **Slang 实例层次与追溯** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
@@ -308,7 +317,7 @@ pnpm install --frozen-lockfile
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.4.0`）会额外生成平台包。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.5.0`）会额外生成平台包。
 
 [开发与贡献](https://github.com/Chaleyu/one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md)
 

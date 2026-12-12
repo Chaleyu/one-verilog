@@ -1,3 +1,4 @@
+import { indexSemantics, type SemanticIndex } from "./SlangSemantics";
 import * as path from "node:path";
 
 // Only consume the Slang AST fields needed for structure and connectivity.
@@ -70,6 +71,7 @@ export interface Connection {
   bidirectional: boolean;
 }
 export interface SlangDesign {
+  semantics: SemanticIndex;
   roots: Scope[];
   signals: Map<string, Endpoint>;
   edges: Connection[];
@@ -107,7 +109,7 @@ const literal = (node?: Ast): string | undefined => node?.constant ?? (typeof no
 export function readSlangDesign(text: string, root: string): SlangDesign {
   const ast: { design?: Ast } = JSON.parse(text);
   if (ast.design?.kind !== "Root" || !Array.isArray(ast.design.members)) throw new Error("Invalid Slang design AST");
-  const result: SlangDesign = { roots: [], signals: new Map(), edges: [], unresolved: [], stops: new Map() };
+  const result: SlangDesign = { semantics: indexSemantics(ast, root), roots: [], signals: new Map(), edges: [], unresolved: [], stops: new Map() };
   const scopes = new Map<string, Scope>();
   const symbols = new Map<string, string>();
   const interfaces = new Map<string, { scope: Scope; body: Ast }>();

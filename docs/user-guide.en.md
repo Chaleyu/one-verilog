@@ -4,7 +4,7 @@
 
 
 
-This guide describes the behavior of `one-verilog` 0.4.0 in VS Code (version
+This guide describes the behavior of `one-verilog` 0.5.0 in VS Code (version
 reset under Semantic Versioning on 2026-12-02). Use the commands and settings
 that appear in the installed extension, and keep the workspace under source
 control while you try
@@ -14,7 +14,7 @@ For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
 ## Requirements and tested environments
 
-Version 0.4.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.5.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -43,7 +43,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.4.0-win32-x64.vsix
+code --install-extension .\one-verilog-0.5.0-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -136,7 +136,28 @@ under the extension's control.
 You can enable the normal VS Code **Editor: Format On Save** setting. The
 extension does not have a separate format-on-save setting.
 
-## Slang instances and signal tracing in 0.4.0
+## 0.5.0 semantic navigation, rename and test selection
+
+### Explore compiled symbols and UVM source sites
+
+1. Save your project files and run **Preview Slang Inputs** in a trusted native workspace. Verify the source order, defines and include paths. You can use the preview without writing a configuration file.
+2. Run **Preview Slang Macro Expansion** to open read-only SystemVerilog output with source markers. The CLI processes the reviewed input, including nested macros, defaults, token concatenation and conditional branches. Regenerate the preview after editing inputs.
+3. Elaborate the design, then run **Browse SV Symbols, Class Hierarchy and References**. Choose a qualified name and a location to visit package members, modport directions, base or derived classes, base members and compiler-recorded uses. Relationships use identities from a single Slang compilation. Unspecialized templates may lack members. The browser warns at 50,000 symbols or 100,000 references.
+4. Run **Find UVM Factory Sites** and filter by class name. Search registration macros, registry types, `type_id::create`, common overrides and literal `run_test` calls. Candidates come from in-root compilation inputs, indexed SV headers and files containing elaborated symbols. Source candidates may include inactive branches. Elaboration adds matching class declarations. Simulation determines the actual runtime factory selection.
+
+### Review a cross-file rename
+
+Place the cursor on a Verilog or SystemVerilog declaration or uniquely resolved reference. Run **Preview Safe HDL Rename**, review each file and confirm the workspace edit. Save changes when ready. The command checks the indexed project for name collisions, ambiguity, macro-generated identifiers, implicit port bindings, incomplete inputs and cross-root sources.
+
+Use **Undo Last HDL Rename** to revert the latest operation in that folder during this session. The command checks each affected buffer against its post-rename contents before editing. VS Code undo is also available.
+
+### Run affected tests
+
+After saving HDL files, run **Run Tests Affected by Saved Changes**. The extension keeps a per-folder list for the current session. Static instances, literal includes and package-qualified uses select candidate testbenches. File-level dependencies may include extra tests or miss dynamic dependencies.
+
+Select one or more Verilog/SystemVerilog testbenches. Review and confirm each generated task sequence. Failure, cancellation or a missing exit code stops the sequence. Check assertions and simulation output even when the process exits successfully. Saving alone never starts a task. Use **Clear Saved HDL Change List** to start a fresh selection without editing files.
+
+## Slang instances and signal tracing in 0.5.0
 
 1. Use the platform package in a trusted workspace. To override the bundled CLI, point `hdlToolkit.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
 2. In **Slang Instances & Trace**, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.

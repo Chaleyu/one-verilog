@@ -1,4 +1,10 @@
 {
+  "command.hdlToolkit.slang.symbols.title": "Browse SV Symbols, Class Hierarchy and References",
+  "command.hdlToolkit.slang.factory.title": "Find UVM Factory Sites",
+  "command.hdlToolkit.slang.preprocess.title": "Preview Slang Macro Expansion",
+  "command.hdlToolkit.refactor.undoRename.title": "Undo Last HDL Rename",
+  "command.hdlToolkit.project.runChangedTests.title": "Run Tests Affected by Saved Changes",
+  "command.hdlToolkit.project.clearChanges.title": "Clear Saved HDL Change List",
   "command.hdlToolkit.slang.preview.title": "Preview Slang Inputs",
   "command.hdlToolkit.slang.createConfig.title": "Create Slang Config from Preview",
   "command.hdlToolkit.slang.elaborate.title": "Elaborate Slang Instances",

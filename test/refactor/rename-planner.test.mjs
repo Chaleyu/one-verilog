@@ -277,3 +277,37 @@ test("assignment-pattern member names block the plan", () => {
   assert.equal(refusal.code, "unsupported-construct");
   assert.match(refusal.message, /assignment-pattern/u);
 });
+
+test("refuses capture by a spelling used in another file", () => {
+  const mod = parse("module leaf; endmodule");
+  const consumer = parse("module top; wire occupied; leaf u(); endmodule","file:///project/user.sv");
+  const plan = planRename({sources:[mod,consumer],target:{ uri:mod.uri,name:"leaf" }, newName:"occupied"});
+  assert.equal(plan.refusal.code,"name-collision");
+});
+
+test("a single inverse restores all buffers after multiple length-changing edits", async () => {
+  const { inverseRename } = await import("../../dist/refactor/RenamePlanner.js");
+  const mod = parse("module leaf; endmodule");
+  const consumer = parse("// 🌳\r\nmodule top; leaf u(); leaf v(); endmodule","file:///project/user.sv");
+  const sources = [mod,consumer];
+  const preview = expectOk(planRename({sources,target:{uri:mod.uri,name:"leaf"},newName:"long_leaf"}));
+  const texts = new Map(sources.map(s=>[s.uri,s.text]));
+  const undo = inverseRename(preview,texts);
+  assert.equal(undo.files.length,2);
+  for (const source of sources) {
+    const post = apply(source,fileEdits(preview,source.uri));
+    assert.equal(undo.expected.get(source.uri),post);
+    assert.equal(apply({text:post},fileEdits(undo,source.uri)),source.text);
+  }
+  texts.set(consumer.uri,"changed");
+  assert.throws(()=>inverseRename(preview,texts),/Stale/);
+});
+
+test("implicit and wildcard connections cannot become silent partial port renames", () => {
+  const leaf = parse("module leaf(input wire clk); endmodule");
+  for (const connection of [".clk",".*"]) {
+    const top = parse(`module top; wire clk; leaf u(${connection}); endmodule`,"file:///project/user.sv");
+    const plan = planRename({sources:[leaf,top],target:{uri:leaf.uri,name:"clk"},newName:"clock_i"});
+    assert.equal(plan.refusal.code,"unsupported-construct");
+  }
+});

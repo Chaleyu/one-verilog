@@ -2,7 +2,7 @@
   "name": "one-verilog",
   "displayName": "one-verilog",
   "description": "Verilog and SystemVerilog editing, formatting, project hierarchy, WaveDrom preview, per-workspace language services, and VHDL syntax highlighting.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "chale",
   "license": "MIT",
   "repository": {
@@ -42,6 +42,12 @@
     "verible"
   ],
   "activationEvents": [
+    "onCommand:hdlToolkit.slang.symbols",
+    "onCommand:hdlToolkit.slang.factory",
+    "onCommand:hdlToolkit.slang.preprocess",
+    "onCommand:hdlToolkit.refactor.undoRename",
+    "onCommand:hdlToolkit.project.runChangedTests",
+    "onCommand:hdlToolkit.project.clearChanges",
     "onCommand:hdlToolkit.slang.preview",
     "onCommand:hdlToolkit.slang.createConfig",
     "onCommand:hdlToolkit.slang.elaborate",
@@ -295,6 +301,36 @@
       }
     ],
     "commands": [
+      {
+        "command": "hdlToolkit.slang.symbols",
+        "title": "%command.hdlToolkit.slang.symbols.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.slang.factory",
+        "title": "%command.hdlToolkit.slang.factory.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.slang.preprocess",
+        "title": "%command.hdlToolkit.slang.preprocess.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.refactor.undoRename",
+        "title": "%command.hdlToolkit.refactor.undoRename.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.project.runChangedTests",
+        "title": "%command.hdlToolkit.project.runChangedTests.title%",
+        "category": "one-verilog"
+      },
+      {
+        "command": "hdlToolkit.project.clearChanges",
+        "title": "%command.hdlToolkit.project.clearChanges.title%",
+        "category": "one-verilog"
+      },
       {
         "command": "hdlToolkit.slang.preview",
         "title": "%command.hdlToolkit.slang.preview.title%",
@@ -1453,7 +1489,7 @@
     "test:ordinary-install": "node scripts/run-ordinary-install-tests.mjs",
     "test:remote-contracts": "pnpm run compile && node --test test/remote/ownership.test.mjs test/remote/artifacts.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:verible": "pnpm run compile && node --test test/integration/verible-formatter.test.mjs",
-    "test:project": "pnpm run compile && node --test test/project/slang.test.mjs test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs test/project/vhdl-source.test.mjs test/project/vhdl-project.test.mjs test/project/hierarchy-navigation.test.mjs",
+    "test:project": "pnpm run compile && node --test test/refactor/rename-planner.test.mjs test/project/slang.test.mjs test/project/semantics.test.mjs test/project/changed-tests.test.mjs test/project/compilation-plan.test.mjs test/project/project-engine.test.mjs test/project/project-file-tree.test.mjs test/project/verible-cst.test.mjs test/project/verible-static-indexer.test.mjs test/project/vivado-project.test.mjs test/project/impact-analysis.test.mjs test/project/vivado-audit.test.mjs test/project/vivado-compile-db.test.mjs test/project/vivado-repair-tcl.test.mjs test/project/vivado-block-design.test.mjs test/project/hierarchy-export.test.mjs test/project/declaration-cache.test.mjs test/project/signal-trace.test.mjs test/project/signal-trace-hints.test.mjs test/project/preprocessor.test.mjs test/project/vivado-project-tree.test.mjs test/project/project-context.test.mjs test/project/vhdl-source.test.mjs test/project/vhdl-project.test.mjs test/project/hierarchy-navigation.test.mjs",
     "test:generation": "pnpm run compile && node scripts/run-generation-tests.mjs",
     "test:generation-host": "pnpm run compile && node scripts/run-generation-tests.mjs --host",
     "test:vivado-project-host": "pnpm run compile && node scripts/run-vivado-project-host-tests.mjs",

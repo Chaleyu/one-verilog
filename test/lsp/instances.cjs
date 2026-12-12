@@ -26,8 +26,14 @@ exports.run = async () => {
   }
   let api;
   try {
-    ({api} = await activateExtensionFromRoot({extensionId:"chale.one-verilog",
-      extensionRoot:process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT}));
+    if (process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT) {
+      ({api} = await activateExtensionFromRoot({extensionId:"chale.one-verilog",
+        extensionRoot:process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT}));
+    } else {
+      const extension = vscode.extensions.getExtension("chale.one-verilog");
+      assert.equal(extension.extensionPath,process.env.HDL_LSP_EXTENSION_ROOT);
+      api = await extension.activate();
+    }
     const folder = vscode.workspace.workspaceFolders[0];
     const file = name => vscode.Uri.joinPath(folder.uri,name);
     const exec = (command,...args) => vscode.commands.executeCommand("hdlToolkit.slang."+command,...args);
@@ -144,7 +150,20 @@ exports.run = async () => {
     checks.push("auto CLI suppressed, explicit CLI runs or stops, Verible restores auto CLI");
     // Let both the save event and the debounced filesystem event reach the index.
     await delay(600);
+    const affected = await api.projects.savedTestImpact(folder);
+    assert.ok(affected.some(t=>t.name==="tb_saved" && t.chainText==="tb_saved -> top"), JSON.stringify(affected));
+    assert.deepEqual(await api.projects.savedTestImpact(other),[]);
+    checks.push("saved changes reach the correct testbench and stay in one root");
     await api.projects.refresh(folder.uri);
+    await exec("preview",file("classes.fl"),undefined,"bench");
+    const expanded = await exec("preprocess",folder.uri);
+    assert.match((await vscode.workspace.openTextDocument(expanded)).getText(),/int payload_count/);
+    await exec("elaborate",folder.uri);
+    const related = await exec("symbols",folder.uri,"types_pkg::driver");
+    assert.ok(related.some(r=>r.label==="types_pkg::base_driver" && r.relation.startsWith("Base of")));
+    const registrations = await exec("factory",folder.uri,"driver");
+    assert.ok(registrations.some(r=>r.relation.startsWith("Registration")));
+    checks.push("expanded macros, class ancestry and UVM factory sites");
     const cliPlan = await exec("preview",file("design.fl"),undefined,"top");
     assert.deepEqual(cliPlan.files,[file("design.sv").fsPath]);
     const result = await exec("elaborate",folder.uri);

@@ -1,3 +1,5 @@
+import { testsForChanges } from "../project/ChangedTests";
+import { isWithinRoot } from "../project/PathUtils";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -44,7 +46,7 @@ import {
 import { parseNavigationSource } from "../navigation/NavigationIndex";
 import type { NavigationSource } from "../navigation/SourceModel";
 import {
-  planRename,
+  planRename, inverseRename, type RenameUndo, type RenameFileEdits,
   type RenamePlan,
 } from "../refactor/RenamePlanner";
 import {
@@ -91,6 +93,8 @@ export interface ProjectRootReport {
 }
 
 interface RootRuntime {
+  undo?: RenameUndo;
+  readonly saved: Set<string>;
   readonly folder: vscode.WorkspaceFolder;
   readonly manager: ProjectManager;
   readonly subscriptions: vscode.Disposable[];
@@ -230,6 +234,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
           "systemverilog",
           "vhdl",
         ].includes(document.languageId)) {
+          runtime.saved.add(document.uri.fsPath);
           this.schedule(runtime, document.uri, { kind: "change", filePath: document.uri.fsPath });
         }
       }),
@@ -532,6 +537,40 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     }
   }
 
+  public async testsForChanges(folder: vscode.WorkspaceFolder, active?: vscode.Uri) {
+    const runtime = this.runtimeFor(folder.uri);
+    if (!runtime || !vscode.workspace.isTrusted) throw new Error("Open a trusted native HDL project first.");
+    const changed = active ? [active.fsPath] : [...runtime.saved];
+    const checkSaved = () => {
+      if (vscode.workspace.textDocuments.some(d => d.isDirty && this.runtimeFor(d.uri) === runtime &&
+          /\.(s?vh?|vl|vhdl?|fl?|xpr)$/i.test(d.fileName))) throw new Error("Save changed project files before running tests.");
+    };
+    checkSaved();
+    // This full refresh subsumes pending incremental notifications.
+    for (const timer of runtime.timers.values()) clearTimeout(timer);
+    runtime.timers.clear();
+    await runtime.manager.refresh("analyze saved test changes");
+    const snapshot = runtime.manager.snapshot();
+    if (snapshot.status !== "ready" || snapshot.truncated) throw new Error("Refresh the complete project index before running tests.");
+    const ensureCurrent = () => {
+      checkSaved();
+      if (!vscode.workspace.isTrusted || runtime.timers.size || this.runtimeFor(folder.uri) !== runtime ||
+          runtime.manager.snapshot().generation !== snapshot.generation || runtime.manager.snapshot().status !== "ready") {
+        throw new Error("Project changed. Review affected tests again.");
+      }
+    };
+    const sources = new Map<string,string>();
+    for (const file of snapshot.sources) {
+      if (file.language !== "vhdl") sources.set(file.path,await fs.promises.readFile(file.path,"utf8"));
+    }
+    ensureCurrent();
+    const analysis = analyzeImpact(snapshot.declarations);
+    const context = runtime.manager.compilationContext();
+    if (!context) throw new Error("No current compilation context.");
+    const tests = testsForChanges(analysis,sources,context.includeDirectories,changed);
+    return { tests, ensureCurrent };
+  }
+
   /** Testbenches that depend on a file, without opening a report. */
   public affectedTestbenches(
     resource?: vscode.Uri,
@@ -711,7 +750,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       );
       return undefined;
     }
-    const runtime = this.runtimeFor(targetUri) ?? this.singleRoot();
+    const runtime = this.runtimeFor(targetUri);
     if (!runtime) {
       void vscode.window.showWarningMessage("No HDL project root is available.");
       return undefined;
@@ -752,27 +791,23 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       await runtime.manager.refresh("rename preview");
     }
     const snapshot = runtime.manager.snapshot();
+    if (snapshot.status !== "ready" || snapshot.truncated || runtime.timers.size || !vscode.workspace.isTrusted ||
+        snapshot.diagnostics.some(d => d.severity === "error" || d.code === "unresolved-include")) {
+      throw new Error("Rename requires a trusted, complete project index. Resolve index errors and refresh first.");
+    }
     const sources: NavigationSource[] = [];
     const texts = new Map<string, string>();
-    for (const sourceFile of snapshot.sources) {
-      const sourceLanguage = sourceFile.language === "systemverilog"
-        ? "systemverilog" as const
-        : "verilog" as const;
-      const uri = vscode.Uri.file(sourceFile.path).toString();
-      let text: string | undefined;
-      if (editor.document.uri.toString() === uri) {
-        text = editor.document.getText();
-      } else {
-        try {
-          text = await fs.promises.readFile(sourceFile.path, "utf8");
-        } catch {
-          continue;
-        }
+    const base = await fs.promises.realpath(snapshot.root);
+    for (const source of snapshot.sources) {
+      const uri = runtime.folder.uri.with({ path: vscode.Uri.file(source.path).path });
+      if (!isWithinRoot(base,await fs.promises.realpath(source.path)) || this.runtimeFor(uri) !== runtime) {
+        throw new Error("Rename cannot span project roots: " + source.path);
       }
-      if (text === undefined) continue;
-      texts.set(uri, text);
-      sources.push(parseNavigationSource(uri, text, sourceLanguage));
+      const text = await this.bufferText(uri);
+      texts.set(uri.toString(), text);
+      sources.push(parseNavigationSource(uri.toString(),text,source.language));
     }
+    if (texts.get(targetUri.toString()) !== targetSource.text) throw new Error("Selection changed. Review the declaration again.");
     const plan = planRename({
       sources,
       target: {
@@ -821,39 +856,64 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       "Apply Rename",
     );
     if (decision !== "Apply Rename") return plan;
-    const workspaceEdit = new vscode.WorkspaceEdit();
-    const changedFiles = new Set<string>();
-    for (const file of plan.preview.files) {
-      const text = texts.get(file.uri);
-      if (text === undefined) continue;
-      const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(file.uri));
-      if (document.getText() !== text) {
-        changedFiles.add(file.uri);
-      }
-      for (const edit of file.edits) {
-        workspaceEdit.replace(
-          document.uri,
-          new vscode.Range(
-            document.positionAt(edit.start),
-            document.positionAt(edit.end),
-          ),
-          edit.newText,
-        );
-      }
+    const undo = inverseRename(plan.preview,texts);
+    if (await this.applyRename(runtime,plan.preview.files,texts,snapshot.generation)) {
+      runtime.undo = undo;
+      void vscode.window.showInformationMessage("Rename applied. Review the files or use Undo Last HDL Rename.");
     }
-    if (changedFiles.size > 0) {
-      void vscode.window.showWarningMessage(
-        `Rename preview is stale for ${String(changedFiles.size)} file(s). Review the files and run the preview again.`,
-      );
-      return plan;
-    }
-    const applied = await vscode.workspace.applyEdit(workspaceEdit);
-    void vscode.window.showInformationMessage(
-      applied
-        ? `Rename applied to ${String(plan.preview.editCount)} edit(s). Review and save the affected files.`
-        : "Rename was not applied.",
-    );
     return plan;
+  }
+
+  private async bufferText(uri: vscode.Uri): Promise<string> {
+    const doc = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri.toString());
+    return doc ? doc.getText() : fs.promises.readFile(uri.fsPath,"utf8");
+  }
+
+  private async applyRename(runtime: RootRuntime, files: readonly RenameFileEdits[],
+      expected: ReadonlyMap<string,string>, generation: number): Promise<boolean> {
+    const edit = new vscode.WorkspaceEdit();
+    const documents = new Map<string,vscode.TextDocument>();
+    for (const file of files) {
+      const uri = vscode.Uri.parse(file.uri);
+      if (this.runtimeFor(uri) !== runtime) throw new Error("Project changed. Review the rename again.");
+      const document = await vscode.workspace.openTextDocument(uri);
+      documents.set(file.uri,document);
+    }
+    // Also check untouched files. A new reference after preview can make a
+    // previously safe rename partial, even if none of the edit ranges moved.
+    for (const [name,text] of expected) {
+      if (await this.bufferText(vscode.Uri.parse(name)) !== text) throw new Error("Rename cancelled. Source changed: " + name);
+    }
+    for (const document of vscode.workspace.textDocuments) {
+      const name = document.uri.toString();
+      if (expected.has(name) && document.getText() !== expected.get(name)) throw new Error("Stale rename: " + name);
+    }
+    if (!vscode.workspace.isTrusted || runtime.timers.size || generation !== runtime.manager.snapshot().generation) {
+      throw new Error("Project changed. Review the rename again.");
+    }
+    for (const file of files) {
+      const document = documents.get(file.uri)!;
+      if (document.isClosed) throw new Error("Document closed: " + file.uri);
+      for (const e of file.edits) {
+        edit.replace(document.uri,new vscode.Range(document.positionAt(e.start),document.positionAt(e.end)),e.newText);
+      }
+    }
+    if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code declined the rename.");
+    return true;
+  }
+
+  private async undoRename(): Promise<void> {
+    const runtime = this.runtimeFor() ?? this.singleRoot() ?? this.runtimeFor((await vscode.window.showWorkspaceFolderPick())?.uri);
+    const undo = runtime?.undo;
+    if (!runtime || !undo) {
+      void vscode.window.showInformationMessage("No HDL rename to undo in this project.");
+      return;
+    }
+    const generation = runtime.manager.snapshot().generation;
+    const choice = await vscode.window.showWarningMessage("Undo last HDL rename in " + runtime.folder.name + "?",
+      { modal:true, detail:undo.files.map(f => vscode.Uri.parse(f.uri).fsPath).join("\n") }, "Undo Rename");
+    if (choice !== "Undo Rename" || runtime.undo !== undo) return;
+    if (await this.applyRename(runtime,undo.files,undo.expected,generation)) runtime.undo = undefined;
   }
 
   /** Render the static hierarchy and port table as a read-only Markdown document. */
@@ -1387,6 +1447,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       manager,
       subscriptions: [],
       timers: new Map(),
+      saved: new Set(),
     };
     runtimeRef.current = runtime;
     const pattern = "**/{*.v,*.vh,*.vl,*.sv,*.svh,*.vhd,*.vhdl,*.f,verible.filelist}";
@@ -1503,9 +1564,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       vscode.commands.registerCommand("hdlToolkit.project.exportHierarchy", async (
         resource?: vscode.Uri,
       ) => this.exportHierarchyDocumentation(resource)),
+      vscode.commands.registerCommand("hdlToolkit.project.clearChanges", async () => {
+        const runtime = this.runtimeFor() ?? this.singleRoot() ?? this.runtimeFor((await vscode.window.showWorkspaceFolderPick())?.uri);
+        if (runtime) {
+          runtime.saved.clear();
+          void vscode.window.showInformationMessage("Cleared saved HDL changes for " + runtime.folder.name);
+        }
+      }),
       vscode.commands.registerCommand("hdlToolkit.project.showTestImpact", async (
         resource?: vscode.Uri,
       ) => this.showTestImpact(resource)),
+      vscode.commands.registerCommand("hdlToolkit.refactor.undoRename", () => this.undoRename()),
       vscode.commands.registerCommand("hdlToolkit.refactor.previewRename", async (
         resource?: vscode.Uri,
       ) => this.previewRename(resource)),

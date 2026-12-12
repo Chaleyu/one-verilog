@@ -1,12 +1,13 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import type { LanguageClientManager } from "../lsp/LanguageClientManager";
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 import { createSlangConfig, makeSlangPlan, type SlangInput, type SlangPlan } from "../project/SlangPlan";
-import { compileInstances } from "../project/SlangCompiler";
+import { factorySites, relatedLocations, type SemanticLocation } from "../project/SlangSemantics";
+import { compileInstances, preprocessSlang } from "../project/SlangCompiler";
 import { traceInstance, type SlangDesign, type Scope, type Site } from "../project/SlangDesign";
-import { pathsEqual } from "../project/PathUtils";
+import { isWithinRoot, pathsEqual } from "../project/PathUtils";
 import type { ToolResolutionProvider } from "../core/ToolResolver";
 import { resolveValidationExecutable } from "../validation";
 
@@ -84,6 +85,12 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
         this.preview(uri instanceof vscode.Uri ? uri : undefined, target, top)),
       vscode.commands.registerCommand("hdlToolkit.slang.createConfig", () => this.create()),
       vscode.commands.registerCommand("hdlToolkit.slang.elaborate", (uri?: vscode.Uri) => this.elaborate(uri instanceof vscode.Uri ? uri : undefined)),
+      vscode.commands.registerCommand("hdlToolkit.slang.preprocess", (uri?: vscode.Uri) =>
+        this.elaborate(uri instanceof vscode.Uri ? uri : undefined, true)),
+      vscode.commands.registerCommand("hdlToolkit.slang.symbols", (uri?: vscode.Uri, query?: string) =>
+        this.browse(uri instanceof vscode.Uri ? uri : undefined, false, query)),
+      vscode.commands.registerCommand("hdlToolkit.slang.factory", (uri?: vscode.Uri, query?: string) =>
+        this.browse(uri instanceof vscode.Uri ? uri : undefined, true, query)),
       vscode.commands.registerCommand("hdlToolkit.slang.trace", (item?: Row | vscode.Uri, signal?: string) => this.trace(item, signal)),
       vscode.commands.registerCommand("hdlToolkit.slang.open", (item: Row) => this.open(item)),
       vscode.commands.registerCommand("hdlToolkit.slang.definition", (item: Row) => this.open(item, item.scope?.definition)),
@@ -251,19 +258,20 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
     void vscode.window.showInformationMessage("Slang files created. Check Doctor for the server build path.");
   }
 
-  private async elaborate(uri?: vscode.Uri) {
+  private async elaborate(uri?: vscode.Uri, preprocess = false) {
     const folder = await this.folder(uri);
     if (!folder) return;
     const key = folder.uri.toString();
     const review = this.reviews.get(key);
     if (!review) throw new Error("Run Preview Slang Inputs first.");
-    this.invalidate(folder.uri);
+    if (preprocess) review.job?.abort();
+    else this.invalidate(folder.uri);
     const job = review.job = new AbortController();
     try {
       const plan = await this.checked(review);
       const cli = vscode.workspace.getConfiguration("hdlToolkit", folder.uri).get<string>("validation.slang.path","").trim();
       const design = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification,
-        title: "Slang · compiling " + folder.name, cancellable: true }, async (_,token) => {
+        title: (preprocess ? "Slang · expanding macros in " : "Slang · compiling ") + folder.name, cancellable: true }, async (_,token) => {
         const cancellation = token.onCancellationRequested(() => job.abort());
         try {
           if (plan.issues.length) throw new Error(plan.issues.join("\n"));
@@ -271,12 +279,21 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
             ? resolveValidationExecutable({ backendId:"slang", configuration:{enabled:true, executable:cli} })
             : await this.resolveTool("slang", "slang");
           if (!resolved.executable) throw new Error(resolved.diagnostic ?? "Set hdlToolkit.validation.slang.path to Slang CLI.");
-          return await compileInstances(plan, resolved.executable, job.signal);
+          return preprocess ? await preprocessSlang(plan, resolved.executable, job.signal)
+            : await compileInstances(plan, resolved.executable, job.signal);
         }
         finally { cancellation.dispose(); }
       });
       await this.checked(review);
       if (job.signal.aborted || review.job !== job) return;
+      if (typeof design === "string") {
+        const output = vscode.Uri.from({ scheme:"one-verilog-slang", path:"/expanded.sv", query:String(Date.now()) });
+        this.previews.set(output.toString(), design);
+        const doc = await vscode.workspace.openTextDocument(output);
+        if (review.job !== job || job.signal.aborted) return;
+        await vscode.window.showTextDocument(doc, { preview:true, viewColumn:vscode.ViewColumn.Beside });
+        return output;
+      }
       review.design = design;
       this.changes.fire();
       await vscode.commands.executeCommand("hdlToolkit.instances.focus");
@@ -285,6 +302,71 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
       if (!job.signal.aborted) throw error;
       return undefined;
     } finally { if (review.job === job) review.job = undefined; }
+  }
+
+  private async browse(uri: vscode.Uri | undefined, factory: boolean, query?: string) {
+    const folder = await this.folder(uri);
+    if (!folder) return;
+    const key = folder.uri.toString();
+    const review = this.reviews.get(key);
+    if (!review) throw new Error("Run Preview Slang Inputs first.");
+    const design = review.design;
+    const revision = this.revisions.get(key);
+    const plan = await this.checked(review);
+    const index = design?.semantics;
+    const symbols = [...(index?.symbols.values() ?? [])];
+    const valid = () => this.current(review) && review.design === design && this.revisions.get(key) === revision;
+    const item = (loc: SemanticLocation) => ({
+      label: loc.label, description: loc.relation, detail: path.relative(plan.root,loc.site.file) + ":" + loc.site.line, loc,
+    });
+    let results: SemanticLocation[];
+    if (factory) {
+      // Source view works even before a UVM library can be elaborated.
+      const files = new Set([...plan.files, ...symbols.map(s => s.site.file),
+        ...(this.projects.compilationContext(folder.uri)?.orderedSources ?? []).map(s => s.path).filter(f => /\.svh$/i.test(f))]);
+      const base = await realpath(plan.root);
+      results = [];
+      await vscode.window.withProgress({ location:vscode.ProgressLocation.Notification, cancellable:true,
+        title:"UVM · finding factory sites" }, async (_,token) => {
+        for (const file of files) {
+          if (token.isCancellationRequested || !valid()) throw new vscode.CancellationError();
+          if (!/\.s?v[h]?$/i.test(file) || !isWithinRoot(plan.root,file) || !isWithinRoot(base,await realpath(file))) continue;
+          const info = await stat(file);
+          if (!info.isFile() || info.size > 4*1024*1024) throw new Error("Cannot scan UVM source: " + file);
+          results.push(...factorySites(file,await readFile(file,"utf8")));
+        }
+      });
+      const names = new Set(results.map(r => r.label.split("#")[0].split("::").pop()?.trim()));
+      results.push(...symbols.filter(s => /Class/.test(s.relation) && names.has(s.label.split("::").pop())));
+      if (query !== undefined) results = results.filter(r => r.label === query);
+    } else {
+      if (!index) throw new Error("Run Elaborate Slang Instances first.");
+      if (index.truncated) void vscode.window.showWarningMessage("Slang symbol limit reached. Results are partial.");
+      if (query !== undefined) {
+        if (!valid()) return;
+        return symbols.filter(s => s.label === query).flatMap(s => relatedLocations(index,s.id));
+      }
+      const picked = await vscode.window.showQuickPick(symbols.map(s => ({ ...item(s), id:s.id })), {
+        title:"SystemVerilog · select a symbol", matchOnDescription:true, matchOnDetail:true,
+      });
+      if (!picked || !valid()) return;
+      results = relatedLocations(index,picked.id);
+    }
+    if (!valid()) return;
+    if (query !== undefined) return results;
+    if (!results.length) {
+      void vscode.window.showInformationMessage("No UVM factory sites found in the selected inputs.");
+      return;
+    }
+    const choice = await vscode.window.showQuickPick(results.map(item), {
+      title:factory ? "UVM · source candidates and compiled classes" : "SystemVerilog · hierarchy, members and references",
+      matchOnDescription:true, matchOnDetail:true,
+    });
+    if (choice && valid()) {
+      await this.checked(review);
+      if (valid()) await this.openSite(review,choice.loc.site);
+    }
+    return undefined;
   }
 
   private async trace(item?: Row | vscode.Uri, signal?: string) {
@@ -328,7 +410,11 @@ export class SlangController implements vscode.TreeDataProvider<Row>, vscode.Dis
 
   private async open(row: Row, site = row.site): Promise<void> {
     if (!site || !row.review.design || !this.current(row.review)) return;
-    const uri = row.review.folder.uri.with({ path: vscode.Uri.file(site.file).path });
+    await this.openSite(row.review, site);
+  }
+
+  private async openSite(review: Review, site: Site): Promise<void> {
+    const uri = review.folder.uri.with({ path: vscode.Uri.file(site.file).path });
     const document = await vscode.workspace.openTextDocument(uri);
     const line = Math.max(0,Math.min(site.line-1,document.lineCount-1));
     const column = Buffer.from(document.lineAt(line).text).subarray(0,site.column-1).toString().length;

@@ -55,7 +55,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 143, "Expected 143 localized manifest strings");
+assert.equal(nlsReferences.length, 149, "Expected 149 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,

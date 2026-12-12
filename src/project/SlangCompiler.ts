@@ -6,7 +6,17 @@ import { ToolRunner, ToolRunError } from "../core/ToolRunner";
 import type { SlangPlan } from "./SlangPlan";
 import type { SlangDesign } from "./SlangDesign";
 
-export async function compileInstances(plan: SlangPlan, executable: string, signal: AbortSignal): Promise<SlangDesign> {
+export function compileInstances(plan: SlangPlan, executable: string, signal: AbortSignal): Promise<SlangDesign> {
+  return runSlang(plan, executable, signal, false);
+}
+
+export function preprocessSlang(plan: SlangPlan, executable: string, signal: AbortSignal): Promise<string> {
+  return runSlang(plan, executable, signal, true);
+}
+
+function runSlang(plan: SlangPlan, executable: string, signal: AbortSignal, preprocess: true): Promise<string>;
+function runSlang(plan: SlangPlan, executable: string, signal: AbortSignal, preprocess: false): Promise<SlangDesign>;
+async function runSlang(plan: SlangPlan, executable: string, signal: AbortSignal, preprocess: boolean): Promise<string | SlangDesign> {
   if (plan.issues.length) throw new Error(plan.issues.join("\n"));
   signal.throwIfAborted();
   const runner = new ToolRunner();
@@ -16,10 +26,11 @@ export async function compileInstances(plan: SlangPlan, executable: string, sign
     await writeFile(list, plan.filelist, { flag: "wx" });
     const result = await runner.run({
       executable, cwd: plan.root, timeoutMs: 60000, signal, maxOutputBytes: 64 * 1024 * 1024,
-      args: ["-q", "--disable-instance-caching", "--ignore-unknown-modules", "--ast-json-source-info",
+      args: preprocess ? ["-q", "-E", "--preprocess-source", "-f", list] : ["-q", "--disable-instance-caching", "--ignore-unknown-modules", "--ast-json-source-info",
         "--ast-json", "-", "-f", list],
     });
     signal.throwIfAborted();
+    if (preprocess) return result.stdout;
     const worker = new Worker(path.join(__dirname, "SlangWorker.js"), {
       workerData: { text: result.stdout, root: plan.root }, resourceLimits: { maxOldGenerationSizeMb: 512 },
     });
