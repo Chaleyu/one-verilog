@@ -176,17 +176,17 @@ export interface ValidationHostRunOutcome {
 }
 
 export interface ValidationHostCommandHandlers {
-  readonly "OneVerilog.validation.runDocument": (
+  readonly "OneHDL.validation.runDocument": (
     document?: ValidationHostDocument,
   ) => Promise<readonly ValidationHostRunOutcome[]>;
-  readonly "OneVerilog.validation.runAll": (
+  readonly "OneHDL.validation.runAll": (
     rootKey?: string,
   ) => Promise<readonly ValidationHostRunOutcome[]>;
-  readonly "OneVerilog.validation.stop": (
+  readonly "OneHDL.validation.stop": (
     rootKey?: string,
     backendId?: ValidationBackendId,
   ) => void;
-  readonly "OneVerilog.validation.availability": (
+  readonly "OneHDL.validation.availability": (
     rootKey?: string,
   ) => readonly ValidationAvailabilityReport[];
 }

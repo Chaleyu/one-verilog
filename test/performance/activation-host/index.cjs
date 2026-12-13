@@ -115,7 +115,7 @@ exports.run = async function run() {
       throw new Error("Activation workspace must not contain HDL files.");
     }
 
-    const configuration = vscode.workspace.getConfiguration("OneVerilog");
+    const configuration = vscode.workspace.getConfiguration("OneHDL");
     const manifest = JSON.parse(
       fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
     );
@@ -123,9 +123,9 @@ exports.run = async function run() {
       manifest.contributes?.configuration?.properties ?? {};
     const manifestDefaults = {
       languageServicesEnabled:
-        configurationProperties["OneVerilog.languageServices.enabled"]?.default,
-      veriblePath: configurationProperties["OneVerilog.verible.path"]?.default,
-      vhdlLsPath: configurationProperties["OneVerilog.vhdlLs.path"]?.default,
+        configurationProperties["OneHDL.languageServices.enabled"]?.default,
+      veriblePath: configurationProperties["OneHDL.verible.path"]?.default,
+      vhdlLsPath: configurationProperties["OneHDL.vhdlLs.path"]?.default,
     };
     if (
       manifestDefaults.languageServicesEnabled !== true
@@ -224,7 +224,7 @@ exports.run = async function run() {
 
     report = {
       schemaVersion: 1,
-      kind: "one-verilog-vscode-activation-host",
+      kind: "one-hdl-vscode-activation-host",
       status: "passed",
       marker,
       startedAt,
@@ -259,7 +259,7 @@ exports.run = async function run() {
   } catch (error) {
     report = {
       schemaVersion: 1,
-      kind: "one-verilog-vscode-activation-host",
+      kind: "one-hdl-vscode-activation-host",
       status: "failed",
       marker,
       startedAt,

@@ -30,7 +30,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class OneVerilogSaveDialog {
+public static class OneHDLSaveDialog {
   public sealed class WindowMatch {
     public IntPtr Handle;
     public uint ProcessId;
@@ -129,12 +129,12 @@ public static class OneVerilogSaveDialog {
 "@
 $ErrorActionPreference = 'Stop'
 $expectedTitles = [string[]]@(
-  (ConvertFrom-Json -InputObject $env:ONE_VERILOG_SAVE_DIALOG_TITLES) |
+  (ConvertFrom-Json -InputObject $env:ONE_HDL_SAVE_DIALOG_TITLES) |
     ForEach-Object { [string]$_ }
 )
-$userData = $env:ONE_VERILOG_SAVE_DIALOG_USER_DATA.Replace('\', '/').TrimEnd('/')
-$extensions = $env:ONE_VERILOG_SAVE_DIALOG_EXTENSIONS.Replace('\', '/').TrimEnd('/')
-$timeoutMs = [int]$env:ONE_VERILOG_SAVE_DIALOG_TIMEOUT_MS
+$userData = $env:ONE_HDL_SAVE_DIALOG_USER_DATA.Replace('\', '/').TrimEnd('/')
+$extensions = $env:ONE_HDL_SAVE_DIALOG_EXTENSIONS.Replace('\', '/').TrimEnd('/')
+$timeoutMs = [int]$env:ONE_HDL_SAVE_DIALOG_TIMEOUT_MS
 
 function Emit-Result {
   param(
@@ -161,10 +161,10 @@ function Get-OwnedCodeProcesses {
   @(Get-CimInstance Win32_Process -Filter "Name = 'Code.exe'" | Where-Object {
     if ([string]::IsNullOrWhiteSpace($_.CommandLine)) { return $false }
     $userDataValues = @(
-      [OneVerilogSaveDialog]::ArgumentValues($_.CommandLine, '--user-data-dir')
+      [OneHDLSaveDialog]::ArgumentValues($_.CommandLine, '--user-data-dir')
     )
     $extensionsValues = @(
-      [OneVerilogSaveDialog]::ArgumentValues($_.CommandLine, '--extensions-dir')
+      [OneHDLSaveDialog]::ArgumentValues($_.CommandLine, '--extensions-dir')
     )
     $userDataValues.Count -eq 1 -and
     $extensionsValues.Count -eq 1 -and
@@ -194,7 +194,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
     $ownedProcesses | ForEach-Object { [uint32]$_.ProcessId }
   )
   $matches = @(
-    [OneVerilogSaveDialog]::FindOwned(
+    [OneHDLSaveDialog]::FindOwned(
       [string[]]$expectedTitles,
       $processIds
     )
@@ -228,7 +228,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
     exit 0
   }
   $recheckedWindow = @(
-    [OneVerilogSaveDialog]::FindOwned(
+    [OneHDLSaveDialog]::FindOwned(
       [string[]]$expectedTitles,
       [UInt32[]]@($candidate.ProcessId)
     )
@@ -243,7 +243,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
     Emit-Result -Status 'window-changed-before-close' -CandidateCount $recheckedWindow.Count
     exit 0
   }
-  if ([OneVerilogSaveDialog]::Close($candidate.Handle)) {
+  if ([OneHDLSaveDialog]::Close($candidate.Handle)) {
     Emit-Result -Status 'closed' -CandidateCount 1 -Match $candidate -CreationTicks $creationTicks
     exit 0
   }
@@ -256,7 +256,7 @@ $processIds = [UInt32[]]@(
   $ownedProcesses | ForEach-Object { [uint32]$_.ProcessId }
 )
 $ownedDialogs = @(
-  [OneVerilogSaveDialog]::FindOwnedDialogs($processIds)
+  [OneHDLSaveDialog]::FindOwnedDialogs($processIds)
 )
 if ($ownedDialogs.Count -eq 1) {
   $result = [ordered]@{
@@ -334,10 +334,10 @@ async function cancelOwnedWindowsSaveDialog({
         encoding: "utf8",
         env: {
           ...process.env,
-          ONE_VERILOG_SAVE_DIALOG_TITLES: JSON.stringify(titles),
-          ONE_VERILOG_SAVE_DIALOG_USER_DATA: ownedUserDataDir,
-          ONE_VERILOG_SAVE_DIALOG_EXTENSIONS: ownedExtensionsDir,
-          ONE_VERILOG_SAVE_DIALOG_TIMEOUT_MS: String(timeoutMs),
+          ONE_HDL_SAVE_DIALOG_TITLES: JSON.stringify(titles),
+          ONE_HDL_SAVE_DIALOG_USER_DATA: ownedUserDataDir,
+          ONE_HDL_SAVE_DIALOG_EXTENSIONS: ownedExtensionsDir,
+          ONE_HDL_SAVE_DIALOG_TIMEOUT_MS: String(timeoutMs),
         },
         maxBuffer: 64 * 1024,
         timeout: timeoutMs + 5_000,

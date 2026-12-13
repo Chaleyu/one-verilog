@@ -89,7 +89,7 @@ test("refuses to overwrite committed result artifacts", async () => {
 
 test("two concurrent writers cannot overwrite the same output", async (t) => {
   const directory = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-output-race-"),
+    path.join(tmpdir(), "one-hdl-output-race-"),
   );
   t.after(() => rm(directory, { recursive: true, force: true }));
   const outputPath = path.join(directory, "result.json");
@@ -120,7 +120,7 @@ test("two concurrent writers cannot overwrite the same output", async (t) => {
 
 test("does not replace a target created after its temporary file is ready", async (t) => {
   const directory = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-output-late-target-"),
+    path.join(tmpdir(), "one-hdl-output-late-target-"),
   );
   t.after(() => rm(directory, { recursive: true, force: true }));
   const outputPath = path.join(directory, "result.json");

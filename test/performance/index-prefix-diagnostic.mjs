@@ -574,7 +574,7 @@ async function runCase(options, signal, reportCleanup) {
       : "verible-verilog-format",
   );
   const tempRoot = await mkdtemp(
-    path.join(os.tmpdir(), `one-verilog-prefix-${options.role}-`),
+    path.join(os.tmpdir(), `one-hdl-prefix-${options.role}-`),
   );
   let gcCollector;
   let runner;
@@ -1124,7 +1124,7 @@ async function runMain() {
     ));
     const artifact = {
       schemaVersion: 1,
-      kind: "one-verilog-index-prefix-diagnostic",
+      kind: "one-hdl-index-prefix-diagnostic",
       status: casesCompleted ? "completed" : "failed",
       startedAt: cases[0]?.startedAt ?? new Date().toISOString(),
       completedAt: new Date().toISOString(),

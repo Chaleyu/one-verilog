@@ -70,11 +70,11 @@ test("generic result path is accepted for WSL while SSH still requires it", () =
         "--ssh-profile-root",
         path.join(repositoryRoot, ".research", "profile"),
         "--ssh-host",
-        "one-verilog-m6-local",
+        "one-hdl-m6-local",
         "--ssh-port",
         "52222",
         "--ssh-workspace-root",
-        "/tmp/one-verilog-m6-rootless-ssh-fixture",
+        "/tmp/one-hdl-m6-rootless-ssh-fixture",
       ]),
     /requires/u,
   );
@@ -85,14 +85,14 @@ test("generic result path is accepted for WSL while SSH still requires it", () =
 });
 
 test("Windows profile argv matching normalizes separators and case", () => {
-  const expected = String.raw`C:\Temp\one-verilog-ssh-profile\user-data`;
+  const expected = String.raw`C:\Temp\one-hdl-ssh-profile\user-data`;
   const processInfo = {
     pid: 7,
     parentPid: 1,
     startedAt: "2026-11-01T00:00:00.000Z",
     executable: String.raw`C:\Program Files\Microsoft VS Code\Code.exe`,
     commandLine:
-      String.raw`"C:\Program Files\Microsoft VS Code\Code.exe" "--user-data-dir=c:/temp/ONE-VERILOG-SSH-PROFILE/USER-DATA" --new-window`,
+      String.raw`"C:\Program Files\Microsoft VS Code\Code.exe" "--user-data-dir=c:/temp/ONE-HDL-SSH-PROFILE/USER-DATA" --new-window`,
   };
   assert.deepEqual(findSshProfileProcesses([processInfo], expected), [
     processInfo,
@@ -180,7 +180,7 @@ test("VS Code version uses the installed Electron CLI entry", async (t) => {
 
 test("VS Code CLI resolution supports standard root resources", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-vscode-root-cli-"),
+    path.join(tmpdir(), "one-hdl-vscode-root-cli-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -200,7 +200,7 @@ test("VS Code CLI resolution supports standard root resources", async (t) => {
 
 test("VS Code CLI resolution reads a versioned entry from code.cmd", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-vscode-versioned-cli-"),
+    path.join(tmpdir(), "one-hdl-vscode-versioned-cli-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -253,7 +253,7 @@ test("product payload hash is derived from the inspected VSIX bytes", async (t) 
   );
   assert.equal(inspection.sha256, acceptedFixture.sha256);
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-product-payload-"),
+    path.join(tmpdir(), "one-hdl-product-payload-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -275,7 +275,7 @@ test("all Match directives are refused before ssh -G", () => {
   assert.throws(
     () =>
       assertControlledSshConfigText(
-        'Host one-verilog-m6-local\n  Match host * exec "touch marker"\n  HostName 127.0.0.1\n',
+        'Host one-hdl-m6-local\n  Match host * exec "touch marker"\n  HostName 127.0.0.1\n',
       ),
     /Unsafe executable or included SSH configuration/u,
   );
@@ -295,7 +295,7 @@ test("all Match directives are refused before ssh -G", () => {
   }
   assert.doesNotThrow(() =>
     assertControlledSshConfigText(
-      "Host one-verilog-m6-local\n  HostName 127.0.0.1\n  Port 52222\n  PermitLocalCommand no\n",
+      "Host one-hdl-m6-local\n  HostName 127.0.0.1\n  Port 52222\n  PermitLocalCommand no\n",
     )
   );
 });
@@ -313,7 +313,7 @@ test("Windows ssh -G accepts the controlled no-command overrides", async (t) => 
     return;
   }
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-g-options-"),
+    path.join(tmpdir(), "one-hdl-ssh-g-options-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -328,7 +328,7 @@ test("Windows ssh -G accepts the controlled no-command overrides", async (t) => 
   await writeFile(
     configPath,
     [
-      "Host one-verilog-m6-local",
+      "Host one-hdl-m6-local",
       "  HostName 127.0.0.1",
       "  Port 52222",
       `  IdentityFile ${keyPath}`,
@@ -356,7 +356,7 @@ test("Windows ssh -G accepts the controlled no-command overrides", async (t) => 
     "-F",
     configPath,
     "-G",
-    "one-verilog-m6-local",
+    "one-hdl-m6-local",
   ]);
   assert.equal(result.code, 0);
   assert.match(result.stdout, /^hostname 127\.0\.0\.1$/mu);
@@ -367,7 +367,7 @@ test("Windows ssh -G accepts the controlled no-command overrides", async (t) => 
 
 test("stage snapshot refuses settings changed after inspection", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-profile-snapshot-"),
+    path.join(tmpdir(), "one-hdl-ssh-profile-snapshot-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -409,7 +409,7 @@ test("stage snapshot refuses settings changed after inspection", async (t) => {
 
 test("pre-launch recheck rejects staged settings or config changes", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-prelaunch-"),
+    path.join(tmpdir(), "one-hdl-ssh-prelaunch-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -429,7 +429,7 @@ test("pre-launch recheck rejects staged settings or config changes", async (t) =
   const configPath = path.join(profileRoot, "ssh_config");
   const staged = Buffer.from('{"staged":true}\n');
   const safeConfig = [
-    "Host one-verilog-m6-local",
+    "Host one-hdl-m6-local",
     "  HostName 127.0.0.1",
     "  Port 52222",
     "",
@@ -472,7 +472,7 @@ test("pre-launch recheck rejects staged settings or config changes", async (t) =
 
 test("SSH restore waits for process stop and retains recovery material", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-restore-order-"),
+    path.join(tmpdir(), "one-hdl-ssh-restore-order-"),
   );
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -588,7 +588,7 @@ test("SSH restore waits for process stop and retains recovery material", async (
 
 test("WSL recovery refuses an SSH run and preserves its metadata", async (t) => {
   const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-recovery-"),
+    path.join(tmpdir(), "one-hdl-ssh-recovery-"),
   );
   t.after(async () => {
     await rm(repositoryRoot, { recursive: true, force: true });
@@ -623,7 +623,7 @@ test("WSL recovery refuses an SSH run and preserves its metadata", async (t) => 
       profileSettingsPath: settingsPath,
       settingsBackupPath,
       workspace: {
-        workspaceRunRoot: "/tmp/one-verilog-m6-rootless-ssh-fixture/run",
+        workspaceRunRoot: "/tmp/one-hdl-m6-rootless-ssh-fixture/run",
       },
     }, null, 2)}\n`,
   );
@@ -636,7 +636,7 @@ test("WSL recovery refuses an SSH run and preserves its metadata", async (t) => 
 
 test("SSH recovery rejects a linked run root", async (t) => {
   const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-linked-recovery-"),
+    path.join(tmpdir(), "one-hdl-ssh-linked-recovery-"),
   );
   t.after(async () => {
     await rm(repositoryRoot, { recursive: true, force: true });
@@ -665,7 +665,7 @@ test("SSH recovery rejects a linked run root", async (t) => {
 
 test("SSH profile inspection rejects a linked profile escaping .research", async (t) => {
   const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-linked-profile-"),
+    path.join(tmpdir(), "one-hdl-ssh-linked-profile-"),
   );
   t.after(async () => {
     await rm(repositoryRoot, { recursive: true, force: true });
@@ -685,7 +685,7 @@ test("SSH profile inspection rejects a linked profile escaping .research", async
   await assert.rejects(
     inspectSshHostContext({
       profileRoot: linkedProfile,
-      hostAlias: "one-verilog-m6-local",
+      hostAlias: "one-hdl-m6-local",
       expectedPort: 52222,
       repositoryRoot,
       codeExecutable: process.execPath,
@@ -698,14 +698,14 @@ test("SSH profile inspection rejects a linked profile escaping .research", async
 test("configured SSH lab paths reject normalization escapes", () => {
   assert.equal(
     assertOwnedSshLabPath(
-      "/tmp/one-verilog-m6-rootless-ssh-fixture",
+      "/tmp/one-hdl-m6-rootless-ssh-fixture",
       "server root",
     ),
-    "/tmp/one-verilog-m6-rootless-ssh-fixture",
+    "/tmp/one-hdl-m6-rootless-ssh-fixture",
   );
   for (const unsafe of [
-    "/tmp/one-verilog-m6-rootless-ssh-fixture/../escape",
-    "/tmp/one-verilog-m6-rootless-ssh-fixture/",
+    "/tmp/one-hdl-m6-rootless-ssh-fixture/../escape",
+    "/tmp/one-hdl-m6-rootless-ssh-fixture/",
     "/tmp/not-an-owned-lab",
   ]) {
     assert.throws(
@@ -717,7 +717,7 @@ test("configured SSH lab paths reject normalization escapes", () => {
 
 test("SSH run directory is removed only after profile restoration", async (t) => {
   const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-run-removal-"),
+    path.join(tmpdir(), "one-hdl-ssh-run-removal-"),
   );
   t.after(async () => {
     await rm(repositoryRoot, { recursive: true, force: true });
@@ -887,7 +887,7 @@ test("SSH process-stop predicate requires complete terminal evidence", () => {
 
 test("no-launch finalization records the fresh profile query explicitly", async (t) => {
   const repositoryRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-no-launch-"),
+    path.join(tmpdir(), "one-hdl-ssh-no-launch-"),
   );
   t.after(async () => {
     await rm(repositoryRoot, { recursive: true, force: true });
@@ -925,8 +925,8 @@ test("no-launch finalization records the fresh profile query explicitly", async 
     globalExtensionsBefore: undefined,
     productDirectoriesBefore: [],
     harnessDirectoriesBefore: [],
-    productId: "chale.one-verilog",
-    harnessId: "chale.one-verilog-wsl-host",
+    productId: "chale.one-hdl",
+    harnessId: "chale.one-hdl-wsl-host",
     runDirectory,
     runDirectoryWsl: undefined,
     runOwnership: ownership,
@@ -967,7 +967,7 @@ test("no-launch finalization records the fresh profile query explicitly", async 
 
 test("cleanup rejects a profile ancestor replaced by an owned junction", async (t) => {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-ssh-cleanup-junction-"),
+    path.join(tmpdir(), "one-hdl-ssh-cleanup-junction-"),
   );
   const profileRoot = path.join(root, "profile");
   const movedProfileRoot = path.join(root, "profile-original");

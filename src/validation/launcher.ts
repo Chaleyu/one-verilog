@@ -306,7 +306,7 @@ export function buildValidationInvocation(
         launcher: resolution.launcher,
         args,
         cwd,
-        environmentPrefix: "ONE_VERILOG_VALIDATION",
+        environmentPrefix: "ONE_HDL_VALIDATION",
       });
     } catch (error) {
       if (error instanceof WindowsBatchInvocationError) {

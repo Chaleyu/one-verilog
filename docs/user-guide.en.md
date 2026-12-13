@@ -1,25 +1,28 @@
-# One Verilog User Guide
+# One HDL User Guide
 
 > Since 0.3.0, VHDL includes highlighting, language configuration/snippets, static outline/definition/hover/completion and project hierarchy; VHDL-LS, VHDL formatting, generation and validation remain removed.
 
 
 
-This guide covers **One Verilog 0.6.3**. The extension ID
-remains `chale.one-verilog`. When upgrading from 0.5.9 or earlier, change the
-extension prefix in user and workspace settings, keybindings and tasks to
-`OneVerilog.`, keeping each suffix. Examples include `OneVerilog.verible.path`
-and `OneVerilog.doctor`.
+One HDL 0.7.0 changes the extension ID from `chale.one-verilog` to
+`chale.one-hdl`. VS Code treats it as a separate extension. Disable the old
+extension first. In user and workspace settings, keybindings and tasks,
+replace `OneVerilog.` with `OneHDL.`, keeping each suffix. Examples include
+`OneHDL.verible.path` and `OneHDL.doctor`. The new ID has separate storage
+and tool caches. Reopen the Vivado project and reselect its top as needed.
 
-Workspace state also uses the new prefix. Reopen your Vivado project, select
-the top module and recreate the diagnostics baseline as needed. Existing tool
-caches remain usable. Keep the workspace under source control while you try
-preview, generation and export features.
+In trusted workspaces the [shared Rust backend](https://github.com/Chaleyu/one-hdl-core)
+uses Tree-sitter to parse open Verilog and SystemVerilog buffers incrementally.
+The hierarchy view previews unsaved module and instance changes. It falls back
+to the saved index for syntax errors, conditional compilation, includes or an
+unavailable backend. This preview does not change compilation or refactoring
+inputs. Slang handles semantic analysis and elaboration. Verible handles formatting.
 
 For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
 ## Requirements and tested environments
 
-Version 0.6.3 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.7.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -36,19 +39,19 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.3). Verify the checksum before installing.
+1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.7.0). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
-3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-verilog` and confirm the **One Verilog** name and version.
+3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-hdl` and confirm the **One HDL** name and version.
 4. Open a local or remote HDL workspace and trust it before using native tools.
-5. Run **One Verilog: Doctor** and **One Verilog: Show Log**. The Doctor report
+5. Run **One HDL: Doctor** and **One HDL: Show Log**. The Doctor report
    shows the host, workspace trust, Verible status, language-service reports,
    project reports, and tool-cache preview.
 
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-verilog-0.6.3-win32-x64.vsix
+code --install-extension .\one-hdl-0.7.0-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The
@@ -88,20 +91,20 @@ save it with a `.jwave` suffix before using waveform preview or SVA generation.
 No tool is downloaded over the network when the extension activates.
 Platform packages include Slang CLI 12.2.0, slang-server 0.3.1 and Verible v0.0-4298-g085eef05. The extension verifies each archive, architecture and version on first use and stores tools in the extension host cache. Manual installation is optional.
 
-1. Install the fixed tools with **One Verilog: Install Fixed Tools**.
+1. Install the fixed tools with **One HDL: Install Fixed Tools**.
 2. Select the tools you want in the multi-select list.
 3. Review the displayed platform, source URL, and SHA-256 digest, then confirm.
 4. Wait for the explicit installation, archive validation, extraction, and
    version probe to finish.
-5. Run **One Verilog: Show Tool Cache Status** and **One Verilog: Doctor**.
+5. Run **One HDL: Show Tool Cache Status** and **One HDL: Doctor**.
 
 Alternatively, install compatible tools yourself:
 
 ```json
 {
-  "OneVerilog.verible.path": "C:\\Tools\\verible\\bin",
-  "OneVerilog.languageServices.slangServerPath": "C:\\Tools\\slang-server",
-  "OneVerilog.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
+  "OneHDL.verible.path": "C:\\Tools\\verible\\bin",
+  "OneHDL.languageServices.slangServerPath": "C:\\Tools\\slang-server",
+  "OneHDL.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
 }
 ```
 
@@ -132,7 +135,7 @@ Verible uses an indentation width derived from VS Code's formatting options.
 It still emits spaces even when `insertSpaces` is false. This conservative
 behavior avoids rewriting whitespace inside strings or comments.
 
-`OneVerilog.verible.formatArgs` accepts string-array arguments and safely
+`OneHDL.verible.formatArgs` accepts string-array arguments and safely
 expanded Verible style flagfiles. It rejects shell text, source-file injection,
 in-place editing, line selection, diagnostic dump flags, meta flags, nested
 flagfiles, unknown flags, and oversized files. The source and line range stay
@@ -172,19 +175,19 @@ Saved changes stay pending until every dependent test for that input passes. Can
 
 ## Slang instances and signal tracing
 
-1. Use the platform package in a trusted workspace. To override the bundled CLI, point `OneVerilog.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
-2. In **One Verilog** in Explorer, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
-3. Optionally run **Create Slang Config from Preview** in the preview tab. It only creates new `.slang/server.json` and `.slang/one-verilog/project.f` files. Review and merge existing files manually. Doctor reports the build path acknowledged by the server.
+1. Use the platform package in a trusted workspace. To override the bundled CLI, point `OneHDL.validation.slang.path` at the Slang executable or its directory. Instance analysis runs the CLI on demand, independently of slang-server. Tested with CLI 12.2 and server 0.3.1.
+2. In **One HDL** in Explorer, run **Preview Slang Inputs**. Choose design or simulation sources in an XPR, a specific filelist, or the indexed project. Review order, includes, macros, top, exclusions and existing configuration. Nested `-F` inputs resolve relative to their list and `-f` inputs relative to the workspace root.
+3. Optionally run **Create Slang Config from Preview** in the preview tab. It only creates new `.slang/server.json` and `.slang/one-hdl/project.f` files. Review and merge existing files manually. Doctor reports the build path acknowledged by the server.
 4. Save your HDL files and run **Elaborate Slang Instances** using the reviewed inputs. Click a node to open its source. Use the node actions for its definition, parent or signal trace. Port arrows offer instance selection when needed. Preview and elaborate again after changing inputs.
 5. Trace shows structural connections and declared endpoint widths. Static slices and equal-width concatenations filter unrelated bits. Trace does not simulate logic, conditions or timing. Unknown modules are black boxes. Opaque expressions, dynamic selects and disconnected ports can stop tracing. Limits are 60 seconds of compiler time, 64 MiB of output, 24 hops and 500 edges. The static hierarchy and trace remain available independently.
 
 ## Language services and navigation
 
-Each trusted, native workspace folder runs at most one Verilog/SystemVerilog language server. VHDL uses built-in static navigation.
+Each trusted, native workspace folder runs at most one primary Verilog/SystemVerilog language server. A separate One HDL process supplies structural data for the hierarchy view. VHDL uses built-in static navigation.
 
-- `OneVerilog.languageServices.backend` defaults to `auto`, which looks for `slang-server` first and uses Verible LS if missing. Select `slang` or `verible` to pin a backend. Built-in navigation remains available without a server. Doctor reports the selected server, path and state.
-- To override [slang-server](https://github.com/hudson-trading/slang-server), set `OneVerilog.languageServices.slangServerPath` to its containing directory. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). To supply reviewed project inputs, use the preview and create commands above.
-- Automatic on-save `slang` CLI checks pause while slang-server is running. Explicitly set `OneVerilog.validation.slang.enabled` to true to run both. Formatting still uses Verible and the SV project tree retains its static index.
+- `OneHDL.languageServices.backend` defaults to `auto`, which looks for `slang-server` first and uses Verible LS if missing. Select `slang` or `verible` to pin a backend. Built-in navigation remains available without a server. Doctor reports the selected server, path and state.
+- To override [slang-server](https://github.com/hudson-trading/slang-server), set `OneHDL.languageServices.slangServerPath` to its containing directory. The server reads its [native configuration](https://hudson-trading.github.io/slang-server/start/config/). To supply reviewed project inputs, use the preview and create commands above.
+- Automatic on-save `slang` CLI checks pause while slang-server is running. Explicitly set `OneHDL.validation.slang.enabled` to true to run both. Formatting still uses Verible and the SV project tree retains its static index.
 
 Open an HDL document and use VS Code's Go to Definition and hover actions.
 Built-in source navigation needs no external tool or handwritten filelist. It
@@ -221,19 +224,19 @@ Hover adds declaration dimensions and instance parameter overrides. With an `.xp
   external shared library remains available; rename that shared source
   manually.
 
-Run **One Verilog: Restart Language Services** after changing a tool path,
+Run **One HDL: Restart Language Services** after changing a tool path,
 server arguments, or an unrecovered server failure. With an active editor, the
 command restarts that editor's root. Without a root binding it restarts the
 open-document services.
 
-Disable `OneVerilog.languageServices.enabled` for a workspace root to stop its
+Disable `OneHDL.languageServices.enabled` for a workspace root to stop its
 language clients. Project editing and built-in VHDL navigation remain
 available where their own restrictions allow them.
 
 ## Copilot Chat project context
 
 With GitHub Copilot Chat installed and enabled, the extension registers a
-read-only Language Model Tool named `one_verilog_project_context`, with the
+read-only Language Model Tool named `one_hdl_project_context`, with the
 prompt reference `projectContext`. In Copilot Chat Agent/tool mode, type
 `#projectContext` to let the model read the current HDL root, top, declaration
 ports/parameters/instances, static hierarchy, and compilation context; an agent
@@ -248,7 +251,7 @@ completion; Copilot's own Tab suggestions remain under Copilot's control. See
 
 ## Project tree and XPR hierarchy
 
-Open **One Verilog** in Explorer. A single workspace shows its sources directly. Multi-root workspaces list each project separately. A Vivado `.xpr` supplies three groups when available.
+Open **One HDL** in Explorer. A single workspace shows its sources directly. Multi-root workspaces list each project separately. A Vivado `.xpr` supplies three groups when available.
 
 - **Design Sources** shows the top, child instances, headers and other design files. Each instance shows `instance : module` and the definition file. Right-click a resolved module or instance to set the top.
 - **Constraints** lists project constraints such as `.xdc`, `.sdc` and `.ucf`.
@@ -260,11 +263,11 @@ Select a tree node and press **F7** to jump to its source/instantiation line. Sw
 
 ## Signal trace and port arrows
 
-Verilog/SystemVerilog instantiations show direction inlay hints: input `←`, output `→`, inout `↔`, with `●` for parameter overrides. Click a hint or run **One Verilog: Show Signal Trace** to open the cross-hierarchy panel. Disable hints with `OneVerilog.signalTrace.inlayHints`. See [Signal Trace](signal-trace.md) for limits.
+Verilog/SystemVerilog instantiations show direction inlay hints: input `←`, output `→`, inout `↔`, with `●` for parameter overrides. Click a hint or run **One HDL: Show Signal Trace** to open the cross-hierarchy panel. Disable hints with `OneHDL.signalTrace.inlayHints`. See [Signal Trace](signal-trace.md) for limits.
 
 ## Configure and browse a project
 
-Select the folder icon in **One Verilog** to browse indexed HDL files by directory and see their origin. Select the tree icon to return to the design hierarchy. Refresh rebuilds the project index.
+Select the folder icon in **One HDL** to browse indexed HDL files by directory and see their origin. Select the tree icon to return to the design hierarchy. Refresh rebuilds the project index.
 
 Project discovery uses native configuration when it exists:
 
@@ -286,7 +289,7 @@ When a Vivado `.xpr` is opened or saved, the extension parses the project XML
 locally and never starts Vivado:
 
 - If the `.xpr` directory is not already a workspace root, the extension adds
-  it to the current multi-root workspace and focuses the **One Verilog** tree.
+  it to the current multi-root workspace and focuses the **One HDL** tree.
 - HDL files in `DesignSrcs` and `SimulationSrcs` become explicit sources for
   that root and take precedence over directory scanning. XDC files in
   `Constrs` are recorded but do not participate in HDL syntax indexing.
@@ -298,13 +301,13 @@ locally and never starts Vivado:
 - Duplicate files are removed. HDL references outside the project directory
   are still indexed, with a warning that they are outside the root.
 
-Set `OneVerilog.vivado.autoOpenProject` to `false` to disable automatic
+Set `OneHDL.vivado.autoOpenProject` to `false` to disable automatic
 parsing. Use **Open Vivado Project** to run it manually, or **Clear Vivado
 Project Binding** to return to native filelists and directory scanning. The
 project file is not modified, and no `verible.filelist` or `vhdl_ls.toml` is
 written.
 
-Run **One Verilog: Initialize Project Configuration** to generate preview
+Run **One HDL: Initialize Project Configuration** to generate preview
 content for `verible.filelist` and `vhdl_ls.toml`. A preview opens as an
 untitled document. Existing files are never overwritten, and the command does
 not save files. Review the preview and use VS Code's normal save operation if
@@ -371,7 +374,7 @@ source hash. To modify the source:
 1. Review the untitled preview.
 2. Return to the original editor and select the insertion point again if it
    changed.
-3. Use **One Verilog: Insert Instantiation Preview** or the **Insert Preview**
+3. Use **One HDL: Insert Instantiation Preview** or the **Insert Preview**
    notification action before the captured selection or either source changes.
 4. Press Undo once to revert the insertion.
 
@@ -434,12 +437,12 @@ fix does not invent missing signals, values, or timing relationships.
 To open the normal preview:
 
 1. Open and, preferably, save the `.jwave` document.
-2. Run **One Verilog: Open Waveform Panel**, use the editor-title `pulse` icon,
+2. Run **One HDL: Open Waveform Panel**, use the editor-title `pulse` icon,
    or open the bottom **Waveform** Panel view.
 3. Keep the source editor above the Panel. The preview is docked in the bottom
    Panel by default.
 4. Use the refresh control after manual edits, or enable **Live** to regenerate
-   after changes. `OneVerilog.waveform.livePreviewDelayMs` controls the delay.
+   after changes. `OneHDL.waveform.livePreviewDelayMs` controls the delay.
 
 The preview follows the active `.jwave` editor. Switching to another `.jwave`
 rebinds the Panel. Switching to a non-JWave file keeps the last waveform binding.
@@ -456,7 +459,7 @@ theme-aware disabled states.
 
 Colors follow the active VS Code light, dark, or high-contrast color theme and
 update when the theme changes. There is no separate color-theme selector.
-`OneVerilog.waveform.skin` changes the WaveDrom layout width only; it does not
+`OneHDL.waveform.skin` changes the WaveDrom layout width only; it does not
 override theme colors.
 
 Rendered and exported SVG removes the WaveDrom white background rectangle, so
@@ -482,7 +485,7 @@ compilation does not prove the property expresses the intended protocol.
 To generate a reviewable fragment:
 
 1. Save and open a `.jwave` file with a `signal` root.
-2. Run **One Verilog: Generate SVA from Waveform** or use the Waveform Panel's
+2. Run **One HDL: Generate SVA from Waveform** or use the Waveform Panel's
    SVA control.
 3. Enter a clock signal, edge, positive integer visual-tick period, and integer
    phase when prompted. Complete waveform metadata or settings can supply the
@@ -513,23 +516,23 @@ generation from creating output.
 Every backend has its own enable flag, executable path, and argv array. Enabling
 one does not disable another. The default external backends are off. The
 Verible language service publishes diagnostics by default unless
-`OneVerilog.validation.verible.enabled` is false.
+`OneHDL.validation.verible.enabled` is false.
 
 Enable the tools for the current workspace root in Settings, for example:
 
 ```json
 {
-  "OneVerilog.validation.verible-syntax.enabled": true,
-  "OneVerilog.validation.xvlog.enabled": true,
-  "OneVerilog.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
-  "OneVerilog.validation.iverilog.enabled": true,
-  "OneVerilog.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
-  "OneVerilog.validation.slang.enabled": true,
-  "OneVerilog.validation.slang.path": "/opt/homebrew/bin/slang"
+  "OneHDL.validation.verible-syntax.enabled": true,
+  "OneHDL.validation.xvlog.enabled": true,
+  "OneHDL.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
+  "OneHDL.validation.iverilog.enabled": true,
+  "OneHDL.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
+  "OneHDL.validation.slang.enabled": true,
+  "OneHDL.validation.slang.path": "/opt/homebrew/bin/slang"
 }
 ```
 
-Set `OneVerilog.validation.slang.enabled` to true to run the bundled CLI alongside the language server. It uses
+Set `OneHDL.validation.slang.enabled` to true to run the bundled CLI alongside the language server. It uses
 the same shared filelist/include/define/top compilation plan as Verible and is
 useful for type, parameter, package/interface and missing-module errors. Do
 not treat it as the only diagnostic source when the project context is
@@ -601,11 +604,11 @@ Select the intended root with **Set Hierarchy Top** first. Port-level
 conversion uses that selected static top and its typed port directions.
 Without a selected top, port statements remain manual.
 
-1. Run **One Verilog: Convert UCF to XDC Preview** from the Command Palette,
+1. Run **One HDL: Convert UCF to XDC Preview** from the Command Palette,
    the `.ucf` editor context menu, or the editor-title icon.
 2. Review the generated untitled XDC and the separate Markdown conversion
    report.
-3. Keep the XDC preview active and run **One Verilog: Save Converted XDC** from
+3. Keep the XDC preview active and run **One HDL: Save Converted XDC** from
    its editor context menu or editor-title icon.
 4. Choose a new `.xdc` path. Save uses exclusive creation and never replaces
    an existing file.
@@ -654,7 +657,7 @@ explicitly use the save command.
 
 ## Vivado Tcl, XDC, and SDC assistance
 
-When a document has language ID `tcl`, `xdc`, or `sdc`, **One Verilog** provides
+When a document has language ID `tcl`, `xdc`, or `sdc`, **One HDL** provides
 offline command and option completion, hover, and a bottom **Vivado Help**
 Panel. The bundled catalog identifies Vivado 2024.2 and contains 730 commands
 and 3,886 option entries. It does not claim to describe every locally installed
@@ -667,15 +670,15 @@ Use the features as follows:
    normal VS Code completion.
 3. Hover a recognized command or option for a short description, then follow
    the help link if you want the full offline entry.
-4. Run **One Verilog: Show Vivado Help** with the cursor on a command to open or
+4. Run **One HDL: Show Vivado Help** with the cursor on a command to open or
    focus the bottom help Panel.
 5. Use the Back, Forward, and language-toggle icons in the help view.
 
-The default `OneVerilog.vivado.help.autoOpen` mode `onCompletion` opens help
+The default `OneHDL.vivado.help.autoOpen` mode `onCompletion` opens help
 after selecting a completion. `always` follows a recognized command as the
 cursor enters it; `never` waits for the explicit help command or link.
 
-`OneVerilog.vivado.language` selects `auto`, English, or Simplified Chinese help.
+`OneHDL.vivado.language` selects `auto`, English, or Simplified Chinese help.
 Auto follows the VS Code display language. Chinese text is shown only where a
 validated upstream translation exists; otherwise the English source is used.
 
@@ -692,7 +695,7 @@ executed.
 
 ## Slang syntax check on save
 
-`OneVerilog.validation.slang.autoEnable` defaults to true. On-save checks use the available CLI unless slang-server is running for that folder. Set `OneVerilog.validation.slang.enabled` to true to run both, or false to disable CLI validation while keeping on-demand instance analysis.
+`OneHDL.validation.slang.autoEnable` defaults to true. On-save checks use the available CLI unless slang-server is running for that folder. Set `OneHDL.validation.slang.enabled` to true to run both, or false to disable CLI validation while keeping on-demand instance analysis.
 
 ## Install, verify, cache, and roll back tools
 
@@ -733,48 +736,48 @@ with the path settings. A failed explicit path does not fall back.
 
 ## Command reference
 
-Open the Command Palette and search for `One Verilog` unless the command is
+Open the Command Palette and search for `One HDL` unless the command is
 already exposed by an editor menu or view toolbar.
 
 | Command ID | Title |
 |---|---|
-| `OneVerilog.restartLanguageServices` | Restart Language Services |
-| `OneVerilog.showLog` | Show Log |
-| `OneVerilog.doctor` | Doctor |
-| `OneVerilog.refreshHierarchy` | Refresh Project Sources and Hierarchy |
-| `OneVerilog.setTop` | Set Hierarchy Top |
-| `OneVerilog.clearTop` | Clear Hierarchy Top |
-| `OneVerilog.initializeProject` | Initialize Project Configuration |
-| `OneVerilog.vivado.openProject` | Open Vivado Project |
-| `OneVerilog.vivado.clearProject` | Clear Vivado Project Binding |
-| `OneVerilog.vivado.openProjectFolder` | Open Project Folder |
-| `OneVerilog.generateInstantiation` | Generate Instantiation |
-| `OneVerilog.copyInstantiation` | Copy Instantiation |
-| `OneVerilog.insertInstantiationPreview` | Insert Instantiation Preview |
-| `OneVerilog.convertUcfToXdc` | Convert UCF to XDC Preview |
-| `OneVerilog.saveConvertedXdc` | Save Converted XDC |
-| `OneVerilog.generateTestbench` | Generate Testbench |
-| `OneVerilog.generateSimulationTask` | Generate Simulation Task |
-| `OneVerilog.previewConfigurationMigration` | Migrate Configuration Preview |
-| `OneVerilog.openWaveformPreview` | Open Waveform Panel |
-| `OneVerilog.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
-| `OneVerilog.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
-| `OneVerilog.generateSvaFromWaveform` | Generate SVA from Waveform |
-| `OneVerilog.exportSvaFromWaveform` | Export SVA from Waveform |
-| `OneVerilog.createSpiWaveTemplate` | Create SPI Wave Template |
-| `OneVerilog.validation.runDocument` | Run Validation for Active Document |
-| `OneVerilog.validation.runAll` | Run Validation for Workspace Roots |
-| `OneVerilog.validation.stop` | Stop Validation |
-| `OneVerilog.validation.availability` | Show Validation Backend Availability |
-| `OneVerilog.installTools` | Install Fixed Tools |
-| `OneVerilog.toolStatus` | Show Tool Cache Status |
-| `OneVerilog.verifyTools` | Verify Cached Tool |
-| `OneVerilog.rollbackTool` | Roll Back Cached Tool |
-| `OneVerilog.cancelToolOperation` | Cancel Tool Operation |
-| `OneVerilog.showVivadoHelp` | Show Vivado Help |
-| `OneVerilog.vivadoHelp.goBack` | Vivado Help: Back |
-| `OneVerilog.vivadoHelp.goForward` | Vivado Help: Forward |
-| `OneVerilog.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
+| `OneHDL.restartLanguageServices` | Restart Language Services |
+| `OneHDL.showLog` | Show Log |
+| `OneHDL.doctor` | Doctor |
+| `OneHDL.refreshHierarchy` | Refresh Project Sources and Hierarchy |
+| `OneHDL.setTop` | Set Hierarchy Top |
+| `OneHDL.clearTop` | Clear Hierarchy Top |
+| `OneHDL.initializeProject` | Initialize Project Configuration |
+| `OneHDL.vivado.openProject` | Open Vivado Project |
+| `OneHDL.vivado.clearProject` | Clear Vivado Project Binding |
+| `OneHDL.vivado.openProjectFolder` | Open Project Folder |
+| `OneHDL.generateInstantiation` | Generate Instantiation |
+| `OneHDL.copyInstantiation` | Copy Instantiation |
+| `OneHDL.insertInstantiationPreview` | Insert Instantiation Preview |
+| `OneHDL.convertUcfToXdc` | Convert UCF to XDC Preview |
+| `OneHDL.saveConvertedXdc` | Save Converted XDC |
+| `OneHDL.generateTestbench` | Generate Testbench |
+| `OneHDL.generateSimulationTask` | Generate Simulation Task |
+| `OneHDL.previewConfigurationMigration` | Migrate Configuration Preview |
+| `OneHDL.openWaveformPreview` | Open Waveform Panel |
+| `OneHDL.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
+| `OneHDL.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
+| `OneHDL.generateSvaFromWaveform` | Generate SVA from Waveform |
+| `OneHDL.exportSvaFromWaveform` | Export SVA from Waveform |
+| `OneHDL.createSpiWaveTemplate` | Create SPI Wave Template |
+| `OneHDL.validation.runDocument` | Run Validation for Active Document |
+| `OneHDL.validation.runAll` | Run Validation for Workspace Roots |
+| `OneHDL.validation.stop` | Stop Validation |
+| `OneHDL.validation.availability` | Show Validation Backend Availability |
+| `OneHDL.installTools` | Install Fixed Tools |
+| `OneHDL.toolStatus` | Show Tool Cache Status |
+| `OneHDL.verifyTools` | Verify Cached Tool |
+| `OneHDL.rollbackTool` | Roll Back Cached Tool |
+| `OneHDL.cancelToolOperation` | Cancel Tool Operation |
+| `OneHDL.showVivadoHelp` | Show Vivado Help |
+| `OneHDL.vivadoHelp.goBack` | Vivado Help: Back |
+| `OneHDL.vivadoHelp.goForward` | Vivado Help: Forward |
+| `OneHDL.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
 
 ## Settings reference
 
@@ -782,54 +785,54 @@ General tool, formatting, service, and project settings:
 
 | Setting | Default | Scope or meaning |
 |---|---:|---|
-| `OneVerilog.verible.path` | empty | Verible executable directory; empty uses verified cache and `PATH` |
-| `OneVerilog.verible.formatArgs` | `[]` | Additional accepted Verible style arguments |
-| `OneVerilog.verible.serverArgs` | `[]` | Verible LS arguments; a change restarts the affected root |
-| `OneVerilog.languageServices.backend` | `auto` | Per-folder choice of auto, slang or verible |
-| `OneVerilog.languageServices.slangServerPath` | empty | Directory containing slang-server |
-| `OneVerilog.languageServices.enabled` | `true` | Resource-scoped lazy language-service switch |
-| `OneVerilog.tools.timeoutMs` | `10000` | Short formatter and tool-process timeout |
-| `OneVerilog.project.exclude` | `[]` | Additional root-relative paths or globs excluded from discovery |
-| `OneVerilog.vivado.autoOpenProject` | `true` | Parse `.xpr` files on open/save, add the folder, and bind project sources |
-| `OneVerilog.waveform.livePreviewDelayMs` | `180` | Delay before a changed `.jwave` is rendered |
-| `OneVerilog.waveform.skin` | `"auto"` | Layout skin: `auto`, `narrow`, `narrower`, or `narrowerer` |
+| `OneHDL.verible.path` | empty | Verible executable directory; empty uses verified cache and `PATH` |
+| `OneHDL.verible.formatArgs` | `[]` | Additional accepted Verible style arguments |
+| `OneHDL.verible.serverArgs` | `[]` | Verible LS arguments; a change restarts the affected root |
+| `OneHDL.languageServices.backend` | `auto` | Per-folder choice of auto, slang or verible |
+| `OneHDL.languageServices.slangServerPath` | empty | Directory containing slang-server |
+| `OneHDL.languageServices.enabled` | `true` | Resource-scoped lazy language-service switch |
+| `OneHDL.tools.timeoutMs` | `10000` | Short formatter and tool-process timeout |
+| `OneHDL.project.exclude` | `[]` | Additional root-relative paths or globs excluded from discovery |
+| `OneHDL.vivado.autoOpenProject` | `true` | Parse `.xpr` files on open/save, add the folder, and bind project sources |
+| `OneHDL.waveform.livePreviewDelayMs` | `180` | Delay before a changed `.jwave` is rendered |
+| `OneHDL.waveform.skin` | `"auto"` | Layout skin: `auto`, `narrow`, `narrower`, or `narrowerer` |
 
 SVA settings:
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `OneVerilog.sva.sampling.clock` | empty | Explicit clock signal |
-| `OneVerilog.sva.sampling.edge` | empty | Empty, `posedge`, or `negedge` |
-| `OneVerilog.sva.sampling.period` | unset | Positive visual-tick period |
-| `OneVerilog.sva.sampling.phase` | unset | Integer visual-tick phase |
-| `OneVerilog.sva.reset.enabled` | `false` | Add a reset guard |
-| `OneVerilog.sva.reset.signal` | empty | Explicit reset signal |
-| `OneVerilog.sva.reset.active` | empty | Empty, `high`, or `low` |
-| `OneVerilog.sva.moduleName` | empty | Explicit module name for API module wrapping |
-| `OneVerilog.sva.flexibleBounds.minCycles` | unset | Minimum cycle bound |
-| `OneVerilog.sva.flexibleBounds.maxCycles` | unset | Maximum cycle bound |
+| `OneHDL.sva.sampling.clock` | empty | Explicit clock signal |
+| `OneHDL.sva.sampling.edge` | empty | Empty, `posedge`, or `negedge` |
+| `OneHDL.sva.sampling.period` | unset | Positive visual-tick period |
+| `OneHDL.sva.sampling.phase` | unset | Integer visual-tick phase |
+| `OneHDL.sva.reset.enabled` | `false` | Add a reset guard |
+| `OneHDL.sva.reset.signal` | empty | Explicit reset signal |
+| `OneHDL.sva.reset.active` | empty | Empty, `high`, or `low` |
+| `OneHDL.sva.moduleName` | empty | Explicit module name for API module wrapping |
+| `OneHDL.sva.flexibleBounds.minCycles` | unset | Minimum cycle bound |
+| `OneHDL.sva.flexibleBounds.maxCycles` | unset | Maximum cycle bound |
 
 Vivado settings:
 
 | Setting | Default | Meaning |
 |---|---:|---|
-| `OneVerilog.vivado.enabled` | `true` | Enable offline completion, hover, and help |
-| `OneVerilog.vivado.language` | `"auto"` | `auto`, `en`, or `zh-cn` help source |
-| `OneVerilog.vivado.version` | `"2024.2"` | Bundled data baseline |
-| `OneVerilog.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`, `always`, or `never` |
+| `OneHDL.vivado.enabled` | `true` | Enable offline completion, hover, and help |
+| `OneHDL.vivado.language` | `"auto"` | `auto`, `en`, or `zh-cn` help source |
+| `OneHDL.vivado.version` | `"2024.2"` | Bundled data baseline |
+| `OneHDL.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`, `always`, or `never` |
 
 Validation settings:
 
-`OneVerilog.validation.verible.enabled` defaults to `true` and controls only the
+`OneHDL.validation.verible.enabled` defaults to `true` and controls only the
 presentation of diagnostics from the existing Verible language service.
 
 Each backend listed in the validation table has the following three resource
 settings:
 
 ```text
-OneVerilog.validation.<backend>.enabled   default: false
-OneVerilog.validation.<backend>.path      default: empty
-OneVerilog.validation.<backend>.args      default: []
+OneHDL.validation.<backend>.enabled   default: false
+OneHDL.validation.<backend>.path      default: empty
+OneHDL.validation.<backend>.args      default: []
 ```
 
 The backend ids are `verible-syntax`, `verible-lint`, `xvlog`, `vlog`,

@@ -1,4 +1,4 @@
-# One Verilog 文档
+# One HDL 文档
 
 - [中文使用指南](user-guide.zh-CN.md) · [English user guide](user-guide.en.md)
 - [管脚检查](pincheck.zh-CN.md) · [Pin checks](pincheck.en.md)

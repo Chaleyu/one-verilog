@@ -20,7 +20,7 @@ export function createWaveformWebviewHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${source} blob: data:; style-src ${source} 'unsafe-inline'; script-src 'nonce-${nonce}' ${source}; font-src ${source}; connect-src 'none'; media-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none';">
     <link rel="stylesheet" href="${styleUri}">
-    <title>One Verilog Waveform</title>
+    <title>One HDL Waveform</title>
   </head>
   <body>
     <header class="toolbar" aria-label="Waveform preview controls">

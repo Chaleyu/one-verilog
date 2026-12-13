@@ -6,12 +6,12 @@ const path = require("node:path");
 const vscode = require("vscode");
 
 const COMMAND_IDS = Object.freeze({
-  check: "OneVerilog.pinCheck.check",
-  query: "OneVerilog.pinCheck.query",
-  prepare: "OneVerilog.pinCheck.prepare",
-  run: "OneVerilog.pinCheck.run",
-  savePrepared: "OneVerilog.pinCheck.savePrepared",
-  stop: "OneVerilog.pinCheck.stop",
+  check: "OneHDL.pinCheck.check",
+  query: "OneHDL.pinCheck.query",
+  prepare: "OneHDL.pinCheck.prepare",
+  run: "OneHDL.pinCheck.run",
+  savePrepared: "OneHDL.pinCheck.savePrepared",
+  stop: "OneHDL.pinCheck.stop",
 });
 
 const FIXTURE_ROOT = path.join(
@@ -309,7 +309,7 @@ async function runPinCheckRemoteProbe({
   const missingVivado = path.join(rootOneDirectory, "missing-vivado");
   fs.writeFileSync(
     missingVivado,
-    "#!/bin/sh\nexec /__one_verilog_missing_vivado__ \"$@\"\n",
+    "#!/bin/sh\nexec /__one_hdl_missing_vivado__ \"$@\"\n",
     { encoding: "utf8", flag: "wx", mode: 0o755 },
   );
   fs.chmodSync(missingVivado, 0o755);
@@ -341,7 +341,7 @@ async function runPinCheckRemoteProbe({
     );
     return result?.state === "failed"
       && result.error === "Tool exited with code 127."
-      && /\/__one_verilog_missing_vivado__: No such file or directory/u.test(
+      && /\/__one_hdl_missing_vivado__: No such file or directory/u.test(
         result.stderr,
       )
       && result.actualVivado == null

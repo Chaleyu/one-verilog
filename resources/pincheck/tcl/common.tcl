@@ -51,7 +51,7 @@ proc pc_assert_owned_output {out token} {
     if {![file isdirectory $out]} {
         error "Owned output directory is missing: $out"
     }
-    set claim [file join $out .one-verilog-pincheck-owner]
+    set claim [file join $out .one-hdl-pincheck-owner]
     if {![file isfile $claim]} {
         error "Owned output claim is missing: $claim"
     }

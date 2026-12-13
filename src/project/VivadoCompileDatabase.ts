@@ -68,7 +68,7 @@ export interface VivadoCompileDatabaseExclusion {
  * exposes Slang-compatible include/define/top arguments.
  */
 export interface VivadoCompileDatabase {
-  readonly schema: "one-verilog.vivado-compile-database";
+  readonly schema: "one-hdl.vivado-compile-database";
   readonly schemaVersion: 1;
   readonly xprPath?: string;
   readonly projectDirectory: string;
@@ -205,7 +205,7 @@ export function buildVivadoCompileDatabase(
   }
 
   return {
-    schema: "one-verilog.vivado-compile-database",
+    schema: "one-hdl.vivado-compile-database",
     schemaVersion: 1,
     ...(model.xprPath === undefined ? {} : { xprPath: model.xprPath }),
     projectDirectory,

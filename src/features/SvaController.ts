@@ -48,9 +48,9 @@ import type {
 } from "../waveform/host/WaveformPanel";
 
 export const SVA_COMMAND_IDS = {
-  generate: "OneVerilog.generateSvaFromWaveform",
-  export: "OneVerilog.exportSvaFromWaveform",
-  spiTemplate: "OneVerilog.createSpiWaveTemplate",
+  generate: "OneHDL.generateSvaFromWaveform",
+  export: "OneHDL.exportSvaFromWaveform",
+  spiTemplate: "OneHDL.createSpiWaveTemplate",
 } as const;
 
 export interface SvaControllerOptions {
@@ -604,7 +604,7 @@ export class SvaController implements vscode.Disposable {
         return {
           diagnostics: [svaDiagnostic(
             "invalid-sampling",
-            "Clock, edge, period, and phase must be explicit. Configure OneVerilog.sva settings or pass sampling options.",
+            "Clock, edge, period, and phase must be explicit. Configure OneHDL.sva settings or pass sampling options.",
           )],
         };
       }
@@ -627,7 +627,7 @@ export class SvaController implements vscode.Disposable {
         return {
           diagnostics: [svaDiagnostic(
             "invalid-reset",
-            "OneVerilog.sva.reset.enabled is true, but reset signal and active polarity are missing.",
+            "OneHDL.sva.reset.enabled is true, but reset signal and active polarity are missing.",
           )],
         };
       }
@@ -947,13 +947,13 @@ function missingDataWidthDiagnostics(
 }
 
 function readVsCodeSettings(resource: vscode.Uri): SvaSettings {
-  const configuration = vscode.workspace.getConfiguration("OneVerilog", resource);
+  const configuration = vscode.workspace.getConfiguration("OneHDL", resource);
   const problems: string[] = [];
   const stringValue = (key: string): string | undefined => {
     const value = configuration.get<unknown>(key);
     if (value === undefined) return undefined;
     if (typeof value !== "string") {
-      problems.push(`OneVerilog.${key} must be a string.`);
+      problems.push(`OneHDL.${key} must be a string.`);
       return undefined;
     }
     return value.trim() || undefined;
@@ -962,7 +962,7 @@ function readVsCodeSettings(resource: vscode.Uri): SvaSettings {
     const value = configuration.get<unknown>(key);
     if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isSafeInteger(value)) {
-      problems.push(`OneVerilog.${key} must be an integer.`);
+      problems.push(`OneHDL.${key} must be an integer.`);
       return undefined;
     }
     return value;
@@ -973,14 +973,14 @@ function readVsCodeSettings(resource: vscode.Uri): SvaSettings {
   if (rawEdge === "posedge" || rawEdge === "negedge") {
     edge = rawEdge;
   } else if (rawEdge !== undefined) {
-    problems.push("OneVerilog.sva.sampling.edge must be posedge or negedge.");
+    problems.push("OneHDL.sva.sampling.edge must be posedge or negedge.");
   }
   const period = integerValue("sva.sampling.period");
   const phase = integerValue("sva.sampling.phase");
   const rawResetEnabled = configuration.get<unknown>("sva.reset.enabled", false);
   const resetEnabled = rawResetEnabled === true;
   if (rawResetEnabled !== true && rawResetEnabled !== false) {
-    problems.push("OneVerilog.sva.reset.enabled must be boolean.");
+    problems.push("OneHDL.sva.reset.enabled must be boolean.");
   }
   const resetSignal = stringValue("sva.reset.signal");
   const rawResetActive = stringValue("sva.reset.active");
@@ -988,7 +988,7 @@ function readVsCodeSettings(resource: vscode.Uri): SvaSettings {
   if (rawResetActive === "high" || rawResetActive === "low") {
     resetActive = rawResetActive;
   } else if (rawResetActive !== undefined) {
-    problems.push("OneVerilog.sva.reset.active must be high or low.");
+    problems.push("OneHDL.sva.reset.active must be high or low.");
   }
   const moduleName = stringValue("sva.moduleName");
   const minimum = integerValue("sva.flexibleBounds.minCycles");

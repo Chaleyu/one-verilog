@@ -1,16 +1,18 @@
-# One Verilog 用户指南
+# One HDL 用户指南
 
 > 0.3.0 起：VHDL 支持语法高亮、语言配置/片段、静态大纲/定义/悬停/补全和工程层次；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
 
-这份指南适用于 **One Verilog 0.6.3**。扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。
+0.7.0 的扩展 ID 从 `chale.one-verilog` 改为 `chale.one-hdl`。VS Code 会将它识别为新扩展。请先禁用旧版，再安装 **One HDL**。将用户设置、工作区设置、快捷键和任务中的 `OneVerilog.` 前缀改为 `OneHDL.`，保留后面的键名，例如 `OneHDL.verible.path` 和 `OneHDL.doctor`。扩展不会自动修改这些文件。
 
-工作区状态也使用新前缀。请按需重新打开 Vivado 工程、选择顶层并重建诊断基线。已有工具缓存可以继续使用。尝试预览、生成和导出功能时，建议先把工作区纳入版本控制。
+新扩展使用独立的工作区状态和工具缓存。请按需重新打开 Vivado 工程、选择顶层并重建诊断基线。
+
+在可信工程中，One HDL 与 Zed 共用的 [Rust 后端](https://github.com/Chaleyu/one-hdl-core) 使用 Tree-sitter 增量解析已打开的 Verilog 和 SystemVerilog 文件。层次视图可预览未保存的模块和实例。遇到语法错误、条件编译、包含指令或后端不可用时，视图沿用已保存的索引。编译和重构仍使用工程数据，Slang 负责语义分析和实例展开，Verible 负责格式化。
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
 ## 环境要求与验证范围
 
-0.6.3 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
+0.7.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
@@ -18,25 +20,25 @@
 
 ## 0.3.0 新增操作
 
-- **跳到配对关键字**：Verilog/SV 光标在 `begin/end` 等 17 组块关键字时高亮配对；双击跳到另一端。命令面板 `One Verilog: 跳到配对关键字`。
+- **跳到配对关键字**：Verilog/SV 光标在 `begin/end` 等 17 组块关键字时高亮配对；双击跳到另一端。命令面板 `One HDL: 跳到配对关键字`。
 - **层次导航**：`跳到父模块/实体`、`跳到子模块/实体`、`循环层次导航`，结果来自静态索引，跨文件打开。
-- **七段式格式化**：`One Verilog: 七段式格式化 HDL`；端口 6 列、信号 5 列、参数 4 列、例化映射 7 列，always/generate 缩进，顶层关键字顶格。
-- **XDC/Tcl/SDC 格式化**：`One Verilog: 格式化 XDC/Tcl 块`，或直接使用文档格式化；保留 `#` 注释，按块缩进并对齐续行/`-dict`。
-- **厂商约束生成**：`One Verilog: 生成厂商约束`，从当前顶层端口和工程 XDC 生成 Xilinx/Altera/Anlogic/Pango/Microchip 预览。
-- **内置静态规则**：`One Verilog: 运行内置静态规则` 检查当前 Verilog/SV 文件，问题写入 Problems；可清除。
+- **七段式格式化**：`One HDL: 七段式格式化 HDL`；端口 6 列、信号 5 列、参数 4 列、例化映射 7 列，always/generate 缩进，顶层关键字顶格。
+- **XDC/Tcl/SDC 格式化**：`One HDL: 格式化 XDC/Tcl 块`，或直接使用文档格式化；保留 `#` 注释，按块缩进并对齐续行/`-dict`。
+- **厂商约束生成**：`One HDL: 生成厂商约束`，从当前顶层端口和工程 XDC 生成 Xilinx/Altera/Anlogic/Pango/Microchip 预览。
+- **内置静态规则**：`One HDL: 运行内置静态规则` 检查当前 Verilog/SV 文件，问题写入 Problems；可清除。
 
 ## 安装扩展
 
-1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.3) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
+1. 版本发布后，从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.7.0) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
 2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
-3. 如果 VS Code 提示重新加载或列表仍显示旧名称，运行 **开发人员: 重新加载窗口**（Developer: Reload Window）。在扩展列表搜索 `@id:chale.one-verilog`，核对 **One Verilog** 名称和版本。
+3. 如果 VS Code 提示重新加载或列表仍显示旧名称，运行 **开发人员: 重新加载窗口**（Developer: Reload Window）。在扩展列表搜索 `@id:chale.one-hdl`，核对 **One HDL** 名称和版本。
 4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
-5. 运行 **One Verilog: Doctor** 和 **One Verilog: Show Log**。Doctor 会显示宿主、工作区信任状态、Verible 状态、语言服务报告、工程报告和工具缓存预览。
+5. 运行 **One HDL: Doctor** 和 **One HDL: Show Log**。Doctor 会显示宿主、工作区信任状态、Verible 状态、语言服务报告、工程报告和工具缓存预览。
 
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-verilog-0.6.3-win32-x64.vsix
+code --install-extension .\one-hdl-0.7.0-win32-x64.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。
@@ -68,19 +70,19 @@ Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`�
 
 如果需要手动安装固定工具，可按以下步骤操作。
 
-1. 运行 **One Verilog: Install Fixed Tools**。
+1. 运行 **One HDL: Install Fixed Tools**。
 2. 在可多选列表中选择需要的工具。
 3. 检查显示的平台、来源 URL 和 SHA-256，然后确认安装。
 4. 等待下载、压缩包校验、解压和版本探测完成。
-5. 运行 **One Verilog: Show Tool Cache Status** 和 **One Verilog: Doctor**。
+5. 运行 **One HDL: Show Tool Cache Status** 和 **One HDL: Doctor**。
 
 也可以自行安装兼容工具：
 
 ```json
 {
-  "OneVerilog.verible.path": "C:\\Tools\\verible\\bin",
-  "OneVerilog.languageServices.slangServerPath": "C:\\Tools\\slang-server",
-  "OneVerilog.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
+  "OneHDL.verible.path": "C:\\Tools\\verible\\bin",
+  "OneHDL.languageServices.slangServerPath": "C:\\Tools\\slang-server",
+  "OneHDL.validation.slang.path": "C:\\Tools\\slang\\slang.exe"
 }
 ```
 
@@ -99,13 +101,13 @@ Verilog 和 SystemVerilog 使用 `//` 与 `/* ... */` 注释，VHDL 使用 `--`�
 
 Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertSpaces` 为 false 仍会输出空格。这样可避免误改字符串或注释内部的空白。
 
-`OneVerilog.verible.formatArgs` 接受字符串数组和安全展开的 Verible 样式 flagfile。它会拒绝 shell 文本、源文件注入、原地编辑、行选择、诊断 dump、元参数、嵌套 flagfile、未知参数和超限文件。源文件和行范围始终由扩展控制。
+`OneHDL.verible.formatArgs` 接受字符串数组和安全展开的 Verible 样式 flagfile。它会拒绝 shell 文本、源文件注入、原地编辑、行选择、诊断 dump、元参数、嵌套 flagfile、未知参数和超限文件。源文件和行范围始终由扩展控制。
 
 可以启用 VS Code 常规的 **Editor: Format On Save**。扩展没有另一套保存时格式化设置。
 
 ## 0.5.9 语义导航、重命名与选测
 
-在受信任的本地工程里，从命令面板搜索 `One Verilog`。同名模块或类可以先通过文件路径和包名区分。
+在受信任的本地工程里，从命令面板搜索 `One HDL`。同名模块或类可以先通过文件路径和包名区分。
 
 ### 查看宏、类与 UVM Factory
 
@@ -136,19 +138,19 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 使用 Slang 实例层次和追溯
 
-1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneVerilog.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
-2. 在资源管理器的 **One Verilog** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
-3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
+1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneHDL.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+2. 在资源管理器的 **One HDL** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-hdl/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
 5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。
 
 ## 语言服务与导航
 
-每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
+每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 主语言服务器。One HDL 另用独立进程为层次视图提供结构数据。VHDL 使用内置静态导航。
 
-- `OneVerilog.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
-- `OneVerilog.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
-- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `OneVerilog.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
+- `OneHDL.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
+- `OneHDL.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `OneHDL.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 在目标根中打开 HDL 文档后，使用 VS Code 常规的转到定义和悬停。内置源码导航无需外部工具或手写工程清单，支持普通文件夹内未打开的模块/entity、端口、参数和局部声明，并显示声明及相邻注释。未保存的修改也会更新结果；不同工作区根的同名模块不会混用。受限工作区中也可使用这项只读功能。
 
@@ -159,19 +161,19 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 - Verible 按其自身能力提供定义、引用、文档符号和诊断。高级 UVM 语义、hover 和 SystemVerilog rename 不做保证。
 - 如果服务器返回所属工作区根之外的编辑，或者包含文件资源操作，整个重命名会被拒绝。外部共享库仍可只读导航，修改时请手工处理。
 
-修改工具路径、服务器参数，或语言服务器无法恢复时，运行 **One Verilog: Restart Language Services**。存在活动编辑器时只重启该编辑器所属根；没有根绑定时重启已打开文档对应的服务。
+修改工具路径、服务器参数，或语言服务器无法恢复时，运行 **One HDL: Restart Language Services**。存在活动编辑器时只重启该编辑器所属根；没有根绑定时重启已打开文档对应的服务。
 
-在资源级设置中关闭 `OneVerilog.languageServices.enabled` 会停止该根的语言客户端。只要各自的限制允许，工程编辑和内置 VHDL 导航仍然可用。
+在资源级设置中关闭 `OneHDL.languageServices.enabled` 会停止该根的语言客户端。只要各自的限制允许，工程编辑和内置 VHDL 导航仍然可用。
 
 ## Copilot Chat 工程上下文
 
-安装并启用 GitHub Copilot Chat 后，扩展注册只读 Language Model Tool `one_verilog_project_context`，工具引用名为 `projectContext`。在 Copilot Chat 的 Agent/工具模式中可输入 `#projectContext` 让模型读取当前 HDL 根、top、声明端口/参数/实例、静态层级和编译上下文；也可让 Agent 按任务自行调用。工具只读、有限额，不启动外部进程；没有可用工程根或存在多根歧义时返回说明文本，而不是猜测。
+安装并启用 GitHub Copilot Chat 后，扩展注册只读 Language Model Tool `one_hdl_project_context`，工具引用名为 `projectContext`。在 Copilot Chat 的 Agent/工具模式中可输入 `#projectContext` 让模型读取当前 HDL 根、top、声明端口/参数/实例、静态层级和编译上下文；也可让 Agent 按任务自行调用。工具只读、有限额，不启动外部进程；没有可用工程根或存在多根歧义时返回说明文本，而不是猜测。
 
 这不是 Copilot 的 inline Tab 补全，也不会接管或修改 Copilot 的 ghost text。扩展不实现 `vscode.lm` 生成的 inline completion；Copilot 自身的 Tab 建议仍由 Copilot 控制。详见 [Copilot Chat 工程上下文](copilot-chat.md)。
 
 ## 工程树与 XPR 层级
 
-资源管理器中的 **One Verilog** 是统一的工程树。单根工作区直接显示分组，多根工作区先显示工程名。绑定 Vivado `.xpr` 后按文件集组织。
+资源管理器中的 **One HDL** 是统一的工程树。单根工作区直接显示分组，多根工作区先显示工程名。绑定 Vivado `.xpr` 后按文件集组织。
 
 - **设计源** 包含顶层、子实例、头文件和其他设计文件。实例行显示 `实例名 : 模块名` 与定义文件名。右键已解析的模块或实例可设置顶层。
 - **约束** 列出工程中的 `.xdc`、`.sdc` 和 `.ucf` 文件。
@@ -183,11 +185,11 @@ Verible 根据 VS Code 的格式化选项得到缩进宽度，但即使 `insertS
 
 ## 信号追溯与端口箭头
 
-Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输入 `←`、输出 `→`、inout `↔`；参数覆盖旁显示 `●`。提示可点击，打开跨层信号追溯面板；也可以通过 **One Verilog: Show Signal Trace** 命令运行。设置 `OneVerilog.signalTrace.inlayHints` 可关闭提示。详细边界见 [信号追溯](signal-trace.md)。
+Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输入 `←`、输出 `→`、inout `↔`；参数覆盖旁显示 `●`。提示可点击，打开跨层信号追溯面板；也可以通过 **One HDL: Show Signal Trace** 命令运行。设置 `OneHDL.signalTrace.inlayHints` 可关闭提示。详细边界见 [信号追溯](signal-trace.md)。
 
 ## 配置与浏览工程
 
-点击 **One Verilog** 工具栏的文件夹图标，按目录查看工程 HDL 文件及来源。点击树形图标返回设计层次。刷新图标重建当前工程索引。
+点击 **One HDL** 工具栏的文件夹图标，按目录查看工程 HDL 文件及来源。点击树形图标返回设计层次。刷新图标重建当前工程索引。
 
 工程发现优先使用原生配置：
 
@@ -202,16 +204,16 @@ Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输
 
 打开（或保存）Vivado `.xpr` 时，扩展会在本地解析工程 XML，不会启动 Vivado：
 
-- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并聚焦 **One Verilog** 工程树。
+- 如果 `.xpr` 所在目录还不是工作区根，扩展会把它加入当前多根工作区，并聚焦 **One HDL** 工程树。
 - 工程 `DesignSrcs` 和 `SimulationSrcs` 中的 HDL 文件成为该根的显式源文件，优先级高于目录扫描；`Constrs` 中的 XDC 只记录，不参与 HDL 语法索引。
 - 工程的 `TopModule` 用于确定设计顶层，仿真文件集中的测试平台归入仿真源。
 - `$PPRDIR`、`$PSRCDIR`、`$PGENDIR` 会被解析为实际路径；未知变量会保留诊断并跳过对应条目。
 - `TopModule` 在索引完成后写为静态层次顶层；`IncludePath` 和 `VerilogDefines` 进入编译上下文。
 - 同一工程内的重复文件会去重；工程目录之外的 HDL 引用仍会索引，但会提示来源在根外。
 
-设置 `OneVerilog.vivado.autoOpenProject` 为 `false` 可关闭自动解析。仍可用 **Open Vivado Project** 手动执行，或用 **Clear Vivado Project Binding** 回到原生 filelist 和目录扫描。工程文件本身不会被修改，也不会生成 `verible.filelist` 或 `vhdl_ls.toml`。
+设置 `OneHDL.vivado.autoOpenProject` 为 `false` 可关闭自动解析。仍可用 **Open Vivado Project** 手动执行，或用 **Clear Vivado Project Binding** 回到原生 filelist 和目录扫描。工程文件本身不会被修改，也不会生成 `verible.filelist` 或 `vhdl_ls.toml`。
 
-运行 **One Verilog: Initialize Project Configuration** 可以预览 `verible.filelist` 和 `vhdl_ls.toml` 的内容。预览打开为未命名文档，扩展不会覆盖已有文件，也不会主动保存。确认后使用 VS Code 常规保存操作创建文件。
+运行 **One HDL: Initialize Project Configuration** 可以预览 `verible.filelist` 和 `vhdl_ls.toml` 的内容。预览打开为未命名文档，扩展不会覆盖已有文件，也不会主动保存。确认后使用 VS Code 常规保存操作创建文件。
 
 **Set Hierarchy Top** 为当前根选择和保存首选顶层声明，并把它排在模块树第一个根；其它未被例化的顶层模块仍会列出。**Clear Hierarchy Top** 清除选择。只有名称在根内唯一时才能安全复用；有重名时请通过 Quick Pick 选择具体声明，API 调用应使用声明 ID。
 
@@ -240,7 +242,7 @@ Verilog/SystemVerilog 例化的 `.port(signal)` 旁显示方向 inlay hint：输
 
 1. 审阅未命名预览。
 2. 如果插入位置发生变化，回到原编辑器重新选择。
-3. 在捕获的选区、目标文档或声明源文件变化之前，运行 **One Verilog: Insert Instantiation Preview**，或点击提示中的 **Insert Preview**。
+3. 在捕获的选区、目标文档或声明源文件变化之前，运行 **One HDL: Insert Instantiation Preview**，或点击提示中的 **Insert Preview**。
 4. 插入后按一次 Undo 即可撤销。
 
 插入只修改编辑器缓冲区，不会自动保存。目标编辑器关闭、版本变化、选区变化、声明源变化、预览关闭或所属根变化时都会拒绝插入。
@@ -272,9 +274,9 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 普通预览的操作步骤：
 
 1. 打开 `.jwave` 文档，最好先保存。
-2. 运行 **One Verilog: Open Waveform Panel**，点击编辑器标题栏的 `pulse` 图标，或打开底部 **Waveform** Panel 视图。
+2. 运行 **One HDL: Open Waveform Panel**，点击编辑器标题栏的 `pulse` 图标，或打开底部 **Waveform** Panel 视图。
 3. 源码保持在上方编辑器，预览默认停靠底部 Panel。
-4. 手动修改后使用刷新按钮，或开启 **Live** 自动重绘。延迟由 `OneVerilog.waveform.livePreviewDelayMs` 控制。
+4. 手动修改后使用刷新按钮，或开启 **Live** 自动重绘。延迟由 `OneHDL.waveform.livePreviewDelayMs` 控制。
 
 预览跟随活动 `.jwave` 编辑器。切换到另一个 `.jwave` 时，Panel 重新绑定该文档；切换到非 JWave 文件时，保留上一次绑定。关闭 Panel 只隐藏预览并保留会话，再次执行命令可恢复。
 
@@ -282,7 +284,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 ### 外观与导出
 
-颜色跟随 VS Code 当前浅色、深色或高对比主题，主题变化时自动更新。没有单独的颜色主题选择器。`OneVerilog.waveform.skin` 只改变 WaveDrom 版式宽度，不会覆盖主题配色。
+颜色跟随 VS Code 当前浅色、深色或高对比主题，主题变化时自动更新。没有单独的颜色主题选择器。`OneHDL.waveform.skin` 只改变 WaveDrom 版式宽度，不会覆盖主题配色。
 
 渲染和导出的 SVG 会移除 WaveDrom 的白色底层矩形，因此 SVG 默认透明。Panel 预览以透明方式叠在 VS Code 表面上，线条和文字颜色来自当前主题。PNG 由 Webview 的真实 canvas 生成，会合成当前编辑器背景，因此是背景不透明的栅格图。
 
@@ -297,7 +299,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 生成可审阅片段的步骤：
 
 1. 保存并打开具有 `signal` 根节点的 `.jwave` 文档。
-2. 运行 **One Verilog: Generate SVA from Waveform**，或点击 Waveform Panel 中的 SVA 控件。
+2. 运行 **One HDL: Generate SVA from Waveform**，或点击 Waveform Panel 中的 SVA 控件。
 3. 在提示中填写时钟信号、边沿、正的整数 visual-tick 周期和整数相位。完整波形元数据或设置可以提供时钟与边沿，但命令不会猜测。
 4. 波形使用 flexible timing operator 时，输入明确的有限 min..max 周期范围。界面可以显示视觉范围作为建议，但仍需确认。
 5. 只有明确 reset 信号和高有效或低有效极性时，才启用并填写 reset。
@@ -310,23 +312,23 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 ## 同时运行多个校验后端
 
-每个后端都有独立的启用开关、可执行路径和 argv 数组。启用一个后端不会关闭另一个。外部后端默认关闭；只要 `OneVerilog.validation.verible.enabled` 不为 false，Verible 语言服务默认发布诊断。
+每个后端都有独立的启用开关、可执行路径和 argv 数组。启用一个后端不会关闭另一个。外部后端默认关闭；只要 `OneHDL.validation.verible.enabled` 不为 false，Verible 语言服务默认发布诊断。
 
 在当前工作区根中启用工具，例如：
 
 ```json
 {
-  "OneVerilog.validation.verible-syntax.enabled": true,
-  "OneVerilog.validation.xvlog.enabled": true,
-  "OneVerilog.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
-  "OneVerilog.validation.iverilog.enabled": true,
-  "OneVerilog.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
-  "OneVerilog.validation.slang.enabled": true,
-  "OneVerilog.validation.slang.path": "/opt/homebrew/bin/slang"
+  "OneHDL.validation.verible-syntax.enabled": true,
+  "OneHDL.validation.xvlog.enabled": true,
+  "OneHDL.validation.xvlog.path": "D:\\Xilinx\\Vivado\\bin",
+  "OneHDL.validation.iverilog.enabled": true,
+  "OneHDL.validation.iverilog.path": "C:\\Tools\\iverilog\\bin",
+  "OneHDL.validation.slang.enabled": true,
+  "OneHDL.validation.slang.path": "/opt/homebrew/bin/slang"
 }
 ```
 
-平台包内置 Slang。显式启用 `OneVerilog.validation.slang.enabled` 即可与 Slang 服务并行校验。它使用与 Verible 相同的共享 filelist/include/define/top 编译计划。Slang 适合发现类型、参数、package/interface 和缺失模块等编译问题，不适合在工程上下文不完整时作为唯一诊断来源。
+平台包内置 Slang。显式启用 `OneHDL.validation.slang.enabled` 即可与 Slang 服务并行校验。它使用与 Verible 相同的共享 filelist/include/define/top 编译计划。Slang 适合发现类型、参数、package/interface 和缺失模块等编译问题，不适合在工程上下文不完整时作为唯一诊断来源。
 
 每个后端还接受字符串数组形式的 `.args`。参数以 argv 传递，不经过 shell。源文件、filelist、include、define 和 work library 来自共享工程编译计划。会重复选择这些输入的参数会被后端拒绝。
 
@@ -362,9 +364,9 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 原生工作区中的 `.ucf` 文档可以使用 UCF 转换。打开源文件并等待静态工程索引完成，先通过 **Set Hierarchy Top** 选择目标顶层。端口级转换使用这个静态顶层及其带方向的端口信息。没有选择顶层时，端口语句保留为 manual。
 
-1. 从命令面板、`.ucf` 编辑器右键菜单或编辑器标题栏运行 **One Verilog: Convert UCF to XDC Preview**。
+1. 从命令面板、`.ucf` 编辑器右键菜单或编辑器标题栏运行 **One HDL: Convert UCF to XDC Preview**。
 2. 审阅生成的未命名 XDC 和独立的 Markdown 转换报告。
-3. 保持 XDC 预览为活动文档，从它的编辑器右键菜单或标题栏运行 **One Verilog: Save Converted XDC**。
+3. 保持 XDC 预览为活动文档，从它的编辑器右键菜单或标题栏运行 **One HDL: Save Converted XDC**。
 4. 选择新的 `.xdc` 路径。保存采用排他创建，不会替换已有文件。
 
 保存入口只在当前活动的 XDC 是由本转换流程跟踪的预览时显示。没有跟踪预览时调用保存不会写文件。保存时还会确认 UCF 源文件、生成的 XDC 预览和转换报告仍与审阅过的转换一致。任一跟踪输入发生变化时，保存会拒绝结果并要求重新转换。取消保存对话框或选择已有目标不会写入文件，可以换一个目标路径重试。
@@ -381,19 +383,19 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 ## Vivado Tcl、XDC 与 SDC 辅助
 
-文档语言 ID 为 `tcl`、`xdc` 或 `sdc` 时，**One Verilog** 提供离线命令与选项补全、悬停和底部 **Vivado Help** Panel。打包数据标识 Vivado 2024.2，包含 730 条命令和 3,886 条选项记录。它不宣称覆盖本地安装的每个 Vivado 版本。
+文档语言 ID 为 `tcl`、`xdc` 或 `sdc` 时，**One HDL** 提供离线命令与选项补全、悬停和底部 **Vivado Help** Panel。打包数据标识 Vivado 2024.2，包含 730 条命令和 3,886 条选项记录。它不宣称覆盖本地安装的每个 Vivado 版本。
 
 使用方式：
 
 1. 确认文件被识别为 Tcl、XDC 或 SDC。
 2. 输入命令名，或在已识别命令后输入选项，然后使用 VS Code 常规补全。
 3. 悬停已识别的命令或选项查看简述，需要完整离线条目时点击帮助链接。
-4. 把光标放在命令上，运行 **One Verilog: Show Vivado Help**，打开或聚焦底部帮助 Panel。
+4. 把光标放在命令上，运行 **One HDL: Show Vivado Help**，打开或聚焦底部帮助 Panel。
 5. 使用帮助视图中的返回、前进和语言切换图标。
 
-`OneVerilog.vivado.help.autoOpen` 默认是 `onCompletion`，选择补全后打开帮助。`always` 在光标进入已识别命令时跟随更新；`never` 只在显式执行帮助命令或点击链接时打开。
+`OneHDL.vivado.help.autoOpen` 默认是 `onCompletion`，选择补全后打开帮助。`always` 在光标进入已识别命令时跟随更新；`never` 只在显式执行帮助命令或点击链接时打开。
 
-`OneVerilog.vivado.language` 可以选择 `auto`、英文或简体中文。Auto 跟随 VS Code 显示语言。只有经过校验的上游中文文本才会显示，缺失时使用英文源。
+`OneHDL.vivado.language` 可以选择 `auto`、英文或简体中文。Auto 跟随 VS Code 显示语言。只有经过校验的上游中文文本才会显示，缺失时使用英文源。
 
 字符串、braced literal 和注释上下文不会出现补全或悬停。该功能只读取静态参考数据，不解析完整 Tcl 语义，不执行命令，不访问 AMD，不调用 MCP 服务，也不会悄悄创建源文件。
 
@@ -401,7 +403,7 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 ## 保存时 Slang 语法检查
 
-`OneVerilog.validation.slang.autoEnable` 默认为 true。可用的 Slang CLI 会在保存时运行检查。同根 slang-server 运行时暂停自动检查。显式设置 `OneVerilog.validation.slang.enabled` 为 true 可同时运行两者，设为 false 可关闭 CLI 校验，不影响按需展开实例。
+`OneHDL.validation.slang.autoEnable` 默认为 true。可用的 Slang CLI 会在保存时运行检查。同根 slang-server 运行时暂停自动检查。显式设置 `OneHDL.validation.slang.enabled` 为 true 可同时运行两者，设为 false 可关闭 CLI 校验，不影响按需展开实例。
 
 ## 安装、验证、缓存与回退工具
 
@@ -431,47 +433,47 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 ## 命令参考
 
-在命令面板中搜索 `One Verilog`。编辑器菜单或视图工具栏已经提供的命令可以直接从对应位置执行。
+在命令面板中搜索 `One HDL`。编辑器菜单或视图工具栏已经提供的命令可以直接从对应位置执行。
 
 | 命令 ID | 标题 |
 |---|---|
-| `OneVerilog.restartLanguageServices` | Restart Language Services |
-| `OneVerilog.showLog` | Show Log |
-| `OneVerilog.doctor` | Doctor |
-| `OneVerilog.refreshHierarchy` | Refresh Project Sources and Hierarchy |
-| `OneVerilog.setTop` | Set Hierarchy Top |
-| `OneVerilog.clearTop` | Clear Hierarchy Top |
-| `OneVerilog.initializeProject` | Initialize Project Configuration |
-| `OneVerilog.vivado.openProject` | Open Vivado Project |
-| `OneVerilog.vivado.clearProject` | Clear Vivado Project Binding |
-| `OneVerilog.vivado.openProjectFolder` | Open Project Folder |
-| `OneVerilog.generateInstantiation` | Generate Instantiation |
-| `OneVerilog.copyInstantiation` | Copy Instantiation |
-| `OneVerilog.insertInstantiationPreview` | Insert Instantiation Preview |
-| `OneVerilog.convertUcfToXdc` | Convert UCF to XDC Preview |
-| `OneVerilog.saveConvertedXdc` | Save Converted XDC |
-| `OneVerilog.generateTestbench` | Generate Testbench |
-| `OneVerilog.generateSimulationTask` | Generate Simulation Task |
-| `OneVerilog.previewConfigurationMigration` | Migrate Configuration Preview |
-| `OneVerilog.openWaveformPreview` | Open Waveform Panel |
-| `OneVerilog.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
-| `OneVerilog.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
-| `OneVerilog.generateSvaFromWaveform` | Generate SVA from Waveform |
-| `OneVerilog.exportSvaFromWaveform` | Export SVA from Waveform |
-| `OneVerilog.createSpiWaveTemplate` | Create SPI Wave Template |
-| `OneVerilog.validation.runDocument` | Run Validation for Active Document |
-| `OneVerilog.validation.runAll` | Run Validation for Workspace Roots |
-| `OneVerilog.validation.stop` | Stop Validation |
-| `OneVerilog.validation.availability` | Show Validation Backend Availability |
-| `OneVerilog.installTools` | Install Fixed Tools |
-| `OneVerilog.toolStatus` | Show Tool Cache Status |
-| `OneVerilog.verifyTools` | Verify Cached Tool |
-| `OneVerilog.rollbackTool` | Roll Back Cached Tool |
-| `OneVerilog.cancelToolOperation` | Cancel Tool Operation |
-| `OneVerilog.showVivadoHelp` | Show Vivado Help |
-| `OneVerilog.vivadoHelp.goBack` | Vivado Help: Back |
-| `OneVerilog.vivadoHelp.goForward` | Vivado Help: Forward |
-| `OneVerilog.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
+| `OneHDL.restartLanguageServices` | Restart Language Services |
+| `OneHDL.showLog` | Show Log |
+| `OneHDL.doctor` | Doctor |
+| `OneHDL.refreshHierarchy` | Refresh Project Sources and Hierarchy |
+| `OneHDL.setTop` | Set Hierarchy Top |
+| `OneHDL.clearTop` | Clear Hierarchy Top |
+| `OneHDL.initializeProject` | Initialize Project Configuration |
+| `OneHDL.vivado.openProject` | Open Vivado Project |
+| `OneHDL.vivado.clearProject` | Clear Vivado Project Binding |
+| `OneHDL.vivado.openProjectFolder` | Open Project Folder |
+| `OneHDL.generateInstantiation` | Generate Instantiation |
+| `OneHDL.copyInstantiation` | Copy Instantiation |
+| `OneHDL.insertInstantiationPreview` | Insert Instantiation Preview |
+| `OneHDL.convertUcfToXdc` | Convert UCF to XDC Preview |
+| `OneHDL.saveConvertedXdc` | Save Converted XDC |
+| `OneHDL.generateTestbench` | Generate Testbench |
+| `OneHDL.generateSimulationTask` | Generate Simulation Task |
+| `OneHDL.previewConfigurationMigration` | Migrate Configuration Preview |
+| `OneHDL.openWaveformPreview` | Open Waveform Panel |
+| `OneHDL.openWaveformPreviewInEditor` | Open Waveform in Editor Tab |
+| `OneHDL.toggleWaveformLivePreview` | Toggle Waveform Live Preview |
+| `OneHDL.generateSvaFromWaveform` | Generate SVA from Waveform |
+| `OneHDL.exportSvaFromWaveform` | Export SVA from Waveform |
+| `OneHDL.createSpiWaveTemplate` | Create SPI Wave Template |
+| `OneHDL.validation.runDocument` | Run Validation for Active Document |
+| `OneHDL.validation.runAll` | Run Validation for Workspace Roots |
+| `OneHDL.validation.stop` | Stop Validation |
+| `OneHDL.validation.availability` | Show Validation Backend Availability |
+| `OneHDL.installTools` | Install Fixed Tools |
+| `OneHDL.toolStatus` | Show Tool Cache Status |
+| `OneHDL.verifyTools` | Verify Cached Tool |
+| `OneHDL.rollbackTool` | Roll Back Cached Tool |
+| `OneHDL.cancelToolOperation` | Cancel Tool Operation |
+| `OneHDL.showVivadoHelp` | Show Vivado Help |
+| `OneHDL.vivadoHelp.goBack` | Vivado Help: Back |
+| `OneHDL.vivadoHelp.goForward` | Vivado Help: Forward |
+| `OneHDL.vivadoHelp.toggleLanguage` | Vivado Help: Toggle English / Chinese Source |
 
 ## 设置参考
 
@@ -479,52 +481,52 @@ Windows GHDL 6.0.0 的命名库分析、elaborate 和运行已用含空格的源
 
 | 设置 | 默认值 | 范围或含义 |
 |---|---:|---|
-| `OneVerilog.verible.path` | 空 | Verible 可执行目录；空时使用验证缓存和 `PATH` |
-| `OneVerilog.verible.formatArgs` | `[]` | 额外允许的 Verible 样式参数 |
-| `OneVerilog.verible.serverArgs` | `[]` | Verible LS 参数；变化后重启受影响根 |
-| `OneVerilog.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
-| `OneVerilog.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
-| `OneVerilog.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
-| `OneVerilog.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
-| `OneVerilog.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |
-| `OneVerilog.vivado.autoOpenProject` | `true` | 打开/保存 `.xpr` 时自动解析工程、加入文件夹并绑定源文件 |
-| `OneVerilog.waveform.livePreviewDelayMs` | `180` | `.jwave` 变化后等待多久重绘 |
-| `OneVerilog.waveform.skin` | `"auto"` | 版式：`auto`、`narrow`、`narrower` 或 `narrowerer` |
+| `OneHDL.verible.path` | 空 | Verible 可执行目录；空时使用验证缓存和 `PATH` |
+| `OneHDL.verible.formatArgs` | `[]` | 额外允许的 Verible 样式参数 |
+| `OneHDL.verible.serverArgs` | `[]` | Verible LS 参数；变化后重启受影响根 |
+| `OneHDL.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
+| `OneHDL.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
+| `OneHDL.languageServices.enabled` | `true` | 资源级语言服务懒启动开关 |
+| `OneHDL.tools.timeoutMs` | `10000` | 短生命周期格式化和工具进程超时 |
+| `OneHDL.project.exclude` | `[]` | 工程发现额外排除的根相对路径或 glob |
+| `OneHDL.vivado.autoOpenProject` | `true` | 打开/保存 `.xpr` 时自动解析工程、加入文件夹并绑定源文件 |
+| `OneHDL.waveform.livePreviewDelayMs` | `180` | `.jwave` 变化后等待多久重绘 |
+| `OneHDL.waveform.skin` | `"auto"` | 版式：`auto`、`narrow`、`narrower` 或 `narrowerer` |
 
 SVA 设置：
 
 | 设置 | 默认值 | 含义 |
 |---|---:|---|
-| `OneVerilog.sva.sampling.clock` | 空 | 显式时钟信号 |
-| `OneVerilog.sva.sampling.edge` | 空 | 空、`posedge` 或 `negedge` |
-| `OneVerilog.sva.sampling.period` | 未设置 | 正 visual-tick 周期 |
-| `OneVerilog.sva.sampling.phase` | 未设置 | 整数 visual-tick 相位 |
-| `OneVerilog.sva.reset.enabled` | `false` | 添加 reset guard |
-| `OneVerilog.sva.reset.signal` | 空 | 显式 reset 信号 |
-| `OneVerilog.sva.reset.active` | 空 | 空、`high` 或 `low` |
-| `OneVerilog.sva.moduleName` | 空 | API 模块包装时使用的显式模块名 |
-| `OneVerilog.sva.flexibleBounds.minCycles` | 未设置 | 最小周期边界 |
-| `OneVerilog.sva.flexibleBounds.maxCycles` | 未设置 | 最大周期边界 |
+| `OneHDL.sva.sampling.clock` | 空 | 显式时钟信号 |
+| `OneHDL.sva.sampling.edge` | 空 | 空、`posedge` 或 `negedge` |
+| `OneHDL.sva.sampling.period` | 未设置 | 正 visual-tick 周期 |
+| `OneHDL.sva.sampling.phase` | 未设置 | 整数 visual-tick 相位 |
+| `OneHDL.sva.reset.enabled` | `false` | 添加 reset guard |
+| `OneHDL.sva.reset.signal` | 空 | 显式 reset 信号 |
+| `OneHDL.sva.reset.active` | 空 | 空、`high` 或 `low` |
+| `OneHDL.sva.moduleName` | 空 | API 模块包装时使用的显式模块名 |
+| `OneHDL.sva.flexibleBounds.minCycles` | 未设置 | 最小周期边界 |
+| `OneHDL.sva.flexibleBounds.maxCycles` | 未设置 | 最大周期边界 |
 
 Vivado 设置：
 
 | 设置 | 默认值 | 含义 |
 |---|---:|---|
-| `OneVerilog.vivado.enabled` | `true` | 启用离线补全、悬停和帮助 |
-| `OneVerilog.vivado.language` | `"auto"` | `auto`、`en` 或 `zh-cn` 帮助源 |
-| `OneVerilog.vivado.version` | `"2024.2"` | 打包数据基线 |
-| `OneVerilog.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`、`always` 或 `never` |
+| `OneHDL.vivado.enabled` | `true` | 启用离线补全、悬停和帮助 |
+| `OneHDL.vivado.language` | `"auto"` | `auto`、`en` 或 `zh-cn` 帮助源 |
+| `OneHDL.vivado.version` | `"2024.2"` | 打包数据基线 |
+| `OneHDL.vivado.help.autoOpen` | `"onCompletion"` | `onCompletion`、`always` 或 `never` |
 
 校验设置：
 
-`OneVerilog.validation.verible.enabled` 默认是 `true`，只控制现有 Verible 语言服务的诊断是否发布。
+`OneHDL.validation.verible.enabled` 默认是 `true`，只控制现有 Verible 语言服务的诊断是否发布。
 
 校验表中的每个后端都有一组资源级设置：
 
 ```text
-OneVerilog.validation.<backend>.enabled   默认：false
-OneVerilog.validation.<backend>.path      默认：空
-OneVerilog.validation.<backend>.args      默认：[]
+OneHDL.validation.<backend>.enabled   默认：false
+OneHDL.validation.<backend>.path      默认：空
+OneHDL.validation.<backend>.args      默认：[]
 ```
 
 后端 ID 是 `verible-syntax`、`verible-lint`、`xvlog`、`vlog`、`iverilog`、`verilator`、`slang`、`xvhdl`、`vcom` 和 `ghdl`。

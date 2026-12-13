@@ -43,7 +43,7 @@ exports.run = async function run() {
     assert.ok(output, "HDL_VIVADO_PROJECT_OUTPUT is required");
     assert.equal(vscode.workspace.isTrusted, true, "The Vivado host suite needs a trusted workspace");
     const extension = await activateExtensionFromRoot({
-      extensionId: "chale.one-verilog",
+      extensionId: "chale.one-hdl",
       extensionRoot,
     });
     const api = extension.api;
@@ -133,9 +133,9 @@ exports.run = async function run() {
     ), "Vivado TopModule applied to the hierarchy");
     assert.match(projectReport.topDeclarationId ?? "", /module\|top\|/u);
     const explorer = extension.extension.packageJSON.contributes.views.explorer;
-    assert.deepEqual(explorer.map(view => view.id), ["OneVerilog.project"]);
+    assert.deepEqual(explorer.map(view => view.id), ["OneHDL.project"]);
     for (const mode of ["showFiles", "showStatic", "showHierarchy"]) {
-      await vscode.commands.executeCommand("OneVerilog.project." + mode);
+      await vscode.commands.executeCommand("OneHDL.project." + mode);
     }
     checks.push("a single Explorer tree supports directory, static and design navigation");
 
@@ -170,7 +170,7 @@ exports.run = async function run() {
       assert.equal(child.label, "u_child : child");
       assert.equal(tree.getParent(child), top);
       assert.equal(tree.getParent(top), section);
-      assert.equal(child.command.command, "OneVerilog.openProjectLocation");
+      assert.equal(child.command.command, "OneHDL.openProjectLocation");
       assert.equal(child.command.arguments[1], 1);
       await vscode.commands.executeCommand(child.command.command, ...child.command.arguments);
       assert.equal(vscode.window.activeTextEditor.selection.active.line, 1);
@@ -220,6 +220,28 @@ exports.run = async function run() {
     assert.ok(previews.some((preview) => preview.content.includes("rtl/top.sv")));
     assert.ok(previews.every((preview) => preview.writesFile === false));
     checks.push("initialization previews use the Vivado source list without writing files");
+
+    const topDoc = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(projectRoot, "rtl", "top.sv")));
+    await vscode.window.showTextDocument(topDoc);
+    const liveChild = () => api.projects.hierarchy(xprUri)[0]?.children[0]?.label ?? "";
+    const renameInstance = async (before, after) => {
+      const offset = topDoc.getText().indexOf(before);
+      assert.ok(offset >= 0);
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(topDoc.uri, new vscode.Range(topDoc.positionAt(offset), topDoc.positionAt(offset + before.length)), after);
+      assert.ok(await vscode.workspace.applyEdit(edit));
+      await waitFor(() => liveChild().startsWith(after), "Rust live hierarchy " + after);
+    };
+    try {
+      await renameInstance("u_child", "u_live");
+      await renameInstance("u_live", "u_changed");
+      assert.equal(topDoc.isDirty, true);
+      assert.match(fs.readFileSync(topDoc.uri.fsPath, "utf8"), /u_child/u);
+    } finally {
+      await vscode.commands.executeCommand("workbench.action.files.revert");
+    }
+    await waitFor(() => liveChild().startsWith("u_child"), "restore saved hierarchy");
+    checks.push("Rust tracks unsaved instances and reverts without modifying project sources");
 
     await api.projects.clearVivadoProject(xprUri);
     await waitFor(

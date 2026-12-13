@@ -23,7 +23,7 @@ export function resolveAcceptedFixture(environment = process.env) {
         repositoryRoot,
         ".research",
         "acceptance-c3c9921",
-        "one-verilog-0.6.0.vsix",
+        "one-hdl-0.6.0.vsix",
       ),
       sha256:
         "7fba4b9461235c6fc5848a79b4d45e8f5dc6de5e20ab98b66eea885a7d344d93",

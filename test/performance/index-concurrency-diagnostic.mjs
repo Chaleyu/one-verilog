@@ -513,7 +513,7 @@ async function runMain() {
     "ProjectManager.js",
   ));
   const tempRoot = await mkdtemp(
-    path.join(os.tmpdir(), "one-verilog-index-diagnostic-"),
+    path.join(os.tmpdir(), "one-hdl-index-diagnostic-"),
   );
   const files = [];
   for (let index = 0; index < 500; index += 1) {
@@ -627,7 +627,7 @@ async function runMain() {
     await rm(tempRoot, { recursive: true, force: true });
     const artifact = {
       schemaVersion: 1,
-      kind: "one-verilog-index-concurrency-diagnostic",
+      kind: "one-hdl-index-concurrency-diagnostic",
       status: scenarios.length === options.directRuns + 1
         ? "completed"
         : "failed",

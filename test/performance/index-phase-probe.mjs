@@ -214,7 +214,7 @@ async function run() {
   );
   await access(syntaxExecutable);
   const tempRoot = await mkdtemp(
-    path.join(os.tmpdir(), "one-verilog-index-probe-"),
+    path.join(os.tmpdir(), "one-hdl-index-probe-"),
   );
   const startedAt = new Date().toISOString();
   try {

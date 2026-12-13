@@ -40,7 +40,7 @@ async function firstExisting(paths) {
 
 async function temporaryRoot(t) {
   const root = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-artifact-consistency-"),
+    path.join(tmpdir(), "one-hdl-artifact-consistency-"),
   );
   t.after(async () => {
     const resolved = path.resolve(root);
@@ -87,7 +87,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
 
   const inspection = await inspectExtensionPackageBytes(
     pinned.bytes,
-    "chale.one-verilog",
+    "chale.one-hdl",
     acceptedFixture.version,
   );
   assert.equal(inspection.sha256, pinned.sha256);
@@ -101,7 +101,7 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
   const packageJson = JSON.parse(
     await readFile(path.join(destination, "package.json"), "utf8"),
   );
-  assert.equal(`${packageJson.publisher}.${packageJson.name}`, "chale.one-verilog");
+  assert.equal(`${packageJson.publisher}.${packageJson.name}`, "chale.one-hdl");
   assert.equal(packageJson.version, acceptedFixture.version);
   await access(path.join(destination, "dist", "validation", "index.js"));
   assert.equal(extraction.extractedFiles, acceptedFixture.extractedFiles);

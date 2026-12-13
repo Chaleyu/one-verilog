@@ -22,11 +22,11 @@ interface CachedAnalysis extends WaveformAnalysis {
   readonly text: string;
 }
 
-const SOURCE_NAME = "One Verilog JWave";
+const SOURCE_NAME = "One HDL JWave";
 
 export class WaveformDiagnostics implements vscode.Disposable {
   private readonly collection = vscode.languages.createDiagnosticCollection(
-    "One Verilog JWave",
+    "One HDL JWave",
   );
   private readonly cache = new Map<string, CachedAnalysis>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
@@ -53,7 +53,7 @@ export class WaveformDiagnostics implements vscode.Disposable {
         this.collection.delete(document.uri);
       }),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (!event.affectsConfiguration("OneVerilog.waveform.livePreviewDelayMs")) {
+        if (!event.affectsConfiguration("OneHDL.waveform.livePreviewDelayMs")) {
           return;
         }
         for (const document of vscode.workspace.textDocuments) {
@@ -195,7 +195,7 @@ export class WaveformDiagnostics implements vscode.Disposable {
     const version = document.version;
     this.scheduledVersions.set(key, version);
     const delay = vscode.workspace
-      .getConfiguration("OneVerilog", document.uri)
+      .getConfiguration("OneHDL", document.uri)
       .get<number>("waveform.livePreviewDelayMs", 180);
     const timer = setTimeout(() => {
       this.timers.delete(key);

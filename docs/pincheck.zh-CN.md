@@ -50,8 +50,8 @@ XLSX 可使用 `"sheet": "Pins"` 指定工作表，通过 `columns` 映射表头
 
 ## 工具与结果
 
-- `OneVerilog.pinCheck.vivadoPath` 可指定可执行文件、`vivado.bat` 或 bin 目录；留空搜索 PATH。无效显式路径不会回退到另一安装。
-- `OneVerilog.pinCheck.timeoutSeconds` 限制实现阶段等待时间；版本探测和器件查询最多 300 秒。
+- `OneHDL.pinCheck.vivadoPath` 可指定可执行文件、`vivado.bat` 或 bin 目录；留空搜索 PATH。无效显式路径不会回退到另一安装。
+- `OneHDL.pinCheck.timeoutSeconds` 限制实现阶段等待时间；版本探测和器件查询最多 300 秒。
 - 执行版本与 `vivado_version` 必须完全匹配；补全字典版本不决定执行工具版本。
 - 每次保存或执行使用新目录，保留 JSON、HTML、Markdown、CSV、JUnit 报告及相应日志。已有文件不覆盖。
 - `passed` 只代表报告所列实现检查通过；`failed` 有明确失败来源；`incomplete` 表示缺少必要证据。DRC 普通警告保留在报告中。

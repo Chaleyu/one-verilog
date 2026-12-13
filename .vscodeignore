@@ -46,3 +46,6 @@ syntaxes/systemverilog.tmLanguage.yaml
 **/*.p12
 **/*.pfx
 *.vsix.sha256
+
+core/**
+.gitmodules

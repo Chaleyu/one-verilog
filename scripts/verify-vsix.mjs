@@ -109,6 +109,8 @@ const requiredEntries = [
   "extension/dist/features/ToolInstallationController.js",
   "extension/dist/features/ValidationController.js",
   "extension/dist/features/VivadoCompletionController.js",
+  "extension/dist/features/LiveHierarchyController.js",
+  "extension/dist/project/LiveHierarchy.js",
   "extension/dist/features/ConstraintConversionController.js",
   "extension/dist/features/UcfConversionFeature.js",
   "extension/dist/features/PinCheckController.js",
@@ -293,6 +295,22 @@ assert.equal(JSON.parse(packageEntry("extension/package.json")).version, manifes
 assert.ok(packageEntry("extension/resources/tools/manifest.json").equals(readFileSync(manifestPath)),
   "Packaged tool manifest differs from the checked-in manifest");
 const prefix = "extension/resources/embedded-tools/";
+if (target) {
+  const platform = {
+    "darwin-arm64": "aarch64-apple-darwin",
+    "win32-x64": "x86_64-pc-windows-msvc",
+    "linux-x64": "x86_64-unknown-linux-gnu",
+  }[target];
+  assert.ok(platform, "Unexpected native target");
+  const native = "extension/resources/one-hdl/";
+  const meta = JSON.parse(packageEntry(native + "manifest.json"));
+  assert.equal(meta.version, manifest.version);
+  assert.equal(meta.host, platform);
+  assert.equal(meta.file, target === "win32-x64" ? "one-hdl-lsp.exe" : "one-hdl-lsp");
+  assert.equal(createHash("sha256").update(packageEntry(native + meta.file)).digest("hex"), meta.sha256);
+  assert.match(packageEntry(native + "LICENSES.txt").toString(), /tree-sitter-systemverilog 0\.3\.1/);
+  assert.ok(![...entries.keys()].some(name => name.startsWith("extension/core/")));
+}
 const archives = [...entries.keys()].filter(k=>k.startsWith(prefix) && /\.(zip|tar\.gz)$/.test(k));
 if (target || archives.length) {
   const tools = platformTools(target ?? process.platform+"-"+process.arch);
@@ -362,7 +380,7 @@ assert.doesNotMatch(
 );
 
 const runtimeProbeRoot = mkdtempSync(
-  join(tmpdir(), "one-verilog-vsix-runtime-probe-"),
+  join(tmpdir(), "one-hdl-vsix-runtime-probe-"),
 );
 try {
   const runtimeEntries = [...entries.keys()].filter((entry) =>
@@ -627,8 +645,8 @@ for (const [name, expected] of expectedWaveformPackages) {
 const packagedManifest = JSON.parse(
   readEntry(entries.get("extension/package.json")).toString("utf8"),
 );
-assert.equal(packagedManifest.name, "one-verilog");
-assert.equal(packagedManifest.displayName, "One Verilog");
+assert.equal(packagedManifest.name, "one-hdl");
+assert.equal(packagedManifest.displayName, "One HDL");
 for (const field of ["description", "keywords", "categories", "license", "homepage", "bugs"]) {
   assert.deepEqual(packagedManifest[field], manifest[field], "Packaged metadata mismatch: " + field);
 }
@@ -636,7 +654,7 @@ assert.equal(packagedManifest.icon, manifest.icon);
 const packagedIcon = entries.get("extension/" + manifest.icon);
 assert.ok(packagedIcon, "Missing extension icon");
 assert.ok(readEntry(packagedIcon).equals(readFileSync(join(root, manifest.icon))), "Extension icon mismatch");
-assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "chale.one-verilog");
+assert.equal(`${packagedManifest.publisher}.${packagedManifest.name}`, "chale.one-hdl");
 for (const [name, entry] of entries) {
   if (!textExtensions.test(name)) {
     continue;

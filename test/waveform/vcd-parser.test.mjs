@@ -23,7 +23,7 @@ const HEADER_FIXTURE = `$date
   Tue Nov 18 2026
 $end
 $version
-  one-verilog fixture 1.0
+  one-hdl fixture 1.0
 $end
 $timescale 1ns $end
 $comment
@@ -71,7 +71,7 @@ test("parses header metadata, scopes, and hierarchical signal declarations", () 
 
   const document = result.document;
   assert.equal(document.header.date, "Tue Nov 18 2026");
-  assert.equal(document.header.version, "one-verilog fixture 1.0");
+  assert.equal(document.header.version, "one-hdl fixture 1.0");
   assert.deepEqual(document.header.timescale, {
     magnitude: 1,
     unit: "ns",

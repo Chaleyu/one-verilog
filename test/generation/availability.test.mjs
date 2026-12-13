@@ -6,7 +6,7 @@ test('missing native index identifies tool and actionable installation/configura
   const message=declarationUnavailableMessage('ordinary','dut',true,true);
   assert.match(message,/dut.*ordinary/u);
   assert.match(message,/Install Verible.*Install \/ Update HDL Tools/u);
-  assert.match(message,/OneVerilog.verible.path/u);
+  assert.match(message,/OneHDL.verible.path/u);
   assert.match(message,/VHDL generation is not supported/u);
 });
 test('restricted mode explains the trust boundary without claiming the tool is absent',()=>{

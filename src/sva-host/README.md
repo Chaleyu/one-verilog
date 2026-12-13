@@ -24,16 +24,16 @@ Normal `.json` and `.json5` files are rejected before parsing.
 
 Explicit options have highest priority. Complete settings may then supply:
 
-- `OneVerilog.sva.sampling.clock`
-- `OneVerilog.sva.sampling.edge` (`posedge` or `negedge`)
-- `OneVerilog.sva.sampling.period`
-- `OneVerilog.sva.sampling.phase`
-- `OneVerilog.sva.reset.enabled`
-- `OneVerilog.sva.reset.signal`
-- `OneVerilog.sva.reset.active` (`high` or `low`)
-- `OneVerilog.sva.moduleName`
-- `OneVerilog.sva.flexibleBounds.minCycles`
-- `OneVerilog.sva.flexibleBounds.maxCycles`
+- `OneHDL.sva.sampling.clock`
+- `OneHDL.sva.sampling.edge` (`posedge` or `negedge`)
+- `OneHDL.sva.sampling.period`
+- `OneHDL.sva.sampling.phase`
+- `OneHDL.sva.reset.enabled`
+- `OneHDL.sva.reset.signal`
+- `OneHDL.sva.reset.active` (`high` or `low`)
+- `OneHDL.sva.moduleName`
+- `OneHDL.sva.flexibleBounds.minCycles`
+- `OneHDL.sva.flexibleBounds.maxCycles`
 
 The manifest contribution belongs to Peirce.
 

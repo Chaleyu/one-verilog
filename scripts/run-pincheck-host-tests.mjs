@@ -26,7 +26,7 @@ const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_PINCHECK_VSIX");
 const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-pincheck-host-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-pincheck-host-"));
 const workspace = join(tempRoot, "workspace");
 const outputParent = join(tempRoot, "evidence");
 const configPath = join(workspace, "pincheck.json");
@@ -153,8 +153,8 @@ writeFileSync(xlsxCancelConfigPath, JSON.stringify({
 writeFileSync(workspaceFile, JSON.stringify({
   folders: [{ path: "workspace", name: "pincheck-workspace" }],
   settings: {
-    "OneVerilog.languageServices.enabled": false,
-    "OneVerilog.pinCheck.vivadoPath": "",
+    "OneHDL.languageServices.enabled": false,
+    "OneHDL.pinCheck.vivadoPath": "",
   },
 }, null, 2));
 
@@ -165,7 +165,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_PINCHECK_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-pincheck-vsix-",
+      temporaryPrefix: "one-hdl-pincheck-vsix-",
     });
     extensionRoot = vsixHost.extensionRoot;
     writeRestrictedUserSettings(vsixHost.userDataDir);

@@ -129,7 +129,7 @@ export async function inspectVsix(vsixPath, expectedVersion) {
     throw new Error("Product VSIX exceeds the 256 MiB validation limit.");
   }
   const inspectionRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-wsl-vsix-inspect-"),
+    path.join(tmpdir(), "one-hdl-wsl-vsix-inspect-"),
   );
   try {
     const pinned = await pinVsixBytes(
@@ -147,8 +147,8 @@ export async function inspectVsix(vsixPath, expectedVersion) {
       await readFile(path.join(extensionRoot, "package.json"), "utf8"),
     );
     const id = `${String(packageJson.publisher)}.${String(packageJson.name)}`;
-    if (id !== "chale.one-verilog") {
-      throw new Error(`VSIX id is ${id}; expected chale.one-verilog.`);
+    if (id !== "chale.one-hdl") {
+      throw new Error(`VSIX id is ${id}; expected chale.one-hdl.`);
     }
     if (packageJson.version !== expectedVersion) {
       throw new Error(
@@ -225,7 +225,7 @@ export async function inspectExtensionPackageBytes(
   expectedVersion,
 ) {
   const inspectionRoot = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-wsl-extension-inspect-"),
+    path.join(tmpdir(), "one-hdl-wsl-extension-inspect-"),
   );
   try {
     const pinned = await pinVsixBytes(

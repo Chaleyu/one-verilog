@@ -134,7 +134,7 @@ exports.run = async function run() {
 
     const localizedManifest = extension.packageJSON;
     assert.equal(localizedManifest.name, manifest.name);
-    assert.equal(localizedManifest.displayName, "One Verilog");
+    assert.equal(localizedManifest.displayName, "One HDL");
 
     const localizedCommands = localizedManifest.contributes?.commands ?? [];
     const localizedContainers = Object.values(
@@ -186,7 +186,7 @@ exports.run = async function run() {
         assert.equal(title.value, originalTitle);
         assert.equal(title.original, undefined);
       }
-      assert.equal(command.category, "One Verilog");
+      assert.equal(command.category, "One HDL");
     }
     for (const container of localizedContainers) {
       resolvedManifestString(
@@ -204,11 +204,11 @@ exports.run = async function run() {
       );
     }
 
-    assert.equal(localizedManifest.contributes.configuration.title, "One Verilog");
-    const config = vscode.workspace.getConfiguration("OneVerilog");
+    assert.equal(localizedManifest.contributes.configuration.title, "One HDL");
+    const config = vscode.workspace.getConfiguration("OneHDL");
     for (const [key] of localizedSettings) {
-      assert.match(key, /^OneVerilog[.]/u);
-      assert.ok(config.inspect(key.slice("OneVerilog.".length)), "Unregistered setting: " + key);
+      assert.match(key, /^OneHDL[.]/u);
+      assert.ok(config.inspect(key.slice("OneHDL.".length)), "Unregistered setting: " + key);
     }
     const registeredCommands = await vscode.commands.getCommands(true);
     for (const command of manifest.contributes.commands) {
@@ -226,7 +226,7 @@ exports.run = async function run() {
           form: "localized-object",
         },
         container: "波形",
-        view: "One Verilog",
+        view: "One HDL",
         setting: "用于 SVA 采样的显式 SystemVerilog 时钟信号。留空时会交互询问，除非波形元数据提供了该信息。",
       }
       : {
@@ -236,26 +236,26 @@ exports.run = async function run() {
           form: "string",
         },
         container: "Waveform",
-        view: "One Verilog",
+        view: "One HDL",
         setting: "Explicit SystemVerilog clock signal used for SVA sampling. Empty asks interactively unless waveform metadata supplies it.",
       };
     const commandSample = resolvedCommandTitle(
-      commandTitle(localizedManifest, "OneVerilog.restartLanguageServices"),
+      commandTitle(localizedManifest, "OneHDL.restartLanguageServices"),
       "sample command title",
     );
     assert.deepEqual(commandSample, expectedLabels.command);
     assert.equal(
-      containerTitle(localizedManifest, "OneVerilog-waveform"),
+      containerTitle(localizedManifest, "OneHDL-waveform"),
       expectedLabels.container,
     );
     assert.equal(
-      viewName(localizedManifest, "OneVerilog.project"),
+      viewName(localizedManifest, "OneHDL.project"),
       expectedLabels.view,
     );
     assert.equal(
       settingDescription(
         localizedManifest,
-        "OneVerilog.sva.sampling.clock",
+        "OneHDL.sva.sampling.clock",
       ),
       expectedLabels.setting,
     );

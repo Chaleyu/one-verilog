@@ -27,12 +27,12 @@ exports.run = async function run() {
     fs.readFileSync(path.join(extensionRoot, "package.json"), "utf8"),
   );
   const commandIds = [
-    "OneVerilog.pinCheck.check",
-    "OneVerilog.pinCheck.query",
-    "OneVerilog.pinCheck.prepare",
-    "OneVerilog.pinCheck.run",
-    "OneVerilog.pinCheck.savePrepared",
-    "OneVerilog.pinCheck.stop",
+    "OneHDL.pinCheck.check",
+    "OneHDL.pinCheck.query",
+    "OneHDL.pinCheck.prepare",
+    "OneHDL.pinCheck.run",
+    "OneHDL.pinCheck.savePrepared",
+    "OneHDL.pinCheck.stop",
   ];
   const extensionId = `${manifest.publisher}.${manifest.name}`;
   const extension = vscode.extensions.getExtension(extensionId);
@@ -95,14 +95,14 @@ exports.run = async function run() {
   }
 
   const checked = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.check",
+    "OneHDL.pinCheck.check",
     vscode.Uri.file(configPath),
   );
   assert.equal(checked.state, "checked");
   assert.ok(["passed", "failed", "incomplete"].includes(checked.result.report.status));
 
   const xlsxChecked = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.check",
+    "OneHDL.pinCheck.check",
     vscode.Uri.file(xlsxConfigPath),
   );
   assert.equal(xlsxChecked.state, "checked");
@@ -126,11 +126,11 @@ exports.run = async function run() {
     }
   }
 
-  const cancelledCheck = await cancelPreflight("OneVerilog.pinCheck.check");
+  const cancelledCheck = await cancelPreflight("OneHDL.pinCheck.check");
   assert.equal(cancelledCheck.state, "cancelled");
 
   const prepared = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.prepare",
+    "OneHDL.pinCheck.prepare",
     vscode.Uri.file(configPath),
   );
   assert.equal(prepared.state, "prepared");
@@ -152,7 +152,7 @@ exports.run = async function run() {
   assert.equal(fs.existsSync(outputParent), false);
 
   const xlsxPrepared = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.prepare",
+    "OneHDL.pinCheck.prepare",
     vscode.Uri.file(xlsxConfigPath),
   );
   assert.equal(xlsxPrepared.state, "prepared");
@@ -161,12 +161,12 @@ exports.run = async function run() {
     /pc_clock "pc_clk" "20" "clk"/u,
   );
   const cancelledPrepare = await cancelPreflight(
-    "OneVerilog.pinCheck.prepare",
+    "OneHDL.pinCheck.prepare",
   );
   assert.equal(cancelledPrepare.state, "cancelled");
 
   const saved = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.savePrepared",
+    "OneHDL.pinCheck.savePrepared",
     {
       previewUri: vscode.Uri.parse(prepared.previewUri),
       outputParentUri: vscode.Uri.file(outputParent),
@@ -184,7 +184,7 @@ exports.run = async function run() {
   assert.ok(fs.existsSync(path.join(saved.outputDirectory, "implementation", "pins.xdc")));
 
   const blockedQuery = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.query",
+    "OneHDL.pinCheck.query",
     {
       configUri: vscode.Uri.file(configPath),
       outputParentUri: vscode.Uri.file(outputParent),
@@ -195,7 +195,7 @@ exports.run = async function run() {
   assert.equal(blockedQuery.state, "blocked-untrusted");
 
   const blockedRun = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.run",
+    "OneHDL.pinCheck.run",
     {
       configUri: vscode.Uri.file(configPath),
       outputParentUri: vscode.Uri.file(outputParent),
@@ -206,7 +206,7 @@ exports.run = async function run() {
   assert.equal(blockedRun.state, "blocked-untrusted");
 
   const stopped = await vscode.commands.executeCommand(
-    "OneVerilog.pinCheck.stop",
+    "OneHDL.pinCheck.stop",
     "restricted-root",
   );
   assert.equal(stopped.state, "none");

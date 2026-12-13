@@ -96,11 +96,11 @@ writeFileSync(workspace, JSON.stringify({
   folders: folders.map((name) => ({ path: name })),
   settings: {
     ...(embedded ? {} : {
-      "OneVerilog.verible.path": verible,
-      "OneVerilog.languageServices.enabled": true,
-      "OneVerilog.languageServices.backend": restricted || instances ? "slang" : "verible",
-      ...(instances ? { "OneVerilog.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
-      "OneVerilog.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
+      "OneHDL.verible.path": verible,
+      "OneHDL.languageServices.enabled": true,
+      "OneHDL.languageServices.backend": restricted || instances ? "slang" : "verible",
+      ...(instances ? { "OneHDL.validation.slang.path": process.env.HDL_SLANG_CLI } : {}),
+      "OneHDL.languageServices.slangServerPath": process.env.HDL_LSP_SLANG_DIR ?? join(tempRoot, "absent-server"),
     }),
     "files.enableTrash": false,
   },
@@ -114,7 +114,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_LSP_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-lsp-vsix-",
+      temporaryPrefix: "one-hdl-lsp-vsix-",
     });
   }
   const extensionRoot = vsixHost?.extensionRoot ?? root;

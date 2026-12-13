@@ -61,7 +61,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       if (folder) this.invalidate(folder.uri);
     };
     this.subscriptions = [
-      vscode.workspace.registerTextDocumentContentProvider("one-verilog-slang", {
+      vscode.workspace.registerTextDocumentContentProvider("one-hdl-slang", {
         provideTextDocumentContent: uri => this.previews.get(uri.toString()) ?? "",
       }),
       vscode.workspace.onDidCloseTextDocument(document => this.previews.delete(document.uri.toString())),
@@ -77,23 +77,23 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       }),
       vscode.workspace.onDidChangeConfiguration(event => {
         for (const r of this.reviews.values()) {
-          if (event.affectsConfiguration("OneVerilog.validation.slang.path", r.folder.uri)) this.invalidate(r.folder.uri);
+          if (event.affectsConfiguration("OneHDL.validation.slang.path", r.folder.uri)) this.invalidate(r.folder.uri);
         }
       }),
-      vscode.commands.registerCommand("OneVerilog.slang.preview", (uri?: vscode.Uri, target?: "design"|"simulation", top?: string) =>
+      vscode.commands.registerCommand("OneHDL.slang.preview", (uri?: vscode.Uri, target?: "design"|"simulation", top?: string) =>
         this.preview(uri instanceof vscode.Uri ? uri : undefined, target, top)),
-      vscode.commands.registerCommand("OneVerilog.slang.createConfig", () => this.create()),
-      vscode.commands.registerCommand("OneVerilog.slang.elaborate", (uri?: vscode.Uri) => this.elaborate(uri instanceof vscode.Uri ? uri : undefined)),
-      vscode.commands.registerCommand("OneVerilog.slang.preprocess", (uri?: vscode.Uri) =>
+      vscode.commands.registerCommand("OneHDL.slang.createConfig", () => this.create()),
+      vscode.commands.registerCommand("OneHDL.slang.elaborate", (uri?: vscode.Uri) => this.elaborate(uri instanceof vscode.Uri ? uri : undefined)),
+      vscode.commands.registerCommand("OneHDL.slang.preprocess", (uri?: vscode.Uri) =>
         this.elaborate(uri instanceof vscode.Uri ? uri : undefined, true)),
-      vscode.commands.registerCommand("OneVerilog.slang.symbols", (uri?: vscode.Uri, query?: string) =>
+      vscode.commands.registerCommand("OneHDL.slang.symbols", (uri?: vscode.Uri, query?: string) =>
         this.browse(uri instanceof vscode.Uri ? uri : undefined, false, query)),
-      vscode.commands.registerCommand("OneVerilog.slang.factory", (uri?: vscode.Uri, query?: string) =>
+      vscode.commands.registerCommand("OneHDL.slang.factory", (uri?: vscode.Uri, query?: string) =>
         this.browse(uri instanceof vscode.Uri ? uri : undefined, true, query)),
-      vscode.commands.registerCommand("OneVerilog.slang.trace", (item?: SlangRow | vscode.Uri, signal?: string) => this.trace(item, signal)),
-      vscode.commands.registerCommand("OneVerilog.slang.open", (item: SlangRow) => this.open(item)),
-      vscode.commands.registerCommand("OneVerilog.slang.definition", (item: SlangRow) => this.open(item, item.scope?.definition)),
-      vscode.commands.registerCommand("OneVerilog.slang.parent", (item: SlangRow) => {
+      vscode.commands.registerCommand("OneHDL.slang.trace", (item?: SlangRow | vscode.Uri, signal?: string) => this.trace(item, signal)),
+      vscode.commands.registerCommand("OneHDL.slang.open", (item: SlangRow) => this.open(item)),
+      vscode.commands.registerCommand("OneHDL.slang.definition", (item: SlangRow) => this.open(item, item.scope?.definition)),
+      vscode.commands.registerCommand("OneHDL.slang.parent", (item: SlangRow) => {
         const parent = item.scope?.parent;
         if (!parent) return;
         const find = (nodes: Scope[]): Scope | undefined => {
@@ -224,7 +224,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       "## Existing configuration · never overwritten", oldConfig ?? "(absent)", oldList ?? "(absent)",
       "", "## Slang CLI arguments", JSON.stringify(plan.args, null, 2),
     ].join("\n");
-    const previewUri = vscode.Uri.from({ scheme: "one-verilog-slang", path: "/Slang inputs.txt", query: plan.fingerprint+"-"+revision });
+    const previewUri = vscode.Uri.from({ scheme: "one-hdl-slang", path: "/Slang inputs.txt", query: plan.fingerprint+"-"+revision });
     this.previews.set(previewUri.toString(), content);
     const preview = await vscode.workspace.openTextDocument(previewUri);
     if (this.disposed || revision !== this.revisions.get(key)) throw new Error("Inputs changed during preview. Please retry.");
@@ -268,7 +268,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     const job = review.job = new AbortController();
     try {
       const plan = await this.checked(review);
-      const cli = vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string>("validation.slang.path","").trim();
+      const cli = vscode.workspace.getConfiguration("OneHDL", folder.uri).get<string>("validation.slang.path","").trim();
       const design = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification,
         title: (preprocess ? "Slang · expanding macros in " : "Slang · compiling ") + folder.name, cancellable: true }, async (_,token) => {
         const cancellation = token.onCancellationRequested(() => job.abort());
@@ -277,7 +277,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
           const resolved = cli
             ? resolveValidationExecutable({ backendId:"slang", configuration:{enabled:true, executable:cli} })
             : await this.resolveTool("slang", "slang");
-          if (!resolved.executable) throw new Error(resolved.diagnostic ?? "Set OneVerilog.validation.slang.path to Slang CLI.");
+          if (!resolved.executable) throw new Error(resolved.diagnostic ?? "Set OneHDL.validation.slang.path to Slang CLI.");
           return preprocess ? await preprocessSlang(plan, resolved.executable, job.signal)
             : await compileInstances(plan, resolved.executable, job.signal);
         }
@@ -286,7 +286,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       await this.checked(review);
       if (job.signal.aborted || review.job !== job) return;
       if (typeof design === "string") {
-        const output = vscode.Uri.from({ scheme:"one-verilog-slang", path:"/expanded.sv", query:String(Date.now()) });
+        const output = vscode.Uri.from({ scheme:"one-hdl-slang", path:"/expanded.sv", query:String(Date.now()) });
         this.previews.set(output.toString(), design);
         const doc = await vscode.workspace.openTextDocument(output);
         if (review.job !== job || job.signal.aborted) return;
@@ -444,7 +444,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     item.iconPath = new vscode.ThemeIcon(row.scope
       ? (row.scope.parent ? "symbol-method" : "symbol-module")
       : row.signalGroup ? "symbol-field" : row.signal ? "symbol-variable" : "symbol-reference");
-    if (row.site) item.command = { command: "OneVerilog.slang.open", title: "Open source", arguments: [row] };
+    if (row.site) item.command = { command: "OneHDL.slang.open", title: "Open source", arguments: [row] };
     return item;
   }
 

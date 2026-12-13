@@ -48,7 +48,7 @@ SOFTWARE.
 
 export function provenanceHeader(sourceLabel = "WaveDrom nodes and edges"): string {
   return [
-    `// ${sourceLabel} -> SystemVerilog assertions by one-verilog`,
+    `// ${sourceLabel} -> SystemVerilog assertions by one-hdl`,
     `// ${SVA_ATTRIBUTION}`,
     `// Upstream: ${WAVERENDERSVA_PROVENANCE.repository}@${WAVERENDERSVA_PROVENANCE.commit}`,
   ].join("\n");

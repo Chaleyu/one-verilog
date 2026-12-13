@@ -18,7 +18,7 @@ assert.equal(existsSync(output),false);save();
 console.log(`Evidence: ${output}`);
 try {
   for(let index=0;index<report.warmups+report.sampleCount;index++) {
-    const host=createInstalledVsixHost({vsixPath,manifest,expectedSha256:report.vsixSha256,temporaryPrefix:'one-verilog-activation-'});
+    const host=createInstalledVsixHost({vsixPath,manifest,expectedSha256:report.vsixSha256,temporaryPrefix:'one-hdl-activation-'});
     report.vsixSha256??=host.sha256;
     const workspace=path.join(host.temporaryRoot,'empty-project');mkdirSync(workspace);
     const resultPath=path.join(host.temporaryRoot,'activation.json');

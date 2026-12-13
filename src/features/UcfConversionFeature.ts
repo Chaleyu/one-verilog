@@ -17,11 +17,11 @@ import {
 import type { ProjectRootReport } from "./ProjectWorkspaceController";
 
 export const UCF_CONVERSION_COMMAND_IDS = {
-  convert: "OneVerilog.convertUcfToXdc",
-  save: "OneVerilog.saveConvertedXdc",
+  convert: "OneHDL.convertUcfToXdc",
+  save: "OneHDL.saveConvertedXdc",
 } as const;
 
-const PREVIEW_CONTEXT_KEY = "OneVerilog.ucfConversionPreviewAvailable";
+const PREVIEW_CONTEXT_KEY = "OneHDL.ucfConversionPreviewAvailable";
 
 export interface UcfProjectAccess {
   readonly reports: () => readonly ProjectRootReport[];
@@ -33,7 +33,7 @@ export interface UcfProjectAccess {
 export interface UcfConversionFeatureHandlers {
   readonly convertUcfToXdc: ReturnType<
     ConstraintConversionController["commandHandlers"]
-  >["OneVerilog.convertUcfToXdc"];
+  >["OneHDL.convertUcfToXdc"];
   readonly savePreview: ConstraintConversionController["savePreview"];
 }
 

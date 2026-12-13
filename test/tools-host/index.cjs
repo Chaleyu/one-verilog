@@ -63,7 +63,7 @@ exports.run = async function run() {
   const { ToolInstallationController, TOOL_INSTALLATION_COMMAND_IDS } = require(
     path.join(extensionRoot, "dist/features/ToolInstallationController.js"),
   );
-  const output = vscode.window.createOutputChannel("One Verilog tools host test");
+  const output = vscode.window.createOutputChannel("One HDL tools host test");
   const controller = new ToolInstallationController({
     extensionUri: vscode.Uri.file(extensionRoot),
     globalStorageUri: vscode.Uri.file(storageRoot),
@@ -367,7 +367,7 @@ exports.run = async function run() {
     assert.equal(veribleService.source, "cache");
     checks.push("Verible LS uses the verified cache and VHDL stays on static navigation");
 
-    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
+    const doctor = await vscode.commands.executeCommand("OneHDL.doctor");
     assert.equal(doctor.verible.source, "cache");
     assert.equal(
       doctor.languageServices.services.some((item) =>

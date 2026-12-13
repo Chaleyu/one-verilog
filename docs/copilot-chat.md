@@ -1,10 +1,10 @@
 # Copilot Chat 工程上下文
 
-`One Verilog` 注册一个只读的 VS Code Language Model Tool：
+`One HDL` 注册一个只读的 VS Code Language Model Tool：
 
-- 工具名：`one_verilog_project_context`
+- 工具名：`one_hdl_project_context`
 - Copilot Chat 引用名：`projectContext`
-- 激活事件：`onLanguageModelTool:one_verilog_project_context`
+- 激活事件：`onLanguageModelTool:one_hdl_project_context`
 - 输入：`resource?`、`maxDeclarations?`（1–200，默认 60）、`includeDiagnostics?`
 - 输出：当前 HDL 工程根的紧凑 Markdown 摘要
 

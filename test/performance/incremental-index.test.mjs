@@ -41,7 +41,7 @@ test("runs one small real ProjectManager incremental change", async () => {
   const { VeribleStaticIndexer } = await import(
     "../../dist/project/VeribleStaticIndexer.js"
   );
-  const root = await mkdtemp(path.join(tmpdir(), "one-verilog-incremental-"));
+  const root = await mkdtemp(path.join(tmpdir(), "one-hdl-incremental-"));
   const changedPath = path.join(root, "changed.v");
   await Promise.all([
     writeFile(changedPath, "module changed_old; endmodule\n"),

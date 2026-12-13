@@ -55,7 +55,7 @@ function packageInput(prefix, name, version, entryPoint) {
 }
 
 function createTemporaryProject() {
-  return mkdtempSync(join(tmpdir(), "one-verilog-bundle-provenance-"));
+  return mkdtempSync(join(tmpdir(), "one-hdl-bundle-provenance-"));
 }
 
 function writeFixturePackage(root, name, version, contents = {}) {

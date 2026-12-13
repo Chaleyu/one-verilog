@@ -90,7 +90,7 @@ test("builds ordered compile database and never emits constraints as sources", a
 
   const database = buildVivadoCompileDatabase(fixture.model);
 
-  assert.equal(database.schema, "one-verilog.vivado-compile-database");
+  assert.equal(database.schema, "one-hdl.vivado-compile-database");
   assert.equal(database.schemaVersion, 1);
   assert.equal(database.xprPath, path.join(root, "blinky.xpr"));
   assert.equal(database.projectDirectory, root);

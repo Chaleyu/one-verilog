@@ -1,6 +1,6 @@
 {
-  "name": "one-verilog-vivado-host-fixture",
-  "displayName": "One Verilog Vivado host fixture",
+  "name": "one-hdl-vivado-host-fixture",
+  "displayName": "One HDL Vivado host fixture",
   "version": "0.0.0",
   "publisher": "local",
   "engines": {
@@ -37,14 +37,14 @@
       }
     ],
     "configuration": {
-      "title": "One Verilog Vivado host fixture",
+      "title": "One HDL Vivado host fixture",
       "properties": {
-        "OneVerilog.vivado.enabled": {
+        "OneHDL.vivado.enabled": {
           "type": "boolean",
           "default": true,
           "scope": "resource"
         },
-        "OneVerilog.vivado.language": {
+        "OneHDL.vivado.language": {
           "type": "string",
           "enum": [
             "auto",
@@ -54,7 +54,7 @@
           "default": "auto",
           "scope": "window"
         },
-        "OneVerilog.vivado.version": {
+        "OneHDL.vivado.version": {
           "type": "string",
           "enum": [
             "2024.2"
@@ -62,7 +62,7 @@
           "default": "2024.2",
           "scope": "window"
         },
-        "OneVerilog.vivado.help.autoOpen": {
+        "OneHDL.vivado.help.autoOpen": {
           "type": "string",
           "enum": [
             "onCompletion",
@@ -77,16 +77,16 @@
     "viewsContainers": {
       "panel": [
         {
-          "id": "OneVerilog-vivado-help-fixture",
+          "id": "OneHDL-vivado-help-fixture",
           "title": "Vivado Help"
         }
       ]
     },
     "views": {
-      "OneVerilog-vivado-help-fixture": [
+      "OneHDL-vivado-help-fixture": [
         {
           "type": "webview",
-          "id": "OneVerilog.vivadoHelpView",
+          "id": "OneHDL.vivadoHelpView",
           "name": "Command Reference"
         }
       ]

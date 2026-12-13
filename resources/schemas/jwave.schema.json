@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "one.verilog JWave WaveJSON",
+  "title": "One HDL JWave WaveJSON",
   "description": "Strict JSON schema for .jwave files. Renderable WaveDrom signal, assign, and reg roots are supported. Objects remain open so WaveRenderSVA and future renderer extensions can be validated by their own backends.",
   "type": "object",
   "minProperties": 1,

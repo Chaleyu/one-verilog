@@ -324,7 +324,7 @@ function propertyText(
     ].join("\n"),
     assertion: [
       `${name}_check: assert property (${name})`,
-      `  else $error(${JSON.stringify(`one-verilog SVA check ${name} failed`)});`,
+      `  else $error(${JSON.stringify(`one-hdl SVA check ${name} failed`)});`,
     ].join("\n"),
   };
 }

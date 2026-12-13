@@ -144,9 +144,9 @@ exports.run = async function run() {
     setPhase("extension-discovery");
     const extension = vscode.extensions.getExtension(extensionId);
     assert.ok(extension, `Development extension not found: ${extensionId}`);
-    assert.equal(extension.id, "chale.one-verilog");
-    assert.equal(extension.packageJSON.name, "one-verilog");
-    assert.equal(extension.packageJSON.displayName, "One Verilog");
+    assert.equal(extension.id, "chale.one-hdl");
+    assert.equal(extension.packageJSON.name, "one-hdl");
+    assert.equal(extension.packageJSON.displayName, "One HDL");
     assert.equal(
       samePath(extension.extensionPath, root),
       true,
@@ -171,7 +171,7 @@ exports.run = async function run() {
     const veribleDirectory = process.env.HDL_INTEGRATION_VERIBLE_DIR;
     assert.ok(veribleDirectory, "HDL_INTEGRATION_VERIBLE_DIR is required");
     setPhase("configuration");
-    const hdlConfiguration = vscode.workspace.getConfiguration("OneVerilog");
+    const hdlConfiguration = vscode.workspace.getConfiguration("OneHDL");
     await hdlConfiguration.update(
       "verible.path",
       veribleDirectory,
@@ -346,9 +346,9 @@ exports.run = async function run() {
           ["persistence-child.sv", "persistence-top.sv"],
         );
         const sourceItem = fileItems.find((item) =>
-          item.contextValue === "OneVerilog.projectFilesSource");
+          item.contextValue === "OneHDL.projectFilesSource");
         assert.ok(sourceItem);
-        assert.equal(sourceItem.command?.command, "OneVerilog.openProjectLocation");
+        assert.equal(sourceItem.command?.command, "OneHDL.openProjectLocation");
         assert.equal(
           samePath(
             sourceItem.command.arguments[0].fsPath,
@@ -358,7 +358,7 @@ exports.run = async function run() {
         );
         assert.deepEqual(
           fileTree.getChildren(secondFileRoot).map((item) =>
-            item.contextValue === "OneVerilog.projectFilesSource"
+            item.contextValue === "OneHDL.projectFilesSource"
               ? item.label
               : item.label),
           ["other-root.sv"],
@@ -367,7 +367,7 @@ exports.run = async function run() {
         fileTree.dispose();
       }
       await initialProbeController.setTop(probeFolder.uri, "persistence_top");
-      const topStateKey = `OneVerilog.project.top:${probeFolder.uri.toString()}`;
+      const topStateKey = `OneHDL.project.top:${probeFolder.uri.toString()}`;
       const storedTop = durable.get(topStateKey);
       assert.equal(storedTop?.name, "persistence_top");
       initialProbeController.dispose();
@@ -580,15 +580,15 @@ exports.run = async function run() {
       fs.rmSync(probeOtherFile, { force: true });
     }
 
-    await vscode.commands.executeCommand("OneVerilog.showLog");
-    await vscode.commands.executeCommand("OneVerilog.project.showFiles");
-    await vscode.commands.executeCommand("OneVerilog.project.showHierarchy");
-    await vscode.commands.executeCommand("OneVerilog.project.focus");
+    await vscode.commands.executeCommand("OneHDL.showLog");
+    await vscode.commands.executeCommand("OneHDL.project.showFiles");
+    await vscode.commands.executeCommand("OneHDL.project.showHierarchy");
+    await vscode.commands.executeCommand("OneHDL.project.focus");
     api = extension.exports;
     assert.equal(typeof api?.formatDocument, "function", "Formatting API missing");
     assert.equal(typeof api?.formatRange, "function", "Range formatting API missing");
 
-    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
+    const doctor = await vscode.commands.executeCommand("OneHDL.doctor");
     assert.equal(doctor?.workspaceTrusted, true, "Integration workspace is not trusted");
     assert.equal(doctor?.verible?.status, "available", "Verible Doctor status");
     assert.equal(doctor?.verible?.version, "v0.0-4298-g085eef05");
@@ -656,7 +656,7 @@ exports.run = async function run() {
     const childDeclaration = topHierarchy[0].children.find((node) => node.instance?.name === "u_child");
     assert.equal(childDeclaration?.instance?.nameSpan.start.line, 7);
     await vscode.commands.executeCommand(
-      "OneVerilog.openProjectLocation",
+      "OneHDL.openProjectLocation",
       vscode.Uri.file(projectTopFile),
       childDeclaration.instance.nameSpan.start.line,
       childDeclaration.instance.nameSpan.start.column,
@@ -827,13 +827,13 @@ exports.run = async function run() {
     const fullFormatDocument = await vscode.workspace.openTextDocument(fullFormatFile);
     const fullFormatEditor = await vscode.window.showTextDocument(fullFormatDocument);
     const resourceConfiguration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       fullFormatDocument.uri,
     );
 
     await resourceConfiguration.update(
       "verible.formatArgs",
-      ["--one-verilog-invalid-resource-flag"],
+      ["--one-hdl-invalid-resource-flag"],
       vscode.ConfigurationTarget.WorkspaceFolder,
     );
     await assert.rejects(

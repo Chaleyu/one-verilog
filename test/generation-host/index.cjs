@@ -218,9 +218,9 @@ exports.run = async function run() {
     const extensionId = `${manifest.publisher}.${manifest.name}`;
     const extension = vscode.extensions.getExtension(extensionId);
     assert.ok(extension, `Extension not found: ${extensionId}`);
-    assert.equal(extension.id, "chale.one-verilog");
-    assert.equal(extension.packageJSON.name, "one-verilog");
-    assert.equal(extension.packageJSON.displayName, "One Verilog");
+    assert.equal(extension.id, "chale.one-hdl");
+    assert.equal(extension.packageJSON.name, "one-hdl");
+    assert.equal(extension.packageJSON.displayName, "One HDL");
     const expectedExtensionRoot =
       process.env.HDL_GENERATION_EXPECTED_EXTENSION_ROOT;
     const activated = expectedExtensionRoot
@@ -237,12 +237,12 @@ exports.run = async function run() {
     stage = "manifest commands";
     const commands = await vscode.commands.getCommands(true);
     for (const command of [
-      "OneVerilog.generateInstantiation",
-      "OneVerilog.copyInstantiation",
-      "OneVerilog.insertInstantiationPreview",
-      "OneVerilog.generateTestbench",
-      "OneVerilog.generateSimulationTask",
-      "OneVerilog.previewConfigurationMigration",
+      "OneHDL.generateInstantiation",
+      "OneHDL.copyInstantiation",
+      "OneHDL.insertInstantiationPreview",
+      "OneHDL.generateTestbench",
+      "OneHDL.generateSimulationTask",
+      "OneHDL.previewConfigurationMigration",
     ]) {
       assert.ok(commands.includes(command), `Command not registered: ${command}`);
     }
@@ -821,8 +821,8 @@ exports.run = async function run() {
       stage = `${command}: select declaration ${rootBDeclaration.name}`;
       await selectQuickPick(tracked, `${command} declaration`, declarationIndex);
       if (
-        (command === "OneVerilog.generateInstantiation"
-          || command === "OneVerilog.copyInstantiation")
+        (command === "OneHDL.generateInstantiation"
+          || command === "OneHDL.copyInstantiation")
         && !tracked.settled
       ) {
         stage = `${command}: companion-signal QuickPick`;
@@ -839,21 +839,21 @@ exports.run = async function run() {
       return await awaitTrackedCommand(tracked, command);
     };
     const commandInstantiation = await executeGenerationCommand(
-      "OneVerilog.generateInstantiation",
+      "OneHDL.generateInstantiation",
     );
     const commandInstantiationOnly = await executeGenerationCommand(
-      "OneVerilog.generateInstantiation",
+      "OneHDL.generateInstantiation",
       false,
     );
     const commandCopy = await executeGenerationCommand(
-      "OneVerilog.copyInstantiation",
+      "OneHDL.copyInstantiation",
       true,
     );
     const commandTestbench = await executeGenerationCommand(
-      "OneVerilog.generateTestbench",
+      "OneHDL.generateTestbench",
     );
     const commandSimulationTask = await executeGenerationCommand(
-      "OneVerilog.generateSimulationTask",
+      "OneHDL.generateSimulationTask",
     );
     assert.match(
       commandInstantiation?.document.getText(),
@@ -1055,12 +1055,12 @@ exports.run = async function run() {
       vscode.workspace.getConfiguration().inspect("verible.arguments"),
     ]);
     const newBefore = JSON.stringify([
-      vscode.workspace.getConfiguration().inspect("OneVerilog.verible.path"),
-      vscode.workspace.getConfiguration().inspect("OneVerilog.verible.serverArgs"),
+      vscode.workspace.getConfiguration().inspect("OneHDL.verible.path"),
+      vscode.workspace.getConfiguration().inspect("OneHDL.verible.serverArgs"),
     ]);
 
     const migration = await vscode.commands.executeCommand(
-      "OneVerilog.previewConfigurationMigration",
+      "OneHDL.previewConfigurationMigration",
     );
     assert.ok(migration, "Migration preview was not generated");
     assert.equal(migration.document.uri.scheme, "untitled");
@@ -1068,13 +1068,13 @@ exports.run = async function run() {
     const migrationJson = JSON.parse(migration.document.getText());
     assert.equal(migrationJson.writesFiles, false);
     assert.equal(
-      migrationJson.proposedSettings["OneVerilog.verible.serverArgs"][0],
+      migrationJson.proposedSettings["OneHDL.verible.serverArgs"][0],
       oldArguments[0],
     );
     assert.equal(
       Object.prototype.hasOwnProperty.call(
         migrationJson.proposedSettings,
-        "OneVerilog.vhdlLs.path",
+        "OneHDL.vhdlLs.path",
       ),
       false,
       "Removed VHDL-LS settings must not be migrated",
@@ -1099,8 +1099,8 @@ exports.run = async function run() {
     );
     assert.equal(
       JSON.stringify([
-        vscode.workspace.getConfiguration().inspect("OneVerilog.verible.path"),
-        vscode.workspace.getConfiguration().inspect("OneVerilog.verible.serverArgs"),
+        vscode.workspace.getConfiguration().inspect("OneHDL.verible.path"),
+        vscode.workspace.getConfiguration().inspect("OneHDL.verible.serverArgs"),
       ]),
       newBefore,
       "Migration preview must not write target settings",
@@ -1109,7 +1109,7 @@ exports.run = async function run() {
 
     stage = "migration scope precedence";
     const migrationSourceKey = "verible.arguments";
-    const migrationTargetKey = "OneVerilog.verible.serverArgs";
+    const migrationTargetKey = "OneHDL.verible.serverArgs";
     const workspaceSettingsPath = vscode.workspace.workspaceFile.fsPath;
     const globalSettingsPath = path.join(ownedUserDataDir, "User", "settings.json");
     const folderSettingsPaths = [rootAPath, rootBPath].map((rootPath) =>
@@ -1141,7 +1141,7 @@ exports.run = async function run() {
       if (file) await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
       const before = settingsPaths.map((settingsFile) =>
         fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile) : undefined);
-      const result = await vscode.commands.executeCommand("OneVerilog.previewConfigurationMigration");
+      const result = await vscode.commands.executeCommand("OneHDL.previewConfigurationMigration");
       assert.ok(result?.document, "Scoped migration preview was not generated");
       const preview = JSON.parse(result.document.getText());
       assert.deepEqual(preview.configurationScope, expectedScope);

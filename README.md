@@ -1,14 +1,14 @@
-# One Verilog
+# One HDL
 
 Explore Verilog and SystemVerilog designs with Slang, trace signal connections, find UVM factory registrations and format code with Verible. Preview WaveDrom timing diagrams in the editor.
 
-Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS Apple Silicon packages include Slang CLI, slang-server and Verible. For remote workspaces, choose the package for the extension host.
+Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS Apple Silicon packages include the shared One HDL server, Slang CLI, slang-server and Verible. For remote workspaces, choose the package for the extension host.
 
 用于 VS Code 的 Verilog 和 SystemVerilog 扩展。用 Slang 解析工程语义、按参数展开实例并追溯连接，用 Verible 格式化代码。语言服务不可用时，仍可使用内置导航。
 
 [中文指南][user-guide-zh] · [English guide][user-guide-en] · [管脚检查][pincheck-zh] · [Pin checks][pincheck-en] · [更新日志][changelog]
 
-[源码仓库](https://github.com/Chaleyu/vscode-one-verilog) · [版本下载](https://github.com/Chaleyu/vscode-one-verilog/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-verilog/issues)
+[源码仓库](https://github.com/Chaleyu/vscode-one-hdl) · [版本下载](https://github.com/Chaleyu/vscode-one-hdl/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-hdl/issues)
 
 ## 工程导航、重构与仿真
 
@@ -18,40 +18,40 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 - 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
 - 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
 
-## 安装 0.6.3 预发布版
+## 安装 0.7.0 预发布版
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
-1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-verilog/releases/tag/v0.6.3) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
+1. 版本发布后，从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.7.0) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
 2. 核对 VSIX 的 SHA-256。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
-3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One Verilog: 运行诊断**（Doctor） 检查语言服务和工具路径。
+3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One HDL: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
 平台包内置 Slang CLI、slang-server 和 Verible，首次使用时按需解压。本地工具路径可分别覆盖。Vivado 需另行安装。
 
-升级后如扩展列表仍显示旧名称或图标，请在当前窗口执行 `Developer: Reload Window`（开发人员: 重新加载窗口），再在扩展列表中搜索 `@id:chale.one-verilog`，核对显示名 **One Verilog** 和已安装版本。
+升级后如扩展列表仍显示旧名称或图标，请在当前窗口执行 `Developer: Reload Window`（开发人员: 重新加载窗口），再在扩展列表中搜索 `@id:chale.one-hdl`，核对显示名 **One HDL** 和已安装版本。
 
 ## 升级说明
 
-0.6.3 加粗并居中了透明方波 V 图标，与 One Markdown 的蓝青渐变和折角风格保持一致。从 0.6.x 升级无需修改配置。
+0.7.0 的扩展 ID 从 `chale.one-verilog` 改为 `chale.one-hdl`。VS Code 会将它识别为新扩展。请先禁用旧版，再安装 **One HDL**。将用户设置、工作区设置、快捷键和任务中的 `OneVerilog.` 前缀改为 `OneHDL.`，保留后面的键名，例如 `OneHDL.verible.path` 和 `OneHDL.doctor`。扩展不会自动修改这些文件。
 
-扩展列表和命令面板使用 **One Verilog**，扩展 ID 仍为 `chale.one-verilog`。从 0.5.9 或更早版本升级时，请将用户设置、工作区设置、快捷键和任务中的扩展前缀改为 `OneVerilog.`，保留后面的键名。例如 `OneVerilog.verible.path` 和 `OneVerilog.doctor`。扩展不会自动改写这些文件。
+新扩展使用独立的工作区状态和工具缓存。请按需重新打开 Vivado 工程、选择顶层并重建诊断基线。
 
-工作区状态也使用新前缀。升级后如需沿用之前的工程选择，请重新打开 Vivado 工程、选择顶层并按需重建诊断基线。已有工具缓存可继续使用。
+在可信工程中，One HDL 与 Zed 共用的 [Rust 后端](https://github.com/Chaleyu/one-hdl-core) 使用 Tree-sitter 增量解析已打开的 Verilog 和 SystemVerilog 文件。层次视图可预览未保存的模块和实例。遇到语法错误、条件编译、包含指令或后端不可用时，视图沿用已保存的索引。编译和重构仍使用工程数据，Slang 负责语义分析和实例展开，Verible 负责格式化。
 
 ## 常用工作流
 
 | 任务 | 入口 |
 | --- | --- |
-| 浏览设计 | 打开 XPR 或源文件，在资源管理器的 **One Verilog** 中展开设计源，点击文件夹图标切换到目录树 |
-| 核对参数和连接 | 在 **One Verilog** 中预览编译输入，再展开实例 |
+| 浏览设计 | 打开 XPR 或源文件，在资源管理器的 **One HDL** 中展开设计源，点击文件夹图标切换到目录树 |
+| 核对参数和连接 | 在 **One HDL** 中预览编译输入，再展开实例 |
 | 整理源文件 | 使用 VS Code 的格式化文档或格式化选区命令 |
 | 绘制时序图 | 打开 `.jwave` 文件，在底部面板预览波形并导出 SVG 或 PNG |
 
-[user-guide-zh]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.zh-CN.md
-[user-guide-en]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/user-guide.en.md
-[pincheck-zh]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/pincheck.zh-CN.md
-[pincheck-en]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/pincheck.en.md
-[changelog]: https://github.com/Chaleyu/vscode-one-verilog/blob/main/CHANGELOG.md
+[user-guide-zh]: https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/user-guide.zh-CN.md
+[user-guide-en]: https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/user-guide.en.md
+[pincheck-zh]: https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/pincheck.zh-CN.md
+[pincheck-en]: https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/pincheck.en.md
+[changelog]: https://github.com/Chaleyu/vscode-one-hdl/blob/main/CHANGELOG.md
 
 ## 支持范围
 
@@ -73,7 +73,7 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 - 五厂商约束：Xilinx XDC、Altera QSF/SDC、Anlogic ADC/SDC、Pango PDC/SDC、Microchip PDC/SDC 保守子集。
 - 内置静态规则：23 条 Verilog/SystemVerilog 检查，10k 行语料中位 <10ms（开发机）。
 - macOS arm64、Windows x64 和 Linux x64（glibc）平台包在首次使用时将对应工具解压到扩展缓存。SystemVerilog interface、package、长文件和多顶层模块树可开箱索引
-- 资源管理器只保留一棵 **One Verilog** 工程树。设计源、约束和仿真源按 XPR 分组。右键已解析的实例可设为顶层，按 F7 可跳到例化行。
+- 资源管理器只保留一棵 **One HDL** 工程树。设计源、约束和仿真源按 XPR 分组。右键已解析的实例可设为顶层，按 F7 可跳到例化行。
 - `Initialize Project Configuration` 只在未命名文档中预览原生
   `verible.filelist`，不写入或覆盖工作区文件
 - `Generate Instantiation`：按声明顺序生成 Verilog/SystemVerilog 的具名参数和端口关联
@@ -91,8 +91,8 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
   当前 `.jwave`，源码编辑器保留在上方，并支持手动刷新和按文档开启的 live preview
 - 波形 Webview 支持 VS Code native color theme、WaveDrom 版式皮肤、过滤后 SVG、真实 canvas PNG、
   SVG 文件导出和显式点击复制图像
-- 命令 `One Verilog: Doctor`：显示宿主、信任状态、Verible 路径与版本
-- 命令 `One Verilog: Show Log`：打开扩展输出日志
+- 命令 `One HDL: Doctor`：显示宿主、信任状态、Verible 路径与版本
+- 命令 `One HDL: Show Log`：打开扩展输出日志
 - Verilog/SV 选区格式化和 BOM、行尾、末尾换行保护
 - 同一文档的新请求取消旧请求；文档版本变化、取消、超时或失败时不产生编辑
 - 受限工作区禁止执行外部 Verible；VHDL 使用内置静态解析提供基础编辑/大纲/导航/补全
@@ -193,7 +193,7 @@ typed callback 已保留在 host 边界，但 SVA 生成与逐拍语义验收仍
 工程发现优先读取根目录原生 `verible.filelist`；没有该文件时扫描 HDL 源文件。
 VHDL-LS 原生 `vhdl_ls.toml` 的 `libraries` 文件集合会加入对应根。扫描忽略
 `.git`、`.hg`、`.svn`、`node_modules`、`build`、`dist`、`out`、`coverage`
-和 `OneVerilog.project.exclude`，不跟随符号链接。VHDL library glob 从首个
+和 `OneHDL.project.exclude`，不跟随符号链接。VHDL library glob 从首个
 通配符前的固定目录开始遍历，`rtl/**/*.vhd` 不会被误当成
 `rtl/**` 目录；起点或中间路径为 junction/symlink 时不向外根扫描。
 
@@ -214,7 +214,7 @@ conditional 标记展示；未找到类型、同名歧义、循环和宏派生�
 零候选或多候选都会清除旧选择并提示重新选择。
 
 SV 索引需要 `verible-verilog-syntax`，解析顺序与其他 Verible 工具一致：
-`OneVerilog.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
+`OneHDL.verible.path` 目录 > 已验证缓存 > `PATH`，不会自动下载。受限工作区
 不启动原生索引进程，状态明确显示 SV 索引工具不可用；基础编辑、内置导航以及打包的
 VHDL 静态工程分析 保持可用。混合工程中即使 SV 工具缺失，已经解析的
 VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用被清空。
@@ -227,19 +227,19 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
 
 ## 使用 Slang 实例层次和追溯
 
-1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneVerilog.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
-2. 在资源管理器的 **One Verilog** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
-3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-verilog/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
+1. 在可信工程中使用匹配平台的离线包，默认无需配置。要使用本地 CLI，请把 `OneHDL.validation.slang.path` 设为可执行文件或其目录。实例分析按需启动 CLI，独立于常驻的 `slang-server`。本版验证了 CLI 12.2 和服务器 0.3.1。
+2. 在资源管理器的 **One HDL** 视图运行 **预览 Slang 编译输入**。可打开 XPR 选择设计或仿真，也可打开单个 .f 或 .fl 清单或选择当前索引。核对源文件顺序、头文件路径、宏、顶层、排除项和现有配置。嵌套 `-F` 内容相对清单目录，`-f` 内容相对工程根。
+3. 若要将输入交给语言服务器，在预览页运行 **从预览创建 Slang 配置**。只新建 `.slang/server.json` 和 `.slang/one-hdl/project.f`。已有文件请自行对照预览合并。Doctor 中的构建路径确认只代表服务报告了该路径。
 4. 保存源文件，运行 **展开 Slang 实例层次**。可跳过上一步直接使用预览输入。点击节点定位例化，使用节点操作跳转到定义、父实例或追溯信号。展开后也可点击编辑器端口箭头，有多个实例时需选择路径。输入变化后重新预览并展开。
 5. 追溯显示结构连接，位宽为端点的声明宽度。静态切片和等宽拼接会过滤无关位段，不推断逻辑值、条件成立或仿真时序。未知模块按黑盒显示。复杂表达式、动态选择和未接端口可能停止追溯。命令限时 60 秒，输出上限 64 MiB，追溯最多 24 跳、500 条边。工具不可用或超限时保留静态层次和原有追溯。
 
 ## 语言服务
 
-每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 语言服务器。VHDL 使用内置静态导航。
+每个可信的本地或原生远端工程根按需启动一个 Verilog/SystemVerilog 主语言服务器。One HDL 另外使用一个共享进程为层次视图提供结构数据。VHDL 使用内置静态导航。
 
-- `OneVerilog.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
-- `OneVerilog.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
-- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `OneVerilog.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
+- `OneHDL.languageServices.backend` 默认值为 `auto`，优先查找 `slang-server`，未找到时使用 Verible LS。选择 `slang` 或 `verible` 可锁定后端。服务不可用时保留内置导航。用 Doctor 查看所选服务、路径和状态。
+- `OneHDL.languageServices.slangServerPath` 填写包含 `slang-server` 的目录，留空时优先使用内置或已验证的缓存版本，其次查找 PATH。工程参数由服务器读取 [Slang 配置](https://hudson-trading.github.io/slang-server/start/config/)，本扩展不会自动把 XPR 或 verible.filelist 转成 Slang 配置。
+- Slang 服务运行时暂停自动启用的 `slang` 命令行保存检查。显式设置 `OneHDL.validation.slang.enabled` 为 true 可同时运行两者。格式化仍使用 Verible，SV 工程树仍使用现有静态索引。
 
 - Verible：定义、引用、大纲及带 `Verible` 来源的诊断；支持程度以原生后端为准，
   不承诺完整 UVM 语义、hover 或 SV rename。
@@ -250,7 +250,7 @@ VHDL entity/architecture 声明仍保留在工程模型，不会因 SV 不可用
   新路径属于该根时保留对应条目，不发送空事件。
 - LSP 的全文、选区和输入时格式化 feature 均不注册，标准格式化继续由 M2 协调器负责。
 - 禁用服务、移除根目录或退出扩展时清理客户端、诊断和进程；异常退出最多自动重启
-  一次，之后使用 `One Verilog: Restart Language Services` 显式恢复。
+  一次，之后使用 `One HDL: Restart Language Services` 显式恢复。
 - 该重启命令作用于当前编辑器所属根；没有所属根时重启已打开文档对应的全部根。
   Doctor 日志及返回报告包含每根状态、工具路径、PID、重启次数、后端能力、标准库
   配置路径及实际注册的格式化 feature 列表。
@@ -265,11 +265,11 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 
 ## Verible
 
-使用平台包时可以留空。若要覆盖内置 Verible，可将 `OneVerilog.verible.path` 设为本地可执行文件所在的目录。
+使用平台包时可以留空。若要覆盖内置 Verible，可将 `OneHDL.verible.path` 设为本地可执行文件所在的目录。
 
 ```json
 {
-  "OneVerilog.verible.path": "C:\\Tools\\verible\\bin"
+  "OneHDL.verible.path": "C:\\Tools\\verible\\bin"
 }
 ```
 
@@ -279,7 +279,7 @@ Verible 模式下，修改本根的 `verible.filelist` 或 `.rules.verible_lint`
 
 当前开发验收使用固定 release `v0.0-4298-g085eef05`。扩展从 stdin 读取
 编辑器当前缓冲区，以原文件名作为诊断提示，并将文档目录设为工作目录。它会
-向上查找 `.rules.verible_format`，也可通过 `OneVerilog.verible.formatArgs`
+向上查找 `.rules.verible_format`，也可通过 `OneHDL.verible.formatArgs`
 传入独立 argv 参数。调用使用 `shell: false` 和
 `--failsafe_success=false`；Verible 非零退出不会改写文档。
 
@@ -295,7 +295,7 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 所有规则文件合计最多 64 KiB。相对路径以文档工作目录为基准，路径可包含空格。
 规则内容与直接参数使用相同的样式允许列表；argv 尾部仍追加 `--inplace=false`。
 
-格式化超时由 `OneVerilog.tools.timeoutMs` 控制，默认 10000 ms。一次请求的
+格式化超时由 `OneHDL.tools.timeoutMs` 控制，默认 10000 ms。一次请求的
 时限包含等待格式化 slot 和执行时间；同一时间最多运行两个格式化任务。
 
 ## 格式化行为
@@ -317,29 +317,31 @@ failsafe 和编辑器控制的换行/缩进 flag 会被拒绝。规则文件由�
 
 | 设置 | 默认值 | 用途 |
 |---|---:|---|
-| `OneVerilog.verible.path` | 空 | `verible-verilog-format` 所在目录 |
-| `OneVerilog.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
-| `OneVerilog.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
-| `OneVerilog.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
-| `OneVerilog.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
-| `OneVerilog.languageServices.enabled` | `true` | 按根懒启动语言服务 |
-| `OneVerilog.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
-| `OneVerilog.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
-| `OneVerilog.waveform.livePreviewDelayMs` | `180` | JWave live preview 更新延迟 |
-| `OneVerilog.waveform.skin` | `auto` | WaveDrom 版式宽度；颜色始终跟随 VSCode 主题 |
+| `OneHDL.verible.path` | 空 | `verible-verilog-format` 所在目录 |
+| `OneHDL.verible.formatArgs` | `[]` | 独立传入的 Verible 格式化参数 |
+| `OneHDL.verible.serverArgs` | `[]` | Verible LS 的独立 argv 参数 |
+| `OneHDL.languageServices.backend` | `auto` | 按根选择 auto、slang 或 verible |
+| `OneHDL.languageServices.slangServerPath` | 空 | 包含 slang-server 的目录 |
+| `OneHDL.languageServices.enabled` | `true` | 按根懒启动语言服务 |
+| `OneHDL.tools.timeoutMs` | `10000` | 排队与执行的总超时 |
+| `OneHDL.project.exclude` | `[]` | 工程发现额外排除的相对路径或 glob |
+| `OneHDL.waveform.livePreviewDelayMs` | `180` | JWave live preview 更新延迟 |
+| `OneHDL.waveform.skin` | `auto` | WaveDrom 版式宽度；颜色始终跟随 VSCode 主题 |
 
 ## 开发与检查
 
-开发使用 Node.js 24、pnpm 11.25.0 和 VS Code。克隆仓库后先进行源码检查。
+开发使用 Node.js 24、pnpm 11.25.0、Rust、C 编译器、Python 3 和 VS Code。克隆仓库后先进行源码检查。
 
 ```sh
+git submodule update --init core
 pnpm install --frozen-lockfile
+pnpm run build:core
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.6.3`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.7.0`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
 
-[开发与贡献](https://github.com/Chaleyu/vscode-one-verilog/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/vscode-one-verilog/blob/main/docs/ci-release.md)
+[开发与贡献](https://github.com/Chaleyu/vscode-one-hdl/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md)
 
 开发目录中的真实 Verible 测试和集成宿主默认查找固定研究工具目录。也可用
 `VERIBLE_FORMAT_EXECUTABLE` 或 `HDL_INTEGRATION_VERIBLE_DIR` 指定等价工具。

@@ -27,16 +27,16 @@ exports.run = async () => {
   let api;
   try {
     if (process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT) {
-      ({api} = await activateExtensionFromRoot({extensionId:"chale.one-verilog",
+      ({api} = await activateExtensionFromRoot({extensionId:"chale.one-hdl",
         extensionRoot:process.env.HDL_LSP_EXPECTED_EXTENSION_ROOT}));
     } else {
-      const extension = vscode.extensions.getExtension("chale.one-verilog");
+      const extension = vscode.extensions.getExtension("chale.one-hdl");
       assert.equal(extension.extensionPath,process.env.HDL_LSP_EXTENSION_ROOT);
       api = await extension.activate();
     }
     const folder = vscode.workspace.workspaceFolders[0];
     const file = name => vscode.Uri.joinPath(folder.uri,name);
-    const exec = (command,...args) => vscode.commands.executeCommand("OneVerilog.slang."+command,...args);
+    const exec = (command,...args) => vscode.commands.executeCommand("OneHDL.slang."+command,...args);
     const service = () => api.languageServices.reports().find(s=>s.root===folder.uri.toString());
     const selected = await vscode.workspace.openTextDocument(file("selected.sv"));
     await vscode.window.showTextDocument(selected);
@@ -45,7 +45,7 @@ exports.run = async () => {
     assert.equal(service().family,"slang");
     assert.equal(service().source,embedded ? "cache" : "explicit");
     if (embedded) {
-      const config = vscode.workspace.getConfiguration("OneVerilog",folder.uri);
+      const config = vscode.workspace.getConfiguration("OneHDL",folder.uri);
       for (const setting of ["verible.path","validation.slang.path","languageServices.slangServerPath"]) {
         assert.equal(config.get(setting),"");
       }
@@ -84,7 +84,7 @@ exports.run = async () => {
     await locate(selected,4);
     checks.push("native Slang receives generated build, macro and ordered include dirs");
     await delay(550);
-    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
+    const doctor = await vscode.commands.executeCommand("OneHDL.doctor");
     assert.equal(doctor.slangProjects.find(p=>p.root===folder.uri.toString()).state,"server acknowledged build path");
     const generated = await exec("elaborate",folder.uri);
     assert.equal(generated.roots[0].path,"selected");
@@ -97,11 +97,11 @@ exports.run = async () => {
     await locate(sibling,6,neighbor);
     assert.equal(neighbor().pid,otherPid);
     assert.ok(!fs.existsSync(vscode.Uri.joinPath(other.uri,".slang").fsPath));
-    const changed = await vscode.commands.executeCommand("OneVerilog.doctor");
+    const changed = await vscode.commands.executeCommand("OneHDL.doctor");
     assert.equal(changed.slangProjects.find(p=>p.root===folder.uri.toString()).state,"stale");
     await assert.rejects(exec("elaborate",folder.uri),/changed/);
     checks.push("removing PICK reverses raw server definition in A and preserves B");
-    const config = vscode.workspace.getConfiguration("OneVerilog",folder.uri);
+    const config = vscode.workspace.getConfiguration("OneHDL",folder.uri);
     const update = (key,value) => config.update(key,value,vscode.ConfigurationTarget.WorkspaceFolder);
     const target = await vscode.workspace.openTextDocument(file("top.sv"));
     await vscode.window.showTextDocument(target);

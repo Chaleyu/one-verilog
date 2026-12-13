@@ -316,7 +316,7 @@ test("installs the real Verible package, reuses its verified cache offline", {
   });
   // An existing installation must stay usable offline after the rename.
   await rename(
-    join(result.installed.readyPath, ".one-verilog-install.json"),
+    join(result.installed.readyPath, ".one-hdl-install.json"),
     join(result.installed.readyPath, ".hdl-toolkit-install.json"),
   );
   const cached = await offline.install("verible", { offline: true });
@@ -371,12 +371,12 @@ test("installs the real VHDL-LS package with its standard libraries", {
   const libraryConfig = join(libraryRoot, "vhdl_ls.toml");
   const standardLibrary = join(libraryRoot, "std", "standard.vhd");
   const receipt = JSON.parse(await readFile(
-    join(result.installed.readyPath, ".one-verilog-install.json"),
+    join(result.installed.readyPath, ".one-hdl-install.json"),
     "utf8",
   ));
   assert.ok(receipt.payloads.length > 10);
   assert.equal(receipt.payloads.some((entry) =>
-    entry.relativePath === ".one-verilog-install.json"), false);
+    entry.relativePath === ".one-hdl-install.json"), false);
   assert.equal(receipt.payloads.some((entry) =>
     entry.relativePath.endsWith("/vhdl_libraries/vhdl_ls.toml")), true);
   await access(libraryConfig);
@@ -784,7 +784,7 @@ test("real v0.87 to v0.88 rollback resolves and initializes the old LSP offline"
 test("downloads the fixed VHDL-LS asset only in an explicit network smoke test", {
   skip:
     process.platform !== "win32"
-    || process.env.ONE_VERILOG_NETWORK_SMOKE !== "1",
+    || process.env.ONE_HDL_NETWORK_SMOKE !== "1",
 }, async (t) => {
   const storage = await tempStorage(t);
   const phases = [];

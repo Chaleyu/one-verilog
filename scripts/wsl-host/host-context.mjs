@@ -354,15 +354,15 @@ export async function isolateRemoteWslServerExtensionRoot(extensionDirectory) {
   const serverScript = path.join(extensionDirectory, "scripts", "wslServer.sh");
   const original = await readFile(serverScript, "utf8");
   const insertion = [
-    "if [ -z \"$ONE_VERILOG_WSL_EXTENSIONS\" ]; then",
-    "\techo \"ONE_VERILOG_WSL_EXTENSIONS is required for the isolated host run.\" >&2",
+    "if [ -z \"$ONE_HDL_WSL_EXTENSIONS\" ]; then",
+    "\techo \"ONE_HDL_WSL_EXTENSIONS is required for the isolated host run.\" >&2",
     "\texit 64",
     "fi",
-    "if [ -z \"$ONE_VERILOG_WSL_SERVER_DATA\" ]; then",
-    "\techo \"ONE_VERILOG_WSL_SERVER_DATA is required for the isolated host run.\" >&2",
+    "if [ -z \"$ONE_HDL_WSL_SERVER_DATA\" ]; then",
+    "\techo \"ONE_HDL_WSL_SERVER_DATA is required for the isolated host run.\" >&2",
     "\texit 64",
     "fi",
-    "export VSCODE_EXTENSIONS=\"$ONE_VERILOG_WSL_EXTENSIONS\"",
+    "export VSCODE_EXTENSIONS=\"$ONE_HDL_WSL_EXTENSIONS\"",
     "",
   ].join("\n");
   const marker = "\"$VSCODE_REMOTE_BIN/$COMMIT/bin/$SERVER_APPNAME\" \"$@\"\n";
@@ -400,7 +400,7 @@ export async function isolateRemoteWslServerExtensionRoot(extensionDirectory) {
   );
   const patched = withoutDownload.replace(
     marker,
-    `${insertion}\"$VSCODE_REMOTE_BIN/$COMMIT/bin/$SERVER_APPNAME\" \"$@\" --extensions-dir \"$ONE_VERILOG_WSL_EXTENSIONS\" --server-data-dir \"$ONE_VERILOG_WSL_SERVER_DATA\"\n`,
+    `${insertion}\"$VSCODE_REMOTE_BIN/$COMMIT/bin/$SERVER_APPNAME\" \"$@\" --extensions-dir \"$ONE_HDL_WSL_EXTENSIONS\" --server-data-dir \"$ONE_HDL_WSL_SERVER_DATA\"\n`,
   );
   await writeFile(serverScript, patched, "utf8");
   return {
@@ -436,7 +436,7 @@ export async function packageHarness(runDirectory, context) {
   if (typeof bin !== "string") {
     throw new Error("Unable to locate the installed vsce CLI.");
   }
-  const harnessVsix = path.join(runDirectory, "one-verilog-wsl-host.vsix");
+  const harnessVsix = path.join(runDirectory, "one-hdl-wsl-host.vsix");
   const result = await command(process.execPath, [
     path.join(vsceRoot, bin),
     "package",
@@ -527,14 +527,14 @@ export async function launchRemoteHost(options) {
       withWslEnvVariable(
         withWslPathVariable(
           process.env,
-          "ONE_VERILOG_WSL_EXTENSIONS",
+          "ONE_HDL_WSL_EXTENSIONS",
           extensionRootWindows,
         ),
-        "ONE_VERILOG_WSL_SERVER_DATA",
+        "ONE_HDL_WSL_SERVER_DATA",
         serverDataRootWindows,
         { translatePath: true },
       ),
-      "ONE_VERILOG_WSL_RUN_TOKEN",
+      "ONE_HDL_WSL_RUN_TOKEN",
       runToken,
     );
   const child = spawn(codeExecutable, args, {

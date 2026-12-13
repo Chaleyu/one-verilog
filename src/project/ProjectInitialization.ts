@@ -39,7 +39,7 @@ export function createProjectInitializationPreviews(
       targetPath: path.join(root, "verible.filelist"),
       fileName: "verible.filelist",
       content: [
-        "# One Verilog initialization preview. Review, then save explicitly.",
+        "# One HDL initialization preview. Review, then save explicitly.",
         ...verilog,
         "",
       ].join("\n"),
@@ -56,7 +56,7 @@ export function createProjectInitializationPreviews(
       targetPath: path.join(root, "vhdl_ls.toml"),
       fileName: "vhdl_ls.toml",
       content: [
-        "# One Verilog initialization preview. Review, then save explicitly.",
+        "# One HDL initialization preview. Review, then save explicitly.",
         "[libraries]",
         `defaultlib.files = [${vhdl.join(", ")}]`,
         "",

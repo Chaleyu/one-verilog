@@ -8,7 +8,7 @@ import * as path from "node:path";
 
 import { PinCheckInputError } from "./types";
 
-export const PINCHECK_OWNER_FILE = ".one-verilog-pincheck-owner";
+export const PINCHECK_OWNER_FILE = ".one-hdl-pincheck-owner";
 
 export interface OwnedPinCheckOutput {
   readonly directory: string;

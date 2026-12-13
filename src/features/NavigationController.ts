@@ -102,7 +102,7 @@ export class NavigationController implements vscode.Disposable {
       vscode.workspace.onDidCloseTextDocument(document => this.invalidate(document.uri)),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.clear()),
       vscode.workspace.onDidChangeConfiguration(event => {
-        if (event.affectsConfiguration("OneVerilog.project")) this.clear();
+        if (event.affectsConfiguration("OneHDL.project")) this.clear();
       }),
     );
   }
@@ -237,7 +237,7 @@ export class NavigationController implements vscode.Disposable {
 
   private async loadProject(folder: vscode.WorkspaceFolder, generation: number): Promise<readonly NavigationSource[]> {
     const configuration = await loadNativeProjectConfiguration({ root: folder.uri.fsPath });
-    const exclude = vscode.workspace.getConfiguration("OneVerilog", folder.uri).get<string[]>("project.exclude", []);
+    const exclude = vscode.workspace.getConfiguration("OneHDL", folder.uri).get<string[]>("project.exclude", []);
     const project = await discoverProjectSources({ root: folder.uri.fsPath, configuration, exclude, maxFiles: 5_000 });
     if (project.truncated) this.log(`Source navigation reached its file limit in ${folder.name}. Narrow the project file set.`);
     const result: NavigationSource[] = [];

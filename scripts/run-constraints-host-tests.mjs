@@ -27,7 +27,7 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-constraints-host-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-constraints-host-"));
 const workspace = join(tempRoot, "workspace");
 const source = join(workspace, "top.ucf");
 const vectorSource = join(workspace, "vector.ucf");
@@ -104,7 +104,7 @@ writeFileSync(join(workspace, "alt_top.sv"), [
   "",
 ].join("\n"));
 writeFileSync(join(workspace, ".vscode", "settings.json"), JSON.stringify({
-  "OneVerilog.verible.path": veribleDirectory,
+  "OneHDL.verible.path": veribleDirectory,
 }, null, 2));
 
 try {
@@ -114,7 +114,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_CONSTRAINTS_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-constraints-vsix-",
+      temporaryPrefix: "one-hdl-constraints-vsix-",
     });
     extensionRoot = vsixHost.extensionRoot;
   } else {

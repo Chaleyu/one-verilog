@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-label="One Verilog">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-label="One HDL">
   <defs>
     <linearGradient id="signal" x1="0.08" y1="0.55" x2="0.82" y2="0.48">
       <stop stop-color="#1357FB"/>

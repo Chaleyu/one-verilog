@@ -8,7 +8,7 @@ exports.run = async () => {
   const checks=[];
   const report={passed:false,checks,vscodeVersion:vscode.version,workspaceTrusted:vscode.workspace.isTrusted};
   try {
-    await activateExtensionFromRoot({extensionId:'chale.one-verilog',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
+    await activateExtensionFromRoot({extensionId:'chale.one-hdl',extensionRoot:process.env.HDL_ORDINARY_EXTENSION});
     assert.equal(vscode.workspace.workspaceFolders,undefined,'Single-file acceptance must have no workspace folder');
     const document=await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(process.env.HDL_ORDINARY_WORKSPACE,'top.sv')));
     assert.equal(document.languageId,'systemverilog');

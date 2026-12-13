@@ -60,7 +60,7 @@ if (!languagePackSourceUnchanged && !runnerError) {
   );
 }
 const recorded = {
-  kind: "one-verilog-manifest-locale-host",
+  kind: "one-hdl-manifest-locale-host",
   passed: !runnerError && results.length === locales.length,
   verificationScope:
     "vscode.env.language, localized extension.packageJSON, and command registration",
@@ -100,7 +100,7 @@ if (!recorded.passed) {
 function runLocale(locale, attempts) {
   const temporaryRoot = vsixPath
     ? undefined
-    : mkdtempSync(join(tmpdir(), `one-verilog-locale-${locale}-`));
+    : mkdtempSync(join(tmpdir(), `one-hdl-locale-${locale}-`));
   let vsixHost;
   let userDataDir;
   let extensionsDir;
@@ -131,7 +131,7 @@ function runLocale(locale, attempts) {
         manifest,
         expectedSha256: process.env.HDL_LOCALE_VSIX_SHA256,
         codeExecutable,
-        temporaryPrefix: `one-verilog-locale-${locale}-vsix-`,
+        temporaryPrefix: `one-hdl-locale-${locale}-vsix-`,
       });
     }
 

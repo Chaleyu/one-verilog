@@ -29,7 +29,7 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-sva-host-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-sva-host-"));
 const workspace = join(tempRoot, "workspace");
 const waveRoot = join(workspace, "wave-a");
 const otherRoot = join(workspace, "other");
@@ -69,16 +69,16 @@ writeFileSync(workspaceFile, JSON.stringify({
     { path: "workspace/other", name: "other" },
   ],
   settings: {
-    "OneVerilog.languageServices.enabled": false,
-    "OneVerilog.sva.sampling.clock": "clk",
-    "OneVerilog.sva.sampling.edge": "posedge",
-    "OneVerilog.sva.sampling.period": 1,
-    "OneVerilog.sva.sampling.phase": 0,
-    "OneVerilog.sva.reset.enabled": true,
-    "OneVerilog.sva.reset.signal": "rst_n",
-    "OneVerilog.sva.reset.active": "low",
-    "OneVerilog.sva.flexibleBounds.minCycles": 0,
-    "OneVerilog.sva.flexibleBounds.maxCycles": 1,
+    "OneHDL.languageServices.enabled": false,
+    "OneHDL.sva.sampling.clock": "clk",
+    "OneHDL.sva.sampling.edge": "posedge",
+    "OneHDL.sva.sampling.period": 1,
+    "OneHDL.sva.sampling.phase": 0,
+    "OneHDL.sva.reset.enabled": true,
+    "OneHDL.sva.reset.signal": "rst_n",
+    "OneHDL.sva.reset.active": "low",
+    "OneHDL.sva.flexibleBounds.minCycles": 0,
+    "OneHDL.sva.flexibleBounds.maxCycles": 1,
   },
 }, null, 2));
 
@@ -89,7 +89,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_SVA_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-sva-vsix-",
+      temporaryPrefix: "one-hdl-sva-vsix-",
     });
     extensionRoot = vsixHost.extensionRoot;
   }

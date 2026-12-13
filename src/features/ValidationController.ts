@@ -26,17 +26,17 @@ import {
 } from "../validation-host/types";
 
 export const VALIDATION_COMMAND_IDS = {
-  runDocument: "OneVerilog.validation.runDocument",
-  runAll: "OneVerilog.validation.runAll",
-  stop: "OneVerilog.validation.stop",
-  availability: "OneVerilog.validation.availability",
+  runDocument: "OneHDL.validation.runDocument",
+  runAll: "OneHDL.validation.runAll",
+  stop: "OneHDL.validation.stop",
+  availability: "OneHDL.validation.availability",
 } as const;
 
 export interface ValidationControllerCommandHandlers {
-  readonly runDocument: ValidationHostCommandHandlers["OneVerilog.validation.runDocument"];
-  readonly runAll: ValidationHostCommandHandlers["OneVerilog.validation.runAll"];
-  readonly stop: ValidationHostCommandHandlers["OneVerilog.validation.stop"];
-  readonly availability: ValidationHostCommandHandlers["OneVerilog.validation.availability"];
+  readonly runDocument: ValidationHostCommandHandlers["OneHDL.validation.runDocument"];
+  readonly runAll: ValidationHostCommandHandlers["OneHDL.validation.runAll"];
+  readonly stop: ValidationHostCommandHandlers["OneHDL.validation.stop"];
+  readonly availability: ValidationHostCommandHandlers["OneHDL.validation.availability"];
 }
 
 export interface ValidationControllerOptions {
@@ -122,13 +122,13 @@ export class ValidationController implements vscode.Disposable {
     return {
       runDocument: async (document) =>
         document
-          ? handlers["OneVerilog.validation.runDocument"](document)
+          ? handlers["OneHDL.validation.runDocument"](document)
           : this.validateDocument(),
-      runAll: (rootKey) => handlers["OneVerilog.validation.runAll"](rootKey),
+      runAll: (rootKey) => handlers["OneHDL.validation.runAll"](rootKey),
       stop: (rootKey, backendId) =>
-        handlers["OneVerilog.validation.stop"](rootKey, backendId),
+        handlers["OneHDL.validation.stop"](rootKey, backendId),
       availability: (rootKey) =>
-        handlers["OneVerilog.validation.availability"](rootKey),
+        handlers["OneHDL.validation.availability"](rootKey),
     };
   }
 
@@ -214,7 +214,7 @@ export class ValidationController implements vscode.Disposable {
     const root = this.rootFor(resource);
     if (!root) throw new Error("Validation settings require a native workspace root.");
     const configuration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       vscode.Uri.parse(root.uri),
     );
     await configuration.update(
@@ -278,8 +278,8 @@ export class ValidationController implements vscode.Disposable {
           for (const root of this.workspaceRoots()) {
             const scope = vscode.Uri.parse(root.uri);
             const verible = backend === "verible-syntax" || backend === "verible-lint";
-            if (event.affectsConfiguration(`OneVerilog.validation.${backend}`, scope)
-              || (verible && event.affectsConfiguration("OneVerilog.verible.path", scope))) {
+            if (event.affectsConfiguration(`OneHDL.validation.${backend}`, scope)
+              || (verible && event.affectsConfiguration("OneHDL.verible.path", scope))) {
               this.host.handleConfigurationChange(root.key, backend);
             }
           }
@@ -315,7 +315,7 @@ export class ValidationController implements vscode.Disposable {
     backendId: ValidationBackendId,
   ): ValidationBackendUserConfiguration {
     const configuration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       vscode.Uri.parse(root.uri),
     );
     const problems: string[] = [];
@@ -447,7 +447,7 @@ class VsCodeDiagnosticSink implements ValidationDiagnosticSink {
     backendId: ValidationBackendId,
   ) {
     this.collection = vscode.languages.createDiagnosticCollection(
-      `OneVerilog.validation.${backendId}.${rootUri.toString()}`,
+      `OneHDL.validation.${backendId}.${rootUri.toString()}`,
     );
   }
 
@@ -552,7 +552,7 @@ function formatAvailabilityReport(
   reports: readonly ValidationAvailabilityReport[],
 ): string {
   const lines = [
-    "One Verilog validation backend availability",
+    "One HDL validation backend availability",
     "",
     "Read-only report. No backend was enabled, installed, or executed.",
     "Purpose: syntax, lint, and compile-only checks are not synthesis checks;",

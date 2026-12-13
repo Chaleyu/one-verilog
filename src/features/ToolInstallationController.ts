@@ -18,11 +18,11 @@ import {
 } from "../tools";
 
 export const TOOL_INSTALLATION_COMMAND_IDS = {
-  installTools: "OneVerilog.installTools",
-  status: "OneVerilog.toolStatus",
-  verify: "OneVerilog.verifyTools",
-  rollback: "OneVerilog.rollbackTool",
-  cancel: "OneVerilog.cancelToolOperation",
+  installTools: "OneHDL.installTools",
+  status: "OneHDL.toolStatus",
+  verify: "OneHDL.verifyTools",
+  rollback: "OneHDL.rollbackTool",
+  cancel: "OneHDL.cancelToolOperation",
 } as const;
 
 export interface ToolInstallationHost {
@@ -156,7 +156,7 @@ export class ToolInstallationController implements vscode.Disposable {
     );
     this.cacheRoot = path.join(host.globalStorageUri.fsPath, "tools");
     this.output = options.outputChannel
-      ?? vscode.window.createOutputChannel("One Verilog tools");
+      ?? vscode.window.createOutputChannel("One HDL tools");
     this.ownsOutput = options.outputChannel === undefined;
     this.onDidChange = this.eventEmitter.event;
     this.installer = new ToolInstaller({
@@ -543,7 +543,7 @@ export class ToolInstallationController implements vscode.Disposable {
       })),
       {
         canPickMany: true,
-        title: "One Verilog: Install fixed tools",
+        title: "One HDL: Install fixed tools",
         placeHolder: "Select tools to install explicitly",
       },
     );
@@ -570,7 +570,7 @@ export class ToolInstallationController implements vscode.Disposable {
     this.output.show(true);
     const result = await vscode.window.withProgress({
       location: vscode.ProgressLocation.Notification,
-      title: "One Verilog: Installing tools",
+      title: "One HDL: Installing tools",
       cancellable: true,
     }, async (progress, token) => {
       const active = new AbortController();
@@ -593,13 +593,13 @@ export class ToolInstallationController implements vscode.Disposable {
     });
     if (result.cancelled) {
       void vscode.window.showInformationMessage(
-        "One Verilog: Tool installation cancelled. The previous active versions were preserved.",
+        "One HDL: Tool installation cancelled. The previous active versions were preserved.",
       );
     } else {
       const failures = result.outcomes.filter((outcome) => !outcome.success);
       if (failures.length > 0) {
         void vscode.window.showWarningMessage(
-          `One Verilog: ${String(failures.length)} tool installation(s) failed. `
+          `One HDL: ${String(failures.length)} tool installation(s) failed. `
           + "Previous active versions were preserved.",
           "Show Log",
         ).then((choice) => {
@@ -607,7 +607,7 @@ export class ToolInstallationController implements vscode.Disposable {
         });
       } else {
         void vscode.window.showInformationMessage(
-          "One Verilog: Selected tools are installed and verified.",
+          "One HDL: Selected tools are installed and verified.",
         );
       }
     }
@@ -636,11 +636,11 @@ export class ToolInstallationController implements vscode.Disposable {
     const results = [result as VerifyCacheResult];
     if (results.every((item) => item.verified)) {
       void vscode.window.showInformationMessage(
-        `One Verilog: ${toolId} cache is verified.`,
+        `One HDL: ${toolId} cache is verified.`,
       );
     } else {
       void vscode.window.showWarningMessage(
-        `One Verilog: ${toolId} cache is not usable: ${
+        `One HDL: ${toolId} cache is not usable: ${
           results[0]?.verified === false ? results[0].diagnostic : "unknown"
         }`,
       );
@@ -665,8 +665,8 @@ export class ToolInstallationController implements vscode.Disposable {
     const result = await this.rollback(toolId);
     void vscode.window.showInformationMessage(
       result.rolledBack
-        ? `One Verilog: ${toolId} rolled back to ${result.installed?.version ?? "the previous version"}.`
-        : `One Verilog: Rollback unavailable: ${result.diagnostic ?? "unknown reason"}`,
+        ? `One HDL: ${toolId} rolled back to ${result.installed?.version ?? "the previous version"}.`
+        : `One HDL: Rollback unavailable: ${result.diagnostic ?? "unknown reason"}`,
     );
     return result;
   }
@@ -683,7 +683,7 @@ export class ToolInstallationController implements vscode.Disposable {
       })),
       {
         canPickMany: true,
-        title: "One Verilog: Select tools",
+        title: "One HDL: Select tools",
       },
     );
     return picked?.map((item) => ({ toolId: item.toolId })) ?? [];
@@ -707,7 +707,7 @@ export class ToolInstallationController implements vscode.Disposable {
       preview.rollbackAvailable);
     if (previews.length === 0) {
       void vscode.window.showInformationMessage(
-        "One Verilog: No verified rollback version is available.",
+        "One HDL: No verified rollback version is available.",
       );
       return undefined;
     }
@@ -717,7 +717,7 @@ export class ToolInstallationController implements vscode.Disposable {
         description: `active ${preview.active?.version ?? "unknown"}`,
         toolId: preview.descriptor.id,
       })),
-      { title: "One Verilog: Roll back a tool" },
+      { title: "One HDL: Roll back a tool" },
     );
     return picked?.toolId;
   }

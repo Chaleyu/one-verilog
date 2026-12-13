@@ -389,7 +389,7 @@ async function main(argv) {
   ]);
   const environment = await collectEnvironment(codeExecutable, extensionMain);
   const baseRoot = await mkdtemp(
-    path.join(os.tmpdir(), "one-verilog-activation-performance-"),
+    path.join(os.tmpdir(), "one-hdl-activation-performance-"),
   );
   const startedAt = new Date().toISOString();
   try {
@@ -407,7 +407,7 @@ async function main(argv) {
       const sample = sampleFromHost(0, host, host.failure);
       const artifact = {
         schemaVersion: 1,
-        kind: "one-verilog-activation-protocol-validation",
+        kind: "one-hdl-activation-protocol-validation",
         status: sample.status === "success" ? "passed" : "failed",
         startedAt,
         completedAt: new Date().toISOString(),
@@ -468,7 +468,7 @@ async function main(argv) {
     }
     const artifact = {
       schemaVersion: 1,
-      kind: "one-verilog-vscode-activation-performance",
+      kind: "one-hdl-vscode-activation-performance",
       status: gate.passed ? "passed" : "failed",
       startedAt,
       completedAt: new Date().toISOString(),

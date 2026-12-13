@@ -163,7 +163,7 @@ test("original feature groups have an explicit migration surface", () => {
     sourceVersion: "0.2.0",
     sourceLicense: "MIT",
     integrationAuthorization: "Author approved public distribution under the project MIT license.",
-    implementationBasis: "TypeScript and Tcl implementation of pin_check for one-verilog.",
+    implementationBasis: "TypeScript and Tcl implementation of pin_check for one-hdl.",
   });
   assert.match(
     pincheck.PINCHECK_SOURCE_PROVENANCE.sourcePath,

@@ -22,7 +22,7 @@ incomplete context produces `project-context-unavailable`.
 
 ## Settings
 
-Each backend is read independently from the resource-scoped `OneVerilog`
+Each backend is read independently from the resource-scoped `OneHDL`
 workspace configuration:
 
 - `validation.<id>.enabled`, default `false`
@@ -50,10 +50,10 @@ Peirce's LSP wiring.
 
 `controller.commandHandlers()` exposes:
 
-- `OneVerilog.validation.runDocument`
-- `OneVerilog.validation.runAll`
-- `OneVerilog.validation.stop`
-- `OneVerilog.validation.availability`
+- `OneHDL.validation.runDocument`
+- `OneHDL.validation.runAll`
+- `OneHDL.validation.stop`
+- `OneHDL.validation.availability`
 
 Other integration methods:
 

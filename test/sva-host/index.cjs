@@ -68,7 +68,7 @@ async function executeGlobalGenerateWithNativeAction(
 ) {
   await vscode.window.showTextDocument(document);
   const tracked = trackCommand(() => vscode.commands.executeCommand(
-    "OneVerilog.generateSvaFromWaveform",
+    "OneHDL.generateSvaFromWaveform",
     document.uri,
   ));
   await primeQuickPick();
@@ -184,9 +184,9 @@ exports.run = async function run() {
   assert.equal(typeof extensionApi.sva.createSpiWaveTemplate, "function");
   const commands = await vscode.commands.getCommands(true);
   const registeredCommands = [
-    "OneVerilog.generateSvaFromWaveform",
-    "OneVerilog.exportSvaFromWaveform",
-    "OneVerilog.createSpiWaveTemplate",
+    "OneHDL.generateSvaFromWaveform",
+    "OneHDL.exportSvaFromWaveform",
+    "OneHDL.createSpiWaveTemplate",
   ];
   for (const command of registeredCommands) {
     assert.ok(commands.includes(command), `Global command missing: ${command}`);
@@ -237,7 +237,7 @@ exports.run = async function run() {
       "sva.flexibleBounds.maxCycles",
     ];
     const normalConfiguration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       normalDocument.uri,
     );
     for (const key of optionalConfigurationKeys) {
@@ -268,7 +268,7 @@ exports.run = async function run() {
         );
       }
       const freshUnsetConfiguration = vscode.workspace.getConfiguration(
-        "OneVerilog",
+        "OneHDL",
         normalDocument.uri,
       );
       unsetConfigurationSnapshot = optionalConfigurationKeys.map((key) => {
@@ -333,7 +333,7 @@ exports.run = async function run() {
     assert.ok(preview.artifact.properties.length > 0);
     assert.ok(preview.artifact.statistics.protocolTemplates >= 1);
     assert.ok(Array.isArray(preview.artifact.protocolSuggestions));
-    assert.match(preview.preview, /--- one-verilog SVA generation report ---/);
+    assert.match(preview.preview, /--- one-hdl SVA generation report ---/);
     assert.match(preview.preview, /mapping:/);
     assert.match(preview.preview, /protocol suggestion/);
     assert.ok(preview.document && preview.document.isUntitled);
@@ -534,7 +534,7 @@ exports.run = async function run() {
     assert.equal(globalMetadataPreview.ok, true, globalMetadataPreview.message);
     assert.match(
       globalMetadataPreview.preview,
-      /--- one-verilog SVA generation report ---/,
+      /--- one-hdl SVA generation report ---/,
     );
     assert.match(
       globalMetadataPreview.preview,
@@ -593,7 +593,7 @@ exports.run = async function run() {
       assert.equal(fs.existsSync(defaultSaveTarget), false);
       const cancelledExport = trackCommand(() =>
         vscode.commands.executeCommand(
-          "OneVerilog.exportSvaFromWaveform",
+          "OneHDL.exportSvaFromWaveform",
           normalDocument.uri,
         ));
       assert.equal(
@@ -616,14 +616,14 @@ exports.run = async function run() {
       assert.equal(fs.existsSync(defaultSaveTarget), false);
       nativeSaveDialogCancellation = {
         executed: true,
-        command: "OneVerilog.exportSvaFromWaveform",
+        command: "OneHDL.exportSvaFromWaveform",
         cancelled: true,
         title: dialogResult.title,
         className: dialogResult.className,
       };
     }
     const globalSpi = await vscode.commands.executeCommand(
-      "OneVerilog.createSpiWaveTemplate",
+      "OneHDL.createSpiWaveTemplate",
     );
     assert.equal(globalSpi.isUntitled, true);
     assert.equal(parseJwave(globalSpi.getText()).ok, true);
@@ -633,16 +633,16 @@ exports.run = async function run() {
       ? "installed-vsix"
       : "repository-development";
     const executedGlobalCommands = [
-      "OneVerilog.generateSvaFromWaveform",
+      "OneHDL.generateSvaFromWaveform",
       ...(nativeSaveDialogCancellation.executed
-        ? ["OneVerilog.exportSvaFromWaveform"]
+        ? ["OneHDL.exportSvaFromWaveform"]
         : []),
-      "OneVerilog.createSpiWaveTemplate",
+      "OneHDL.createSpiWaveTemplate",
     ];
     const unexecutedGlobalCommands = [
       ...(!nativeSaveDialogCancellation.executed
         ? [{
-          command: "OneVerilog.exportSvaFromWaveform",
+          command: "OneHDL.exportSvaFromWaveform",
           reason: nativeSaveDialogCancellation.reason,
         }]
         : []),
@@ -650,7 +650,7 @@ exports.run = async function run() {
     const unexecutedNativeOperations =
       nativeSaveDialogCancellation.executed
         ? [{
-          command: "OneVerilog.exportSvaFromWaveform",
+          command: "OneHDL.exportSvaFromWaveform",
           operation: "successful native save",
           reason:
             "The owned native dialog was exercised only through cancellation; selecting a path and confirming a save were not executed.",

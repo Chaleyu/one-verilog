@@ -23,7 +23,7 @@ const packageManifest = JSON.parse(
 );
 const vsixPath = parseVsixOption(process.argv.slice(2), "HDL_VIVADO_PROJECT_VSIX");
 const codeExecutable = findVsCodeExecutable();
-const temporary = mkdtempSync(join(tmpdir(), "one-verilog-vivado-project-"));
+const temporary = mkdtempSync(join(tmpdir(), "one-hdl-vivado-project-"));
 const workspaceRoot = join(temporary, "workspace");
 const otherRoot = join(workspaceRoot, "other");
 const projectRoot = join(temporary, "external-vivado");

@@ -53,7 +53,7 @@ function relativeFileHashes(root) {
 }
 
 test("selects the official Windows launcher bundle during an update without guessing", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "one-verilog-update-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "one-hdl-update-layout-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, "Code.exe"), "");
   for (const revision of ["111aaa", "222bbb"]) {
@@ -71,7 +71,7 @@ test("selects the official Windows launcher bundle during an update without gues
 });
 
 test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "one-verilog-vscode-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "one-hdl-vscode-layout-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
   const windowsRoot = join(root, "windows");
@@ -158,11 +158,11 @@ test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
 });
 
 test("canonical extension containment accepts linked ancestors and rejects outside targets", (t) => {
-  const fixtureRoot = mkdtempSync(join(tmpdir(), "one-verilog-canonical-layout-"));
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "one-hdl-canonical-layout-"));
   const physicalRoot = join(fixtureRoot, "physical");
   const linkedRoot = join(fixtureRoot, "linked");
   const extensionsDir = join(physicalRoot, "extensions");
-  const extensionName = "chale.one-verilog-0.6.0";
+  const extensionName = "chale.one-hdl-0.6.0";
   const extensionRoot = join(extensionsDir, extensionName);
   const outsideRoot = join(fixtureRoot, "outside");
   const outsideLink = join(extensionsDir, "outside-link");
@@ -179,7 +179,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
     join(extensionRoot, "package.json"),
     JSON.stringify({
       publisher: "local",
-      name: "one-verilog",
+      name: "one-hdl",
       version: "0.6.0",
       main: "./dist/extension.js",
     }),
@@ -201,7 +201,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   const linkedExtensionRoot = join(linkedExtensionsDir, extensionName);
   const installed = validateInstalledVsixExtension({
     extensionsDir: linkedExtensionsDir,
-    expectedId: "chale.one-verilog",
+    expectedId: "chale.one-hdl",
     expectedVersion: "0.6.0",
     expectedRoot: linkedExtensionRoot,
   });
@@ -217,7 +217,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   assert.throws(
     () => validateInstalledVsixExtension({
       extensionsDir: linkedExtensionsDir,
-      expectedId: "chale.one-verilog",
+      expectedId: "chale.one-hdl",
       expectedVersion: "0.6.0",
       expectedRoot: outsideRoot,
     }),
@@ -238,7 +238,7 @@ test("installs the accepted VSIX into one owned isolated host", async (t) => {
   const repositoryManifest = JSON.parse(
     readFileSync(join(repositoryRoot, "package.json"), "utf8"),
   );
-  assert.equal(repositoryManifest.name, "one-verilog");
+  assert.equal(repositoryManifest.name, "one-hdl");
   const manifest = {
     ...repositoryManifest,
     version: acceptedFixture.version,
@@ -257,7 +257,7 @@ test("installs the accepted VSIX into one owned isolated host", async (t) => {
   assert.equal(dirname(host.extensionsDir), host.temporaryRoot);
   assert.equal(dirname(host.userDataDir), host.temporaryRoot);
   assert.equal(dirname(host.extensionRoot), resolve(host.extensionsDir));
-  assert.equal(host.extensionId, "chale.one-verilog");
+  assert.equal(host.extensionId, "chale.one-hdl");
   assert.equal(host.version, acceptedFixture.version);
   assert.equal(host.sourceVsixPath, resolve(acceptedFixture.path));
   assert.equal(

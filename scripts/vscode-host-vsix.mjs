@@ -276,7 +276,7 @@ export function createInstalledVsixHost({
   manifest,
   expectedSha256,
   codeExecutable,
-  temporaryPrefix = "one-verilog-vsix-host-",
+  temporaryPrefix = "one-hdl-vsix-host-",
   installTimeoutMs = 60_000,
 }) {
   assert.ok(vsixPath, "VSIX path is required.");

@@ -116,7 +116,7 @@ function headerBlock({
   startTime = 0,
   endTime = 100,
   timescaleExponent = -9,
-  version = "one-verilog fixture",
+  version = "one-hdl fixture",
   date = "Thu Nov 20 2026",
   fileType = 0,
   scopeCount = 1,
@@ -613,7 +613,7 @@ test("standard value-change block decodes scalar, vector, real and string values
   assert.deepEqual(headerOf(document), {
     startTime: 0,
     endTime: 30,
-    version: "one-verilog fixture",
+    version: "one-hdl fixture",
     date: "Thu Nov 20 2026",
     timescaleExponent: -9,
     timescaleText: "1ns",

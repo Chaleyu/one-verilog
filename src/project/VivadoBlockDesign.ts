@@ -1,5 +1,5 @@
 /** JSON schema identifier of a block design summary. */
-export const VIVADO_BLOCK_DESIGN_SCHEMA = "one-verilog.vivado-block-design";
+export const VIVADO_BLOCK_DESIGN_SCHEMA = "one-hdl.vivado-block-design";
 
 /** Machine-readable reason a `.bd` text could not be summarized. */
 export type VivadoBlockDesignDiagnosticCode =
@@ -137,7 +137,7 @@ function classifyInstance(library: string | undefined): VivadoBlockDesignInstanc
 
 /**
  * Reject Tcl-shaped text conservatively instead of reporting a generic JSON
- * error. Some legacy block design artifacts are Tcl; one-verilog never executes
+ * error. Some legacy block design artifacts are Tcl; one-hdl never executes
  * or interprets them.
  */
 function looksLikeTcl(text: string): boolean {

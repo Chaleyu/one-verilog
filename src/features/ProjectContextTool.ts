@@ -22,11 +22,11 @@ import type {
   ProjectWorkspaceController,
 } from "./ProjectWorkspaceController";
 
-export const PROJECT_CONTEXT_TOOL_NAME = "one_verilog_project_context";
+export const PROJECT_CONTEXT_TOOL_NAME = "one_hdl_project_context";
 
 const MAX_MAPPED_HIERARCHY_NODES = 400;
 const MAX_MAPPED_HIERARCHY_DEPTH = 40;
-const CANCELLED_TEXT = "# One Verilog project context\n\nThe project context request was cancelled before project indexing completed.\n";
+const CANCELLED_TEXT = "# One HDL project context\n\nThe project context request was cancelled before project indexing completed.\n";
 
 export interface ProjectContextToolInput {
   readonly resource?: string;
@@ -35,7 +35,7 @@ export interface ProjectContextToolInput {
 }
 
 /**
- * Register the read-only `one_verilog_project_context` language model tool.
+ * Register the read-only `one_hdl_project_context` language model tool.
  *
  * The tool is contributed in package.json, which makes VS Code generate the
  * `onLanguageModelTool` activation event for it. Hosts without the stable
@@ -64,8 +64,8 @@ export function registerProjectContextTool(
       const resource = inputLabel(options.input?.resource);
       return {
         invocationMessage: resource === ""
-          ? "Reading One Verilog project context"
-          : `Reading One Verilog project context for ${resource}`,
+          ? "Reading One HDL project context"
+          : `Reading One HDL project context for ${resource}`,
       };
     },
   });
@@ -299,7 +299,7 @@ function displayPath(root: string, filePath: string): string {
 function unavailableText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const safe = message.replace(/\s+/gu, " ").trim().slice(0, 300);
-  return `# One Verilog project context\n\nProject context is unavailable: ${safe === "" ? "unknown error" : safe}\n`;
+  return `# One HDL project context\n\nProject context is unavailable: ${safe === "" ? "unknown error" : safe}\n`;
 }
 
 function inputLabel(value: unknown): string {

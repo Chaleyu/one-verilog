@@ -38,4 +38,4 @@ The product behavior was studied from:
 
 Their large extension entry points were not copied. The renderer, panel
 lifecycle, messages, and export boundary are implemented separately for
-`one-verilog`.
+`one-hdl`.

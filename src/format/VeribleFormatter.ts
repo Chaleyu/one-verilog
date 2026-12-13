@@ -166,7 +166,7 @@ function validateFormatArguments(
     if (CONTROLLED_FLAGS.has(positiveBooleanName)) {
       throw new VeribleFormatError(
         "unsafe-arguments",
-        `Verible flag --${rawName} is controlled by one-verilog and cannot be set in formatArgs.`,
+        `Verible flag --${rawName} is controlled by one-hdl and cannot be set in formatArgs.`,
       );
     }
     if (!isSafeBoolean && !isSafeValue) {

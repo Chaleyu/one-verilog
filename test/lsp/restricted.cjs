@@ -13,7 +13,7 @@ exports.run = async () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(process.env.HDL_LSP_ROOT, "package.json")));
     const extensionId = `${manifest.publisher}.${manifest.name}`;
     const extension = vscode.extensions.getExtension(extensionId);
-    assert.equal(extension?.id, "chale.one-verilog");
+    assert.equal(extension?.id, "chale.one-hdl");
     const extensionRoot = process.env.HDL_LSP_EXTENSION_ROOT;
     assert.ok(extensionRoot, "HDL_LSP_EXTENSION_ROOT is required");
     assert.equal(
@@ -35,7 +35,7 @@ exports.run = async () => {
       : await extension.activate();
     const document = await vscode.workspace.openTextDocument(path.join(process.env.HDL_LSP_WORKSPACE, "sv-a", "top.sv"));
     await api.languageServices.ensureDocument(document);
-    await assert.rejects(vscode.commands.executeCommand("OneVerilog.slang.preview",document.uri),/trusted native/);
+    await assert.rejects(vscode.commands.executeCommand("OneHDL.slang.preview",document.uri),/trusted native/);
     assert.ok(!fs.existsSync(path.join(path.dirname(document.uri.fsPath),".slang")));
     assert.deepEqual(api.languageServices.reports(), [], "Restricted workspaces must not start language servers");
     await assert.rejects(api.formatDocument(document, { tabSize: 2, insertSpaces: true }), /restricted workspace/);
@@ -45,7 +45,7 @@ exports.run = async () => {
       (error) => error.code === "unsupported-language",
       "VHDL documents must never be formatted even in a trusted host",
     );
-    await vscode.commands.executeCommand("OneVerilog.restartLanguageServices");
+    await vscode.commands.executeCommand("OneHDL.restartLanguageServices");
     assert.deepEqual(api.languageServices.reports(), []);
     const svFolder = vscode.workspace.workspaceFolders.find((folder) => folder.name === "sv-a");
     assert.ok(svFolder);
@@ -68,7 +68,7 @@ exports.run = async () => {
       normalizedPath(source.path) === normalizedPath(mixedVhdlPath) && source.language === "vhdl"), "Restricted discovery must list mixed.vhd");
     const mixedProject = api.projects.reports().find((report) => report.root === mixedFolder.uri.toString());
     assert.equal(mixedProject.declarations, 1, "Only the built-in VHDL parser should produce a declaration");
-    const doctor = await vscode.commands.executeCommand("OneVerilog.doctor");
+    const doctor = await vscode.commands.executeCommand("OneHDL.doctor");
     assert.equal(doctor.languageServices.trusted, false);
     assert.equal(doctor.verible.status, "blocked");
     assert.deepEqual(doctor.languageServices.services, []);

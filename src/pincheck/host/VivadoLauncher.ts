@@ -103,7 +103,7 @@ export function resolveVivadoExecutable(
   return {
     searchedExecutables,
     diagnostic:
-      "Vivado was not found in OneVerilog.pinCheck.vivadoPath or PATH. "
+      "Vivado was not found in OneHDL.pinCheck.vivadoPath or PATH. "
       + "No download was attempted.",
   };
 }
@@ -131,7 +131,7 @@ export function buildVivadoRunOptions(
         },
         args,
         cwd: limits.cwd,
-        environmentPrefix: "ONE_VERILOG_PINCHECK",
+        environmentPrefix: "ONE_HDL_PINCHECK",
       });
       return {
         executable: invocation.executable,

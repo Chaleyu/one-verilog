@@ -7,7 +7,7 @@ import { buildVivadoCompileDatabase } from "./VivadoCompileDatabase";
 import { canonicalPath, languageForPath } from "./PathUtils";
 import type { ProjectCompilationContext, ProjectDiagnostic } from "./ProjectTypes";
 
-export const SLANG_BUILD_FILE = ".slang/one-verilog/project.f";
+export const SLANG_BUILD_FILE = ".slang/one-hdl/project.f";
 
 export interface SlangInput {
   root: string;

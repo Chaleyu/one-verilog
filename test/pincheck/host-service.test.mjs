@@ -284,7 +284,7 @@ function fakeRunner(options = {}) {
         assert.equal(queryPart, part);
         assert.equal(queryVersion, version);
         assert.equal(
-          readFileSync(path.join(output, ".one-verilog-pincheck-owner"), "utf8").trim(),
+          readFileSync(path.join(output, ".one-hdl-pincheck-owner"), "utf8").trim(),
           token,
         );
         writeFileSync(
@@ -413,11 +413,11 @@ test("Windows batch invocation keeps user values in controlled environment argv"
     },
     args: ["-mode", "batch", "C:\\workspace with spaces"],
     cwd: "C:\\owned",
-    environmentPrefix: "ONE_VERILOG_PINCHECK",
+    environmentPrefix: "ONE_HDL_PINCHECK",
   });
   assert.ok(!invocation.args.join(" ").includes("workspace with spaces"));
   assert.equal(
-    invocation.environment.ONE_VERILOG_PINCHECK_ARG_002,
+    invocation.environment.ONE_HDL_PINCHECK_ARG_002,
     "\"C:\\workspace with spaces\"",
   );
   assert.throws(
@@ -431,7 +431,7 @@ test("Windows batch invocation keeps user values in controlled environment argv"
       },
       args: ["PATH=%PATH%"],
       cwd: "C:\\owned",
-      environmentPrefix: "ONE_VERILOG_PINCHECK",
+      environmentPrefix: "ONE_HDL_PINCHECK",
     }),
     /percent sign/u,
   );

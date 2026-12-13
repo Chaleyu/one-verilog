@@ -21,46 +21,46 @@ import {
 } from "../vivado";
 
 export const VIVADO_COMMAND_IDS = {
-  showHelp: "OneVerilog.showVivadoHelp",
-  goBack: "OneVerilog.vivadoHelp.goBack",
-  goForward: "OneVerilog.vivadoHelp.goForward",
-  toggleLanguage: "OneVerilog.vivadoHelp.toggleLanguage",
+  showHelp: "OneHDL.showVivadoHelp",
+  goBack: "OneHDL.vivadoHelp.goBack",
+  goForward: "OneHDL.vivadoHelp.goForward",
+  toggleLanguage: "OneHDL.vivadoHelp.toggleLanguage",
 } as const;
 
-export const VIVADO_HELP_VIEW_ID = "OneVerilog.vivadoHelpView";
+export const VIVADO_HELP_VIEW_ID = "OneHDL.vivadoHelpView";
 export const VIVADO_HELP_VIEW_FOCUS_COMMAND =
-  "OneVerilog.vivadoHelpView.focus";
+  "OneHDL.vivadoHelpView.focus";
 
 export const VIVADO_CONFIGURATION_KEYS = {
-  enabled: "OneVerilog.vivado.enabled",
-  language: "OneVerilog.vivado.language",
-  version: "OneVerilog.vivado.version",
-  autoOpen: "OneVerilog.vivado.help.autoOpen",
+  enabled: "OneHDL.vivado.enabled",
+  language: "OneHDL.vivado.language",
+  version: "OneHDL.vivado.version",
+  autoOpen: "OneHDL.vivado.help.autoOpen",
 } as const;
 
 export const VIVADO_COMMAND_CONTRIBUTIONS = [
   {
     id: VIVADO_COMMAND_IDS.showHelp,
     title: "Show Vivado Help",
-    category: "One Verilog",
+    category: "One HDL",
     icon: "$(book)",
   },
   {
     id: VIVADO_COMMAND_IDS.goBack,
     title: "Vivado Help: Back",
-    category: "One Verilog",
+    category: "One HDL",
     icon: "$(arrow-left)",
   },
   {
     id: VIVADO_COMMAND_IDS.goForward,
     title: "Vivado Help: Forward",
-    category: "One Verilog",
+    category: "One HDL",
     icon: "$(arrow-right)",
   },
   {
     id: VIVADO_COMMAND_IDS.toggleLanguage,
     title: "Vivado Help: Toggle English / Chinese Source",
-    category: "One Verilog",
+    category: "One HDL",
     icon: "$(globe)",
   },
 ] as const;
@@ -342,7 +342,7 @@ export class VivadoCompletionController implements vscode.Disposable {
   }
 
   private configuration(resource?: vscode.Uri): vscode.WorkspaceConfiguration {
-    return vscode.workspace.getConfiguration("OneVerilog", resource);
+    return vscode.workspace.getConfiguration("OneHDL", resource);
   }
 
   private enabled(resource?: vscode.Uri): boolean {
@@ -608,7 +608,7 @@ export class VivadoCompletionController implements vscode.Disposable {
       {
         ...model,
         emptyMessage:
-          "Vivado completion and help are disabled by OneVerilog.vivado.enabled.",
+          "Vivado completion and help are disabled by OneHDL.vivado.enabled.",
       },
       randomBytes(16).toString("hex"),
     );
@@ -661,7 +661,7 @@ export class VivadoCompletionController implements vscode.Disposable {
       this.helpView.webview.html = renderVivadoHelpHtml(
         {
           ...model,
-          emptyMessage: "Vivado completion and help are disabled by OneVerilog.vivado.enabled.",
+          emptyMessage: "Vivado completion and help are disabled by OneHDL.vivado.enabled.",
         },
         randomBytes(16).toString("hex"),
       );

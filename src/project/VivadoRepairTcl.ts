@@ -4,7 +4,7 @@ import { canonicalPath, isWithinRoot, languageForPath } from "./PathUtils";
 import type { HdlLanguage } from "./ProjectTypes";
 
 /** JSON schema identifier of a review-only repair plan. */
-export const VIVADO_REPAIR_TCL_SCHEMA = "one-verilog.vivado-repair-tcl";
+export const VIVADO_REPAIR_TCL_SCHEMA = "one-hdl.vivado-repair-tcl";
 
 /** Recorded project entry kinds that a repair preview can classify. */
 export type VivadoRepairTclEntryKind = "hdl" | "constraint" | "ip" | "block-design";
@@ -197,7 +197,7 @@ function renderScript(
   commands: readonly VivadoRepairTclCommand[],
   explanation: string,
 ): string {
-  const lines: string[] = ["# one-verilog Vivado repair preview (review-only)"];
+  const lines: string[] = ["# one-hdl Vivado repair preview (review-only)"];
   lines.push(`# Project: ${sanitizeComment(input.xprPath ?? input.projectDirectory)}`);
   const projectName = input.projectName?.trim();
   if (projectName !== undefined && projectName !== "") {
@@ -207,7 +207,7 @@ function renderScript(
   if (top !== undefined && top !== "") {
     lines.push(`# Recorded top: ${sanitizeComment(top)}`);
   }
-  lines.push("# This file is a preview. one-verilog does not run Vivado and never executes Tcl.");
+  lines.push("# This file is a preview. one-hdl does not run Vivado and never executes Tcl.");
   lines.push("# Review every path and command in a Vivado Tcl console before sourcing this file.");
   lines.push("# Safety default: nothing is added or removed unless the caller explicitly requested it.");
   if (commands.length === 0) {
@@ -517,7 +517,7 @@ export function buildVivadoRepairTcl(
     || options.setTop === true
     || options.updateCompileOrder === true;
   const explanation = commands.length > 0
-    ? `${String(commands.length)} review-only command(s) generated; ${String(blocked.length)} item(s) reported as blocked. one-verilog never executes this script.`
+    ? `${String(commands.length)} review-only command(s) generated; ${String(blocked.length)} item(s) reported as blocked. one-hdl never executes this script.`
     : optionsEnabled
       ? "No commands were generated because every requested change was blocked or unnecessary. Review the blocked items and notes, then retry with corrected options."
       : "No repair options were enabled. This preview adds or removes nothing unless the caller explicitly supplies addFiles with addFileSet, or removeFiles; setTop and updateCompileOrder stay off by default.";

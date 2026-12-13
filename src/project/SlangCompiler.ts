@@ -20,7 +20,7 @@ async function runSlang(plan: SlangPlan, executable: string, signal: AbortSignal
   if (plan.issues.length) throw new Error(plan.issues.join("\n"));
   signal.throwIfAborted();
   const runner = new ToolRunner();
-  const temp = await mkdtemp(path.join(tmpdir(),"one-verilog-slang-"));
+  const temp = await mkdtemp(path.join(tmpdir(),"one-hdl-slang-"));
   try {
     const list = path.join(temp, "project.f");
     const file = path.join(temp, "design.json");

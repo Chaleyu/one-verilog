@@ -110,7 +110,7 @@ interface WorkOwner extends StorageLockOwner {
   readonly workRoot: string;
 }
 
-const RECEIPT_NAME = ".one-verilog-install.json";
+const RECEIPT_NAME = ".one-hdl-install.json";
 // Read existing 0.5.9 caches without rewriting them or reinstalling tools.
 const LEGACY_RECEIPT_NAME = ".hdl-toolkit-install.json";
 const WORK_OWNER_SUFFIX = ".owner.json";
@@ -1140,7 +1140,7 @@ export class ToolInstaller {
             signal: options.signal,
             headers: {
               accept: "application/octet-stream",
-              "user-agent": "one-verilog-tool-installer",
+              "user-agent": "one-hdl-tool-installer",
             },
           });
         } catch (error) {

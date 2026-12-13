@@ -44,7 +44,7 @@ export class KeywordPairController implements vscode.Disposable {
       vscode.workspace.onDidChangeTextDocument((event) => {
         this.cache.delete(event.document.uri.toString());
       }),
-      vscode.commands.registerCommand("OneVerilog.keywordPair.jump", () => {
+      vscode.commands.registerCommand("OneHDL.keywordPair.jump", () => {
         const editor = vscode.window.activeTextEditor;
         if (editor !== undefined) void this.jump(editor);
       }),

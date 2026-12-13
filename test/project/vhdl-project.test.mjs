@@ -17,7 +17,7 @@ import {
 let tempRoot;
 
 before(async () => {
-  tempRoot = await mkdtemp(path.join(tmpdir(), "one-verilog-vhdl-"));
+  tempRoot = await mkdtemp(path.join(tmpdir(), "one-hdl-vhdl-"));
 });
 
 after(async () => {

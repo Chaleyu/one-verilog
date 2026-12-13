@@ -8,12 +8,12 @@ import type { PinCheckReport, PinCheckReportFormat } from "../types";
 import type { PinCheckRunAuthorization } from "../types";
 
 export const PIN_CHECK_COMMAND_IDS = {
-  check: "OneVerilog.pinCheck.check",
-  query: "OneVerilog.pinCheck.query",
-  prepare: "OneVerilog.pinCheck.prepare",
-  run: "OneVerilog.pinCheck.run",
-  savePrepared: "OneVerilog.pinCheck.savePrepared",
-  stop: "OneVerilog.pinCheck.stop",
+  check: "OneHDL.pinCheck.check",
+  query: "OneHDL.pinCheck.query",
+  prepare: "OneHDL.pinCheck.prepare",
+  run: "OneHDL.pinCheck.run",
+  savePrepared: "OneHDL.pinCheck.savePrepared",
+  stop: "OneHDL.pinCheck.stop",
 } as const;
 
 export const PIN_CHECK_HOST_RULE_IDS = [

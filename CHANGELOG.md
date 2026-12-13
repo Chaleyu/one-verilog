@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to one-verilog are documented in this file.
+All notable changes to One HDL are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/
 Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numbers
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
+
+## 0.7.0 - 2026-12-13
+
+One HDL 与 Zed 共享 Rust 和 Tree-sitter 后端。统一工程树支持未保存的模块实例更新、目录切换和 Slang 实例追溯。
+
+- The VS Code extension ID changes from `chale.one-verilog` to `chale.one-hdl`. Disable the old extension before enabling this one. Move settings, command IDs, shortcuts and tasks from `OneVerilog.` to `OneHDL.` and reselect the project top.
+- Project sources, constraints and simulation files now share one Explorer view. Edit a module to preview its instance hierarchy. The saved project index remains the fallback.
+- The shared server runs only in trusted native workspaces. Slang retains semantic analysis and Verible retains formatting.
 
 ## 0.6.3 - 2026-12-13
 
@@ -32,7 +40,7 @@ Install the VSIX for your extension host after checking its SHA-256. If the old 
 One Verilog 在 VS Code 扩展列表和详情页启用方波 V 图标。扩展 ID 仍为 `chale.one-verilog`，从 0.6.0 升级无需修改配置。
 
 - Add the waveform V icon to the Extensions view and details page. Verify the packaged PNG against the source file on all three platforms.
-- Update repository, documentation and issue links to [Chaleyu/vscode-one-verilog](https://github.com/Chaleyu/vscode-one-verilog).
+- Update repository, documentation and issue links to [Chaleyu/vscode-one-hdl](https://github.com/Chaleyu/vscode-one-hdl).
 
 Download the VSIX for your extension host and check its SHA-256 file before installing. If the old icon remains visible, run **Developer: Reload Window**.
 

@@ -315,14 +315,14 @@ export class ValidationHost {
 
   public commandHandlers(): ValidationHostCommandHandlers {
     return {
-      "OneVerilog.validation.runDocument": (document) =>
+      "OneHDL.validation.runDocument": (document) =>
         document
           ? this.validateDocument(document)
           : Promise.resolve([]),
-      "OneVerilog.validation.runAll": (rootKey) => this.validateRoot(rootKey),
-      "OneVerilog.validation.stop": (rootKey, backendId) =>
+      "OneHDL.validation.runAll": (rootKey) => this.validateRoot(rootKey),
+      "OneHDL.validation.stop": (rootKey, backendId) =>
         this.stop(rootKey, backendId),
-      "OneVerilog.validation.availability": (rootKey) =>
+      "OneHDL.validation.availability": (rootKey) =>
         this.availability(rootKey),
     };
   }

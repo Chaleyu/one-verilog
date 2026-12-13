@@ -26,10 +26,10 @@ import {
   verifyRunDirectoryOwnership,
 } from "./ownership.mjs";
 
-const ownedSshHomePrefix = "/tmp/one-verilog-m6-rootless-ssh-";
-export const sshProfileLockFile = ".one-verilog-m6-ssh-run.lock";
-export const sshRunMetadataFile = ".one-verilog-ssh-context.json";
-export const sshWorkspaceMarkerFile = ".one-verilog-m6-ssh-workspace.json";
+const ownedSshHomePrefix = "/tmp/one-hdl-m6-rootless-ssh-";
+export const sshProfileLockFile = ".one-hdl-m6-ssh-run.lock";
+export const sshRunMetadataFile = ".one-hdl-ssh-context.json";
+export const sshWorkspaceMarkerFile = ".one-hdl-m6-ssh-workspace.json";
 
 /**
  * @typedef {{
@@ -1752,12 +1752,12 @@ async function removeOwnedRemoteWorkspace(options) {
   );
   const expectedRunRoot = path.posix.join(
     workspaceRoot,
-    `one-verilog-m6-${options.workspaceRunId}`,
+    `one-hdl-m6-${options.workspaceRunId}`,
   );
   if (
     options.workspaceRunRoot !== expectedRunRoot
     || path.posix.basename(expectedRunRoot)
-      !== `one-verilog-m6-${options.workspaceRunId}`
+      !== `one-hdl-m6-${options.workspaceRunId}`
   ) {
     throw new WslHostError(
       `Refusing to remove an unexpected SSH workspace path: ${options.workspaceRunRoot}`,
@@ -1898,7 +1898,7 @@ export async function createSshWorkspace(options) {
   );
   const workspaceRunRoot = path.posix.join(
     workspaceRoot,
-    `one-verilog-m6-${options.runId}`,
+    `one-hdl-m6-${options.runId}`,
   );
   if (await remotePathExists(options.distribution, workspaceRunRoot)) {
     throw new WslHostError(

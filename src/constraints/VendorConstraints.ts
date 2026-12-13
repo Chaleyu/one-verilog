@@ -473,7 +473,7 @@ function headerBlock(
   note?: string,
 ): readonly string[] {
   const lines = [
-    `${comment} one-verilog ${title} constraint preview; not validated with vendor tools.`,
+    `${comment} one-hdl ${title} constraint preview; not validated with vendor tools.`,
     `${comment} Format: ${format}.`,
   ];
   if (note !== undefined) lines.push(`${comment} ${note}`);

@@ -38,11 +38,11 @@ test("uses the manifest default language-service setting", async () => {
   ));
   const properties = manifest.contributes.configuration.properties;
   assert.equal(
-    properties["OneVerilog.languageServices.enabled"].default,
+    properties["OneHDL.languageServices.enabled"].default,
     true,
   );
-  assert.equal(properties["OneVerilog.verible.path"].default, "");
-  assert.equal(properties["OneVerilog.vhdlLs.path"].default, "");
+  assert.equal(properties["OneHDL.verible.path"].default, "");
+  assert.equal(properties["OneHDL.vhdlLs.path"].default, "");
 });
 
 test("builds an isolated host profile and explicit extension host test", () => {

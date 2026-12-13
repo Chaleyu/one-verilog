@@ -1,3 +1,4 @@
+import { projectLiveTree, type LiveFile } from "../project/LiveHierarchy";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
@@ -30,7 +31,7 @@ export class ProjectRootItem extends vscode.TreeItem {
   ) {
     super(vivado?.projectName ?? folder.name, vscode.TreeItemCollapsibleState.Expanded);
     this.id = `root:${folder.uri.toString()}`;
-    this.contextValue = "OneVerilog.projectRoot";
+    this.contextValue = "OneHDL.projectRoot";
     this.update();
   }
 
@@ -94,10 +95,10 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
       : vscode.TreeItemCollapsibleState.None);
     this.id = `${snapshot.root}:${model?.id ?? record.node.key}`;
     this.contextValue = model?.artifact !== undefined
-      ? "OneVerilog.projectArtifact"
+      ? "OneHDL.projectArtifact"
       : record.node.instance === undefined
-        ? "OneVerilog.projectDeclaration"
-        : "OneVerilog.projectInstance";
+        ? "OneHDL.projectDeclaration"
+        : "OneHDL.projectInstance";
     const sourcePath = model?.path ?? record.instance?.filePath ?? record.declaration?.filePath;
     this.description = model?.artifact !== undefined
       ? model.description
@@ -133,7 +134,7 @@ export class ProjectHierarchyItem extends vscode.TreeItem {
     const sourceSpan = record.instance?.nameSpan ?? record.declaration?.nameSpan;
     if (sourcePath && sourceSpan) {
       this.command = {
-        command: "OneVerilog.openProjectLocation",
+        command: "OneHDL.openProjectLocation",
         title: "Open source location",
         arguments: [vscode.Uri.file(sourcePath), sourceSpan.start.line, sourceSpan.start.column],
       };
@@ -187,12 +188,12 @@ export class ProjectModelItem extends vscode.TreeItem {
       : vscode.TreeItemCollapsibleState.None);
     this.id = `tree:${folder.uri.toString()}:${model.id}`;
     this.contextValue = model.kind === "section"
-      ? "OneVerilog.projectSection"
+      ? "OneHDL.projectSection"
       : model.kind === "group"
-        ? "OneVerilog.projectGroup"
+        ? "OneHDL.projectGroup"
         : model.artifact !== undefined
-          ? "OneVerilog.projectArtifact"
-          : "OneVerilog.projectFile";
+          ? "OneHDL.projectArtifact"
+          : "OneHDL.projectFile";
     this.description = model.description;
     if (model.kind === "section") {
       const zh = vscode.env.language.startsWith("zh");
@@ -205,7 +206,7 @@ export class ProjectModelItem extends vscode.TreeItem {
     if (model.path !== undefined) {
       this.resourceUri = vscode.Uri.file(model.path);
       this.command = {
-        command: "OneVerilog.openProjectLocation",
+        command: "OneHDL.openProjectLocation",
         title: "Open project source",
         arguments: [this.resourceUri, 0, 0],
       };
@@ -234,7 +235,7 @@ export class ProjectStatusItem extends vscode.TreeItem {
   ) {
     super(message, vscode.TreeItemCollapsibleState.None);
     this.id = `status:${manager.snapshot().root}:${manager.snapshot().generation}`;
-    this.contextValue = "OneVerilog.projectStatus";
+    this.contextValue = "OneHDL.projectStatus";
     this.iconPath = new vscode.ThemeIcon(
       manager.snapshot().status === "missing-tool" ? "warning" : "info",
     );
@@ -290,6 +291,32 @@ export class ProjectTreeDataProvider
 implements vscode.TreeDataProvider<ProjectTreeElement> {
   private readonly changed = new vscode.EventEmitter<ProjectTreeElement | undefined>();
   public readonly onDidChangeTreeData = this.changed.event;
+  private readonly live = new Map<string, LiveFile>();
+  private readonly projection = new WeakMap<ProjectManager, {
+    snapshot: ProjectSnapshot;
+    top?: string;
+    tree: ReturnType<typeof projectLiveTree>;
+  }>();
+
+  public updateBuffer(uri: string, file?: LiveFile): void {
+    const previous = this.live.get(uri);
+    if (file) this.live.set(uri, file);
+    else this.live.delete(uri);
+    const root = file?.root ?? previous?.root;
+    if (root) this.refreshRoot(root);
+  }
+
+  public projected(manager: ProjectManager) {
+    if (this.mode !== "hierarchy" || !this.live.size) return undefined;
+    const snapshot = manager.snapshot();
+    const top = manager.topDeclarationId();
+    const cached = this.projection.get(manager);
+    if (cached?.snapshot === snapshot && cached.top === top) return cached.tree;
+    const tree = projectLiveTree(snapshot, top, this.live.values());
+    this.projection.set(manager, { snapshot, top, tree });
+    return tree;
+  }
+
   public mode: ProjectTreeMode = "hierarchy";
   public slang?: SlangController;
   private readonly files = new ProjectFileTreeDataProvider();
@@ -340,6 +367,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
       this.changed.fire(undefined);
       return;
     }
+    this.projection.delete(item.manager);
     const rootItem = this.rootItems.get(item.folder.uri.toString());
     if (!rootItem || rootItem.manager !== item.manager || rootItem.folder !== item.folder) {
       this.changed.fire(undefined);
@@ -408,10 +436,11 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
         return this.files.getChildren(new ProjectFilesRootItem(manager, folder));
       }
       const target = this.mode === "hierarchy" ? this.slang?.target(folder) : undefined;
+      const live = this.projected(manager);
       const sources = buildProjectTree({
         root: folder.uri.fsPath,
-        snapshot: { ...snapshot, topDeclarationId: manager.topDeclarationId() },
-        hierarchy: manager.hierarchy(),
+        snapshot: { ...snapshot, declarations: live?.declarations ?? snapshot.declarations, topDeclarationId: manager.topDeclarationId() },
+        hierarchy: live?.nodes ?? manager.hierarchy(),
         project: vivado,
       });
       const sections: ProjectTreeModelNode[] = vivado ? [...sources] : [];
@@ -432,7 +461,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
           item.description = "Slang";
           item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
         } else if (model.id === "section:design") {
-          item.description = snapshot.status === "ready"
+          item.description = live ? "Tree-sitter" : snapshot.status === "ready"
             ? (vscode.env.language.startsWith("zh") ? "静态" : "Static")
             : element.description;
         }
@@ -487,7 +516,8 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
       const record = instanceRecord(manager, node.hierarchy);
       return new ProjectHierarchyItem(
         manager,
-        { ...record, model: node },
+        { ...record, model: node, declaration: this.projected(manager)?.declarations
+          .find(d => d.id === node.hierarchy?.declarationId) ?? record.declaration },
       );
     }
     return new ProjectModelItem(manager, folder, node);
@@ -498,6 +528,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
   }
 
   public dispose(): void {
+    this.live.clear();
     this.files.dispose();
     this.changed.dispose();
   }

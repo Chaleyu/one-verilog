@@ -181,8 +181,8 @@ function runGenerationHostTests() {
         { name: "root-b", path: rootB },
       ],
       settings: {
-        "OneVerilog.verible.path": veribleDirectory,
-        "OneVerilog.tools.timeoutMs": 10_000,
+        "OneHDL.verible.path": veribleDirectory,
+        "OneHDL.tools.timeoutMs": 10_000,
         "verible.path": join(
           veribleDirectory,
           `verible-verilog-ls${process.platform === "win32" ? ".exe" : ""}`,
@@ -198,7 +198,7 @@ function runGenerationHostTests() {
         vsixPath,
         manifest: packageManifest,
         codeExecutable,
-        temporaryPrefix: "one-verilog-generation-vsix-",
+        temporaryPrefix: "one-hdl-generation-vsix-",
       });
       extensionRoot = vsixHost.extensionRoot;
     }

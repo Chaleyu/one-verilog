@@ -219,7 +219,7 @@ test("counts severity buckets and summarizes sources", () => {
     ],
   });
   assert.equal(report.counts.total, 4);
-  assert.equal(report.tool.name, "one-verilog");
+  assert.equal(report.tool.name, "one-hdl");
   assert.deepEqual(
     report.sources.map((source) => ({
       source: source.source,
@@ -312,13 +312,13 @@ test("renders SARIF 2.1.0 with driver, rules, artifacts and regions", () => {
         message: "note",
       },
     ],
-    tool: { name: "one-verilog", version: "1.3.0" },
+    tool: { name: "one-hdl", version: "1.3.0" },
   });
   const sarif = JSON.parse(renderSarif(report));
   assert.equal(sarif.version, "2.1.0");
   assert.equal(sarif.$schema, "https://json.schemastore.org/sarif-2.1.0.json");
   const run = sarif.runs[0];
-  assert.equal(run.tool.driver.name, "one-verilog");
+  assert.equal(run.tool.driver.name, "one-hdl");
   assert.equal(run.tool.driver.version, "1.3.0");
   assert.deepEqual(
     run.tool.driver.rules.map((rule) => rule.id),
@@ -434,14 +434,14 @@ test("renders JUnit with one testcase per file and escaped failures", () => {
   assert.ok(junit.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
   assert.ok(
     junit.includes(
-      '<testsuite name="one-verilog validation" tests="2" failures="1" '
+      '<testsuite name="one-hdl validation" tests="2" failures="1" '
         + 'errors="0" skipped="0">',
     ),
   );
   assert.equal(countOccurrences(junit, "<testcase"), 2);
   assert.equal(countOccurrences(junit, "<failure"), 1);
   assert.ok(junit.includes('name="/work/a&amp;b.sv"'));
-  assert.ok(junit.includes('classname="one-verilog.validation"'));
+  assert.ok(junit.includes('classname="one-hdl.validation"'));
   assert.ok(junit.includes('type="xvlog/E1"'));
   assert.ok(junit.includes('message="bad &lt;tag&gt; &amp; &quot;quote&quot;"'));
   assert.ok(junit.includes("only a warning"));
@@ -468,7 +468,7 @@ test("creates, serializes and round-trips a versioned baseline", () => {
   assert.equal(baseline.format, DIAGNOSTICS_BASELINE_FORMAT);
   assert.equal(baseline.schemaVersion, DIAGNOSTICS_BASELINE_SCHEMA_VERSION);
   assert.equal(baseline.generatedAt, GENERATED_AT);
-  assert.equal(baseline.generator, "one-verilog");
+  assert.equal(baseline.generator, "one-hdl");
   assert.equal(baseline.root, "/work");
   assert.equal(baseline.note, "known issues");
   assert.deepEqual(baseline.counts, {

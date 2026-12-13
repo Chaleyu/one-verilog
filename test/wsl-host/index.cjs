@@ -597,28 +597,28 @@ async function runAcceptance(requestFile) {
     const commandIds = await vscode.commands.getCommands(true);
     check(
       "views.hierarchyContributed",
-      contributedViewIds.includes("OneVerilog.project"),
+      contributedViewIds.includes("OneHDL.project"),
       JSON.stringify(contributedViewIds),
     );
     check(
       "views.unified",
-      !contributedViewIds.includes("OneVerilog.projectFiles") && !contributedViewIds.includes("OneVerilog.instances"),
+      !contributedViewIds.includes("OneHDL.projectFiles") && !contributedViewIds.includes("OneHDL.instances"),
       JSON.stringify(contributedViewIds),
     );
     check(
       "views.hierarchyFocus",
-      commandIds.includes("OneVerilog.project.focus"),
-      JSON.stringify(commandIds.filter((id) => id.startsWith("OneVerilog.project"))),
+      commandIds.includes("OneHDL.project.focus"),
+      JSON.stringify(commandIds.filter((id) => id.startsWith("OneHDL.project"))),
     );
     check(
       "views.directoryMode",
-      commandIds.includes("OneVerilog.project.showFiles"),
-      JSON.stringify(commandIds.filter((id) => id.startsWith("OneVerilog.project"))),
+      commandIds.includes("OneHDL.project.showFiles"),
+      JSON.stringify(commandIds.filter((id) => id.startsWith("OneHDL.project"))),
     );
     await vscode.commands.executeCommand("workbench.view.explorer");
-    await vscode.commands.executeCommand("OneVerilog.project.focus");
-    await vscode.commands.executeCommand("OneVerilog.project.showFiles");
-    await vscode.commands.executeCommand("OneVerilog.project.showHierarchy");
+    await vscode.commands.executeCommand("OneHDL.project.focus");
+    await vscode.commands.executeCommand("OneHDL.project.showFiles");
+    await vscode.commands.executeCommand("OneHDL.project.showHierarchy");
 
     const {
       ProjectFileTreeDataProvider,
@@ -673,7 +673,7 @@ async function runAcceptance(requestFile) {
       const fileItemsTwo = flattenItems(fileRootTwo);
       const sourceLabels = (items) => items
         .filter((item) =>
-          item.contextValue === "OneVerilog.projectFilesSource")
+          item.contextValue === "OneHDL.projectFilesSource")
         .map((item) => item.label)
         .sort();
       const sourceLabelsOne = sourceLabels(fileItemsOne);
@@ -691,11 +691,11 @@ async function runAcceptance(requestFile) {
         JSON.stringify(sourceLabelsTwo),
       );
       const sharedItemOne = fileItemsOne.find((item) =>
-        item.contextValue === "OneVerilog.projectFilesSource"
+        item.contextValue === "OneHDL.projectFilesSource"
         && item.label === "shared.sv");
       check(
         "projectFiles.sourceCommand",
-        sharedItemOne?.command?.command === "OneVerilog.openProjectLocation",
+        sharedItemOne?.command?.command === "OneHDL.openProjectLocation",
         JSON.stringify(sharedItemOne?.command),
       );
       await vscode.commands.executeCommand(
@@ -753,7 +753,7 @@ async function runAcceptance(requestFile) {
         two: hierarchyTwo.map((node) => node.label),
       },
       views: {
-        contributed: ["OneVerilog.project"],
+        contributed: ["OneHDL.project"],
         directoryModeExecuted: true,
         focusCommandsExecuted: true,
       },
@@ -776,7 +776,7 @@ async function runAcceptance(requestFile) {
     const validationProbeEditor =
       await vscode.window.showTextDocument(validationProbeDocument);
     const validationConfiguration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       rootOne.uri,
     );
     const setValidationBackend = async (backendId, enabled) => {

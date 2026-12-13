@@ -114,7 +114,7 @@ async function run() {
       .join("\n");
     assert.match(hoverText, /Create(?:&nbsp;|\s)+a(?:&nbsp;|\s)+clock(?:&nbsp;|\s)+object/);
     assert.match(hoverText, /Vivado 2024\.2/);
-    assert.match(hoverText, /command:OneVerilog\.showVivadoHelp/);
+    assert.match(hoverText, /command:OneHDL\.showVivadoHelp/);
     checks.push("real VS Code hover shows sourced command help and source link");
 
     const sdc = await writeLanguageDocument("timing.sdc", "sdc");
@@ -159,7 +159,7 @@ async function run() {
     );
     checks.push("ordinary JSON receives no Vivado completions");
 
-    const configuration = vscode.workspace.getConfiguration("OneVerilog");
+    const configuration = vscode.workspace.getConfiguration("OneHDL");
     await configuration.update(
       "vivado.enabled",
       false,
@@ -183,7 +183,7 @@ async function run() {
       true,
       vscode.ConfigurationTarget.Workspace,
     );
-    checks.push("disabling OneVerilog.vivado.enabled suppresses provider results");
+    checks.push("disabling OneHDL.vivado.enabled suppresses provider results");
 
     const handlers = api.vivado;
     assert.equal(typeof handlers.showHelp, "function");
@@ -231,7 +231,7 @@ async function run() {
       logs,
     }, null, 2));
   } finally {
-    const configuration = vscode.workspace.getConfiguration("OneVerilog");
+    const configuration = vscode.workspace.getConfiguration("OneHDL");
     await configuration.update(
       "vivado.enabled",
       true,

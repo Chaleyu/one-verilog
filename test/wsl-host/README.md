@@ -1,4 +1,4 @@
-# one-verilog Remote-WSL acceptance harness
+# one-hdl Remote-WSL acceptance harness
 
 This package is loaded temporarily by `scripts/run-wsl-host-tests.mjs`.
 It runs only when `wsl-host-request.json` is present in a workspace folder and
@@ -15,7 +15,7 @@ The default distribution is FedoraLinux-44. Supported environment variables incl
 
 Run it from Windows with `node scripts/run-wsl-host-tests.mjs --vsix=<final-product.vsix>`.
 The default product archive is
-`one-verilog-<package version>.vsix`.
+`one-hdl-<package version>.vsix`.
 
 The runner copies the existing Remote-WSL UI extension into a run-owned
 directory, adds small launcher isolation in that copy, and passes the same
@@ -108,6 +108,6 @@ not monkeypatch `vscode.window` and records
 This does not claim trusted OS clipboard behavior in the remote client. The
 host does not use an OS clipboard helper or a mock Webview.
 
-Use `.research/one-verilog-0.6.0-candidate.vsix` with `--vsix` only to validate
+Use `.research/one-hdl-0.6.0-candidate.vsix` with `--vsix` only to validate
 the runner/harness. It does not validate the official product package when that
 package is known to omit a required runtime module.

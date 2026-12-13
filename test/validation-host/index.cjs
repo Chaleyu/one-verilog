@@ -112,10 +112,10 @@ exports.run = async function run() {
   assert.ok(api?.validation, "Validation extension API is missing");
   const globalCommands = await vscode.commands.getCommands(true);
   for (const command of [
-    "OneVerilog.validation.runDocument",
-    "OneVerilog.validation.runAll",
-    "OneVerilog.validation.stop",
-    "OneVerilog.validation.availability",
+    "OneHDL.validation.runDocument",
+    "OneHDL.validation.runAll",
+    "OneHDL.validation.stop",
+    "OneHDL.validation.availability",
   ]) {
     assert.ok(
       globalCommands.includes(command),
@@ -172,7 +172,7 @@ exports.run = async function run() {
       return report?.status === "ready" ? report : undefined;
     }, "global project compilation context");
     const svConfiguration = vscode.workspace.getConfiguration(
-      "OneVerilog",
+      "OneHDL",
       svFolder.uri,
     );
     await svConfiguration.update(
@@ -186,7 +186,7 @@ exports.run = async function run() {
       vscode.ConfigurationTarget.WorkspaceFolder,
     );
     const visibleAvailability = await vscode.commands.executeCommand(
-      "OneVerilog.validation.availability",
+      "OneHDL.validation.availability",
     );
     assert.ok(
       Array.isArray(visibleAvailability) && visibleAvailability.length > 0,
@@ -246,7 +246,7 @@ exports.run = async function run() {
     );
 
     const filteredAvailability = await vscode.commands.executeCommand(
-      "OneVerilog.validation.availability",
+      "OneHDL.validation.availability",
       svFolder.uri.toString(),
     );
     assert.ok(Array.isArray(filteredAvailability) && filteredAvailability.length > 0);
@@ -361,12 +361,12 @@ exports.run = async function run() {
     await vscode.window.showTextDocument(largeDocument);
     const validationDirectoriesBefore = new Set(
       fs.readdirSync(os.tmpdir())
-        .filter((name) => name.startsWith("one-verilog-validation-")),
+        .filter((name) => name.startsWith("one-hdl-validation-")),
     );
     const largeRun = controller.validateDocument(largeUri);
     const startedWorkDirectory = await waitFor(() => {
       const current = fs.readdirSync(os.tmpdir())
-        .filter((name) => name.startsWith("one-verilog-validation-"))
+        .filter((name) => name.startsWith("one-hdl-validation-"))
         .find((name) =>
           !validationDirectoriesBefore.has(name)
           && fs.existsSync(path.join(os.tmpdir(), name, "xvlog.pb")));

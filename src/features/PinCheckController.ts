@@ -19,7 +19,7 @@ import { serializePinCheckReport } from "../pincheck/report";
 import { PinCheckInputError } from "../pincheck/types";
 import { PinCheckPreviewFileSystem } from "./PinCheckPreviewFileSystem";
 
-const PIN_CHECK_PREVIEW_SCHEME = "one-verilog-pincheck-preview";
+const PIN_CHECK_PREVIEW_SCHEME = "one-hdl-pincheck-preview";
 
 export interface PinCheckCommandInvocation {
   readonly configUri?: vscode.Uri;
@@ -534,7 +534,7 @@ export class PinCheckController implements vscode.Disposable {
     requestedPath?: string,
   ): Promise<VivadoExecutableResolution | undefined> {
     const configured = requestedPath ?? vscode.workspace
-      .getConfiguration("OneVerilog")
+      .getConfiguration("OneHDL")
       .get<string>("pinCheck.vivadoPath", "");
     let resolution = resolveVivadoExecutable({ configuredPath: configured });
     if (resolution.executable !== undefined || resolution.batchScript !== undefined) {
@@ -562,7 +562,7 @@ export class PinCheckController implements vscode.Disposable {
 
   private timeoutSeconds(configUri: vscode.Uri): number {
     const value = vscode.workspace
-      .getConfiguration("OneVerilog", configUri)
+      .getConfiguration("OneHDL", configUri)
       .get<number>("pinCheck.timeoutSeconds", 7_200);
     return Number.isInteger(value) && value > 0 ? value : 7_200;
   }

@@ -67,8 +67,8 @@ const defaultResultPath = path.join(
   "m6-wsl-host-result.json",
 );
 const harnessRoot = path.join(repositoryRoot, "test", "wsl-host");
-const harnessId = "local.one-verilog-wsl-host";
-const productId = "local.one-verilog";
+const harnessId = "local.one-hdl-wsl-host";
+const productId = "local.one-hdl";
 
 async function writeResult(value, resultPath) {
   await mkdir(path.dirname(resultPath), { recursive: true });
@@ -171,7 +171,7 @@ async function main(options) {
     );
     const defaultVsix = path.join(
       repositoryRoot,
-      `one-verilog-${String(rootPackage.version)}.vsix`,
+      `one-hdl-${String(rootPackage.version)}.vsix`,
     );
     const productVsixCandidate = options.vsix === undefined
       ? defaultVsix
@@ -184,7 +184,7 @@ async function main(options) {
       await access(productVsixCandidate);
     } catch (error) {
       result.blockers.push(
-        `Final product VSIX is unavailable: ${productVsixCandidate}. Build the final one-verilog ${String(rootPackage.version)} VSIX and rerun with --vsix=<path>. Access error: ${error instanceof Error ? error.message : String(error)}`,
+        `Final product VSIX is unavailable: ${productVsixCandidate}. Build the final one-hdl ${String(rootPackage.version)} VSIX and rerun with --vsix=<path>. Access error: ${error instanceof Error ? error.message : String(error)}`,
       );
       throw new WslHostError(result.blockers.at(-1));
     }
@@ -828,23 +828,23 @@ async function main(options) {
       { recursive: true },
     );
     const workspaceSettings = {
-      "OneVerilog.verible.path": veribleDirectoryWsl,
-      "OneVerilog.languageServices.enabled": true,
-      "OneVerilog.tools.timeoutMs": 30_000,
-      "OneVerilog.validation.verible.enabled": false,
-      "OneVerilog.validation.iverilog.enabled": false,
-      "OneVerilog.validation.iverilog.path": iverilogWsl,
-      "OneVerilog.validation.iverilog.args": [],
-      "OneVerilog.validation.slang.enabled": false,
-      "OneVerilog.validation.slang.path": slangWsl,
-      "OneVerilog.validation.slang.args": [],
+      "OneHDL.verible.path": veribleDirectoryWsl,
+      "OneHDL.languageServices.enabled": true,
+      "OneHDL.tools.timeoutMs": 30_000,
+      "OneHDL.validation.verible.enabled": false,
+      "OneHDL.validation.iverilog.enabled": false,
+      "OneHDL.validation.iverilog.path": iverilogWsl,
+      "OneHDL.validation.iverilog.args": [],
+      "OneHDL.validation.slang.enabled": false,
+      "OneHDL.validation.slang.path": slangWsl,
+      "OneHDL.validation.slang.args": [],
       ...(verilatorRuntime === undefined
         ? {}
         : {
-            "OneVerilog.validation.verilator.enabled": false,
-            "OneVerilog.validation.verilator.path":
+            "OneHDL.validation.verilator.enabled": false,
+            "OneHDL.validation.verilator.path":
               verilatorRuntime.executable,
-            "OneVerilog.validation.verilator.args": [
+            "OneHDL.validation.verilator.args": [
               "--top-module",
               verilatorRuntime.topModule,
             ],

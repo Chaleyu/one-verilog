@@ -45,7 +45,7 @@ function runHostTests() {
     readFileSync(join(root, "package.json"), "utf8"),
   );
 
-  const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-vivado-"));
+  const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-vivado-"));
   const workspace = join(tempRoot, "workspace");
   const output = join(tempRoot, "result.json");
   const userData = join(tempRoot, "user-data");
@@ -61,9 +61,9 @@ function runHostTests() {
   writeFileSync(workspaceFile, JSON.stringify({
     folders: [{ path: "workspace", name: "vivado" }],
     settings: {
-      "OneVerilog.vivado.enabled": true,
-      "OneVerilog.vivado.version": "2024.2",
-      "OneVerilog.vivado.help.autoOpen": "onCompletion",
+      "OneHDL.vivado.enabled": true,
+      "OneHDL.vivado.version": "2024.2",
+      "OneHDL.vivado.help.autoOpen": "onCompletion",
     },
   }, null, 2));
 
@@ -73,7 +73,7 @@ function runHostTests() {
         vsixPath,
         manifest: packageManifest,
         codeExecutable,
-        temporaryPrefix: "one-verilog-vivado-vsix-",
+        temporaryPrefix: "one-hdl-vivado-vsix-",
       });
       extensionRoot = vsixHost.extensionRoot;
     }

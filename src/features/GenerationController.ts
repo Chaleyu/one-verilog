@@ -127,25 +127,25 @@ interface MigrationSourceCandidate {
 const SUPPORTED_MIGRATION_SOURCES: readonly MigrationSource[] = [
   {
     sourceKey: "verible.path",
-    targetKey: "OneVerilog.verible.path",
+    targetKey: "OneHDL.verible.path",
     evidence: "chipsalliance/verible package.json",
     transform: deriveVeribleDirectory,
   },
   {
     sourceKey: "verible.arguments",
-    targetKey: "OneVerilog.verible.serverArgs",
+    targetKey: "OneHDL.verible.serverArgs",
     evidence: "chipsalliance/verible package.json",
     transform: requireStringArray,
   },
   {
     sourceKey: "verilog.languageServer.veribleVerilogLs.path",
-    targetKey: "OneVerilog.verible.path",
+    targetKey: "OneHDL.verible.path",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     transform: deriveVeribleDirectory,
   },
   {
     sourceKey: "verilog.formatting.veribleVerilogFormatter.path",
-    targetKey: "OneVerilog.verible.path",
+    targetKey: "OneHDL.verible.path",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     transform: deriveVeribleDirectory,
   },
@@ -156,19 +156,19 @@ const UNSUPPORTED_MIGRATION_SOURCES: readonly UnsupportedMigrationSource[] = [
     sourceKey: "verilog.languageServer.veribleVerilogLs.arguments",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     reason:
-      "The old setting is one command-line string while OneVerilog.verible.serverArgs is an argv array; no shell-token conversion is inferred.",
+      "The old setting is one command-line string while OneHDL.verible.serverArgs is an argv array; no shell-token conversion is inferred.",
   },
   {
     sourceKey: "verilog.formatting.veribleVerilogFormatter.arguments",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     reason:
-      "The old formatter arguments are one shell-like string and are not safely convertible to OneVerilog.verible.formatArgs.",
+      "The old formatter arguments are one shell-like string and are not safely convertible to OneHDL.verible.formatArgs.",
   },
   {
     sourceKey: "verilog.languageServer.veribleVerilogLs.enabled",
     evidence: "mshr-h/vscode-verilog-hdl-support package.json",
     reason:
-      "The old switch controls only Verible, while OneVerilog.languageServices.enabled controls both language-service families.",
+      "The old switch controls only Verible, while OneHDL.languageServices.enabled controls both language-service families.",
   },
 ];
 
@@ -549,7 +549,7 @@ export class GenerationController implements vscode.Disposable {
 
     const files = languageSources.map((source) =>
       taskPath(selection.folder.uri.fsPath, source.path));
-    const configuration = vscode.workspace.getConfiguration("OneVerilog", selection.folder.uri);
+    const configuration = vscode.workspace.getConfiguration("OneHDL", selection.folder.uri);
     const configuredToolchain = configuration
       .get<SimulationToolchain>("generation.simulationToolchain", "auto");
     if (configuredToolchain === "ghdl") {
@@ -742,7 +742,7 @@ export class GenerationController implements vscode.Disposable {
     return await this.openPreview({
       kind: "migration",
       content,
-      suggestedFileName: "OneVerilog-configuration-migration.json",
+      suggestedFileName: "OneHDL-configuration-migration.json",
       language: "json",
       diagnostics: result.diagnostics,
     });
@@ -815,27 +815,27 @@ export class GenerationController implements vscode.Disposable {
   private registerCommands(): void {
     this.commandSubscriptions.push(
       vscode.commands.registerCommand(
-        "OneVerilog.generateInstantiation",
+        "OneHDL.generateInstantiation",
         () => this.previewInstantiationInternal({}, true),
       ),
       vscode.commands.registerCommand(
-        "OneVerilog.copyInstantiation",
+        "OneHDL.copyInstantiation",
         () => this.copyInstantiationInternal({}, true),
       ),
       vscode.commands.registerCommand(
-        "OneVerilog.insertInstantiationPreview",
+        "OneHDL.insertInstantiationPreview",
         () => this.insertInstantiationPreview(),
       ),
       vscode.commands.registerCommand(
-        "OneVerilog.generateTestbench",
+        "OneHDL.generateTestbench",
         () => this.previewTestbench(),
       ),
       vscode.commands.registerCommand(
-        "OneVerilog.generateSimulationTask",
+        "OneHDL.generateSimulationTask",
         () => this.previewSimulationTask(),
       ),
       vscode.commands.registerCommand(
-        "OneVerilog.previewConfigurationMigration",
+        "OneHDL.previewConfigurationMigration",
         () => this.previewConfigurationMigration(),
       ),
     );
@@ -974,7 +974,7 @@ export class GenerationController implements vscode.Disposable {
     this.insertionTarget = target;
     void vscode.commands.executeCommand(
       "setContext",
-      "OneVerilog.instantiationPreviewAvailable",
+      "OneHDL.instantiationPreviewAvailable",
       true,
     ).then(undefined, (error: unknown) => {
       this.log(`Instantiation insertion context update failed: ${String(error)}`);
@@ -985,7 +985,7 @@ export class GenerationController implements vscode.Disposable {
     this.insertionTarget = undefined;
     void vscode.commands.executeCommand(
       "setContext",
-      "OneVerilog.instantiationPreviewAvailable",
+      "OneHDL.instantiationPreviewAvailable",
       false,
     ).then(undefined, (error: unknown) => {
       this.log(`Instantiation insertion context clear failed: ${String(error)}`);

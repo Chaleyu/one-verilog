@@ -40,7 +40,7 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-validation-host-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-validation-host-"));
 const workspace = join(tempRoot, "workspace");
 const svRoot = join(workspace, "sv-a");
 const svFile = join(svRoot, "rtl", "valid 中文.sv");
@@ -89,15 +89,15 @@ writeFileSync(workspaceFile, JSON.stringify({
     { path: "sv-a" },
   ],
   settings: {
-    "OneVerilog.languageServices.enabled": false,
-    "OneVerilog.verible.path": veribleDirectory,
-    "OneVerilog.validation.verible.enabled": false,
-    "OneVerilog.validation.verible-syntax.enabled": true,
-    "OneVerilog.validation.verible-syntax.path": veribleDirectory,
-    "OneVerilog.validation.verible-syntax.args": [],
-    "OneVerilog.validation.xvlog.enabled": true,
-    "OneVerilog.validation.xvlog.path": xvlog,
-    "OneVerilog.validation.xvlog.args": [],
+    "OneHDL.languageServices.enabled": false,
+    "OneHDL.verible.path": veribleDirectory,
+    "OneHDL.validation.verible.enabled": false,
+    "OneHDL.validation.verible-syntax.enabled": true,
+    "OneHDL.validation.verible-syntax.path": veribleDirectory,
+    "OneHDL.validation.verible-syntax.args": [],
+    "OneHDL.validation.xvlog.enabled": true,
+    "OneHDL.validation.xvlog.path": xvlog,
+    "OneHDL.validation.xvlog.args": [],
   },
 }, null, 2));
 
@@ -107,7 +107,7 @@ try {
       vsixPath,
       manifest: packageManifest,
       codeExecutable,
-      temporaryPrefix: "one-verilog-validation-vsix-",
+      temporaryPrefix: "one-hdl-validation-vsix-",
     });
     extensionRoot = vsixHost.extensionRoot;
   }

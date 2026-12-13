@@ -49,3 +49,6 @@ test/performance/activation-host/results/
 /docs/history/
 /docs/*-acceptance*.json
 /test/tools/fixtures/*.zip
+
+# Pinned Rust build output
+/resources/one-hdl/

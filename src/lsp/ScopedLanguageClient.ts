@@ -15,7 +15,7 @@ export class ScopedLanguageClient extends LanguageClient {
   public override registerFeature(feature: Parameters<LanguageClient["registerFeature"]>[0]): void {
     if ("registrationType" in feature && (
       BLOCKED_METHODS.has(feature.registrationType.method)
-      || (this.clientOptions.diagnosticCollectionName?.startsWith("OneVerilog.verible.") && feature.registrationType.method === "textDocument/rename")
+      || (this.clientOptions.diagnosticCollectionName?.startsWith("OneHDL.verible.") && feature.registrationType.method === "textDocument/rename")
     )) return;
     if ("registrationType" in feature && FILE_OPERATION_METHODS.has(feature.registrationType.method)) {
       const initialize = feature.initialize.bind(feature);

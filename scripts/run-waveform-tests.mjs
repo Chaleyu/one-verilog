@@ -103,8 +103,8 @@ async function runHold() {
   const settings = {
     "workbench.colorTheme": "Default Dark Modern",
     "window.zoomLevel": 0,
-    "OneVerilog.waveform.livePreviewDelayMs": 80,
-    "OneVerilog.waveform.skin": "narrow",
+    "OneHDL.waveform.livePreviewDelayMs": 80,
+    "OneHDL.waveform.skin": "narrow",
     "security.workspace.trust.enabled": false,
   };
   try {
@@ -118,7 +118,7 @@ async function runHold() {
     rmSync(ready, { force: true });
     rmSync(stop, { force: true });
     rmSync(clipboardOutput, { force: true });
-    temporary = mkdtempSync(join(tmpdir(), "one-verilog-waveform-hold-"));
+    temporary = mkdtempSync(join(tmpdir(), "one-hdl-waveform-hold-"));
     workspace = join(temporary, "waveform-hold");
     userData = join(temporary, "user-data");
     extensions = join(temporary, "extensions");
@@ -133,7 +133,7 @@ async function runHold() {
         manifest: packageManifest,
         expectedSha256: process.env.HDL_WAVEFORM_VSIX_SHA256,
         codeExecutable,
-        temporaryPrefix: "one-verilog-waveform-hold-vsix-",
+        temporaryPrefix: "one-hdl-waveform-hold-vsix-",
       });
       extensionRoot = vsixHost.extensionRoot;
     }
@@ -508,7 +508,7 @@ function runHost() {
   const packageManifest = JSON.parse(
     readFileSync(join(root, "package.json"), "utf8"),
   );
-  const temporary = mkdtempSync(join(tmpdir(), "one-verilog-waveform-"));
+  const temporary = mkdtempSync(join(tmpdir(), "one-hdl-waveform-"));
   const workspace = join(temporary, "workspace");
   const userData = join(temporary, "user-data");
   const extensions = join(temporary, "extensions");
@@ -522,12 +522,12 @@ function runHost() {
   }
   const settings = {
     "window.zoomLevel": 0,
-    "OneVerilog.waveform.livePreviewDelayMs": 80,
-    "OneVerilog.waveform.skin": "auto",
-    "OneVerilog.sva.sampling.clock": "clk",
-    "OneVerilog.sva.sampling.edge": "posedge",
-    "OneVerilog.sva.sampling.period": 1,
-    "OneVerilog.sva.sampling.phase": 0,
+    "OneHDL.waveform.livePreviewDelayMs": 80,
+    "OneHDL.waveform.skin": "auto",
+    "OneHDL.sva.sampling.clock": "clk",
+    "OneHDL.sva.sampling.edge": "posedge",
+    "OneHDL.sva.sampling.period": 1,
+    "OneHDL.sva.sampling.phase": 0,
     "security.workspace.trust.enabled": true,
     "security.workspace.trust.startupPrompt": "never",
   };
@@ -540,7 +540,7 @@ function runHost() {
         manifest: packageManifest,
         expectedSha256: process.env.HDL_WAVEFORM_VSIX_SHA256,
         codeExecutable,
-        temporaryPrefix: "one-verilog-waveform-vsix-",
+        temporaryPrefix: "one-hdl-waveform-vsix-",
       });
       extensionRoot = vsixHost.extensionRoot;
     }

@@ -121,7 +121,7 @@ export function renderSvaPreview(
   const lines = [
     artifact.code.trimEnd(),
     "",
-    "// --- one-verilog SVA generation report ---",
+    "// --- one-hdl SVA generation report ---",
     `// statistics: ${JSON.stringify(artifact.statistics)}`,
   ];
   for (const note of notes) lines.push(`// note: ${singleLine(note)}`);

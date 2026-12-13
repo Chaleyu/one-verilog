@@ -44,7 +44,7 @@ test("xilinx XDC emits deterministic pins, IO standards, and clocks", () => {
   assert.equal(
     result.text,
     [
-      "# one-verilog Xilinx XDC constraint preview; not validated with vendor tools.",
+      "# one-hdl Xilinx XDC constraint preview; not validated with vendor tools.",
       "# Format: xdc.",
       "# Bus members are emitted exactly as supplied (for example data[0]); whole-bus wildcards are not expanded.",
       "# Top: top",

@@ -141,7 +141,7 @@ test("Verible rejects input files and dangerous flags inside a flagfile", {
       ...baseOptions,
       formatArgs: ["--inplace", sourceFile],
     }, "\n"),
-    /controlled by one-verilog/,
+    /controlled by one-hdl/,
   );
   assert.throws(
     () => buildVeribleArguments({
@@ -155,7 +155,7 @@ test("Verible rejects input files and dangerous flags inside a flagfile", {
       ...baseOptions,
       formatArgs: ["--show_largest_token_partitions=10"],
     }, "\n"),
-    /controlled by one-verilog/,
+    /controlled by one-hdl/,
   );
   await assert.rejects(
     formatVerible(
@@ -167,7 +167,7 @@ test("Verible rejects input files and dangerous flags inside a flagfile", {
         formatArgs: ["--inplace", sourceFile],
       },
     ),
-    /controlled by one-verilog/,
+    /controlled by one-hdl/,
   );
   assert.equal(await readFile(sourceFile, "utf8"), sourceOnDisk);
 
@@ -194,7 +194,7 @@ test("Verible rejects input files and dangerous flags inside a flagfile", {
       ...baseOptions,
       formatArgs: ["--flagfile", flagFile],
     },
-  ), /controlled by one-verilog/);
+  ), /controlled by one-hdl/);
   assert.equal(await readFile(sourceFile, "utf8"), sourceOnDisk);
 });
 

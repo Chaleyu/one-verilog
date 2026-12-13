@@ -20,7 +20,7 @@ import * as path from "node:path";
 import { PINCHECK_OWNER_FILE } from "../ownership";
 
 export const PINCHECK_RUNTIME_OWNER_FILE =
-  ".one-verilog-pincheck-runtime-owner";
+  ".one-hdl-pincheck-runtime-owner";
 
 const WINDOWS_LEGACY_PATH_BYTES = 260;
 const WINDOWS_VIVADO_TAIL_BUDGET_BYTES = 166;

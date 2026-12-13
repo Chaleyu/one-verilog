@@ -68,7 +68,7 @@ if (!vsixPath) {
   );
 }
 
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-tools-host-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-tools-host-"));
 const workspace = join(tempRoot, "workspace");
 const storage = join(tempRoot, "server-global-storage");
 const output = join(tempRoot, "result.json");
@@ -87,7 +87,7 @@ writeFileSync(workspaceFile, JSON.stringify({
   folders: [{ path: "." }],
   settings: {
     "security.workspace.trust.enabled": false,
-    "OneVerilog.languageServices.backend": "verible",
+    "OneHDL.languageServices.backend": "verible",
   },
 }, null, 2));
 
@@ -98,7 +98,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_TOOLS_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-tools-vsix-",
+      temporaryPrefix: "one-hdl-tools-vsix-",
     });
     extensionRoot = vsixHost.extensionRoot;
   }

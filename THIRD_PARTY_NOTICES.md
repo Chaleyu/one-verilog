@@ -1,5 +1,12 @@
 # Third-Party Notices
 
+## One HDL Core
+
+The platform packages include the MIT-licensed [One HDL Core](https://github.com/Chaleyu/one-hdl-core)
+server built from the revision pinned by the `core` submodule. The server and its
+Rust dependencies, including Tree-sitter and the SystemVerilog grammar, have
+their license notices in `resources/one-hdl/LICENSES.txt` in the platform package.
+
 ## Pincheck integration and spreadsheet reader
 
 The pincheck TypeScript and Tcl implementation in this repository is covered

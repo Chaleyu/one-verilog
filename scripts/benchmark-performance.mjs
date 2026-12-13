@@ -923,7 +923,7 @@ export function validateIndexResult(result, corpus) {
 async function runAll(options) {
   const tools = await resolveTools(options);
   const environment = await collectEnvironment(tools);
-  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "one-verilog-performance-"));
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "one-hdl-performance-"));
   const startedAt = new Date().toISOString();
   try {
     const corpora = await createCorpora(tempRoot);

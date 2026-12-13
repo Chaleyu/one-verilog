@@ -12,7 +12,7 @@ import { pipeline } from "node:stream/promises";
 
 export async function createValidationWorkDirectory(): Promise<string> {
   const directory = await mkdtemp(
-    path.join(tmpdir(), "one-verilog-validation-"),
+    path.join(tmpdir(), "one-hdl-validation-"),
   );
   await mkdir(path.join(directory, "work"), { recursive: true });
   return directory;

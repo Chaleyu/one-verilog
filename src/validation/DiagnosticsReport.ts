@@ -15,8 +15,8 @@ import type {
   ValidationSeverity,
 } from "./types";
 
-export const DIAGNOSTICS_TOOL_NAME = "one-verilog" as const;
-export const DIAGNOSTICS_BASELINE_FORMAT = "one-verilog-validation-baseline" as const;
+export const DIAGNOSTICS_TOOL_NAME = "one-hdl" as const;
+export const DIAGNOSTICS_BASELINE_FORMAT = "one-hdl-validation-baseline" as const;
 export const DIAGNOSTICS_BASELINE_SCHEMA_VERSION = 1 as const;
 
 export const DIAGNOSTICS_SEVERITIES: readonly ValidationSeverity[] = [

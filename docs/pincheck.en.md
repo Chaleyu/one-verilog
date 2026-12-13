@@ -50,8 +50,8 @@ For XLSX, select a worksheet with `"sheet": "Pins"` and map headers through `col
 
 ## Tools and reports
 
-- Set `OneVerilog.pinCheck.vivadoPath` to an executable, `vivado.bat` or a bin directory. An empty value searches PATH. An invalid explicit path does not fall back to another installation.
-- `OneVerilog.pinCheck.timeoutSeconds` bounds implementation-stage waits. Version and device probes are capped at 300 seconds.
+- Set `OneHDL.pinCheck.vivadoPath` to an executable, `vivado.bat` or a bin directory. An empty value searches PATH. An invalid explicit path does not fall back to another installation.
+- `OneHDL.pinCheck.timeoutSeconds` bounds implementation-stage waits. Version and device probes are capped at 300 seconds.
 - The actual tool must exactly match `vivado_version`. The completion dictionary version does not select the execution tool.
 - Each save or execution creates a new directory with JSON, HTML, Markdown, CSV and JUnit reports and relevant logs. Existing files are not replaced.
 - `passed` covers only the implementation checks listed in the report. `failed` records the failure source; `incomplete` means necessary evidence is missing. Ordinary DRC warnings remain visible.

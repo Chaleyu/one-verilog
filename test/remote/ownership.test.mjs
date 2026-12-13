@@ -28,7 +28,7 @@ import {
 } from "../../scripts/wsl-host/ownership.mjs";
 
 async function temporaryRoot(t, label) {
-  const root = await mkdtemp(path.join(tmpdir(), `one-verilog-${label}-`));
+  const root = await mkdtemp(path.join(tmpdir(), `one-hdl-${label}-`));
   t.after(async () => {
     const resolved = path.resolve(root);
     const temp = path.resolve(tmpdir());
@@ -104,7 +104,7 @@ test("owned run directories are exclusive and marker verification is exact", asy
   );
   const markerPath = path.join(
     created.runDirectory,
-    ".one-verilog-wsl-run.json",
+    ".one-hdl-wsl-run.json",
   );
   const marker = JSON.parse(await readFile(markerPath, "utf8"));
   assert.equal(marker.token, created.ownership.token);
@@ -263,7 +263,7 @@ test("fresh signal plans reject mixed server, unclaimed, and baseline candidates
 
 test("SSH default server-data layout is recognized without weakening WSL ownership", () => {
   const runRoot =
-    "/mnt/c/workspace/one-verilog/.research/wsl-host-runs/2000-01-01T00-00-00-000Z-1000-12345678";
+    "/mnt/c/workspace/one-hdl/.research/wsl-host-runs/2000-01-01T00-00-00-000Z-1000-12345678";
   const serverDataRoot = `${runRoot}/remote-server-install/.vscode-server`;
   const extensionRoot = `${serverDataRoot}/extensions`;
   const commitRoot = `${serverDataRoot}/bin/2c33b50b16c472efe58357d1d2a8a5414bc23fbf`;
@@ -354,8 +354,8 @@ test("cleanup context reports no work required when no run directory was created
     repositoryRoot: "C:\\repo",
     productDirectoriesBefore: [],
     harnessDirectoriesBefore: [],
-    productId: "chale.one-verilog",
-    harnessId: "chale.one-verilog-wsl-host",
+    productId: "chale.one-hdl",
+    harnessId: "chale.one-hdl-wsl-host",
     claimedRemoteProcesses: new Map(),
     launchAttempted: false,
     keepRunDirectory: false,

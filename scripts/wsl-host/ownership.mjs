@@ -17,7 +17,7 @@ import {
   snapshotRemoteExtensionDirectory,
 } from "./host-context.mjs";
 
-export const runOwnershipFile = ".one-verilog-wsl-run.json";
+export const runOwnershipFile = ".one-hdl-wsl-run.json";
 
 /**
  * @typedef {{
@@ -360,7 +360,7 @@ async function readRemoteProcessTable(distribution) {
 /** @param {string} distribution @param {string} runToken */
 async function readRemoteRunTokenPids(distribution, runToken) {
   const script = [
-    "needle=\"ONE_VERILOG_WSL_RUN_TOKEN=$ONE_VERILOG_OWNERSHIP_PROBE_TOKEN\"",
+    "needle=\"ONE_HDL_WSL_RUN_TOKEN=$ONE_HDL_OWNERSHIP_PROBE_TOKEN\"",
     "for env_path in /proc/[0-9]*/environ; do",
     "  [ -r \"$env_path\" ] || continue",
     "  if tr '\\0' '\\n' < \"$env_path\" 2>/dev/null | grep -Fqx \"$needle\"; then",
@@ -373,16 +373,16 @@ async function readRemoteRunTokenPids(distribution, runToken) {
     allowFailure: true,
     env: {
       ...process.env,
-      ONE_VERILOG_OWNERSHIP_PROBE_TOKEN: runToken,
+      ONE_HDL_OWNERSHIP_PROBE_TOKEN: runToken,
       WSLENV: [
         (process.env.WSLENV ?? "").split(":")
           .filter(Boolean)
           .filter((entry) =>
             !entry.toUpperCase().startsWith(
-              "ONE_VERILOG_OWNERSHIP_PROBE_TOKEN/",
+              "ONE_HDL_OWNERSHIP_PROBE_TOKEN/",
             ))
           .join(":"),
-        "ONE_VERILOG_OWNERSHIP_PROBE_TOKEN/u",
+        "ONE_HDL_OWNERSHIP_PROBE_TOKEN/u",
       ].filter(Boolean).join(":"),
     },
     timeoutMs: 30_000,

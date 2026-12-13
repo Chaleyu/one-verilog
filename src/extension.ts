@@ -153,7 +153,7 @@ function saveDeclarationCache(context: vscode.ExtensionContext, cache: Declarati
   }
 }
 
-export interface OneVerilogApi {
+export interface OneHDLApi {
   readonly logUri?: vscode.Uri;
   readonly languageServices: {
     readonly ensureDocument: (document: vscode.TextDocument) => Promise<void>;
@@ -347,7 +347,7 @@ async function validationInputForRoot(
   };
 }
 
-const DIAGNOSTICS_BASELINE_KEY = "OneVerilog.validation.baseline";
+const DIAGNOSTICS_BASELINE_KEY = "OneHDL.validation.baseline";
 
 function collectWorkspaceDiagnostics(): DiagnosticsInputDiagnostic[] {
   const severity = (value: vscode.DiagnosticSeverity): "error" | "warning" | "information" | "hint" => {
@@ -380,8 +380,8 @@ function workspaceDiagnosticsReport(): DiagnosticsReport {
   return createDiagnosticsReport({
     diagnostics: collectWorkspaceDiagnostics(),
     tool: {
-      name: "one-verilog",
-      version: vscode.extensions.getExtension("chale.one-verilog")?.packageJSON.version as string | undefined,
+      name: "one-hdl",
+      version: vscode.extensions.getExtension("chale.one-hdl")?.packageJSON.version as string | undefined,
     },
   });
 }
@@ -394,9 +394,9 @@ async function showDiagnosticsMarkdown(content: string): Promise<void> {
   await vscode.window.showTextDocument(document, { preview: true });
 }
 
-export function activate(context: vscode.ExtensionContext): OneVerilogApi {
+export function activate(context: vscode.ExtensionContext): OneHDLApi {
   extensionContext = context;
-  outputChannel = vscode.window.createOutputChannel("One Verilog");
+  outputChannel = vscode.window.createOutputChannel("One HDL");
   const channel = outputChannel;
   const log = (message: string): void => {
     channel.appendLine(formatLogLine(message));
@@ -427,8 +427,8 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
   navigationController = new NavigationController(services, log);
   context.subscriptions.push(navigationController);
   services.activate();
-  log("Activating One Verilog M3 language services.");
-  log("Activating One Verilog M4 project hierarchy.");
+  log("Activating One HDL M3 language services.");
+  log("Activating One HDL M4 project hierarchy.");
   log(`Extension version: ${String(context.extension.packageJSON.version)}`);
   log(`VS Code version: ${vscode.version}`);
   log(`Extension host: ${process.platform}/${process.arch}`);
@@ -449,6 +449,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
     () => new VeribleStaticIndexer(resolveInstalledTool, declarationCache),
   );
   const projects = projectController;
+  projects.enableLiveHierarchy();
   constraintNavigationController = new ConstraintNavigationController(projects, log);
   context.subscriptions.push(constraintNavigationController);
   keywordPairController = new KeywordPairController();
@@ -496,14 +497,14 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
     hasEmbeddedTool: id => tools.hasEmbeddedTool(id),
     veribleDiagnosticsEnabled: (resource) =>
       vscode.workspace
-        .getConfiguration("OneVerilog", resource)
+        .getConfiguration("OneHDL", resource)
         .get<boolean>("validation.verible.enabled", true),
     log,
   });
   const validation = validationController;
   context.subscriptions.push(services.onBackendChange(uri => {
     if (services.runningBackend(uri.toString()) === "slang"
-        && !vscode.workspace.getConfiguration("OneVerilog", uri).get<boolean>("validation.slang.enabled", false)) {
+        && !vscode.workspace.getConfiguration("OneHDL", uri).get<boolean>("validation.slang.enabled", false)) {
       validation.clearBackend(uri, "slang");
     }
   }));
@@ -573,11 +574,11 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       VALIDATION_COMMAND_IDS.availability,
       (rootKey?: string) => validation.showAvailabilityReport(rootKey),
     ),
-    vscode.commands.registerCommand("OneVerilog.restartLanguageServices", async () => {
+    vscode.commands.registerCommand("OneHDL.restartLanguageServices", async () => {
       await services.restart(vscode.window.activeTextEditor?.document.uri);
       return services.reports();
     }),
-    vscode.commands.registerCommand("OneVerilog.vivado.runLint", async () => {
+    vscode.commands.registerCommand("OneHDL.vivado.runLint", async () => {
       const rootKey = projects.vivadoRootKey();
       if (rootKey === undefined) {
         void vscode.window.showWarningMessage(
@@ -593,7 +594,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       );
       return outcomes;
     }),
-    vscode.commands.registerCommand("OneVerilog.generateIpInstantiation", async () => {
+    vscode.commands.registerCommand("OneHDL.generateIpInstantiation", async () => {
       const active = vscode.window.activeTextEditor?.document.uri;
       const activeTemplate = active !== undefined
         && /\.(?:veo|vho)$/iu.test(active.fsPath)
@@ -655,9 +656,9 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       );
       return rendered;
     }),
-    vscode.commands.registerCommand("OneVerilog.project.runAffectedTest", () => testRunner.run(false)),
-    vscode.commands.registerCommand("OneVerilog.project.runChangedTests", () => testRunner.run(true)),
-    vscode.commands.registerCommand("OneVerilog.project.generateAffectedTestTask", async () => {
+    vscode.commands.registerCommand("OneHDL.project.runAffectedTest", () => testRunner.run(false)),
+    vscode.commands.registerCommand("OneHDL.project.runChangedTests", () => testRunner.run(true)),
+    vscode.commands.registerCommand("OneHDL.project.generateAffectedTestTask", async () => {
       const affected = projects.affectedTestbenches();
       if (affected.length === 0) {
         void vscode.window.showInformationMessage(
@@ -680,12 +681,12 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
         resource: vscode.Uri.file(selected.item.filePath),
       });
     }),
-    vscode.commands.registerCommand("OneVerilog.validation.showReport", async () => {
+    vscode.commands.registerCommand("OneHDL.validation.showReport", async () => {
       const report = workspaceDiagnosticsReport();
       await showDiagnosticsMarkdown(renderDiagnosticsMarkdown(report));
       return report;
     }),
-    vscode.commands.registerCommand("OneVerilog.validation.createBaseline", async () => {
+    vscode.commands.registerCommand("OneHDL.validation.createBaseline", async () => {
       const report = workspaceDiagnosticsReport();
       const baseline = createBaseline(report.diagnostics, {
         root: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
@@ -699,7 +700,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       );
       return baseline;
     }),
-    vscode.commands.registerCommand("OneVerilog.validation.showNewDiagnostics", async () => {
+    vscode.commands.registerCommand("OneHDL.validation.showNewDiagnostics", async () => {
       const stored = context.workspaceState.get<string>(DIAGNOSTICS_BASELINE_KEY);
       if (stored === undefined) {
         void vscode.window.showWarningMessage(
@@ -734,7 +735,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       ].join("\n"));
       return filtered;
     }),
-    vscode.commands.registerCommand("OneVerilog.waveform.showVcd", async () => {
+    vscode.commands.registerCommand("OneHDL.waveform.showVcd", async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || !editor.document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
         void vscode.window.showWarningMessage("Open a .vcd file first.");
@@ -778,7 +779,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       await vscode.window.showTextDocument(preview, { preview: true });
       return parsed;
     }),
-    vscode.commands.registerCommand("OneVerilog.waveform.openVcdWaveform", async (resource?: vscode.Uri) => {
+    vscode.commands.registerCommand("OneHDL.waveform.openVcdWaveform", async (resource?: vscode.Uri) => {
       const document = resource instanceof vscode.Uri
         ? await vscode.workspace.openTextDocument(resource) : vscode.window.activeTextEditor?.document;
       if (!document || !document.uri.fsPath.toLowerCase().endsWith(".vcd")) {
@@ -808,7 +809,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       );
       return report;
     }),
-    vscode.commands.registerCommand("OneVerilog.waveform.openFst", async (resource?: vscode.Uri) => {
+    vscode.commands.registerCommand("OneHDL.waveform.openFst", async (resource?: vscode.Uri) => {
       const uri = resource instanceof vscode.Uri ? resource : vscode.window.activeTextEditor?.document.uri;
       if (!uri || !uri.fsPath.toLowerCase().endsWith(".fst")) {
         void vscode.window.showWarningMessage("Open a .fst file first.");
@@ -867,8 +868,8 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
       );
       return report;
     }),
-    vscode.commands.registerCommand("OneVerilog.showLog", () => channel.show(true)),
-    vscode.commands.registerCommand("OneVerilog.doctor", async () => {
+    vscode.commands.registerCommand("OneHDL.showLog", () => channel.show(true)),
+    vscode.commands.registerCommand("OneHDL.doctor", async () => {
       try {
         const report = {
           ...await coordinator.createDoctorReport(),
@@ -882,7 +883,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
         const message =
           report.verible.status === "available"
             ? `Verible ${report.verible.version ?? ""} is available.`
-            : `Verible is ${report.verible.status}. See the One Verilog log for details.`;
+            : `Verible is ${report.verible.status}. See the One HDL log for details.`;
         if (report.verible.status === "available") {
           void vscode.window.showInformationMessage(message);
         } else {
@@ -894,7 +895,7 @@ export function activate(context: vscode.ExtensionContext): OneVerilogApi {
         log(`Doctor command failed: ${message}`);
         channel.show(true);
         void vscode.window.showErrorMessage(
-          `One Verilog Doctor failed: ${message}`,
+          `One HDL Doctor failed: ${message}`,
         );
         return undefined;
       }

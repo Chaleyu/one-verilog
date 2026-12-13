@@ -7,7 +7,7 @@ import {createInstalledVsixHost} from './vscode-host-vsix.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const manifest=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8'));
-const host=createInstalledVsixHost({vsixPath:process.argv[2]??path.join(root,`${manifest.name}-${manifest.version}.vsix`),manifest,temporaryPrefix:'one-verilog-ordinary-'});
+const host=createInstalledVsixHost({vsixPath:process.argv[2]??path.join(root,`${manifest.name}-${manifest.version}.vsix`),manifest,temporaryPrefix:'one-hdl-ordinary-'});
 const singleFile=process.env.HDL_ORDINARY_SINGLE_FILE==='1';
 const rollbackTools=process.env.HDL_ORDINARY_ROLLBACK==='1';
 const installTools=process.env.HDL_ORDINARY_TOOLS==='1'||rollbackTools;

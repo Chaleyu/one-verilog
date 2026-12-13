@@ -1,5 +1,5 @@
 /**
- * Pure renderer for the `one_verilog_project_context` language model tool.
+ * Pure renderer for the `one_hdl_project_context` language model tool.
  *
  * This module intentionally has no VS Code imports. It performs no I/O, starts
  * no process, and reads no clock or locale state, so the same input always
@@ -146,20 +146,20 @@ function renderUnavailable(
   request: ProjectContextRequest,
 ): string {
   const roots = [...(input.availableRoots ?? [])].sort(compareRoots);
-  const lines: string[] = ["# One Verilog project context", ""];
+  const lines: string[] = ["# One HDL project context", ""];
   if (request.resource !== undefined && roots.length > 0) {
     lines.push(
-      `The requested resource is not inside a known One Verilog HDL project root: ${oneLine(request.resource)}`,
+      `The requested resource is not inside a known One HDL HDL project root: ${oneLine(request.resource)}`,
       "",
     );
   } else if (roots.length > 1) {
     lines.push(
-      "Multiple One Verilog HDL project roots are available. Pass `resource` with a file or folder inside one of them, or open an HDL file inside the intended root.",
+      "Multiple One HDL HDL project roots are available. Pass `resource` with a file or folder inside one of them, or open an HDL file inside the intended root.",
       "",
     );
   } else {
     lines.push(
-      "No One Verilog HDL project root is available for this request.",
+      "No One HDL HDL project root is available for this request.",
       "",
     );
   }
@@ -178,7 +178,7 @@ function renderUnavailable(
   }
   lines.push(
     "",
-    "Open a Verilog, SystemVerilog, or VHDL file inside a VS Code workspace folder to index One Verilog project context. The tool is read-only and never runs external processes.",
+    "Open a Verilog, SystemVerilog, or VHDL file inside a VS Code workspace folder to index One HDL project context. The tool is read-only and never runs external processes.",
   );
   return finish(lines);
 }
@@ -191,7 +191,7 @@ function renderProject(
   const maxDeclarations = request.maxDeclarations ?? PROJECT_CONTEXT_DEFAULT_DECLARATIONS;
   const visibleDeclarations = declarations.slice(0, maxDeclarations);
   const lines: string[] = [
-    "# One Verilog project context",
+    "# One HDL project context",
     "",
     `- project: ${oneLine(project.name)}`,
     `- root: ${oneLine(project.root)}`,

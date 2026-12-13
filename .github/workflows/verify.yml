@@ -63,6 +63,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
 
       - name: Validate release tag before downloading tools
         if: github.ref_type == 'tag'
@@ -130,6 +131,12 @@ jobs:
           }
           "VSCODE_EXECUTABLE=$($code.FullName)" | Add-Content -Encoding utf8 $env:GITHUB_ENV
         shell: pwsh
+
+      - name: Build shared One HDL server
+        shell: pwsh
+        run: |
+          if ($IsWindows) { python core/scripts/build.py resources/one-hdl }
+          else { python3 core/scripts/build.py resources/one-hdl }
 
       - name: Compile and check source
         run: pnpm run package:prepare
@@ -328,13 +335,15 @@ jobs:
             if ($env:RUNNER_OS -eq 'Linux') { xvfb-run -a node @arguments }
             else { node @arguments }
           }
+          if ($IsLinux) { xvfb-run -a node scripts/run-vivado-project-host-tests.mjs --vsix $env:VSIX_PATH }
+          else { node scripts/run-vivado-project-host-tests.mjs --vsix $env:VSIX_PATH }
           if ($env:RUNNER_OS -eq 'Windows') { node scripts/run-integration-tests.mjs --vsix $env:VSIX_PATH }
 
       - name: Upload verified platform files
         if: env.BUILD_VSIX == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: one-verilog-${{ env.VSIX_VERSION }}-${{ matrix.target }}
+          name: one-hdl-${{ env.VSIX_VERSION }}-${{ matrix.target }}
           path: |
             artifacts/*.vsix
             artifacts/*.vsix.sha256
@@ -361,7 +370,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           mkdir release
           for target in win32-x64 linux-x64 darwin-arm64; do
-            base="one-verilog-$version-$target"
+            base="one-hdl-$version-$target"
             gh run download "$GITHUB_RUN_ID" --name "$base" --dir "$base"
             vsix="$base.vsix"
             for file in "$vsix" "$vsix.sha256"; do
@@ -387,7 +396,7 @@ jobs:
           grep -q '[^[:space:]]' notes.md
           if ! gh release view "$tag" --json tagName > /dev/null 2>&1; then
             gh release create "$tag" --verify-tag --prerelease --latest=false \
-              --title "One Verilog $tag" --notes-file notes.md release/*.vsix release/*.sha256
+              --title "One HDL $tag" --notes-file notes.md release/*.vsix release/*.sha256
           fi
           # A retry must never replace an existing release or silently accept different assets.
           gh api "repos/$GH_REPO/releases/tags/$tag" > published.json

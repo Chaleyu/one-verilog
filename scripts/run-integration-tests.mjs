@@ -137,7 +137,7 @@ const packageManifest = JSON.parse(
   readFileSync(join(root, "package.json"), "utf8"),
 );
 
-const tempRoot = mkdtempSync(join(tmpdir(), "one-verilog-integration-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "one-hdl-integration-"));
 const workspace = join(tempRoot, "workspace");
 const workspaceFile = join(tempRoot, "integration.code-workspace");
 const userData = join(tempRoot, "user-data");
@@ -174,7 +174,7 @@ try {
       manifest: packageManifest,
       expectedSha256: process.env.HDL_INTEGRATION_VSIX_SHA256,
       codeExecutable,
-      temporaryPrefix: "one-verilog-integration-vsix-",
+      temporaryPrefix: "one-hdl-integration-vsix-",
     });
   }
   const extensionRoot = vsixHost?.extensionRoot ?? root;
@@ -280,7 +280,7 @@ try {
     ),
     `${JSON.stringify({
       ...report,
-      extensionId: "chale.one-verilog",
+      extensionId: "chale.one-hdl",
       installedFrom: vsixHost?.sourceVsixPath,
       extensionSource,
       diagnostics,

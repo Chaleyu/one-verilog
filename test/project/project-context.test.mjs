@@ -107,7 +107,7 @@ test("renders a deterministic Markdown summary of the selected root", () => {
 
   const text = buildProjectContextText({ project, includeDiagnostics: true });
 
-  assert.match(text, /^# One Verilog project context\n/u);
+  assert.match(text, /^# One HDL project context\n/u);
   assert.match(text, /- project: proj\n/u);
   assert.match(text, /- root: file:\/\/\/repo\/proj\n/u);
   assert.match(text, /- status: ready\n/u);
@@ -151,7 +151,7 @@ test("omits warnings unless includeDiagnostics is enabled", () => {
 
 test("reports missing projects as text instead of throwing", () => {
   const text = buildProjectContextText({});
-  assert.match(text, /No One Verilog HDL project root is available for this request\./u);
+  assert.match(text, /No One HDL HDL project root is available for this request\./u);
   assert.match(text, /- workspace project roots: 0\n/u);
   assert.match(text, /read-only and never runs external processes/u);
 
@@ -167,7 +167,7 @@ test("lists available roots deterministically when no root can be selected", () 
       { root: "file:///repo/b", name: "beta", status: "failed" },
     ],
   });
-  assert.match(text, /Multiple One Verilog HDL project roots are available/u);
+  assert.match(text, /Multiple One HDL HDL project roots are available/u);
   const first = text.indexOf("- alpha - indexing - file:///repo/a");
   const second = text.indexOf("- beta - failed - file:///repo/b");
   const third = text.indexOf("- beta - ready - file:///repo/b");
@@ -186,7 +186,7 @@ test("explains a resource outside every known root", () => {
     resource: "/tmp/elsewhere.sv",
     availableRoots: [{ root: "file:///repo/a", name: "alpha", status: "ready" }],
   });
-  assert.match(text, /The requested resource is not inside a known One Verilog HDL project root: \/tmp\/elsewhere\.sv/u);
+  assert.match(text, /The requested resource is not inside a known One HDL HDL project root: \/tmp\/elsewhere\.sv/u);
   assert.match(text, /- alpha - ready - file:\/\/\/repo\/a\n/u);
 });
 

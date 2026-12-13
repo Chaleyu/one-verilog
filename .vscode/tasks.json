@@ -2,14 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "One Verilog: Test",
+      "label": "One HDL: Test",
       "type": "shell",
       "command": "pnpm run test",
       "group": "test",
       "problemMatcher": []
     },
     {
-      "label": "One Verilog: Check source",
+      "label": "One HDL: Check source",
       "type": "shell",
       "command": "pnpm run check:source",
       "group": "build",
