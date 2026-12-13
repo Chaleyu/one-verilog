@@ -127,3 +127,12 @@ test("project responses must match the exact root, target, revision and source b
     assert.throws(() => checkReport({ ...report, ...override }, root, input));
   }
 });
+
+test("Core root and overlay URIs use Rust drive spelling without folding file names", () => {
+  if (process.platform === "win32") {
+    assert.equal(nativeUri("d:\\Design\\My Top.sv"), "file:///D:/Design/My%20Top.sv");
+    assert.equal(nativeUri("D:\\Design"), nativeUri("d:\\Design"));
+  } else {
+    assert.equal(nativeUri("/d:/Design/My Top.sv"), "file:///d:/Design/My%20Top.sv");
+  }
+});

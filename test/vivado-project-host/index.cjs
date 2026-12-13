@@ -434,8 +434,10 @@ exports.run = async function run() {
       const graph = await api.projects.coreProject(xprUri);
       assert.equal(graph.target, "design");
       assert.equal(graph.schema, 1);
-      assert.ok(graph.edges.some(e => e.kind === "instance" && e.name === "child" && e.state === "resolved"));
-      assert.equal(graph.openVersions[require("node:url").pathToFileURL(topDoc.uri.fsPath).href], topDoc.version);
+      assert.ok(graph.edges.some(e => e.kind === "instance" && e.name === "child" && e.state === "resolved"),
+        JSON.stringify({ edges: graph.edges, issues: graph.issues, open: graph.openVersions }));
+      const topUri = new URL("rtl/top.sv", graph.rootUri.replace(/\/?$/u, "/")).href;
+      assert.equal(graph.openVersions[topUri], topDoc.version);
       assert.deepEqual(graph.comparison, { savedOnly: [], coreOnly: [] });
       const editor = vscode.window.activeTextEditor;
       const cursor = topDoc.positionAt(topDoc.getText().indexOf("child") + 1);

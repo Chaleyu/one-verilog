@@ -95,7 +95,13 @@ export interface CoreReport extends Omit<CoreInput, "top"> {
 }
 
 export function nativeUri(file: string): string {
-  return pathToFileURL(path.resolve(file)).href;
+  // VS Code lowercases drive letters. Rust creates uppercase drive URLs
+  // from disk paths and uses exact URL keys for roots, members and overlays.
+  const resolved = path.resolve(file);
+  const native = process.platform === "win32" && /^[a-z]:\\/u.test(resolved)
+    ? resolved[0].toUpperCase() + resolved.slice(1)
+    : resolved;
+  return pathToFileURL(native).href;
 }
 
 export function sameFile(left: string, right: string): boolean {
