@@ -157,7 +157,7 @@ flowchart LR
 
 | 仓库 | 已有测试入口 | 后续补强 |
 |---|---|---|
-| C | `cargo test --locked --workspace`、`cargo build --locked --bins`，再运行 `crates/one-hdl-lsp/tests/` 下的 `smoke.py`、`hdl_smoke.py`、`project_smoke.py`、`structure_smoke.py`、`benchmark.py` | 工程归一化、事件重放、协议兼容、多根压力、冷启动计时 |
+| C | `cargo test --locked --workspace`、`cargo build --locked --bins`，再运行 `crates/hdl-lsp/tests/`（1.0.0 固定版为 `crates/one-hdl-lsp/tests/`）下的 `smoke.py`、`hdl_smoke.py`、`project_smoke.py`、`structure_smoke.py`、`benchmark.py` | 工程归一化、事件重放、协议兼容、多根压力、冷启动计时 |
 | V | `pnpm run build:core`、`pnpm run check:source`、`pnpm run test:project`、`pnpm run test:navigation`、`pnpm run test:remote-contracts`。真实工具按 [CI 验证](ci-validation.md) 准备 | 已安装 VSIX 的 `scripts/run-vivado-project-host-tests.mjs --vsix` 加实际包路径。补故障恢复、视觉状态和远端真实会话 |
 | Z | `cargo xtask check`、`cargo xtask queries`、`cargo xtask bench`、`scripts/build.sh` | 干净配置中的真实 Zed，录制服务启动、跳转与重复诊断证据。验证 PATH 缺失与旧版本 |
 

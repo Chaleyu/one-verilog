@@ -7,7 +7,10 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "core/crates/one-hdl-lsp/tests"))
+LSP = ROOT / "core/crates/hdl-lsp"
+if not (LSP / "Cargo.toml").is_file():
+    LSP = ROOT / "core/crates/one-hdl-lsp"  # Core 1.0.0 pin
+sys.path.insert(0, str(LSP / "tests"))
 from smoke import Client
 
 BINARY = ROOT / "resources/one-hdl" / ("one-hdl-lsp.exe" if os.name == "nt" else "one-hdl-lsp")
