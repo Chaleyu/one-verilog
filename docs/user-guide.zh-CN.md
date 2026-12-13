@@ -2,7 +2,7 @@
 
 > 0.3.0 起：VHDL 支持语法高亮、语言配置/片段、静态大纲/定义/悬停/补全和工程层次；VHDL-LS、VHDL 格式化、生成和校验仍未恢复。
 
-0.7.0 的扩展 ID 从 `chale.one-verilog` 改为 `chale.one-hdl`。VS Code 会将它识别为新扩展。请先禁用旧版，再安装 **One HDL**。将用户设置、工作区设置、快捷键和任务中的 `OneVerilog.` 前缀改为 `OneHDL.`，保留后面的键名，例如 `OneHDL.verible.path` 和 `OneHDL.doctor`。扩展不会自动修改这些文件。
+自 0.7.0 起，扩展 ID 从 `chale.one-verilog` 改为 `chale.one-hdl`。VS Code 会将它识别为新扩展。请先禁用旧版，再安装 **One HDL**。将用户设置、工作区设置、快捷键和任务中的 `OneVerilog.` 前缀改为 `OneHDL.`，保留后面的键名，例如 `OneHDL.verible.path` 和 `OneHDL.doctor`。扩展不会自动修改这些文件。
 
 新扩展使用独立的工作区状态和工具缓存。请按需重新打开 Vivado 工程、选择顶层并重建诊断基线。
 
@@ -10,9 +10,16 @@
 
 新增管脚表工作流见 [管脚检查](pincheck.zh-CN.md)。
 
+## 共享工程与结构导航
+
+- 在已信任工作区打开源文件，执行 **One HDL · 查看共享工程与依赖关系**（`OneHDL.core.report`），选择 `design` 或 `simulation`。XPR 按文件集区分顶层、仿真文件、宏和包含目录。旧绑定请先重新打开 XPR。
+- JSON 报告展示输入摘要、文档版本、依赖边、歧义候选和受影响文件。`partial` 表示存在缺失、歧义、超限或语法等问题，请查阅 `issues`。`comparison` 仅对照已保存模块的名称和位置，忽略打开的文档。报告不会改写源文件。
+- 把光标放到例化的模块类型上，用 **跳转到结构定义**（`OneHDL.core.definition`）定位声明，或用 **查找结构引用**（`OneHDL.core.references`）查看例化处。两条命令使用设计输入，仿真专用源码可通过仿真报告查看。宏展开和参数化实例以 Slang 编译结果为准。
+- `OneHDL.doctor` 记录 Core 状态、进程号、待处理请求与回退原因。连接中断时依次等待 1、2、4 秒，重连后仅同步当前打开文档。单次结构请求超时只撤回相应文档的实时预览。修复安装或路径后执行 **重启共享后端**（`OneHDL.core.restart`）。受限工作区不会启动 Core。
+
 ## 环境要求与验证范围
 
-0.7.0 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
+0.8.2 要求 VS Code 1.147.0 或更新版本。支持的平台包见[构建说明](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md)。远端、商业工具和原生对话框的行为需要在目标环境中单独验证。
 
 原生工具只在可信的本地工作区或原生远程工作区中运行。受限工作区仍可编辑语法、使用片段、内置源码导航、VHDL 工程分析，但不会运行原生格式化器、语言服务器、SV 原生工程索引或校验后端。固定工具安装是一个独立的显式全局操作；安装过程会执行版本探测，因此执行前应检查列出的来源和哈希。虚拟工作区保留基础编辑和内置 VHDL 导航，不启动原生语言服务器。
 
@@ -29,7 +36,7 @@
 
 ## 安装扩展
 
-1. 版本发布后，从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.7.0) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
+1. 版本发布后，从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.8.2) 下载 VSIX 和同名 `.sha256` 文件，核对摘要。按扩展宿主选择 `darwin-arm64`、`win32-x64` 或 `linux-x64`（glibc）。远程工作区按远端平台选择。
 2. 在 VS Code 打开**扩展**视图，打开更多操作菜单，选择**从 VSIX 安装**，然后选中文件。
 3. 如果 VS Code 提示重新加载或列表仍显示旧名称，运行 **开发人员: 重新加载窗口**（Developer: Reload Window）。在扩展列表搜索 `@id:chale.one-hdl`，核对 **One HDL** 名称和版本。
 4. 打开本地或远程 HDL 工作区，并在使用原生工具前信任该工作区。
@@ -38,7 +45,7 @@
 也可以在终端执行：
 
 ```powershell
-code --install-extension .\one-hdl-0.7.0-win32-x64.vsix
+code --install-extension .\one-hdl-0.8.2-win32-x64.vsix
 ```
 
 请把路径换成实际构建并安装的 VSIX。扩展不需要账号、API key 或后台云服务。

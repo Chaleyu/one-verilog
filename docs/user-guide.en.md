@@ -20,9 +20,28 @@ inputs. Slang handles semantic analysis and elaboration. Verible handles formatt
 
 For the added pin-table workflow, see [Pin checks](pincheck.en.md).
 
+## Shared project and structural navigation
+
+In a trusted project, run **Inspect Core Project and Dependencies**
+(`OneHDL.core.report`). Choose `design` or `simulation`. Reopen older XPR bindings
+to pick up target-specific options. Check `issues` when completeness is `partial`.
+The JSON report includes an input digest, open versions, candidate definitions,
+affected files and a location comparison for saved modules in closed files.
+
+Run **Go to Structural Definition** (`OneHDL.core.definition`) on an instance
+type or **Find Structural References** (`OneHDL.core.references`) to inspect
+call sites. These commands use design inputs. Use the simulation report for
+simulation-only files and Slang for elaboration. Reports do not edit sources.
+
+Inspect `OneHDL.doctor` for pending requests and fallback reasons. After a
+connection loss Core retries after 1, 2 and 4 seconds and replays current open
+documents. An individual request timeout clears that document's preview.
+Use **Restart One HDL Core** (`OneHDL.core.restart`) after fixing the installation.
+Restricted workspaces never start Core.
+
 ## Requirements and tested environments
 
-Version 0.7.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.8.2 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -39,7 +58,7 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.7.0). Verify the checksum before installing.
+1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.8.2). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
 3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-hdl` and confirm the **One HDL** name and version.
@@ -51,7 +70,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-hdl-0.7.0-win32-x64.vsix
+code --install-extension .\one-hdl-0.8.2-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

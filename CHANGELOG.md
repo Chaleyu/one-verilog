@@ -9,6 +9,12 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.8.2 - 2026-12-13
+
+- Inspect the shared Core project graph, compilation inputs and discrepancies with the saved index. Use structural definition and reference commands without replacing Slang or Verible.
+- Recover from transient native server exits with bounded retries. Inspect Core in Doctor or restart it manually. Invalid structure replies fall back per document.
+- Both editors pin One HDL Core 0.8.2. The shared server indexes module calls, package imports and include relationships.
+
 ## 0.7.0 - 2026-12-13
 
 One HDL 与 Zed 共享 Rust 和 Tree-sitter 后端。统一工程树支持未保存的模块实例更新、目录切换和 Slang 实例追溯。
