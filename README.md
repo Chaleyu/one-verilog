@@ -18,6 +18,8 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 优先使用工作区已绑定的 XPR，也可直接打开只有一个根目录 XPR 的工程。没有 XPR 时，Core 合并 `files.f`、`vhdl.f`、`bsv.f` 或各语言的扫描结果。XPR 未列出 Bluespec 源文件时，可另用 `bsv.f` 指定原始包。先保存清单，源码可使用已同步的未保存内容。层次查询默认不启动编译器。Vivado IP、Block Design、生成结果与端口兼容性需要另行核验。
 
+层次列表上方显示跨语言接口问题。选择问题可跳到连接或声明，展开实例可查看检查状态。检查覆盖端口名、方向、位宽和参数与 VHDL Generic 映射。`partial` 表示仍有无法验证的连接。BSC 生成文件和 BSV 源包都在工程内且端口表匹配时，可在对应节点间跳转。编辑后重新打开层次，若工程使用 `bsv-rtl.lock.json` 基线，请先保存该文件。
+
 ## 工程诊断（开发版）
 
 在运行扩展的主机上安装编译器，在用户设置中启用所需的工具。默认列表为空。

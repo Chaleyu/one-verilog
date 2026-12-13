@@ -2,6 +2,13 @@
 
 2026-12-13 · 以 [0.7.0 架构基线](architecture.zh-CN.md) 为起点。版本号用于讨论工作范围，尚未排定发布日期。本文没有授权推送、打标签、下载工具或发布。
 
+## M17 · 跨语言接口检查
+
+- [x] 固定 Core `fbb5caa`。沿用 `OneHDL.core.designHierarchy`，通过 `OneHDL/design` 读取接口检查状态和可定位问题。展开实例时显示对应边的检查状态，匹配的 BSV 和生成 RTL 支持双向打开。
+- [x] 保留目标、根目录、缓冲区版本与快照复核。工程清单及 `bsv-rtl.lock.json` 有未保存修改时提示先保存。完整 CLI 报告与检查边界见 [Core 文档](../core/README.md#cross-language-interface-checks-development)。
+- [x] macOS arm64 的工程与校验测试通过 317 项，跳过 19 项。[安装 VSIX 回归](../test/core-diagnostics-host/index.cjs)设置 `ONE_HDL_TEST_DESIGN=1`，验证 BSC 产物缺失、已匹配连接、未保存的 SV 端口改名、UTF-16 位置与修复后恢复。真实编译器测试沿用 M15 配置。
+- [ ] 跟进层次列表的人工点击验收、复杂表达式、实际厂商工程和远程平台。
+
 ## M16 · 统一混合语言工程
 
 - [x] 更新 Core 到本地 `e9b281d`，协商 `OneHDLDesign = 1`，新增 `OneHDL.core.designHierarchy`。浏览设计或仿真目标的实例、包依赖、候选与环路。未选择编译器时也同步 VHDL、BSV 编辑缓冲区。

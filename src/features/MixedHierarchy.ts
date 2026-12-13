@@ -19,11 +19,17 @@ export interface DesignReport {
   cycles: number[][];
   completeness: string;
   issues: string[];
+  interfaceStatus?: "none" | "matched" | "partial" | "mismatch";
+  interfaceChecks?: { edge: number; status: string }[];
+  interfaceDiagnostics?: { edge: number | null; source: number; range: Location["range"];
+    code: string; severity: "warning" | "information"; message: string }[];
+  bsvRtl?: { bsv: number; rtl: number | null; status: string }[];
 }
 
 interface Choice extends vscode.QuickPickItem {
   id?: number;
   action?: "back" | "open";
+  location?: { source: number; selection: Location["range"] };
 }
 
 // Expand just one level at a time. An instance path can revisit a shared node
@@ -41,6 +47,7 @@ export async function browseDesign(projects: ProjectWorkspaceController) {
     if (!target) return;
     const report = await projects.coreDesign(folder.uri, target.target);
     const { nodes, edges, roots, topCandidates } = report;
+    const checks = new Map(report.interfaceChecks?.map(c => [c.edge, c.status]));
     const path: number[] = [];
     const entry = (id: number, prefix = ""): Choice => {
       const n = nodes[id];
@@ -52,19 +59,32 @@ export async function browseDesign(projects: ProjectWorkspaceController) {
       const current = path.at(-1);
       const choices: Choice[] = [];
       if (current === undefined) {
+        for (const d of report.interfaceDiagnostics ?? []) {
+          const icon = d.severity === "warning" ? "$(warning)" : "$(info)";
+          choices.push({label: icon + " " + d.message, description: d.code,
+            detail: report.sources[d.source].path + " · " + (d.range.start.line + 1),
+            action: "open", location: { source: d.source, selection: d.range }});
+        }
         for (const id of new Set([...topCandidates, ...roots, ...nodes.keys()])) {
           choices.push(entry(id,topCandidates.includes(id) ? "$(target) " : roots.includes(id) ? "$(symbol-module) " : ""));
         }
       } else {
         choices.push({label:"$(arrow-left) Back",action:"back"},
           {...entry(current,"$(go-to-file) Open "),action:"open"});
-        for (const e of edges) {
+        for (const link of report.bsvRtl ?? []) {
+          if (link.rtl === null || link.status !== "matched") continue;
+          if (link.bsv === current) choices.push({ ...entry(link.rtl,"$(go-to-file) BSC RTL · "), action: "open" });
+          if (link.rtl === current) choices.push({ ...entry(link.bsv,"$(go-to-file) BSV · "), action: "open" });
+        }
+        for (const [index, e] of edges.entries()) {
           if (e.from !== current && !(e.kind === "import" && e.source === nodes[current].source)) continue;
           const prefix = (e.instance ?? e.kind) + " → ";
           if (!e.candidates.length) choices.push({ label: prefix + e.target, description: "Unresolved" });
           for (const child of e.candidates) {
             const reason = path.includes(child) ? "Cycle" : e.state === "ambiguous" ? "Candidate" : "";
-            choices.push(entry(child,prefix + (reason ? "[" + reason + "] " : "")));
+            const item = entry(child,prefix + (reason ? "[" + reason + "] " : ""));
+            if (checks.has(index)) item.description += " · " + checks.get(index);
+            choices.push(item);
           }
         }
       }
@@ -74,16 +94,17 @@ export async function browseDesign(projects: ProjectWorkspaceController) {
       }
       const choice = await vscode.window.showQuickPick(choices,{
         title: [folder.name, ...path.map(i => nodes[i].name)].join(" / "),
-        placeHolder: report.issues[0] ?? (report.completeness + " · " + report.cycles.length + " cycles"),
+        placeHolder: [report.issues[0] ?? report.completeness, report.cycles.length + " cycles",
+          report.interfaceStatus && "Interfaces " + report.interfaceStatus].filter(Boolean).join(" · "),
         matchOnDetail: true,
       });
       if (!choice) return;
       if (choice.action === "back") { path.pop(); continue; }
-      if (choice.id === undefined) continue;
       if (choice.action === "open") {
+        const node = choice.location ?? (choice.id === undefined ? undefined : nodes[choice.id]);
+        if (!node) continue;
         const now = await projects.coreDesign(folder.uri, target.target);
         if (now.snapshotDigest !== report.snapshotDigest) throw new Error("Project changed. Reopen the hierarchy.");
-        const node = nodes[choice.id];
         const uri = vscode.Uri.joinPath(folder.uri,report.sources[node.source].path);
         if (nativeUri(uri.fsPath) !== report.sourceUris[node.source] ||
           vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() !== folder.uri.toString())
@@ -92,7 +113,7 @@ export async function browseDesign(projects: ProjectWorkspaceController) {
         await vscode.window.showTextDocument(uri,{ selection: new vscode.Range(start.line,start.character,end.line,end.character) });
         return;
       }
-      if (!path.includes(choice.id)) path.push(choice.id);
+      if (choice.id !== undefined && !path.includes(choice.id)) path.push(choice.id);
     }
   } catch (error) {
     void vscode.window.showWarningMessage("Mixed HDL hierarchy · " + String(error));

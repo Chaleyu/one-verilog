@@ -49,6 +49,8 @@ try {
     console.log("GHDL and BSC diagnostics verified");
   }
   if (process.env.ONE_HDL_TEST_DESIGN === "1") {
+    assert.match(result.stdout,/Mixed interface checks verified/);
+    console.log("Mixed interface checks verified");
     assert.match(result.stdout,/Mixed hierarchy verified/);
     console.log("Mixed hierarchy verified");
   }

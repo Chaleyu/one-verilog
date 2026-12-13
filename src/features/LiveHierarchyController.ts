@@ -307,7 +307,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     for (const doc of vscode.workspace.textDocuments) {
       if (vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.toString() !== folder.uri.toString()) continue;
       const key = nativeUri(doc.uri.fsPath);
-      if (doc.isDirty && (/\.(xpr|f|fl)$/iu.test(doc.fileName) || (members.has(key) && report.openVersions[key] !== doc.version)))
+      if (doc.isDirty && (/(?:\.(xpr|f|fl)|bsv-rtl\.lock\.json)$/iu.test(doc.fileName) || (members.has(key) && report.openVersions[key] !== doc.version)))
         throw new Error("Save changed manifests or synchronize HDL files first.");
     }
     return report;
