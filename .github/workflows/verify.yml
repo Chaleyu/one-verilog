@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BUILD_VSIX: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
+  BUILD_VSIX: ${{ github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
   VSCODE_VERSION: 1.150.0
   VSCODE_COMMIT: c1c08d4bc39acf595a956a93846b9cd257d466af
   VHDL_WINDOWS_URL: https://github.com/VHDL-LS/rust_hdl/releases/download/v0.88.0/vhdl_ls-x86_64-pc-windows-msvc.zip
@@ -345,6 +345,36 @@ jobs:
           if ($IsLinux) { xvfb-run -a node scripts/run-vivado-project-host-tests.mjs --vsix $env:VSIX_PATH }
           else { node scripts/run-vivado-project-host-tests.mjs --vsix $env:VSIX_PATH }
           if ($env:RUNNER_OS -eq 'Windows') { node scripts/run-integration-tests.mjs --vsix $env:VSIX_PATH }
+
+      - name: Check out rollback baseline with its own pinned Core
+        if: env.BUILD_VSIX == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3555a4a803f225759b40c6505e753c30ad5e0966
+          path: .research/previous
+          persist-credentials: false
+          submodules: true
+
+      - name: Build rollback baseline
+        if: env.BUILD_VSIX == 'true'
+        working-directory: .research/previous
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm install --frozen-lockfile
+          pnpm run compile
+          if ($IsWindows) { python core/scripts/build.py resources/one-hdl }
+          else { python3 core/scripts/build.py resources/one-hdl }
+
+      - name: Rehearse 0.9.3 upgrade and rollback in one isolated profile
+        if: env.BUILD_VSIX == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsLinux) { xvfb-run -a node scripts/rehearse-core-upgrade.mjs .research/previous . }
+          else { node scripts/rehearse-core-upgrade.mjs .research/previous . }
 
       - name: Upload verified platform files
         if: env.BUILD_VSIX == 'true'

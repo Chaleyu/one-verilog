@@ -5,7 +5,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { canonicalPath, isWithinRoot } from "../project/PathUtils";
 import type { CoreReport } from "../project/CoreProject";
 import { checkBuffers, readProof, writableFile, type Proof } from "../project/SlangEvidence";
-import type { RenameFileEdits, RenamePreview } from "../refactor/RenamePlanner";
+import { projectEdits, type RenameFileEdits, type RenamePreview } from "../refactor/RenamePlanner";
 
 export interface EditContext {
   folder: vscode.WorkspaceFolder;
@@ -96,21 +96,7 @@ export async function verifyEdit(
     await writableFile(uri.fsPath);
     const doc = await vscode.workspace.openTextDocument(uri);
     documents.set(file.uri, doc);
-    const text = proof.files.get(name)!;
-    let result = "",
-      offset = 0;
-    for (const e of file.edits) {
-      if (
-        e.start < offset ||
-        e.end < e.start ||
-        e.end > text.length ||
-        text.slice(e.start, e.end) !== e.oldText
-      )
-        throw new Error("Stale or overlapping edit");
-      result += text.slice(offset, e.start) + e.newText;
-      offset = e.end;
-    }
-    after.set(name, result + text.slice(offset));
+    after.set(name, projectEdits(proof.files.get(name)!, file).text);
   }
   function match(expected: ReadonlyMap<string, string>, capture = false) {
     checkRoot(ctx);

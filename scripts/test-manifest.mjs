@@ -11,6 +11,17 @@ const hashFile = async (path) => createHash("sha256")
   .update(await readFile(join(root, path)))
   .digest("hex");
 const manifest = await readJson("package.json");
+// Additions are compatible. Removals and setting type changes need a new major.
+const baseline = await readJson("test/contract-1.json");
+assert.equal(manifest.publisher + "." + manifest.name, "chale.one-hdl");
+assert.equal(manifest.displayName, "One HDL");
+const publicCommands = new Set(manifest.contributes.commands.map(item => item.command));
+for (const command of baseline.commands) assert.ok(publicCommands.has(command), command);
+for (const [key, type] of Object.entries(baseline.settings)) {
+  assert.deepEqual(manifest.contributes.configuration.properties[key]?.type, type, key);
+}
+const coreCargo = await readFile(join(root, "core/Cargo.toml"), "utf8");
+assert.equal(coreCargo.match(/^version = "([^"]+)"$/m)?.[1], manifest.version, "Core version mismatch");
 const repository = new URL(manifest.repository.url);
 assert.equal(repository.protocol, "https:");
 assert.equal(repository.hostname, "github.com");

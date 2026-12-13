@@ -311,3 +311,16 @@ test("implicit and wildcard connections cannot become silent partial port rename
     assert.equal(plan.refusal.code,"unsupported-construct");
   }
 });
+
+test("preview and undo share UTF-16 range and stale-text checks", async () => {
+  const { projectEdits } = await import("../../dist/refactor/RenamePlanner.js");
+  const text = "🚀abc";
+  const edit = { start: 2, end: 3, oldText: "a", newText: "alpha", kind: "reference" };
+  const project = (source, edits) => projectEdits(source, { uri: "file:///top.sv", edits });
+  const { text: changed, inverse } = project(text, [edit, { ...edit, start: 5, end: 5, oldText: "" }]);
+  assert.equal(changed, "🚀alphabcalpha");
+  assert.equal(project(changed, inverse).text, text);
+  for (const bad of [{ start: 2.5 }, { end: 1 }, { start: -1 }, { end: 9 }, { oldText: "b" }])
+    assert.throws(() => project(text, [{ ...edit, ...bad }]), /Stale/);
+  assert.throws(() => project(text, [edit, edit]), /overlapping/);
+});

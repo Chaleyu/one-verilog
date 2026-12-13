@@ -3,7 +3,7 @@
   "displayName": "One HDL",
   "icon": "resources/icon.png",
   "description": "Verilog and SystemVerilog tools with live Tree-sitter hierarchy, Slang navigation, UVM lookup, Verible formatting, WaveDrom previews and VHDL highlighting.",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "publisher": "chale",
   "license": "MIT",
   "repository": {

@@ -1,5 +1,7 @@
 # One HDL 架构与数据流
 
+**1.0.0 契约**　配置与命令基线见 `test/contract-1.json`。两个插件固定同一 Core，结构与工程报告分别协商 schema 1。受保护的写操作与撤销共用 `projectEdits` 的 UTF-16 范围校验。[迁移与支持范围](release-1.0.0.md)
+
 **0.9.3 增量**　Core 为工程报告增加源码摘要、只读例化候选和到测试平台的依赖路径。VS Code 中 `SlangEvidence` 记录实际编译输入和批次，`VerifiedEdit` 负责临时副本编译、文档一致性检查及撤销保护。`AffectedTestRunner` 合并两条选测路径。Zed 在同一原生程序中通过 `--project` 预览磁盘状态。详见[验证记录](validation-0.9.3.md)。
 
 **0.8.2 增量**　VS Code 的 `CoreProject` 从已保存索引、编译上下文及 XPR 文件集生成只读输入。`LiveHierarchyController` 负责受信任宿主上的进程、协议校验、退避重连和编辑器缓冲区同步。Zed 通过标准 LSP 使用同一版本的原生程序，按根读取清单。Core 为各根维护作用域索引，`OneHDL/project` 返回输入摘要、版本、候选依赖及反向影响。结构查询与 Slang 的编译结果分开。详见[验证记录](validation-0.8.2.md)。

@@ -1,5 +1,6 @@
 # One HDL 文档
 
+- [1.0.0 迁移、支持矩阵、排障与回滚](release-1.0.0.md)
 - [0.9.3 编译、编辑保护、选测与交付验收](validation-0.9.3.md)
 - [0.8.2 双端验证与复测步骤](validation-0.8.2.md)
 - [双端架构与数据流](architecture.zh-CN.md) · [0.7.0 至 1.0 迭代计划与验收标准](development-plan.md)

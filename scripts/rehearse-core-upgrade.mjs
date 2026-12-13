@@ -1,17 +1,27 @@
 // Reuse an isolated profile across two staged development builds, then revert.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { findVsCodeExecutable } from "./vscode-host-vsix.mjs";
 
 assert.equal(process.argv.length, 4, "Supply previous and current staged extension directories");
-const builds = process.argv.slice(2).map((p) => realpathSync(p));
+const sources = process.argv.slice(2).map((p) => realpathSync(p));
 const pkg = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-assert.notEqual(pkg(builds[0]).version, pkg(builds[1]).version);
+assert.notEqual(pkg(sources[0]).version, pkg(sources[1]).version);
 const root = mkdtempSync(join(tmpdir(), "one-hdl-upgrade-"));
 try {
+  // Keep both extension roots outside the checkout and its development dependencies.
+  const builds = sources.map((source, index) => {
+    const dir = join(root, "build-" + index);
+    mkdirSync(dir);
+    for (const name of ["dist", "resources", "package.json", "package.nls.json", "package.nls.zh-cn.json",
+      "syntaxes", "snippets", "language-configurations"]) {
+      cpSync(join(source, name), join(dir, name), { recursive: true });
+    }
+    return dir;
+  });
   const data = join(root, "data"),
     extensions = join(root, "extensions"),
     workspace = join(root, "workspace");

@@ -1,5 +1,7 @@
 # One HDL User Guide
 
+[1.0.0 migration, support and rollback / 迁移、支持范围与回滚](https://github.com/Chaleyu/vscode-one-hdl/blob/v1.0.0/docs/release-1.0.0.md) · Remote SSH / WSL validation pending
+
 > Since 0.3.0, VHDL includes highlighting, language configuration/snippets, static outline/definition/hover/completion and project hierarchy; VHDL-LS, VHDL formatting, generation and validation remain removed.
 
 
@@ -39,7 +41,7 @@ documents. An individual request timeout clears that document's preview.
 Use **Restart One HDL Core** (`OneHDL.core.restart`) after fixing the installation.
 Restricted workspaces never start Core.
 
-## Compilation evidence and protected edits in 0.9.3
+## Compilation evidence and protected edits in 1.0.0
 
 After previewing inputs and elaborating instances, run **Inspect Slang Compilation
 Evidence** (`OneHDL.slang.evidence`). Inspect the batch, effective arguments,
@@ -63,7 +65,7 @@ Waveform links are scoped to new or changed VCD/FST files for that run.
 
 ## Requirements and tested environments
 
-Version 0.9.3 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 1.0.0 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -80,7 +82,7 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.9.3). Verify the checksum before installing.
+1. Download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v1.0.0). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
 3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-hdl` and confirm the **One HDL** name and version.
@@ -92,7 +94,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-hdl-0.9.3-win32-x64.vsix
+code --install-extension .\one-hdl-1.0.0-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

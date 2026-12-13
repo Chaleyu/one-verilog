@@ -9,6 +9,13 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 1.0.0 - 2026-12-13
+
+- GitHub pre-release for the new `chale.one-hdl` extension. Disable `chale.one-verilog` and migrate settings and keybindings to `OneHDL.` before enabling the new ID.
+- Use the shared Rust server with schema 1 for project and document queries. Inspect Slang compilation evidence, preview guarded edits and trace affected tests.
+- Select the VSIX for the extension host and verify its SHA-256. Remote SSH and WSL still require real host validation before stable release.
+- [Migration, supported environments, troubleshooting and rollback](https://github.com/Chaleyu/vscode-one-hdl/blob/v1.0.0/docs/release-1.0.0.md).
+
 ## 0.9.3 - 2026-12-13
 
 - Inspect Slang compilation evidence with a batch ID, tool version, input hashes, diagnostics and parameterized instance locations.

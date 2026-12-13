@@ -1,5 +1,7 @@
 # One HDL
 
+[1.0.0 migration, support and rollback / 迁移、支持范围与回滚](https://github.com/Chaleyu/vscode-one-hdl/blob/v1.0.0/docs/release-1.0.0.md) · Remote SSH / WSL validation pending
+
 Explore Verilog and SystemVerilog designs with Slang, trace signal connections, find UVM factory registrations and format code with Verible. Preview WaveDrom timing diagrams in the editor.
 
 Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS Apple Silicon packages include the shared One HDL server, Slang CLI, slang-server and Verible. For remote workspaces, choose the package for the extension host.
@@ -12,7 +14,7 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 ## 工程导航、重构与仿真
 
-0.9.3 本地候选版支持检查 Slang 编译证据、在临时副本中验证重构、查看改动到测试平台的依赖路径。详见[验证记录](docs/validation-0.9.3.md)。
+1.0.0 预发布版支持检查 Slang 编译证据、在临时副本中验证重构、查看改动到测试平台的依赖路径。详见[验证记录](docs/release-1.0.0.md)。
 
 - 基于 Slang 的编译结果浏览包成员、接口、modport、类继承和引用，查看只读宏展开结果。
 - 查找 UVM Factory 注册、创建及覆盖位置，结合已展开的类声明进行跨文件导航。
@@ -20,11 +22,11 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 - 根据本次会话保存的文件筛选测试平台，逐个确认编译与仿真。编译失败时停止后续步骤。
 - 使用 **查看仿真结果** 检查步骤耗时、返回码和输出，跳转到错误行，打开本次新增或变化的 VCD / FST 波形。
 
-## 安装 0.9.3 预发布版
+## 安装 1.0.0 预发布版
 
 需要 VS Code 1.147.0 或更新版本。平台包支持 Windows x64、Linux x64（glibc）和 macOS Apple Silicon。
 
-1. 版本发布后，从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.9.3) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
+1. 从 [GitHub 预发布页](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v1.0.0) 下载与扩展宿主匹配的 VSIX 和同名 `.sha256` 文件。
 2. 核对 VSIX 的 SHA-256。在 VS Code 的扩展菜单选择 **从 VSIX 安装**。
 3. 打开可信工程中的 `.sv` 或 `.v` 文件。运行 **One HDL: 运行诊断**（Doctor） 检查语言服务和工具路径。
 
@@ -341,7 +343,7 @@ pnpm run build:core
 pnpm run check:source
 ```
 
-`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。手动运行 verify 或推送与清单匹配的版本标签（如 `v0.9.3`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
+`check:source` 执行类型、扩展清单和单元测试。完整回归需要原生工具和 VS Code 宿主。推送 `main` 或提交 PR 会触发回归。推送 `main`、手动运行 verify 或推送与清单匹配的版本标签（如 `v1.0.0`）会额外生成平台包。标签推送在三平台通过验收后自动发布 GitHub 预发布版。
 
 [开发与贡献](https://github.com/Chaleyu/vscode-one-hdl/blob/main/CONTRIBUTING.md) · [构建说明](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md)
 

@@ -655,25 +655,39 @@ export interface RenameUndo {
   readonly expected: ReadonlyMap<string,string>;
 }
 
-/** Inverse offsets refer to the post-edit buffers, including UTF-16 length changes. */
-export function inverseRename(preview: RenamePreview, texts: ReadonlyMap<string,string>): RenameUndo {
-  const expected = new Map<string,string>();
-  const files = preview.files.map(({ uri, edits }) => {
-    const original = texts.get(uri);
-    if (original === undefined) throw new Error("Missing source " + uri);
-    let result = "", cursor = 0;
-    const inverse = edits.map(edit => {
-      if (edit.start < cursor || original.slice(edit.start, edit.end) !== edit.oldText) {
-        throw new Error("Stale or overlapping edit in " + uri);
-      }
-      result += original.slice(cursor,edit.start);
-      const start = result.length;
-      result += edit.newText;
-      cursor = edit.end;
-      return { start, end: result.length, oldText:edit.newText, newText:edit.oldText, kind:edit.kind };
-    });
-    expected.set(uri,result + original.slice(cursor));
-    return { uri, edits:inverse };
+/** Validate UTF-16 ranges once for preview compilation and undo planning. */
+export function projectEdits(original: string, file: RenameFileEdits) {
+  let result = "";
+  let cursor = 0;
+  const inverse = file.edits.map((edit) => {
+    if (
+      !Number.isSafeInteger(edit.start) ||
+      !Number.isSafeInteger(edit.end) ||
+      edit.start < cursor ||
+      edit.end < edit.start ||
+      edit.end > original.length ||
+      original.slice(edit.start, edit.end) !== edit.oldText
+    ) {
+      throw new Error("Stale or overlapping edit in " + file.uri);
+    }
+    result += original.slice(cursor, edit.start);
+    const start = result.length;
+    result += edit.newText;
+    cursor = edit.end;
+    return { start, end: result.length, oldText: edit.newText, newText: edit.oldText, kind: edit.kind };
+  });
+  return { text: result + original.slice(cursor), inverse };
+}
+
+export function inverseRename(preview: RenamePreview, texts: ReadonlyMap<string, string>): RenameUndo {
+  const expected = new Map<string, string>();
+  const files = preview.files.map((file) => {
+    const original = texts.get(file.uri);
+    if (original === undefined) throw new Error("Missing source " + file.uri);
+    if (expected.has(file.uri)) throw new Error("Duplicate source " + file.uri);
+    const { text, inverse } = projectEdits(original, file);
+    expected.set(file.uri, text);
+    return { uri: file.uri, edits: inverse };
   });
   return { files, expected };
 }
