@@ -1,4 +1,7 @@
 {
+  "command.OneHDL.scala.hierarchy.title": "浏览 Chisel 和 SpinalHDL 硬件调用层次",
+  "command.OneHDL.scala.structure.title": "浏览 Chisel 和 SpinalHDL 结构",
+  "command.OneHDL.scala.rtl.title": "在 Scala 和生成的 RTL 之间跳转",
   "command.OneHDL.project.simulationResults.title": "查看仿真结果",
   "command.OneHDL.slang.symbols.title": "浏览 SV 符号、类层次与引用",
   "command.OneHDL.slang.factory.title": "查找 UVM Factory 注册与创建位置",

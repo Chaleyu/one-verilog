@@ -8,8 +8,6 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 LSP = ROOT / "core/crates/hdl-lsp"
-if not (LSP / "Cargo.toml").is_file():
-    LSP = ROOT / "core/crates/one-hdl-lsp"  # Core 1.0.0 pin
 sys.path.insert(0, str(LSP / "tests"))
 from smoke import Client
 

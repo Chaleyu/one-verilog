@@ -94,7 +94,8 @@ function removeOwnedTemporaryRoot(temporaryRoot, prefix) {
   const physicalTemp = realpathSync.native(resolvedTemp);
   assert.equal(dirname(physicalRoot), physicalTemp);
   assert.ok(basename(physicalRoot).startsWith(prefix));
-  rmSync(resolvedRoot, { recursive: true, force: true });
+  // Build servers may finish writing logs shortly after the extension host exits.
+  rmSync(resolvedRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
 function cliCandidatesForElectron(electronExecutable) {

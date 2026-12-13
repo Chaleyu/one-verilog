@@ -53,7 +53,7 @@ function relativeFileHashes(root) {
 }
 
 test("selects the official Windows launcher bundle during an update without guessing", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "one-hdl-update-layout-"));
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), "one-hdl-update-layout-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, "Code.exe"), "");
   for (const revision of ["111aaa", "222bbb"]) {
@@ -71,7 +71,7 @@ test("selects the official Windows launcher bundle during an update without gues
 });
 
 test("locates known Windows, macOS, and Linux bundle layouts", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "one-hdl-vscode-layout-"));
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), "one-hdl-vscode-layout-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
   const windowsRoot = join(root, "windows");
@@ -178,7 +178,7 @@ test("canonical extension containment accepts linked ancestors and rejects outsi
   writeFileSync(
     join(extensionRoot, "package.json"),
     JSON.stringify({
-      publisher: "local",
+      publisher: "chale",
       name: "one-hdl",
       version: "0.6.0",
       main: "./dist/extension.js",
@@ -256,7 +256,7 @@ test("installs the accepted VSIX into one owned isolated host", async (t) => {
   assert.equal(dirname(host.temporaryRoot), resolve(tmpdir()));
   assert.equal(dirname(host.extensionsDir), host.temporaryRoot);
   assert.equal(dirname(host.userDataDir), host.temporaryRoot);
-  assert.equal(dirname(host.extensionRoot), resolve(host.extensionsDir));
+  assert.equal(dirname(host.extensionRoot), realpathSync.native(host.extensionsDir));
   assert.equal(host.extensionId, "chale.one-hdl");
   assert.equal(host.version, acceptedFixture.version);
   assert.equal(host.sourceVsixPath, resolve(acceptedFixture.path));

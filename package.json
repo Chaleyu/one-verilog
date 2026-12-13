@@ -137,6 +137,11 @@
     "onLanguage:xdc",
     "onLanguage:sdc",
     "onLanguage:ucf",
+    "onLanguage:scala",
+    "workspaceContains:**/*.scala",
+    "onCommand:OneHDL.scala.structure",
+    "onCommand:OneHDL.scala.hierarchy",
+    "onCommand:OneHDL.scala.rtl",
     "onLanguage:verilog",
     "onLanguage:systemverilog",
     "onLanguageModelTool:one_hdl_project_context",
@@ -431,6 +436,21 @@
       {
         "command": "OneHDL.showLog",
         "title": "%command.OneHDL.showLog.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.scala.structure",
+        "title": "%command.OneHDL.scala.structure.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.scala.hierarchy",
+        "title": "%command.OneHDL.scala.hierarchy.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.scala.rtl",
+        "title": "%command.OneHDL.scala.rtl.title%",
         "category": "One HDL"
       },
       {
@@ -1556,6 +1576,7 @@
     "compile": "tsc -p tsconfig.json && node scripts/bundle-lsp.mjs && node scripts/bundle-waveform.mjs && node scripts/bundle-pincheck-xlsx.mjs",
     "test": "pnpm run build:grammars && pnpm run check-types && pnpm run test:manifest && pnpm run test:unit && pnpm run test:project && pnpm run test:generation && pnpm run test:format && pnpm run test:sva && pnpm run test:validation && pnpm run test:tools && pnpm run test:vivado && pnpm run test:constraints && pnpm run test:pincheck && pnpm run test:waveform && pnpm run test:verible && pnpm run test:grammar",
     "test:manifest": "node scripts/test-manifest.mjs",
+    "test:scala-host": "node scripts/run-scala-host-tests.mjs",
     "test:locale-host": "pnpm run compile && node scripts/run-locale-host-tests.mjs",
     "test:unit": "pnpm run compile && node --test test/unit/grammar-tools.test.mjs test/unit/tool-runner.test.mjs test/unit/tool-resolver.test.mjs test/unit/text-edits.test.mjs test/unit/format-task-gate.test.mjs test/unit/bundle-provenance.test.mjs test/lsp/root-boundary.test.mjs test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/remote/ownership.test.mjs test/remote/wsl-host-adapter.test.mjs",
     "test:navigation": "pnpm run compile && node --test test/lsp/navigation-core.test.mjs test/lsp/hover-result.test.mjs test/navigation/hdl-completion.test.mjs test/navigation/keyword-pairs.test.mjs",

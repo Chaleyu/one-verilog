@@ -74,7 +74,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 156, "Expected 156 localized manifest strings");
+assert.equal(nlsReferences.length, 159, "Expected 159 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -329,6 +329,9 @@ for (const command of [
   "OneHDL.slang.evidence",
   "OneHDL.core.report",
   "OneHDL.core.restart",
+  "OneHDL.scala.structure",
+  "OneHDL.scala.hierarchy",
+  "OneHDL.scala.rtl",
   "OneHDL.core.definition",
   "OneHDL.core.references",
   "OneHDL.showVivadoHelp",
@@ -374,6 +377,9 @@ for (const command of [
   "OneHDL.slang.evidence",
   "OneHDL.core.report",
   "OneHDL.core.restart",
+  "OneHDL.scala.structure",
+  "OneHDL.scala.hierarchy",
+  "OneHDL.scala.rtl",
   "OneHDL.core.definition",
   "OneHDL.core.references",
   "OneHDL.showVivadoHelp",

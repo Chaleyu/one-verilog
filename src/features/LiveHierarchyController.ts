@@ -17,6 +17,9 @@ import { liveFile, type Structure, type LiveFile } from "../project/LiveHierarch
 type Connection = ReturnType<typeof createProtocolConnection>;
 type Changes = readonly vscode.TextDocumentContentChangeEvent[];
 const languages = new Set(["verilog", "systemverilog"]);
+function scalaBuffer(doc: vscode.TextDocument): boolean {
+  return doc.languageId === "scala" || (doc.languageId === "plaintext" && doc.uri.path.endsWith(".scala"));
+}
 const limit = 2 * 1024 * 1024;
 
 class PermanentFault extends Error {}
@@ -83,6 +86,9 @@ export class LiveHierarchyController implements vscode.Disposable {
   private attempts = 0;
   private cause?: string;
   private supportsProject = false;
+  private supportsScala = false;
+  private supportsMap = false;
+  private revision = 0;
   private readonly failures = new Map<string, string>();
   private readonly jobs = new Map<string, vscode.CancellationTokenSource>();
   private readonly pending = new Set<vscode.CancellationTokenSource>();
@@ -102,6 +108,17 @@ export class LiveHierarchyController implements vscode.Disposable {
       vscode.workspace.onDidGrantWorkspaceTrust(() => this.restart()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.restart()),
     );
+    const files = vscode.workspace.createFileSystemWatcher("**/*.scala");
+    const changed = (uri: vscode.Uri, type: number) => {
+      const folder = vscode.workspace.getWorkspaceFolder(uri);
+      if (!folder || !nativeFolder(folder) || !this.supportsScala || !vscode.workspace.isTrusted) return;
+      this.revision++;
+      void this.connection?.sendNotification("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: nativeUri(uri.fsPath), type }],
+      }).catch((error: Error) => this.log("Scala watcher: " + error.message));
+    };
+    this.listeners.push(files, files.onDidCreate(u => changed(u, 1)),
+      files.onDidChange(u => changed(u, 2)), files.onDidDelete(u => changed(u, 3)));
     this.replay();
   }
 
@@ -113,6 +130,8 @@ export class LiveHierarchyController implements vscode.Disposable {
       attempts: this.attempts,
       epoch: this.epoch,
       projectV1: this.supportsProject,
+      scalaHardware: this.supportsScala,
+      editorMapV1: this.supportsMap,
       documents: this.open.size,
       pending: this.pending.size,
       fallback: [...this.failures].map(([uri, reason]) => ({ uri, reason })),
@@ -174,6 +193,9 @@ export class LiveHierarchyController implements vscode.Disposable {
         experimental?: {
           OneHDLStructure?: number;
           OneHDLProject?: number;
+          OneHDLChisel?: number;
+          OneHDLSpinalHDL?: number;
+          OneHDLEditorMap?: number;
         };
       };
     }>(rpc, "initialize", {
@@ -181,7 +203,7 @@ export class LiveHierarchyController implements vscode.Disposable {
       capabilities: {},
       workspaceFolders: roots,
       rootUri: null,
-      initializationOptions: { fileLists: [] },
+      initializationOptions: { fileLists: [], scalaWithoutFileLists: true },
     });
     if (info?.capabilities?.experimental?.OneHDLStructure !== 1) throw new PermanentFault("protocol");
     if (info.serverInfo?.version !== this.context.extension.packageJSON.version)
@@ -189,6 +211,9 @@ export class LiveHierarchyController implements vscode.Disposable {
     await rpc.sendNotification("initialized", {});
     if (epoch !== this.epoch) throw new Error("Superseded");
     this.supportsProject = info.capabilities.experimental.OneHDLProject === 1;
+    const caps = info.capabilities.experimental;
+    this.supportsScala = caps.OneHDLChisel === 1 && caps.OneHDLSpinalHDL === 1;
+    this.supportsMap = caps.OneHDLEditorMap === 1;
     this.phase = "ready";
     this.cause = undefined;
     this.stable = setTimeout(() => {
@@ -265,6 +290,31 @@ export class LiveHierarchyController implements vscode.Disposable {
     return result === null ? [] : Array.isArray(result) ? result : [result];
   }
 
+  /** Use the verified, shared Core process and its synchronized document versions. */
+  public async hardware<T>(doc: vscode.TextDocument, method: string, params: object,
+    cancellation?: vscode.CancellationToken): Promise<T | undefined> {
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    if (!folder || !nativeFolder(folder) || !vscode.workspace.isTrusted || doc.isClosed) return;
+    const version = doc.version, revision = this.revision;
+    try {
+      const rpc = await this.connect();
+      if (!this.supportsScala || (method === "textDocument/implementation" && !this.supportsMap)
+        || this.open.get(doc.uri.toString()) !== version || cancellation?.isCancellationRequested) return;
+      const token = new vscode.CancellationTokenSource();
+      const cancel = cancellation?.onCancellationRequested(() => token.cancel());
+      try {
+        const result = await this.request<T>(rpc, method, params, token);
+        if (this.connection === rpc && revision === this.revision && !doc.isClosed && version === doc.version
+          && !cancellation?.isCancellationRequested && vscode.workspace.isTrusted) return result;
+      } finally {
+        cancel?.dispose();
+      }
+    } catch (error) {
+      if (!cancellation?.isCancellationRequested) this.log("Scala hardware: " + String(error));
+    }
+    return undefined;
+  }
+
   private sync(doc: vscode.TextDocument, changes?: Changes): void {
     const key = doc.uri.toString();
     const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
@@ -273,7 +323,7 @@ export class LiveHierarchyController implements vscode.Disposable {
       !vscode.workspace.isTrusted ||
       !folder ||
       !nativeFolder(folder) ||
-      !languages.has(doc.languageId) ||
+      (!languages.has(doc.languageId) && !scalaBuffer(doc)) ||
       doc.isClosed ||
       doc.uri.scheme !== folder.uri.scheme ||
       doc.uri.authority !== folder.uri.authority ||
@@ -281,6 +331,7 @@ export class LiveHierarchyController implements vscode.Disposable {
       this.phase === "unavailable"
     )
       return;
+    this.revision++;
     // UTF-8 uses at most three bytes per UTF-16 code unit. Small edits avoid a full buffer copy.
     const units = doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end);
     if (doc.lineCount > 100000 || units > limit || (units * 3 > limit && Buffer.byteLength(doc.getText()) > limit)) {
@@ -295,7 +346,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.cancel(key);
     void this.connect()
       .then(async (rpc) => {
-        if (!current()) return;
+        if (!current() || (scalaBuffer(doc) && !this.supportsScala)) return;
         const previous = this.open.get(key);
         this.open.set(key, version);
         const textDocument = { uri, version };
@@ -310,7 +361,7 @@ export class LiveHierarchyController implements vscode.Disposable {
               : [{ text: doc.getText() }];
           await rpc.sendNotification("textDocument/didChange", { textDocument, contentChanges });
         }
-        if (!current()) return;
+        if (!current() || scalaBuffer(doc)) return;
         this.cancel(key);
         this.timers.set(
           key,
@@ -373,6 +424,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.cancel(key);
     this.failures.delete(key);
     if (!this.open.delete(key)) return;
+    this.revision++;
     this.publish(key);
     const epoch = this.epoch;
     const uri = nativeUri(vscode.Uri.parse(key).fsPath);
@@ -422,6 +474,8 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.connection = undefined;
     this.ready = undefined;
     this.supportsProject = false;
+    this.supportsScala = false;
+    this.supportsMap = false;
   }
 
   public dispose(): void {

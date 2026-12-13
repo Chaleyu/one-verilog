@@ -1,4 +1,7 @@
 {
+  "command.OneHDL.scala.hierarchy.title": "Browse Chisel and SpinalHDL Hardware Hierarchy",
+  "command.OneHDL.scala.structure.title": "Browse Chisel and SpinalHDL Structure",
+  "command.OneHDL.scala.rtl.title": "Go Between Scala and Generated RTL",
   "command.OneHDL.project.simulationResults.title": "Show Simulation Results",
   "command.OneHDL.slang.symbols.title": "Browse SV Symbols, Class Hierarchy and References",
   "command.OneHDL.slang.factory.title": "Find UVM Factory Sites",

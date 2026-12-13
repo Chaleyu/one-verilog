@@ -12,6 +12,25 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 [源码仓库](https://github.com/Chaleyu/vscode-one-hdl) · [版本下载](https://github.com/Chaleyu/vscode-one-hdl/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-hdl/issues)
 
+## Chisel 与 SpinalHDL（开发版）
+
+在受信任的工作区打开 Scala 文件，通过大纲、定义、模块引用、调用层次、悬停和 `child.io.` 补全浏览硬件结构。命令面板中的 **One HDL · 浏览 Chisel 和 SpinalHDL 结构** 支持按名称筛选并定位成员。Scala 语法、编译诊断与重构继续由 Scala 扩展和 Metals 提供。
+
+把光标放在模块名或实例的模块类型上，运行 **One HDL · 浏览 Chisel 和 SpinalHDL 硬件调用层次**。可直接跳到父模块、子模块定义或具体实例所在行。同一模块被实例化两次时会显示两个位置。启用 Metals 后，VS Code 内置调用层次由 Metals 提供。未启用 Metals 时也可直接使用内置调用层次查看硬件。
+
+**在 Scala 和生成的 RTL 之间跳转** 与编辑器的 **转到实现** 使用同一份构建记录。Chisel 需要 CIRCT 位置注释，SpinalHDL 需要启用 `withLineComment`。成功生成 RTL 后，在工作区根目录用配套的 Core 记录输入和输出。例如在 macOS 或 Linux 执行以下命令。
+
+```sh
+one-hdl-lsp --source-map rtl/Top.v Counter.scala Top.scala > .onehdl-map.json.tmp &&
+  mv .onehdl-map.json.tmp .onehdl-map.json
+```
+
+同一个 sbt 工程的不同子项目可能都有 `Counter.scala`。按每个 RTL 输出分别登记完整的 Scala 输入，保留生成器原始注释。`// @ Counter.scala l13` 在该输出的输入中只匹配一个文件时即可跳转。重复登记同一输出会合并输入。若仍有两个同名候选，只有带足够路径信息的注释才能消歧。
+
+每组参数先列出一个 `.v` 或 `.sv`，再列出生成它的 Scala 文件。可在同一次调用中追加多组。源码、输出或缓冲区与记录的 SHA-256 不符时停止跳转。重新生成后同步更新记录。
+
+开发构建使用固定的 Core 子模块。在打包前运行 `python3 core/scripts/build.py resources/one-hdl`，确认随包服务提供 `OneHDLEditorMap`。扩展会校验服务摘要。
+
 ## 工程导航、重构与仿真
 
 1.0.0 预发布版支持检查 Slang 编译证据、在临时副本中验证重构、查看改动到测试平台的依赖路径。详见[验证记录](docs/release-1.0.0.md)。
