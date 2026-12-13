@@ -1,3 +1,4 @@
+import { canonicalPath } from "../project/PathUtils";
 import { projectLiveTree, type LiveFile } from "../project/LiveHierarchy";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -292,6 +293,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
   private readonly changed = new vscode.EventEmitter<ProjectTreeElement | undefined>();
   public readonly onDidChangeTreeData = this.changed.event;
   private readonly live = new Map<string, LiveFile>();
+  private readonly pendingRoots = new Set<string>();
   private readonly projection = new WeakMap<ProjectManager, {
     snapshot: ProjectSnapshot;
     top?: string;
@@ -300,10 +302,21 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
 
   public updateBuffer(uri: string, file?: LiveFile): void {
     const previous = this.live.get(uri);
+    if (!previous && !file) return;
     if (file) this.live.set(uri, file);
     else this.live.delete(uri);
     const root = file?.root ?? previous?.root;
-    if (root) this.refreshRoot(root);
+    if (!root) return;
+    const key = canonicalPath(root);
+    const item = [...this.managers.values()].find(candidate =>
+      canonicalPath(candidate.manager.snapshot().root) === key);
+    if (item) this.projection.delete(item.manager);
+    if (this.pendingRoots.has(key)) return;
+    this.pendingRoots.add(key);
+    queueMicrotask(() => {
+      this.pendingRoots.delete(key);
+      if (item && this.managers.get(item.folder.uri.toString()) === item) this.refreshRoot(root);
+    });
   }
 
   public projected(manager: ProjectManager) {
@@ -362,7 +375,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
 
   public refreshRoot(root: string): void {
     const item = [...this.managers.values()].find((candidate) =>
-      candidate.manager.snapshot().root === root);
+      canonicalPath(candidate.manager.snapshot().root) === canonicalPath(root));
     if (!item) {
       this.changed.fire(undefined);
       return;
@@ -461,9 +474,14 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
           item.description = "Slang";
           item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
         } else if (model.id === "section:design") {
-          item.description = live ? "Tree-sitter" : snapshot.status === "ready"
+          item.description = live ? (vscode.env.language.startsWith("zh") ? "Tree-sitter · 实时" : "Tree-sitter · live") : snapshot.status === "ready"
             ? (vscode.env.language.startsWith("zh") ? "静态" : "Static")
             : element.description;
+        }
+        const stale = this.mode === "hierarchy" && this.slang?.staleTarget?.(folder);
+        if (stale && model.id === "section:" + stale) {
+          const label = vscode.env.language.startsWith("zh") ? "Slang 已过期" : "Slang stale";
+          item.description = [item.description, label].filter(Boolean).join(" · ");
         }
         return item;
       });
@@ -516,8 +534,7 @@ implements vscode.TreeDataProvider<ProjectTreeElement> {
       const record = instanceRecord(manager, node.hierarchy);
       return new ProjectHierarchyItem(
         manager,
-        { ...record, model: node, declaration: this.projected(manager)?.declarations
-          .find(d => d.id === node.hierarchy?.declarationId) ?? record.declaration },
+        { ...record, model: node, declaration: this.projected(manager)?.byId.get(node.hierarchy.declarationId ?? "") ?? record.declaration },
       );
     }
     return new ProjectModelItem(manager, folder, node);

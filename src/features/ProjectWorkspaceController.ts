@@ -1,6 +1,8 @@
+import { fileURLToPath } from "node:url";
+import { coreInput, compareDeclarations, type Target } from "../project/CoreProject";
 import { LiveHierarchyController } from "./LiveHierarchyController";
 import { testsForChanges, coveredChanges, DependencyCache } from "../project/ChangedTests";
-import { isWithinRoot } from "../project/PathUtils";
+import { canonicalPath, isWithinRoot } from "../project/PathUtils";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -152,10 +154,115 @@ function vivadoProjectSummary(project: VivadoProjectModel): string {
 }
 
 export class ProjectWorkspaceController implements vscode.Disposable {
+  private live?: LiveHierarchyController;
+  private readonly revisions = new Map<string, number>();
+
   public enableLiveHierarchy(): void {
-    this.listeners.push(new LiveHierarchyController(this.context, (uri, file) => {
-      if (!this.disposed) this.provider.updateBuffer(uri, file);
-    }, this.log));
+    if (this.live) return;
+    this.live = new LiveHierarchyController(
+      this.context,
+      (uri, file) => {
+        if (!this.disposed) this.provider.updateBuffer(uri, file);
+      },
+      this.log,
+    );
+    this.listeners.push(this.live);
+  }
+
+  public coreStatus() {
+    return this.live?.status();
+  }
+  public restartCore() {
+    this.live?.restart();
+  }
+
+  public async coreProject(resource?: vscode.Uri, target: Target = "design") {
+    const runtime = this.runtimeFor(resource) ?? (resource ? undefined : this.singleRoot());
+    if (!runtime || !this.live || !vscode.workspace.isTrusted)
+      throw new Error("Select a trusted One HDL workspace.");
+    const { folder, manager } = runtime;
+    const snapshot = manager.snapshot();
+    if (!["ready", "missing-tool"].includes(snapshot.status) || runtime.timers.size) {
+      throw new Error("Project index is changing. Refresh the project and retry.");
+    }
+    const key = folder.uri.toString();
+    const revision = (this.revisions.get(key) ?? 0) + 1;
+    this.revisions.set(key, revision);
+    const model = this.vivadoProject(folder);
+    const top = manager.topDeclarationId();
+    const input = coreInput(
+      snapshot,
+      manager.compilationContext(),
+      model,
+      target,
+      target === "design" ? (top ? manager.declaration(top)?.name : model?.top) : undefined,
+      revision,
+    );
+    const report = await this.live.project(folder, input, [...runtime.saved]);
+    if (
+      this.disposed ||
+      manager.snapshot() !== snapshot ||
+      manager.topDeclarationId() !== top ||
+      this.revisions.get(key) !== revision ||
+      runtime.timers.size ||
+      !vscode.workspace.isTrusted ||
+      this.runtimeFor(folder.uri) !== runtime
+    )
+      throw new Error("Superseded project. Retry with the current inputs.");
+    return { ...report, comparison: compareDeclarations(snapshot, report) };
+  }
+
+  private async showCoreProject() {
+    const target = await vscode.window.showQuickPick(["design", "simulation"], {
+      title: "One HDL · Core project",
+    });
+    if (target !== "design" && target !== "simulation") return;
+    const report = await this.coreProject(vscode.window.activeTextEditor?.document.uri, target);
+    const document = await vscode.workspace.openTextDocument({
+      language: "json",
+      content: JSON.stringify(report, null, 2),
+    });
+    await vscode.window.showTextDocument(document, { preview: true });
+  }
+
+  private async navigateCore(references: boolean) {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || !this.live) return;
+    const doc = editor.document;
+    const runtime = this.runtimeFor(doc.uri);
+    if (!runtime || !["verilog", "systemverilog"].includes(doc.languageId)) return;
+    const position = editor.selection.active,
+      version = doc.version;
+    const result = await this.coreProject(doc.uri);
+    const epoch = this.coreStatus()?.epoch;
+    const locations = await this.live.locations(doc, position, references);
+    if (
+      doc.isClosed ||
+      version !== doc.version ||
+      epoch !== this.coreStatus()?.epoch ||
+      this.revisions.get(runtime.folder.uri.toString()) !== result.revision
+    )
+      return;
+    const allowed = new Set(result.sources.map((unit) => canonicalPath(path.resolve(runtime.folder.uri.fsPath, unit.path))));
+    const safe = locations.flatMap((loc) => {
+      const file = fileURLToPath(loc.uri);
+      if (!allowed.has(canonicalPath(file)) || !isWithinRoot(runtime.folder.uri.fsPath, file)) return [];
+      const uri = runtime.folder.uri.with({ path: vscode.Uri.file(file).path });
+      if (this.runtimeFor(uri) !== runtime) return [];
+      const { start, end } = loc.range;
+      return [
+        new vscode.Location(uri, new vscode.Range(start.line, start.character, end.line, end.character)),
+      ];
+    });
+    if (!safe.length) {
+      void vscode.window.showInformationMessage(
+        "One HDL · No unambiguous structural result. Check the Core project report.",
+      );
+    } else if (!references && safe.length === 1) {
+      await vscode.window.showTextDocument(safe[0].uri, { selection: safe[0].range });
+    } else {
+      await vscode.commands.executeCommand("editor.action.showReferences", doc.uri, position, safe);
+    }
   }
 
   private readonly changed = new vscode.EventEmitter<vscode.Uri>();
@@ -1548,6 +1655,10 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       vscode.commands.registerCommand("OneHDL.project.showFiles", () => this.setTreeMode("files")),
       vscode.commands.registerCommand("OneHDL.project.showHierarchy", () => this.setTreeMode("hierarchy")),
       vscode.commands.registerCommand("OneHDL.project.showStatic", () => this.setTreeMode("static")),
+      vscode.commands.registerCommand("OneHDL.core.report", () => this.showCoreProject()),
+      vscode.commands.registerCommand("OneHDL.core.definition", () => this.navigateCore(false)),
+      vscode.commands.registerCommand("OneHDL.core.references", () => this.navigateCore(true)),
+      vscode.commands.registerCommand("OneHDL.core.restart", () => this.restartCore()),
       vscode.commands.registerCommand("OneHDL.refreshHierarchy", async () => {
         const report = await this.refresh();
         this.channel.appendLine(`Hierarchy refresh: ${JSON.stringify(report)}`);

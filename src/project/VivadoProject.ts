@@ -33,6 +33,9 @@ export interface VivadoProjectModel {
   readonly projectName: string;
   readonly part?: string;
   readonly top?: string;
+  readonly simulationTop?: string;
+  readonly simulationOnlyDefines?: readonly string[];
+  readonly simulationOnlyIncludes?: readonly string[];
   readonly sources: readonly VivadoProjectSource[];
   readonly constraintFiles: readonly string[];
   readonly ipFiles?: readonly VivadoProjectArtifact[];
@@ -310,18 +313,22 @@ export function parseVivadoProject(
   let currentLibrary: string | undefined;
   const openElements: string[] = [];
 
-  const addInclude = (value: string): void => {
+  const designIncludes = new Set<string>();
+  const designDefines = new Set<string>();
+  const addInclude = (value: string, simulation: boolean): void => {
     const resolved = resolveProjectPath(value.replace(/^\+incdir\+/u, ""), context);
     if (resolved === undefined) {
       diagnostics.push(diagnostic("vivado-project", "warning", `Unresolved include path variable: ${value}`, resolvedXprPath));
       return;
     }
+    if (!simulation) designIncludes.add(resolved);
     if (includeKeys.has(resolved)) return;
     includeKeys.add(resolved);
     includeDirectories.push(resolved);
   };
-  const addDefine = (value: string): void => {
+  const addDefine = (value: string, simulation: boolean): void => {
     for (const item of splitDefineList(value.replace(/^\+define\+/u, ""))) {
+      if (!simulation) designDefines.add(item);
       if (defineKeys.has(item)) continue;
       defineKeys.add(item);
       defines.push(item);
@@ -450,9 +457,9 @@ export function parseVivadoProject(
       } else if (normalized === "library") {
         currentLibrary = value;
       } else if (normalized.includes("include")) {
-        for (const item of splitPathList(value)) addInclude(item);
+        for (const item of splitPathList(value)) addInclude(item, simulation);
       } else if (normalized.includes("define")) {
-        addDefine(value);
+        addDefine(value, simulation);
       }
     }
   }
@@ -480,6 +487,11 @@ export function parseVivadoProject(
     projectName,
     ...(part === undefined ? {} : { part }),
     ...(selectedTop === undefined ? {} : { top: selectedTop }),
+    ...(simulationTop ? { simulationTop } : {}),
+    ...(defines.length > designDefines.size
+      ? { simulationOnlyDefines: defines.filter(item => !designDefines.has(item)) } : {}),
+    ...(includeDirectories.length > designIncludes.size
+      ? { simulationOnlyIncludes: includeDirectories.filter(item => !designIncludes.has(item)) } : {}),
     sources,
     constraintFiles,
     ipFiles,

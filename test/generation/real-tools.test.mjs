@@ -49,16 +49,36 @@ const verible = process.env.VERIBLE_SYNTAX ?? (
       "verible-verilog-syntax",
     )
 );
-const xvlogBat = process.env.XVLOG_EXECUTABLE
-  ?? "D:\\Xilinx\\2026.1\\Vivado\\bin\\xvlog.bat";
+async function findXvlog() {
+  const explicit = process.env.XVLOG_EXECUTABLE;
+  if (explicit) {
+    const binary = path.resolve(explicit);
+    await access(binary);
+    return binary;
+  }
+  const names = process.platform === "win32" ? ["xvlog.bat", "xvlog.exe"] : ["xvlog"];
+  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(dir => path.isAbsolute(dir));
+  if (process.platform === "win32") dirs.push("D:\\Xilinx\\2026.1\\Vivado\\bin");
+  for (const dir of dirs) {
+    for (const name of names) {
+      const binary = path.join(dir, name);
+      try {
+        await access(binary);
+        return binary;
+      } catch (error) {
+        if (!isMissingExecutableError(error) && error.code !== "ENOTDIR") throw error;
+      }
+    }
+  }
+  if (process.env.ONE_HDL_REQUIRE_XVLOG === "1") throw new Error("Set XVLOG_EXECUTABLE or put xvlog on PATH");
+}
 
 let tempRoot;
+let xvlogBat;
 
 before(async () => {
-  await Promise.all([
-    access(verible),
-    access(xvlogBat),
-  ]);
+  await access(verible);
+  xvlogBat = await findXvlog();
   tempRoot = await mkdtemp(path.join(tmpdir(), "hdl-generation-tools-"));
 });
 
@@ -434,7 +454,7 @@ test("real Verible CST generation produces syntactically valid SystemVerilog", a
   assert.equal(escapedCheck.stderr, "");
 });
 
-test("real ANSI SystemVerilog CST companion signals compile with Verible, xvlog, and Icarus", async () => {
+test("real ANSI SystemVerilog CST companion signals compile with Verible, xvlog, and Icarus", async (t) => {
   const root = path.join(tempRoot, "signal-wrapper");
   await mkdir(root, { recursive: true });
   const dutSource = [
@@ -479,11 +499,13 @@ test("real ANSI SystemVerilog CST companion signals compile with Verible, xvlog,
   await assertRealVeribleParses(wrapperPath);
   const compilerRoot = path.join(root, "compiler paths & args");
   await mkdir(compilerRoot);
-  const vivado = await runVivadoXvlog(
-    ["--sv", "--nolog", dutPath, wrapperPath],
-    compilerRoot,
-  );
-  assert.match(vivado.stdout, /signal_dut|signal_wrapper/);
+  await t.test("Vivado xvlog", { skip: xvlogBat ? false : "xvlog unavailable on this host" }, async () => {
+    const vivado = await runVivadoXvlog(
+      ["--sv", "--nolog", dutPath, wrapperPath],
+      compilerRoot,
+    );
+    assert.match(vivado.stdout, /signal_dut|signal_wrapper/);
+  });
   const icarus = await runIcarus(
     [dutPath, wrapperPath],
     "signal_wrapper",
@@ -492,7 +514,7 @@ test("real ANSI SystemVerilog CST companion signals compile with Verible, xvlog,
   assert.equal(icarus.stderr, "");
 });
 
-test("real legacy Verilog keeps explicit companion storage and parameter expressions", async () => {
+test("real legacy Verilog keeps explicit companion storage and parameter expressions", async (t) => {
   const root = path.join(tempRoot, "legacy-signal-wrapper");
   await mkdir(root, { recursive: true });
   const dutSource = [
@@ -539,11 +561,13 @@ test("real legacy Verilog keeps explicit companion storage and parameter express
   await assertRealVeribleParses(wrapperPath);
   const compilerRoot = path.join(root, "legacy compiler paths & args");
   await mkdir(compilerRoot);
-  const vivado = await runVivadoXvlog(
-    ["--sv", "--nolog", dutPath, wrapperPath],
-    compilerRoot,
-  );
-  assert.match(vivado.stdout, /legacy_signal_dut|legacy_signal_wrapper/);
+  await t.test("Vivado xvlog", { skip: xvlogBat ? false : "xvlog unavailable on this host" }, async () => {
+    const vivado = await runVivadoXvlog(
+      ["--sv", "--nolog", dutPath, wrapperPath],
+      compilerRoot,
+    );
+    assert.match(vivado.stdout, /legacy_signal_dut|legacy_signal_wrapper/);
+  });
   const icarus = await runIcarus(
     [dutPath, wrapperPath],
     "legacy_signal_wrapper",
@@ -552,7 +576,7 @@ test("real legacy Verilog keeps explicit companion storage and parameter express
   assert.equal(icarus.stderr, "");
 });
 
-test("real simple non-ANSI CST supports named instantiation but not companion signals", async () => {
+test("real simple non-ANSI CST supports named instantiation but not companion signals", async (t) => {
   const root = path.join(tempRoot, "simple-non-ansi");
   await mkdir(root, { recursive: true });
   const dutSource = [
@@ -617,11 +641,13 @@ test("real simple non-ANSI CST supports named instantiation but not companion si
 
   const compilerRoot = path.join(root, "non ansi compiler paths & args");
   await mkdir(compilerRoot);
-  const vivado = await runVivadoXvlog(
-    ["--sv", "--nolog", dutPath, wrapperPath],
-    compilerRoot,
-  );
-  assert.match(vivado.stdout, /foo|non_ansi_wrapper/);
+  await t.test("Vivado xvlog", { skip: xvlogBat ? false : "xvlog unavailable on this host" }, async () => {
+    const vivado = await runVivadoXvlog(
+      ["--sv", "--nolog", dutPath, wrapperPath],
+      compilerRoot,
+    );
+    assert.match(vivado.stdout, /foo|non_ansi_wrapper/);
+  });
   const icarus = await runIcarus(
     [dutPath, wrapperPath],
     "non_ansi_wrapper",

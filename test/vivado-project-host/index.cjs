@@ -9,19 +9,153 @@ const {
 const delay = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-async function waitFor(probe, label, timeout = 20_000) {
+async function waitFor(probe, label, timeout = 20_000, interval = 100) {
   const deadline = Date.now() + timeout;
   let value;
   while (Date.now() < deadline) {
     value = await probe();
     if (value) return value;
-    await delay(100);
+    await delay(interval);
   }
   assert.fail(`Timed out: ${label}; last=${JSON.stringify(value)}`);
 }
 
 function folderUriString(folderPath) {
   return vscode.Uri.file(folderPath).toString();
+}
+
+// Exercise startup failures without modifying an installed binary or user configuration.
+async function startupFaults(extensionRoot, workspacePath) {
+  const { LiveHierarchyController } = require(path.join(extensionRoot, "dist/features/LiveHierarchyController.js"));
+  const fixtures = path.join(workspacePath, "faults");
+  fs.mkdirSync(fixtures);
+  const manifest = path.join(fixtures, "manifest.json");
+  const context = {
+    asAbsolutePath: () => fixtures,
+    extension: { packageJSON: require(path.join(extensionRoot, "package.json")) },
+  };
+  const start = () => new LiveHierarchyController(context, () => {}, () => {});
+  for (const reason of ["missing", "manifest", "integrity"]) {
+    if (reason === "manifest") fs.writeFileSync(manifest, "{");
+    if (reason === "integrity") {
+      const file = process.platform === "win32" ? "one-hdl-lsp.exe" : "one-hdl-lsp";
+      fs.writeFileSync(path.join(fixtures, file), "broken");
+      fs.writeFileSync(manifest, JSON.stringify({ file, version: context.extension.packageJSON.version, sha256: "bad" }));
+    }
+    const controller = start();
+    try {
+      await waitFor(() => controller.status().state === "unavailable", reason);
+      assert.equal(controller.status().reason, reason);
+      assert.equal(controller.status().attempts, 0);
+      assert.equal(controller.status().pid, undefined);
+    } finally {
+      controller.dispose();
+    }
+  }
+  const validContext = {
+    ...context,
+    asAbsolutePath: name => path.join(extensionRoot, name),
+    globalStorageUri: vscode.Uri.file(fixtures),
+  };
+  const disposed = Array.from({ length: 20 }, () => {
+    const controller = new LiveHierarchyController(validContext, () => assert.fail("late publish"), () => {});
+    assert.equal(controller.status().state, "starting");
+    controller.dispose();
+    return controller;
+  });
+  await delay(300);
+  for (const controller of disposed) {
+    assert.equal(controller.status().state, "disposed");
+    assert.equal(controller.status().pid, undefined);
+    assert.equal(controller.status().pending, 0);
+  }
+}
+
+async function stress(api, root, extra) {
+  const projects = api.projects;
+  const uri = vscode.Uri.joinPath(root, "bench.sv");
+  await waitFor(() => projects.sources(uri).length === 500 && projects.reports()
+    .some(r => r.root === root.toString() && r.status === "ready"), "500 sources", 70000);
+  const doc = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(doc);
+  const child = () => projects.hierarchy(uri).find(n => n.label === "bench")?.children[0]?.instance?.name;
+  const status = () => projects.coreStatus();
+  await waitFor(() => status().state === "ready" && child() === "u000", "bench hierarchy");
+  const times = [];
+  const rss = [];
+  const stopped = pid => {
+    try { process.kill(pid, 0); return false; }
+    catch (error) { if (error.code !== "ESRCH") throw error; return true; }
+  };
+  try {
+    const offset = doc.getText().indexOf("u000");
+    const range = new vscode.Range(doc.positionAt(offset), doc.positionAt(offset + 4));
+    for (let i = 1; i <= 110; i++) {
+      const next = "u" + String(i).padStart(3, "0");
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(uri, range, next);
+      const start = performance.now();
+      assert.ok(await vscode.workspace.applyEdit(edit));
+      await waitFor(() => child() === next, next, 5000, 5);
+      if (i > 10) times.push(performance.now() - start);
+    }
+    if (process.platform !== "win32") {
+      const pid = status().pid;
+      assert.ok(Number.isSafeInteger(pid) && pid > 1);
+      process.kill(pid, "SIGSTOP");
+      try {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(uri, range, "u111");
+        assert.ok(await vscode.workspace.applyEdit(edit));
+        await waitFor(() => status().fallback.some(f => f.reason === "structure-timeout") &&
+          status().pending === 0 && child() === "u000", "isolated document timeout", 10000);
+        assert.equal(status().pid, pid);
+      } finally {
+        process.kill(pid, "SIGCONT");
+      }
+      const restore = new vscode.WorkspaceEdit();
+      restore.replace(uri, range, "u110");
+      assert.ok(await vscode.workspace.applyEdit(restore));
+      await waitFor(() => child() === "u110" && !status().fallback.length, "resume after timeout");
+    }
+    const oversized = new vscode.WorkspaceEdit();
+    const end = doc.positionAt(doc.getText().length);
+    const padding = "//" + "测".repeat(710000);
+    oversized.insert(uri, end, padding);
+    assert.ok(await vscode.workspace.applyEdit(oversized));
+    await waitFor(() => status().fallback.some(f => f.reason === "oversize") && child() === "u000",
+      "UTF-8 byte limit");
+    const shrink = new vscode.WorkspaceEdit();
+    shrink.delete(uri, new vscode.Range(end, doc.positionAt(doc.getText().length)));
+    assert.ok(await vscode.workspace.applyEdit(shrink));
+    await waitFor(() => child() === "u110" && !status().fallback.length, "reopen smaller buffer");
+    const recovered = async previous => {
+      await waitFor(() => status().state === "ready" && status().pid !== previous &&
+        stopped(previous) && child() === "u110", "replay latest document after restart", 10000, 30);
+    };
+    for (let i = 0; i < 20; i++) {
+      const pid = status().pid;
+      assert.ok(Number.isSafeInteger(pid) && pid > 1);
+      process.kill(pid, "SIGTERM");
+      await recovered(pid);
+      const beforeAdd = status().pid;
+      assert.ok(vscode.workspace.updateWorkspaceFolders(1, 0, { uri: extra }));
+      await recovered(beforeAdd);
+      const other = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(extra, "rtl", "child.v"));
+      await vscode.window.showTextDocument(other);
+      await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+      const beforeRemove = status().pid;
+      assert.ok(vscode.workspace.updateWorkspaceFolders(1, 1));
+      await recovered(beforeRemove);
+      rss.push(Math.round(process.memoryUsage().rss / 1048576));
+    }
+    times.sort((a, b) => a - b);
+    return { files: 500, edits: times.length, p95Ms: times[94], maxMs: times[99], hostRssMiB: rss };
+  } finally {
+    await vscode.window.showTextDocument(doc);
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+    assert.equal(doc.isDirty, false);
+  }
 }
 
 exports.run = async function run() {
@@ -234,6 +368,37 @@ exports.run = async function run() {
     };
     try {
       await renameInstance("u_child", "u_live");
+      const status = () => api.projects.coreStatus();
+      assert.equal(status().state, "ready");
+      assert.equal(status().projectV1, true);
+      const graph = await api.projects.coreProject(xprUri);
+      assert.equal(graph.target, "design");
+      assert.equal(graph.schema, 1);
+      assert.ok(graph.edges.some(e => e.kind === "instance" && e.name === "child" && e.state === "resolved"));
+      assert.equal(graph.openVersions[require("node:url").pathToFileURL(topDoc.uri.fsPath).href], topDoc.version);
+      assert.deepEqual(graph.comparison, { savedOnly: [], coreOnly: [] });
+      const editor = vscode.window.activeTextEditor;
+      const cursor = topDoc.positionAt(topDoc.getText().indexOf("child") + 1);
+      editor.selection = new vscode.Selection(cursor, cursor);
+      try {
+        await vscode.commands.executeCommand("OneHDL.core.definition");
+        const target = vscode.window.activeTextEditor;
+        assert.equal(target.document.uri.fsPath, path.join(projectRoot, "rtl", "child.v"));
+        assert.equal(target.document.getText(target.selection), "child");
+        checks.push("Core definition command navigates to the exact declaration");
+      } finally {
+        await vscode.window.showTextDocument(topDoc);
+      }
+      const original = status().pid;
+      assert.ok(Number.isSafeInteger(original) && original > 1);
+      process.kill(original, "SIGTERM");
+      await waitFor(() => status().state === "ready" && status().pid !== original && liveChild().startsWith("u_live"),
+        "restart after native process exit and replay dirty document");
+      const recovered = status().pid;
+      await vscode.commands.executeCommand("OneHDL.core.restart");
+      await waitFor(() => status().state === "ready" && status().pid !== recovered && liveChild().startsWith("u_live"),
+        "manual restart and rehydrate");
+      checks.push("Core project graph, process recovery and manual restart with dirty overlay");
       await renameInstance("u_live", "u_changed");
       assert.equal(topDoc.isDirty, true);
       assert.match(fs.readFileSync(topDoc.uri.fsPath, "utf8"), /u_child/u);
@@ -262,6 +427,12 @@ exports.run = async function run() {
       "initial workspace root preserved",
     );
     checks.push("the added folder can be removed without touching project files");
+    if (process.env.ONE_HDL_STRESS === "1") {
+      await waitFor(() => vscode.workspace.workspaceFolders?.length === 1, "single remaining root");
+      report.stress = await stress(api, workspaceFolders[0].uri, vscode.Uri.file(projectRoot));
+      await startupFaults(extensionRoot, workspacePath);
+      checks.push("missing, malformed and corrupt Core resources, disposal during startup");
+    }
     report = { ...report, passed: true };
   } catch (error) {
     report = { ...report, error: error instanceof Error ? error.stack ?? error.message : String(error) };

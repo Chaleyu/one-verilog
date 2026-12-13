@@ -19,6 +19,7 @@ interface Review {
   created: boolean;
   selectedTop?: string;
   design?: SlangDesign;
+  staleTarget?: "design" | "simulation";
   trace?: ReturnType<typeof traceInstance>;
   job?: AbortController;
 }
@@ -123,6 +124,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     if (!review) return;
     review.job?.abort();
     review.job = undefined;
+    if (review.design) review.staleTarget = this.target(review.folder);
     review.design = undefined;
     review.trace = undefined;
     if (remove) this.reviews.delete(key);
@@ -293,6 +295,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
         await vscode.window.showTextDocument(doc, { preview:true, viewColumn:vscode.ViewColumn.Beside });
         return output;
       }
+      review.staleTarget = undefined;
       review.design = design;
       this.changes.fire();
       await this.projects.showElaboration(review.folder);
@@ -419,6 +422,10 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     const column = Buffer.from(document.lineAt(line).text).subarray(0,site.column-1).toString().length;
     const point = new vscode.Position(line,column);
     await vscode.window.showTextDocument(document, { selection: new vscode.Range(point,point), preview:true });
+  }
+
+  public staleTarget(folder: vscode.WorkspaceFolder) {
+    return this.reviews.get(folder.uri.toString())?.staleTarget;
   }
 
   public target(folder: vscode.WorkspaceFolder): "design" | "simulation" | undefined {

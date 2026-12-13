@@ -35,6 +35,10 @@ exports.run = async () => {
       : await extension.activate();
     const document = await vscode.workspace.openTextDocument(path.join(process.env.HDL_LSP_WORKSPACE, "sv-a", "top.sv"));
     await api.languageServices.ensureDocument(document);
+    assert.equal(api.projects.coreStatus().state, "untrusted");
+    await vscode.commands.executeCommand("OneHDL.core.restart");
+    assert.equal(api.projects.coreStatus().pid, undefined);
+    await assert.rejects(api.projects.coreProject(document.uri), /trusted/u);
     await assert.rejects(vscode.commands.executeCommand("OneHDL.slang.preview",document.uri),/trusted native/);
     assert.ok(!fs.existsSync(path.join(path.dirname(document.uri.fsPath),".slang")));
     assert.deepEqual(api.languageServices.reports(), [], "Restricted workspaces must not start language servers");

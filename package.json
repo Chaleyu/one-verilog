@@ -3,7 +3,7 @@
   "displayName": "One HDL",
   "icon": "resources/icon.png",
   "description": "Verilog and SystemVerilog tools with live Tree-sitter hierarchy, Slang navigation, UVM lookup, Verible formatting, WaveDrom previews and VHDL highlighting.",
-  "version": "0.7.0",
+  "version": "0.8.2",
   "publisher": "chale",
   "license": "MIT",
   "repository": {
@@ -86,6 +86,10 @@
     "onCommand:OneHDL.validation.showReport",
     "onCommand:OneHDL.validation.createBaseline",
     "onCommand:OneHDL.validation.showNewDiagnostics",
+    "onCommand:OneHDL.core.report",
+    "onCommand:OneHDL.core.restart",
+    "onCommand:OneHDL.core.definition",
+    "onCommand:OneHDL.core.references",
     "onCommand:OneHDL.doctor",
     "onCommand:OneHDL.restartLanguageServices",
     "onCommand:OneHDL.refreshHierarchy",
@@ -421,6 +425,26 @@
       {
         "command": "OneHDL.showLog",
         "title": "%command.OneHDL.showLog.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.report",
+        "title": "%command.OneHDL.core.report.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.restart",
+        "title": "%command.OneHDL.core.restart.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.definition",
+        "title": "%command.OneHDL.core.definition.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.references",
+        "title": "%command.OneHDL.core.references.title%",
         "category": "One HDL"
       },
       {

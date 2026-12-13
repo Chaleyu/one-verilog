@@ -34,6 +34,14 @@ const workspaceFile = join(workspaceRoot, "vivado-host.code-workspace");
 let vsixHost;
 try {
   mkdirSync(otherRoot, { recursive: true });
+  if (process.env.ONE_HDL_STRESS === "1") {
+    for (let i = 0; i < 500; i++) {
+      const name = i === 0 ? "bench" : i === 1 ? "leaf" : "m" + i;
+      const body = i === 0 ? "leaf u000();" : "";
+      writeFileSync(join(otherRoot, name + ".sv"),
+        "module " + name + "; " + body + "\n" + "// test\n".repeat(1998) + "endmodule\n");
+    }
+  }
   mkdirSync(join(projectRoot, "rtl", "include"), { recursive: true });
   writeFileSync(join(projectRoot, "rtl", "top.sv"), [
     "module top;",

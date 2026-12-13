@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import path from "node:path";
+import { readFileSync } from "node:fs";
+import { coreInput, nativeUri, sameFile, checkReport } from "../../dist/project/CoreProject.js";
+import { parseVivadoProject } from "../../dist/project/VivadoProject.js";
 import { liveFile, projectLiveTree } from "../../dist/project/LiveHierarchy.js";
 
 const root = path.resolve("design");
@@ -53,4 +56,74 @@ test("live hierarchy respects source membership, workspace boundaries and a sele
   assert.equal(projected.nodes[0].children[0].instance.name, "u_new");
   assert.deepEqual(saved.declarations[0].instances, []);
   assert.deepEqual(view(parse({ modules: [] })).declarations, [child]);
+});
+
+test("the Rust v1 corpus decodes in the host, including valid empty results", () => {
+  const cases = JSON.parse(readFileSync(new URL("../../core/fixtures/structure/responses.json", import.meta.url), "utf8"));
+  assert.ok(cases.length >= 5);
+  for (const { source, result } of cases) {
+    const live = parse({ ...result, futureOptional: true }, source);
+    if (result.hasErrors) {
+      assert.equal(live, undefined);
+      continue;
+    }
+    assert.deepEqual(live.modules.map(m => m.name), result.modules.map(m => m.name));
+    for (const [i, mod] of live.modules.entries()) {
+      assert.deepEqual(mod.instances.map(item => source.slice(item.nameSpan.start.offset, item.nameSpan.end.offset)),
+        result.modules[i].instances.map(item => item.name));
+    }
+  }
+});
+
+test("malformed data, invalid names, reversed ranges and split surrogate pairs fail closed", () => {
+  const mod = structure.modules[0];
+  const item = mod.instances[0];
+  for (const modules of [null, [{}], [{ ...mod, name: "other" }],
+    [{ ...mod, range: { start: mod.range.end, end: mod.range.start } }],
+    [{ ...mod, range: { ...mod.range, start: { line: 1, character: lines[1].indexOf("🚥") + 1 } } }],
+    [{ ...mod, instances: [{ ...item, selection: span("top") }] }],
+    [{ ...mod, instances: [{ ...item, generated: 0 }] }]]) {
+    assert.equal(parse({ modules }), undefined);
+  }
+});
+
+test("XPR input preserves source order and excludes simulation-only options from design", () => {
+  const project = parseVivadoProject(`<Project><FileSets>
+    <FileSet Name="sources_1" Type="DesignSrcs"><Config>
+      <Option Name="TopModule" Val="top"/><Option Name="VerilogDefines" Val="WIDTH=8"/>
+    </Config><File Path="$PPRDIR/top.sv"/></FileSet>
+    <FileSet Name="sim_1" Type="SimulationSrcs"><Config>
+      <Option Name="TopModule" Val="tb"/><Option Name="VerilogDefines" Val="WIDTH=8 SIM"/>
+      <Option Name="IncludePath" Val="$PPRDIR/sim"/>
+    </Config><File Path="$PPRDIR/tb.sv"/></FileSet>
+    </FileSets></Project>`, path.join(root, "demo.xpr"));
+  const saved = { root, status: "ready", diagnostics: [], sources: [] };
+  const context = { diagnostics: [], orderedSources: project.sources.map(s => ({ ...s, origin: "vivado-project", libraryNames: ["work"] })),
+    includeDirectories: project.includeDirectories, defines: project.defines };
+  const design = coreInput(saved, context, project, "design", undefined, 1);
+  assert.deepEqual(design.sources.map(s => [s.path, s.library]), [["top.sv", "work"]]);
+  assert.deepEqual(design.defines, ["WIDTH=8"]);
+  assert.deepEqual(design.includeDirs, []);
+  assert.equal(design.top, "top");
+  const sim = coreInput(saved, context, project, "simulation", undefined, 2);
+  assert.deepEqual(sim.sources.map(s => s.path), ["top.sv", "tb.sv"]);
+  assert.deepEqual(sim.defines, ["WIDTH=8", "SIM"]);
+  assert.deepEqual(sim.includeDirs, ["sim"]);
+  assert.equal(sim.top, "tb");
+});
+
+test("project responses must match the exact root, target, revision and source boundary", () => {
+  const uri = nativeUri(path.join(root, "空 格.sv"));
+  assert.ok(sameFile(uri, uri.replace("%20", " ")));
+  assert.ok(!sameFile(uri, uri + "#stale"));
+  assert.ok(!sameFile("vscode-remote://a/rtl/top.sv", "vscode-remote://b/rtl/top.sv"));
+  const input = { schema: 1, revision: 4, target: "design", sources: [{ path: "空 格.sv" }] };
+  const report = { ...input, issues: [], declarations: [], edges: [], openVersions: { [uri]: 4 },
+    rootUri: nativeUri(root), inputDigest: "b".repeat(64), completeness: "complete" };
+  assert.equal(checkReport(report, root, input), report);
+  for (const override of [{ revision: 3 }, { rootUri: nativeUri(path.dirname(root)) }, { schema: 2 },
+    { target: "simulation" }, { sources: [{ path: "../x.sv" }] }, { openVersions: { [uri]: -1 } },
+    { inputDigest: "" }, { openVersions: null }]) {
+    assert.throws(() => checkReport({ ...report, ...override }, root, input));
+  }
 });

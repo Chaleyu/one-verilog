@@ -220,6 +220,12 @@ jobs:
         run: pnpm run test:project
         shell: pwsh
 
+      - name: Compare Core navigation on XPR and nested file lists
+        shell: pwsh
+        run: |
+          if ($IsWindows) { python scripts/check-core-parity.py }
+          else { python3 scripts/check-core-parity.py }
+
       - name: Run real Slang compilation checks
         run: pnpm run test:validation-slang
 

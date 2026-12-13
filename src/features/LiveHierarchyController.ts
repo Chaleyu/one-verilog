@@ -4,6 +4,14 @@ import { createHash } from "node:crypto";
 import { readFile, chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createProtocolConnection } from "../lsp/LanguageClientManager";
+import {
+  checkReport,
+  nativeUri,
+  sameFile,
+  type CoreInput,
+  type CoreReport,
+  type Location,
+} from "../project/CoreProject";
 import { liveFile, type Structure, type LiveFile } from "../project/LiveHierarchy";
 
 type Connection = ReturnType<typeof createProtocolConnection>;
@@ -11,14 +19,33 @@ type Changes = readonly vscode.TextDocumentContentChangeEvent[];
 const languages = new Set(["verilog", "systemverilog"]);
 const limit = 2 * 1024 * 1024;
 
+class PermanentFault extends Error {}
+class RequestTimeout extends Error {}
+
+function nativeFolder(folder: vscode.WorkspaceFolder) {
+  return (
+    ["file", "vscode-remote"].includes(folder.uri.scheme) &&
+    !(vscode.workspace.workspaceFolders ?? []).some(
+      (other) =>
+        other !== folder &&
+        (other.uri.scheme !== folder.uri.scheme || other.uri.authority !== folder.uri.authority) &&
+        sameFile(nativeUri(other.uri.fsPath), nativeUri(folder.uri.fsPath)),
+    )
+  );
+}
+
 async function executable(context: vscode.ExtensionContext): Promise<string> {
   const dir = context.asAbsolutePath("resources/one-hdl");
   const name = process.platform === "win32" ? "one-hdl-lsp.exe" : "one-hdl-lsp";
   const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
   const binary = await readFile(join(dir, name));
   const digest = createHash("sha256").update(binary).digest("hex");
-  if (manifest.version !== context.extension.packageJSON.version || manifest.file !== name ||
-      manifest.sha256 !== digest) throw new Error("One HDL native server integrity check failed");
+  if (
+    manifest.version !== context.extension.packageJSON.version ||
+    manifest.file !== name ||
+    manifest.sha256 !== digest
+  )
+    throw new PermanentFault("integrity");
   // VSIX installation may discard the executable bit. Keep the extension read-only.
   if (process.platform === "win32") return join(dir, name);
   const cache = join(context.globalStorageUri.fsPath, "native", digest);
@@ -28,8 +55,12 @@ async function executable(context: vscode.ExtensionContext): Promise<string> {
     await writeFile(file, binary, { mode: 0o755, flag: "wx" });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    if (createHash("sha256").update(await readFile(file)).digest("hex") !== digest) {
-      throw new Error("Cached One HDL server does not match this build");
+    if (
+      createHash("sha256")
+        .update(await readFile(file))
+        .digest("hex") !== digest
+    ) {
+      throw new PermanentFault("cache-integrity");
     }
     await chmod(file, 0o755);
   }
@@ -46,137 +77,357 @@ export class LiveHierarchyController implements vscode.Disposable {
   private ready?: Promise<Connection>;
   private epoch = 0;
   private disposed = false;
-  private failed = false;
+  private phase: "idle" | "starting" | "ready" | "backoff" | "unavailable" | "disposed" = "idle";
+  private retry?: NodeJS.Timeout;
+  private stable?: NodeJS.Timeout;
+  private attempts = 0;
+  private cause?: string;
+  private supportsProject = false;
+  private readonly failures = new Map<string, string>();
+  private readonly jobs = new Map<string, vscode.CancellationTokenSource>();
+  private readonly pending = new Set<vscode.CancellationTokenSource>();
 
   public constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly publish: (uri: string, file?: LiveFile) => void,
     private readonly log: (message: string) => void,
   ) {
-    const reset = () => {
-      this.stop();
-      this.failed = false;
-      for (const doc of vscode.workspace.textDocuments) this.sync(doc);
-    };
     this.listeners.push(
-      vscode.workspace.onDidOpenTextDocument(doc => this.sync(doc)),
-      vscode.workspace.onDidChangeTextDocument(event => {
-        if (event.contentChanges.length) this.sync(event.document, event.contentChanges);
+      vscode.workspace.onDidOpenTextDocument((doc) => this.sync(doc)),
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (e.contentChanges.length) this.sync(e.document, e.contentChanges);
       }),
-      vscode.workspace.onDidSaveTextDocument(doc => this.sync(doc)),
-      vscode.workspace.onDidCloseTextDocument(doc => this.close(doc.uri.toString())),
-      vscode.workspace.onDidGrantWorkspaceTrust(reset),
-      vscode.workspace.onDidChangeWorkspaceFolders(reset),
+      vscode.workspace.onDidSaveTextDocument((doc) => this.sync(doc)),
+      vscode.workspace.onDidCloseTextDocument((doc) => this.close(doc.uri.toString())),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => this.restart()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.restart()),
     );
-    reset();
+    this.replay();
+  }
+
+  public status() {
+    return {
+      state: vscode.workspace.isTrusted ? this.phase : "untrusted",
+      reason: this.cause,
+      pid: this.server?.pid,
+      attempts: this.attempts,
+      epoch: this.epoch,
+      projectV1: this.supportsProject,
+      documents: this.open.size,
+      pending: this.pending.size,
+      fallback: [...this.failures].map(([uri, reason]) => ({ uri, reason })),
+    };
+  }
+
+  public restart(): void {
+    if (this.disposed) return;
+    this.stop();
+    this.attempts = 0;
+    this.cause = undefined;
+    this.replay();
+  }
+
+  private replay(): void {
+    this.phase = "idle";
+    for (const doc of vscode.workspace.textDocuments) this.sync(doc);
+  }
+
+  private connect(): Promise<Connection> {
+    if (
+      this.disposed ||
+      !vscode.workspace.isTrusted ||
+      this.phase === "backoff" ||
+      this.phase === "unavailable"
+    ) {
+      return Promise.reject(new Error("Core unavailable"));
+    }
+    if (!this.ready) {
+      this.phase = "starting";
+      const epoch = this.epoch;
+      this.ready = this.start(epoch).catch((error) => {
+        this.fail(epoch, error);
+        throw error;
+      });
+    }
+    return this.ready;
   }
 
   private async start(epoch: number): Promise<Connection> {
     const binary = await executable(this.context);
     if (epoch !== this.epoch || !vscode.workspace.isTrusted) throw new Error("Workspace changed");
-    const child = this.server = spawn(binary, [], { windowsHide: true, stdio: "pipe" });
-    const rpc = this.connection = createProtocolConnection(child.stdout, child.stdin);
+    const child = (this.server = spawn(binary, [], { windowsHide: true, stdio: "pipe" }));
+    const rpc = (this.connection = createProtocolConnection(child.stdout, child.stdin));
     child.stderr.resume();
-    child.once("error", error => this.fail(epoch, error));
-    child.stdin.on("error", error => this.fail(epoch, error));
-    rpc.onClose(() => this.fail(epoch, new Error("Native connection closed")));
+    child.once("error", (error) => this.fail(epoch, error));
+    child.once("exit", () => this.fail(epoch, new Error("exit")));
+    child.stdin.on("error", (error) => this.fail(epoch, error));
+    rpc.onClose(() => this.fail(epoch, new Error("closed")));
     rpc.onNotification("textDocument/publishDiagnostics", () => {});
     rpc.onNotification("window/logMessage", () => {});
     rpc.listen();
-    const roots = (vscode.workspace.workspaceFolders ?? []).map(f => ({ name: f.name, uri: f.uri.toString() }));
-    const result = await this.request<{ capabilities: { experimental?: { OneHDLStructure?: number } } }>(
-      rpc, "initialize", { processId: process.pid, capabilities: {}, workspaceFolders: roots,
-        rootUri: null, initializationOptions: { fileLists: [] } });
-    if (result.capabilities.experimental?.OneHDLStructure !== 1) throw new Error("Unsupported structure protocol");
+    const roots = (vscode.workspace.workspaceFolders ?? [])
+      .filter(nativeFolder)
+      .map((f) => ({ name: f.name, uri: nativeUri(f.uri.fsPath) }));
+    const info = await this.request<{
+      serverInfo?: { version?: string };
+      capabilities?: {
+        experimental?: {
+          OneHDLStructure?: number;
+          OneHDLProject?: number;
+        };
+      };
+    }>(rpc, "initialize", {
+      processId: process.pid,
+      capabilities: {},
+      workspaceFolders: roots,
+      rootUri: null,
+      initializationOptions: { fileLists: [] },
+    });
+    if (info?.capabilities?.experimental?.OneHDLStructure !== 1) throw new PermanentFault("protocol");
+    if (info.serverInfo?.version !== this.context.extension.packageJSON.version)
+      throw new PermanentFault("version");
     await rpc.sendNotification("initialized", {});
-    this.log("One HDL Rust backend ready (structure v1, open documents only).");
+    if (epoch !== this.epoch) throw new Error("Superseded");
+    this.supportsProject = info.capabilities.experimental.OneHDLProject === 1;
+    this.phase = "ready";
+    this.cause = undefined;
+    this.stable = setTimeout(() => {
+      this.attempts = 0;
+    }, 30000);
+    this.log("One HDL Rust backend ready (structure v1).");
     return rpc;
   }
 
-  private async request<T>(rpc: Connection, method: string, params: object): Promise<T> {
-    let timeout: NodeJS.Timeout | undefined;
+  private async request<T>(
+    rpc: Connection,
+    method: string,
+    params: object,
+    token = new vscode.CancellationTokenSource(),
+  ): Promise<T> {
+    this.pending.add(token);
+    let timer: NodeJS.Timeout | undefined;
+    let listener: vscode.Disposable | undefined;
     try {
-      return await Promise.race([rpc.sendRequest<T>(method, params), new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error(method + " timed out")), 5000);
-      })]);
-    } finally { clearTimeout(timeout); }
+      return await Promise.race([
+        rpc.sendRequest<T>(method, params, token.token),
+        new Promise<never>((_, reject) => {
+          listener = token.token.onCancellationRequested(() => reject(new Error("Cancelled")));
+          timer = setTimeout(() => {
+            reject(new RequestTimeout(method));
+            token.cancel();
+          }, 5000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      listener?.dispose();
+      this.pending.delete(token);
+      token.dispose();
+    }
+  }
+
+  public async project(folder: vscode.WorkspaceFolder, input: CoreInput, changed: string[]) {
+    if (!nativeFolder(folder)) throw new Error("Unsupported workspace");
+    const rpc = await this.connect();
+    if (!this.supportsProject) throw new Error("Core project v1 unavailable");
+    const root = folder.uri.fsPath;
+    const report = await this.request<CoreReport>(rpc, "OneHDL/project", {
+      rootUri: nativeUri(root),
+      input,
+      changed: changed.map(nativeUri),
+    });
+    if (this.connection !== rpc) throw new Error("Superseded project");
+    checkReport(report, root, input);
+    for (const doc of vscode.workspace.textDocuments) {
+      if (
+        vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.toString() !== folder.uri.toString() ||
+        !languages.has(doc.languageId)
+      )
+        continue;
+      const uri = nativeUri(doc.uri.fsPath);
+      const version = report.openVersions[uri];
+      if (version !== undefined && version !== doc.version)
+        throw new Error("Superseded document. Retry the query.");
+    }
+    return report;
+  }
+
+  public async locations(doc: vscode.TextDocument, position: vscode.Position, references: boolean) {
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    if (!folder || !nativeFolder(folder)) return [];
+    const rpc = await this.connect();
+    const result = await this.request<Location | Location[] | null>(
+      rpc,
+      references ? "textDocument/references" : "textDocument/definition",
+      { textDocument: { uri: nativeUri(doc.uri.fsPath) }, position, context: { includeDeclaration: false } },
+    );
+    if (this.connection !== rpc) return [];
+    return result === null ? [] : Array.isArray(result) ? result : [result];
   }
 
   private sync(doc: vscode.TextDocument, changes?: Changes): void {
-    const uri = doc.uri.toString();
+    const key = doc.uri.toString();
     const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
-    if (this.disposed || this.failed || !vscode.workspace.isTrusted || !folder ||
-        !languages.has(doc.languageId) || !["file", "vscode-remote"].includes(doc.uri.scheme)) return;
-    if (doc.lineCount > 100000 || doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end) > limit) {
-      this.close(uri);
+    if (
+      this.disposed ||
+      !vscode.workspace.isTrusted ||
+      !folder ||
+      !nativeFolder(folder) ||
+      !languages.has(doc.languageId) ||
+      doc.isClosed ||
+      doc.uri.scheme !== folder.uri.scheme ||
+      doc.uri.authority !== folder.uri.authority ||
+      this.phase === "backoff" ||
+      this.phase === "unavailable"
+    )
+      return;
+    // UTF-8 uses at most three bytes per UTF-16 code unit. Small edits avoid a full buffer copy.
+    const units = doc.offsetAt(doc.lineAt(doc.lineCount - 1).range.end);
+    if (doc.lineCount > 100000 || units > limit || (units * 3 > limit && Buffer.byteLength(doc.getText()) > limit)) {
+      this.close(key);
+      this.failures.set(key, "oversize");
       return;
     }
-    const epoch = this.epoch;
+    const uri = nativeUri(doc.uri.fsPath);
     const version = doc.version;
-    const ready = this.ready ??= this.start(epoch);
-    void ready.then(async rpc => {
-      if (epoch !== this.epoch || doc.isClosed || version !== doc.version) return;
-      const previous = this.open.get(uri);
-      this.open.set(uri, version);
-      const textDocument = { uri, version };
-      if (previous === undefined) {
-        await rpc.sendNotification("textDocument/didOpen", {
-          textDocument: { ...textDocument, languageId: doc.languageId, text: doc.getText() },
-        });
-      } else if (previous !== version) {
-        const contentChanges = changes && changes.length === 1 && previous + 1 === version
-          ? changes.map(({ range, text }) => ({ range: { start: range.start, end: range.end }, text }))
-          : [{ text: doc.getText() }];
-        await rpc.sendNotification("textDocument/didChange", { textDocument, contentChanges });
-      }
-      if (epoch !== this.epoch || doc.isClosed || version !== doc.version) return;
-      clearTimeout(this.timers.get(uri));
-      this.timers.set(uri, setTimeout(() => {
-        this.timers.delete(uri);
-        void this.request<Structure | null>(rpc, "OneHDL/structure", { uri }).then(result => {
-          if (epoch !== this.epoch || doc.isClosed || version !== doc.version || this.open.get(uri) !== version) return;
-          const file = result && result.version === version && result.uri === uri
-            ? liveFile(folder.uri.fsPath, doc.uri.fsPath, doc.languageId as "verilog" | "systemverilog",
-              doc.isDirty, doc.getText(), result) : undefined;
-          this.publish(uri, file);
-        }).catch(error => this.fail(epoch, error));
-      }, 75));
-    }).catch(error => this.fail(epoch, error));
+    const epoch = this.epoch;
+    const current = () => epoch === this.epoch && !doc.isClosed && version === doc.version;
+    this.cancel(key);
+    void this.connect()
+      .then(async (rpc) => {
+        if (!current()) return;
+        const previous = this.open.get(key);
+        this.open.set(key, version);
+        const textDocument = { uri, version };
+        if (previous === undefined) {
+          await rpc.sendNotification("textDocument/didOpen", {
+            textDocument: { ...textDocument, languageId: doc.languageId, text: doc.getText() },
+          });
+        } else if (previous !== version) {
+          const contentChanges =
+            changes && changes.length === 1 && previous + 1 === version
+              ? changes.map(({ range, text }) => ({ range: { start: range.start, end: range.end }, text }))
+              : [{ text: doc.getText() }];
+          await rpc.sendNotification("textDocument/didChange", { textDocument, contentChanges });
+        }
+        if (!current()) return;
+        this.cancel(key);
+        this.timers.set(
+          key,
+          setTimeout(() => {
+            this.timers.delete(key);
+            if (!current()) return;
+            const job = new vscode.CancellationTokenSource();
+            this.jobs.set(key, job);
+            void this.request<Structure | null>(rpc, "OneHDL/structure", { uri }, job)
+              .then((result) => {
+                if (!current() || this.jobs.get(key) !== job || this.open.get(key) !== version) return;
+                if (result && (result.version !== version || !sameFile(result.uri, uri))) {
+                  this.failures.set(key, "mismatched-response");
+                  this.publish(key);
+                  return;
+                }
+                const file = result
+                  ? liveFile(
+                      folder.uri.fsPath,
+                      doc.uri.fsPath,
+                      doc.languageId as "verilog" | "systemverilog",
+                      doc.isDirty,
+                      doc.getText(),
+                      result,
+                    )
+                  : undefined;
+                if (file) this.failures.delete(key);
+                else
+                  this.failures.set(
+                    key,
+                    !result ? "missing-document" : result.hasErrors ? "syntax" : "unsupported-structure",
+                  );
+                this.publish(key, file);
+              })
+              .catch((error) => {
+                if (!current() || this.jobs.get(key) !== job) return;
+                this.failures.set(
+                  key,
+                  error instanceof RequestTimeout ? "structure-timeout" : "structure-error",
+                );
+                this.publish(key);
+              })
+              .finally(() => {
+                if (this.jobs.get(key) === job) this.jobs.delete(key);
+              });
+          }, 75),
+        );
+      })
+      .catch((error) => this.fail(epoch, error));
   }
 
-  private close(uri: string): void {
-    if (!this.open.delete(uri)) return;
-    clearTimeout(this.timers.get(uri));
-    this.timers.delete(uri);
-    this.publish(uri);
+  private cancel(key: string): void {
+    clearTimeout(this.timers.get(key));
+    this.timers.delete(key);
+    this.jobs.get(key)?.cancel();
+    this.jobs.delete(key);
+  }
+
+  private close(key: string): void {
+    this.cancel(key);
+    this.failures.delete(key);
+    if (!this.open.delete(key)) return;
+    this.publish(key);
     const epoch = this.epoch;
-    void this.connection?.sendNotification("textDocument/didClose", { textDocument: { uri } })
-      .catch(error => this.fail(epoch, error));
+    const uri = nativeUri(vscode.Uri.parse(key).fsPath);
+    void this.connection
+      ?.sendNotification("textDocument/didClose", { textDocument: { uri } })
+      .catch((error) => this.fail(epoch, error));
   }
 
   private fail(epoch: number, error: unknown): void {
-    if (epoch !== this.epoch) return;
-    this.log("One HDL live hierarchy unavailable. Using saved index. " + String(error));
-    this.failed = true;
+    if (epoch !== this.epoch || this.disposed) return;
+    const code = (error as NodeJS.ErrnoException)?.code;
+    this.cause =
+      error instanceof PermanentFault
+        ? error.message
+        : code === "ENOENT"
+          ? "missing"
+          : code === "EACCES"
+            ? "permission"
+            : error instanceof SyntaxError
+              ? "manifest"
+              : error instanceof RequestTimeout
+                ? "startup-timeout"
+                : "connection";
     this.stop();
+    const transient = this.cause === "connection" || this.cause === "startup-timeout";
+    this.phase = transient && this.attempts < 3 ? "backoff" : "unavailable";
+    this.log("One HDL Core: " + this.cause + "; " + this.phase + ". Using saved index.");
+    if (this.phase === "backoff") {
+      this.retry = setTimeout(() => this.replay(), 1000 * 2 ** this.attempts++);
+    }
   }
 
   private stop(): void {
     this.epoch++;
-    for (const timer of this.timers.values()) clearTimeout(timer);
+    clearTimeout(this.retry);
+    clearTimeout(this.stable);
+    for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
+    for (const token of this.pending) token.cancel();
+    this.jobs.clear();
     for (const uri of this.open.keys()) this.publish(uri);
     this.open.clear();
+    this.failures.clear();
     this.connection?.dispose();
     this.server?.kill();
     this.server = undefined;
     this.connection = undefined;
     this.ready = undefined;
+    this.supportsProject = false;
   }
 
   public dispose(): void {
     this.disposed = true;
     for (const listener of this.listeners) listener.dispose();
     this.stop();
+    this.phase = "disposed";
   }
 }

@@ -111,6 +111,7 @@ const requiredEntries = [
   "extension/dist/features/VivadoCompletionController.js",
   "extension/dist/features/LiveHierarchyController.js",
   "extension/dist/project/LiveHierarchy.js",
+  "extension/dist/project/CoreProject.js",
   "extension/dist/features/ConstraintConversionController.js",
   "extension/dist/features/UcfConversionFeature.js",
   "extension/dist/features/PinCheckController.js",

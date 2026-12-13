@@ -172,6 +172,8 @@ export interface OneHDLApi {
   ) => Promise<vscode.TextEdit[]>;
   readonly constraints: UcfConversionFeatureHandlers;
   readonly projects: {
+    readonly coreStatus: ProjectWorkspaceController["coreStatus"];
+    readonly coreProject: ProjectWorkspaceController["coreProject"];
     readonly reports: () => readonly ProjectRootReport[];
     readonly refresh: (resource?: vscode.Uri) => Promise<readonly ProjectRootReport[]>;
     readonly hierarchy: (resource?: vscode.Uri) => readonly HierarchyNode[];
@@ -873,11 +875,13 @@ export function activate(context: vscode.ExtensionContext): OneHDLApi {
       try {
         const report = {
           ...await coordinator.createDoctorReport(),
+          core: projects.coreStatus(),
           languageServices: await services.doctor(),
           slangProjects: await slang.reports(),
           projects: projects.reports(),
           tools: vscode.workspace.isTrusted ? await tools.preview() : [],
         };
+        log(`One HDL Core: ${JSON.stringify(report.core)}`);
         log(`Slang projects: ${JSON.stringify(report.slangProjects)}`);
         channel.show(true);
         const message =
@@ -946,6 +950,8 @@ export function activate(context: vscode.ExtensionContext): OneHDLApi {
     },
     constraints: ucfHandlers,
     projects: {
+      coreStatus: () => projects.coreStatus(),
+      coreProject: (uri,target) => projects.coreProject(uri,target),
       reports: () => projects.reports(),
       refresh: (resource) => projects.refresh(resource),
       hierarchy: (resource) => projects.hierarchy(resource),
