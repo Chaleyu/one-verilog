@@ -2,6 +2,15 @@
 
 2026-12-13 · 以 [0.7.0 架构基线](architecture.zh-CN.md) 为起点。版本号用于讨论工作范围，尚未排定发布日期。本文没有授权推送、打标签、下载工具或发布。
 
+## M15 · VHDL 与 Bluespec 工程诊断
+
+- [x] 两端共用 Core `4e5d532`。通过 `OneHDL.core.projectDiagnostics` 选择 `ghdl` 和 `bsc`，仅对可信工作区生效。激活 BSV 文档，同步 VHDL 和 BSV 的缓冲区。原有直接 GHDL 校验与 Core GHDL 互斥。
+- [x] 保存和手动检查按文件语言选择编译器。`OneHDL/compilerProject` 读取 `vhdl.f` 或 `bsv.f`，`OneHDL/projectTool` 复核快照并返回标准诊断。工作区、编译语言分别清理过期结果，SV 图无需包含 VHDL 输入。
+- [x] macOS arm64 通过工程与校验测试 317 项，跳过 19 项。[隔离安装 VSIX 测试](../test/core-diagnostics-host/index.cjs)同时启用 Slang、Icarus、GHDL 6.1.0 和 BSC 2026.07.1，核对多库 VHDL、BSV 的来源、位置、未保存修改、旧诊断清除和保存重查。VSIX 内置服务、清单及许可证与 Core 打包输出逐字节一致。
+- [ ] 补测 Windows、Linux、SSH、WSL 和厂商工程导入。GHDL 与 BSC 由用户在宿主机安装，当前仅做编译诊断，不运行仿真。
+
+在 M14 的复测环境中增加 GHDL 和 BSC，执行 `ONE_HDL_TEST_COMPILERS=1 node scripts/run-core-diagnostics-host.mjs <VSIX>`。
+
 ## M14 · 工程诊断
 
 - [x] 复用 Core `c5110f0` 的 `OneHDL/project` 和 `OneHDL/projectTool`。通过 `OneHDL.core.projectDiagnostics` 机器级设置和 `OneHDL.core.checkProject` 命令启用多个编译器。默认关闭，要求可信工作区。选中的工具由 Core 执行，保留其他 validation 后端。

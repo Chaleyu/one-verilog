@@ -147,6 +147,7 @@
     "onLanguage:systemverilog",
     "onLanguageModelTool:one_hdl_project_context",
     "onLanguage:vhdl",
+    "onLanguage:bsv",
     "onCommand:OneHDL.keywordPair.jump",
     "onCommand:OneHDL.hierarchy.goParent",
     "onCommand:OneHDL.hierarchy.goChild",
@@ -189,6 +190,11 @@
           ".svh"
         ],
         "configuration": "./language-configurations/systemverilog.json"
+      },
+      {
+        "id": "bsv",
+        "aliases": ["Bluespec SystemVerilog", "BSV"],
+        "extensions": [".bsv"]
       },
       {
         "id": "vhdl",
@@ -1491,7 +1497,7 @@
         },
         "OneHDL.core.projectDiagnostics": {
           "type": "array",
-          "items": { "type": "string", "enum": ["slang", "iverilog", "verilator"] },
+          "items": { "type": "string", "enum": ["slang", "iverilog", "verilator", "ghdl", "bsc"] },
           "uniqueItems": true,
           "default": [],
           "scope": "machine",

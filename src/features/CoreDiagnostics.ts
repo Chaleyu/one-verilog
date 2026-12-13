@@ -5,7 +5,27 @@ import { nativeUri, sameFile, type CoreReport, type Location } from "../project/
 import type { LiveHierarchyController } from "./LiveHierarchyController";
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 
-export type Compiler = "slang" | "verilator" | "iverilog";
+export type Compiler = "slang" | "verilator" | "iverilog" | "ghdl" | "bsc";
+type Group = "sv" | "ghdl" | "bsc";
+export type CompilerInput = Pick<CoreReport,"schema" | "rootUri" | "revision" | "inputDigest" | "snapshotDigest" | "openVersions"> & {
+  sources: {path:string}[];
+};
+
+function groupFor(file: string): Group | undefined {
+  if (/\.vhdl?$/iu.test(file) || path.basename(file) === "vhdl.f") return "ghdl";
+  if (/\.bsv$/iu.test(file) || path.basename(file) === "bsv.f") return "bsc";
+  if (/\.(s?vh?|vl|f|fl|xpr)$/iu.test(file)) return "sv";
+  return undefined;
+}
+
+function toolsFor(group: Group) {
+  return projectTools().filter(t => group === "sv" ? t !== "ghdl" && t !== "bsc" : t === group);
+}
+
+function runKey(uri: vscode.Uri, group: Group) {
+  return group + ":" + uri.toString();
+}
+
 interface Message {
   range: Location["range"];
   message: string;
@@ -27,7 +47,7 @@ export function projectTools(): Compiler[] {
   const value = vscode.workspace.getConfiguration("OneHDL").inspect<unknown>("core.projectDiagnostics")?.globalValue;
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter((x): x is Compiler =>
-    x === "slang" || x === "iverilog" || x === "verilator"))];
+    x === "slang" || x === "iverilog" || x === "verilator" || x === "ghdl" || x === "bsc"))];
 }
 
 interface Run {
@@ -47,18 +67,26 @@ export class CoreDiagnostics implements vscode.Disposable {
               private readonly live: LiveHierarchyController,
               private readonly log: (message:string) => void) {
     const invalidate = (doc: vscode.TextDocument) => {
-      if (!/\.(s?vh?|vl|f|fl|xpr)$/iu.test(doc.fileName)) return;
+      const group = groupFor(doc.fileName);
       const root = vscode.workspace.getWorkspaceFolder(doc.uri);
-      if (root) this.clear(root.uri.toString());
+      if (group && root) this.clear(runKey(root.uri,group));
+    };
+    const changed = (uri: vscode.Uri, group: Group) => {
+      const key = runKey(uri,group);
+      const pending = this.saves.get(key);
+      this.clear(key);
+      if (pending) this.schedule(pending,group);
+    };
+    const files = vscode.workspace.createFileSystemWatcher("**/*.{[vV][hH][dD],[vV][hH][dD][lL],[bB][sS][vV],f}");
+    const disk = (uri:vscode.Uri) => {
+      const group = groupFor(uri.fsPath);
+      const root = vscode.workspace.getWorkspaceFolder(uri);
+      if (root && group && group !== "sv") changed(root.uri,group);
     };
     this.subscriptions = [
+      files, files.onDidCreate(disk),files.onDidChange(disk),files.onDidDelete(disk),
       live.onStopped(() => this.reset()),
-      projects.onRootChanged(uri => {
-        const key = uri.toString();
-        const pending = this.saves.get(key);
-        this.clear(key);
-        if (pending) this.schedule(pending);
-      }),
+      projects.onRootChanged(uri => changed(uri,"sv")),
       vscode.workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) invalidate(e.document); }),
       vscode.workspace.onDidCloseTextDocument(invalidate),
       vscode.workspace.onDidOpenTextDocument(invalidate),
@@ -70,26 +98,31 @@ export class CoreDiagnostics implements vscode.Disposable {
         }
       }),
       vscode.workspace.onDidSaveTextDocument(doc => {
-        if (!projectTools().length || !["systemverilog","verilog"].includes(doc.languageId)) return;
+        const group = groupFor(doc.fileName);
+        if (!group || /\.(f|fl|xpr)$/iu.test(doc.fileName) || !toolsFor(group).length) return;
         const root = vscode.workspace.getWorkspaceFolder(doc.uri);
         if (!root) return;
-        this.schedule(root);
+        this.schedule(root,group);
       }),
       vscode.commands.registerCommand("OneHDL.core.checkProject", () => {
         const uri = vscode.window.activeTextEditor?.document.uri;
         const root = uri ? vscode.workspace.getWorkspaceFolder(uri) : vscode.workspace.workspaceFolders?.[0];
         if (!root || !projectTools().length)
           return vscode.window.showWarningMessage("Select an HDL workspace and enable OneHDL.core.projectDiagnostics in User Settings.");
-        return this.check(root, true);
+        const group = uri && groupFor(uri.fsPath);
+        const groups: Group[] = group ? [group] : ["sv","ghdl","bsc"];
+        const selected = groups.filter(g => toolsFor(g).length);
+        if (!selected.length) return vscode.window.showWarningMessage("Enable a compiler for the active language in OneHDL.core.projectDiagnostics.");
+        return Promise.all(selected.map(g => this.check(root,true,g)));
       }),
     ];
   }
 
-  private schedule(root: vscode.WorkspaceFolder) {
-    const key = root.uri.toString();
+  private schedule(root: vscode.WorkspaceFolder, group: Group) {
+    const key = runKey(root.uri,group);
     this.clear(key);
     this.saves.set(key,root);
-    this.timers.set(key, setTimeout(() => void this.check(root, false), 400));
+    this.timers.set(key, setTimeout(() => void this.check(root,false,group), 400));
   }
 
   private clear(key: string, cancelSave = true) {
@@ -105,8 +138,8 @@ export class CoreDiagnostics implements vscode.Disposable {
     for (const uri of run.keys) this.diagnostics.delete(uri);
   }
 
-  private async check(root: vscode.WorkspaceFolder, manual: boolean) {
-    const key = root.uri.toString();
+  private async check(root: vscode.WorkspaceFolder, manual: boolean, group: Group) {
+    const key = runKey(root.uri,group);
     this.clear(key,manual);
     if (this.disposed || !vscode.workspace.isTrusted) return;
     const run: Run = { keys: new Set(), jobs: new Set() };
@@ -118,17 +151,20 @@ export class CoreDiagnostics implements vscode.Disposable {
       if (manual) void vscode.window.showWarningMessage(message);
     };
     try {
-      if (!await this.projects.waitForScheduledChanges(root.uri) || !current()) return;
-      const graph = await this.projects.coreProject(root.uri);
+      if (group === "sv" && !await this.projects.waitForScheduledChanges(root.uri)) return;
+      if (!current()) return;
+      const graph = group === "sv" ? await this.projects.coreProject(root.uri) : await this.live.compilerProject(root,group);
       if (!current()) return;
       const results = new Map<string, vscode.Diagnostic[]>();
       const members = new Set(graph.sources.map(s => nativeUri(path.resolve(root.uri.fsPath,s.path))));
       for (const doc of vscode.workspace.textDocuments) {
         const file = nativeUri(doc.uri.fsPath);
+        if (doc.isDirty && group !== "sv" && file === nativeUri(path.join(root.uri.fsPath,group === "ghdl" ? "vhdl.f":"bsv.f")))
+          throw new Error("Save the compiler file list before checking.");
         if (doc.isDirty && members.has(file) && graph.openVersions[file] !== doc.version)
           throw new Error("Save or synchronize modified project sources before checking.");
       }
-      await Promise.all(projectTools().map(async tool => {
+      await Promise.all(toolsFor(group).map(async tool => {
         const job = new vscode.CancellationTokenSource();
         run.jobs.add(job);
         try {
@@ -137,7 +173,7 @@ export class CoreDiagnostics implements vscode.Disposable {
           for (const [file, items] of Object.entries(report.editorDiagnostics)) {
             if (!members.has(file) || !sameFile(file, nativeUri(fileURLToPath(file)))) continue;
             const uri = root.uri.with({path: vscode.Uri.file(fileURLToPath(file)).path});
-            if (vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() !== key) continue;
+            if (vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() !== root.uri.toString()) continue;
             const group = results.get(file) ?? [];
             for (const item of items) {
               const {start,end} = item.range;

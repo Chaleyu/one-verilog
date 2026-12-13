@@ -17,12 +17,14 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 在运行扩展的主机上安装编译器，在用户设置中启用所需的工具。默认列表为空。
 
 ```json
-{ "OneHDL.core.projectDiagnostics": ["slang", "iverilog"] }
+{ "OneHDL.core.projectDiagnostics": ["slang", "iverilog", "ghdl", "bsc"] }
 ```
 
-在可信工程中保存 Verilog 或 SystemVerilog 文件，或执行 **One HDL: Check Project with One HDL Core**。结果显示在“问题”面板。支持 `slang`、`iverilog` 和 `verilator`。Core 复用当前设计的工程输入和已同步缓冲区。修改源码会清除该根的上次结果，保存后重新检查。
+在可信工程中保存 Verilog、SystemVerilog、VHDL 或 Bluespec 文件，或执行 **One HDL: Check Project with One HDL Core**。结果显示在“问题”面板。按活动文件语言选择编译器，还支持 `verilator`。Core 复用当前设计的工程输入和已同步缓冲区。修改源码会清除该根对应语言的上次结果，保存后重新检查。
 
-Core 从主机 PATH 或绝对路径环境变量 `ONE_HDL_SLANG`、`ONE_HDL_IVERILOG`、`ONE_HDL_VERILATOR` 查找命令。启用某个编译器后，原有 validation 入口停止直接调用同一工具，其自定义参数和路径不传给 Core。独立语言服务器仍由用户单独配置。多逻辑库工程请使用 Slang 并指定唯一顶层。仅为可信源码开启，编译器具备本机文件访问权限。
+GHDL 和 BSC 需自行安装。GHDL 按根目录 `vhdl.f` 中的顺序分析 VHDL-2008，使用独立行 `-work util`、`-work work` 切换后续源码的库。BSC 按 `bsv.f` 中源码父目录的首次出现顺序查找包，支持独立行 `-D WIDTH=8`。每行填写一个相对路径，导入的包也要列出。修改清单后先保存。未提供清单时按路径排序扫描。编译检查与 Vivado 构建任务分开配置。
+
+Core 从主机 PATH 或绝对路径环境变量 `ONE_HDL_SLANG`、`ONE_HDL_IVERILOG`、`ONE_HDL_VERILATOR`、`ONE_HDL_GHDL`、`ONE_HDL_BSC` 查找命令。启用某个编译器后，原有 validation 入口停止直接调用同一工具，其自定义参数和路径不传给 Core。独立语言服务器仍由用户单独配置。多逻辑库 SV 工程请使用 Slang 并指定唯一顶层。仅为可信源码开启，编译器具备本机文件访问权限。
 
 ## Chisel 与 SpinalHDL（开发版）
 

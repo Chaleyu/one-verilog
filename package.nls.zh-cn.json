@@ -1,6 +1,6 @@
 {
   "command.OneHDL.core.checkProject.title": "使用 One HDL Core 检查工程",
-  "configuration.OneHDL.core.projectDiagnostics.description": "保存文件或执行命令时，使用选中的本机编译器检查工程。对应编译器的直接校验将停用。仅在可信工程中启用。",
+  "configuration.OneHDL.core.projectDiagnostics.description": "保存文件或执行命令时，使用选中的本机编译器检查工程。GHDL 和 BSC 分别优先读取 vhdl.f 和 bsv.f。对应编译器的直接校验将停用。仅在可信工程中启用。",
   "command.OneHDL.scala.hierarchy.title": "浏览 Chisel 和 SpinalHDL 硬件调用层次",
   "command.OneHDL.scala.structure.title": "浏览 Chisel 和 SpinalHDL 结构",
   "command.OneHDL.scala.rtl.title": "在 Scala 和生成的 RTL 之间跳转",

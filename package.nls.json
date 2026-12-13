@@ -1,6 +1,6 @@
 {
   "command.OneHDL.core.checkProject.title": "Check Project with One HDL Core",
-  "configuration.OneHDL.core.projectDiagnostics.description": "Use these locally installed compilers for Core project checks on save and by command. Replaces direct validation for each selected compiler. Enable only for trusted projects.",
+  "configuration.OneHDL.core.projectDiagnostics.description": "Use these locally installed compilers for Core project checks on save and by command. GHDL reads vhdl.f and BSC reads bsv.f when present. Replaces direct validation for each selected compiler. Enable only for trusted projects.",
   "command.OneHDL.scala.hierarchy.title": "Browse Chisel and SpinalHDL Hardware Hierarchy",
   "command.OneHDL.scala.structure.title": "Browse Chisel and SpinalHDL Structure",
   "command.OneHDL.scala.rtl.title": "Go Between Scala and Generated RTL",

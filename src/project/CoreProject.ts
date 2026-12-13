@@ -39,7 +39,7 @@ export function coreInput(
     )
       return [];
     if (source.language === "vhdl") {
-      issues.add("VHDL stays in the static index");
+      // VHDL has a separate ordered GHDL project.
       return [];
     }
     if (!isWithinRoot(root, source.path)) {

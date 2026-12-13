@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { projectTools, type Compiler, type CompilerReport } from "./CoreDiagnostics";
+import { projectTools, type Compiler, type CompilerReport, type CompilerInput } from "./CoreDiagnostics";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, chmod, mkdir, writeFile } from "node:fs/promises";
@@ -18,6 +18,10 @@ import { liveFile, type Structure, type LiveFile } from "../project/LiveHierarch
 type Connection = ReturnType<typeof createProtocolConnection>;
 type Changes = readonly vscode.TextDocumentContentChangeEvent[];
 const languages = new Set(["verilog", "systemverilog"]);
+function packageBuffer(doc:vscode.TextDocument) {
+  if (/\.vhdl?$/iu.test(doc.fileName)) return projectTools().includes("ghdl");
+  return /\.bsv$/iu.test(doc.fileName) && projectTools().includes("bsc");
+}
 function scalaBuffer(doc: vscode.TextDocument): boolean {
   return doc.languageId === "scala" || (doc.languageId === "plaintext" && doc.uri.path.endsWith(".scala"));
 }
@@ -90,6 +94,7 @@ export class LiveHierarchyController implements vscode.Disposable {
   private readonly stopped = new vscode.EventEmitter<void>();
   public readonly onStopped = this.stopped.event;
   private supportsDiagnostics = false;
+  private supportsPackages = false;
   private supportsScala = false;
   private supportsMap = false;
   private revision = 0;
@@ -200,6 +205,7 @@ export class LiveHierarchyController implements vscode.Disposable {
           OneHDLStructure?: number;
           OneHDLProject?: number;
           OneHDLProjectDiagnostics?: number;
+          OneHDLCompilerProject?: number;
           OneHDLChisel?: number;
           OneHDLSpinalHDL?: number;
           OneHDLEditorMap?: number;
@@ -219,6 +225,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     if (epoch !== this.epoch) throw new Error("Superseded");
     this.supportsProject = info.capabilities.experimental.OneHDLProject === 1;
     const caps = info.capabilities.experimental;
+    this.supportsPackages = caps.OneHDLCompilerProject === 1;
     this.supportsDiagnostics = caps.OneHDLProjectDiagnostics === 1;
     this.supportsScala = caps.OneHDLChisel === 1 && caps.OneHDLSpinalHDL === 1;
     this.supportsMap = caps.OneHDLEditorMap === 1;
@@ -285,7 +292,18 @@ export class LiveHierarchyController implements vscode.Disposable {
     return report;
   }
 
-  public async compile(report: CoreReport, tool: Compiler, token: vscode.CancellationTokenSource) {
+  public async compilerProject(folder:vscode.WorkspaceFolder, tool:"ghdl"|"bsc") {
+    if (!nativeFolder(folder) || !vscode.workspace.isTrusted) throw new Error("Unsupported workspace");
+    const rpc = await this.connect();
+    if (!this.supportsPackages) throw new Error("Core compiler project unavailable");
+    const rootUri = nativeUri(folder.uri.fsPath);
+    const report = await this.request<CompilerInput>(rpc,"OneHDL/compilerProject",{rootUri,tool});
+    if (rpc !== this.connection || report.schema !== 1 || report.rootUri !== rootUri)
+      throw new Error("Superseded compiler project");
+    return report;
+  }
+
+  public async compile(report: CompilerInput, tool: Compiler, token: vscode.CancellationTokenSource) {
     const rpc = await this.connect();
     if (!this.supportsDiagnostics || !report.snapshotDigest || !vscode.workspace.isTrusted
         || token.token.isCancellationRequested) throw new Error("Core project diagnostics unavailable");
@@ -345,7 +363,7 @@ export class LiveHierarchyController implements vscode.Disposable {
       !vscode.workspace.isTrusted ||
       !folder ||
       !nativeFolder(folder) ||
-      (!languages.has(doc.languageId) && !scalaBuffer(doc)) ||
+      (!languages.has(doc.languageId) && !scalaBuffer(doc) && !packageBuffer(doc)) ||
       doc.isClosed ||
       doc.uri.scheme !== folder.uri.scheme ||
       doc.uri.authority !== folder.uri.authority ||
@@ -383,7 +401,7 @@ export class LiveHierarchyController implements vscode.Disposable {
               : [{ text: doc.getText() }];
           await rpc.sendNotification("textDocument/didChange", { textDocument, contentChanges });
         }
-        if (!current() || scalaBuffer(doc)) return;
+        if (!current() || scalaBuffer(doc) || packageBuffer(doc)) return;
         this.cancel(key);
         this.timers.set(
           key,
@@ -497,6 +515,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.connection = undefined;
     this.ready = undefined;
     this.supportsProject = false;
+    this.supportsPackages = false;
     this.supportsDiagnostics = false;
     this.supportsScala = false;
     this.supportsMap = false;
