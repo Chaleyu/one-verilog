@@ -39,10 +39,10 @@
 - [x] 在现有 Core 进程中协商 Scala 分析能力，同步打开文档并监视磁盘变化。为 Chisel 和 SpinalHDL 注册结构、导航、模块引用、层次和补全。保留 Metals 的编译和重构职责。
 - [x] 增加结构浏览及 Scala ↔ RTL 跳转命令。用 `.onehdl-map.json` 校验生成输入和输出，多个位置交给编辑器选择。
 - [x] 在 macOS arm64 隔离安装 VSIX，使用两根同名 Counter 工程核对大纲、定义、引用、调用层次、补全、悬停、双向映射与未保存修改失效。复测命令为 `node scripts/run-scala-host-tests.mjs <VSIX>`。
-- [x] 与 Zed 同步固定到本地 Core `a7ba293`。验证 VS Code 1.150.0 与 Scala 0.5.10、Metals 扩展 1.73.0、Metals 1.6.9 共存。普通 Scala 只有一个 Ordinary 大纲条目，检查时无诊断。两套硬件工程均验证实例、定义、引用、补全、悬停与过期映射失效。独立固定夹具中，Chisel 源码第 15 行对应 RTL 第 7、10 行，RTL 第 10 行对应源码第 15、17 行。SpinalHDL 源码第 13 行与 RTL 第 51 行对应。
+- [x] M10 宿主验收时与 Zed 同步到本地 Core `a7ba293`。验证 VS Code 1.150.0 与 Scala 0.5.10、Metals 扩展 1.73.0、Metals 1.6.9 共存。普通 Scala 只有一个 Ordinary 大纲条目，检查时无诊断。两套硬件工程均验证实例、定义、引用、补全、悬停与过期映射失效。独立固定夹具中，Chisel 源码第 15 行对应 RTL 第 7、10 行，RTL 第 10 行对应源码第 15、17 行。SpinalHDL 源码第 13 行与 RTL 第 51 行对应。
 - [x] 隔离两种调用层次。Metals 可用时，内置调用层次仅由 Metals 提供。独立命令 `OneHDL.scala.hierarchy` 直接查询 Core，列出父模块、子模块与每个实例位置。关闭或安装扩展时更新提供程序。选择后重新查询，避免跳到失效位置。
 - [x] 通过 [sbt 多项目夹具](../scripts/scala-sbt-fixture.mjs) 完成实际导入。JDK 17、sbt 1.10.11、Scala 2.13.18、Chisel 7.17.0 和 SpinalHDL 1.15.1。两个子项目均有 Top 和 Counter。Metals 通过 Bloop 2.1.2 索引、编译两个目标，解析出普通对象的 `config: SpinalConfig`。内置查询返回 Scala 类，独立命令在两个框架中均查到一个 Counter、两个实例位置并能反查 Top。双向映射和未保存修改失效测试通过。
-- [x] 真实运行两个生成器，保留位置注释。按输出分别登记 Chisel 的 `Counter.sv`、`Top.sv` 和 SpinalHDL 的 `Top.v`。同根的两个子项目均包含 `Counter.scala` 和 `Top.scala`。安装包验证每个目标的路径及反向行号，拒绝未保存修改。实测 Chisel 第 15 行命中第 52、55、57、70、77 行，第 57 行反查第 15、17 行。SpinalHDL 第 13 行与第 51 行往返。两套 Top 的跳转均通过。
+- [x] 真实运行两个生成器，保留位置注释。按输出分别登记 Chisel 的 `Counter.sv`、`Top.sv` 和 SpinalHDL 的 `Top.v`。同根的两个子项目均包含 `Counter.scala` 和 `Top.scala`。安装包验证每个目标的路径及反向行号，拒绝未保存修改。实测 Chisel 第 15 行命中第 52、55、57、70、77 行，第 57 行反查第 15、17 行。SpinalHDL 第 13 行与第 51 行往返。两套 Top 的跳转均通过。带 Metals 和不带 Metals 的真实生成测试均通过。冷缓存下载 SemanticDB 超时后补齐缓存并重试。后续 `c5110f0` 的两种 Core 索引配置也各通过 45 次查询。
 - [ ] 远端可获取该 Core 后，复测干净检出、Windows、Linux、SSH 与 WSL。
 
 **复测**　运行 `node scripts/run-scala-host-tests.mjs <VSIX>`。测试使用临时工程和隔离用户目录。设置 `ONE_HDL_SCALA_VSIX` 和 `ONE_HDL_METALS_VSIX` 指向本地安装包即可测试共存。设置 `JAVA_HOME` 指向 JDK，可用 `ONE_HDL_METALS_LAUNCHER` 指定 Metals 启动器。
