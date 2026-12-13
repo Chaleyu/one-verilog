@@ -88,6 +88,17 @@ exports.run = async () => {
     assert.equal(doctor.slangProjects.find(p=>p.root===folder.uri.toString()).state,"server acknowledged build path");
     const generated = await exec("elaborate",folder.uri);
     assert.equal(generated.roots[0].path,"selected");
+    assert.equal(generated.evidence.state,"compiled");
+    assert.match(generated.evidence.version,/slang version/i);
+    assert.match(generated.evidence.inputDigest,/^[a-f0-9]{64}$/);
+    assert.ok(Object.keys(generated.evidence.sources).some(file=>file.endsWith("selected.sv")));
+    const evidenceDoctor = await vscode.commands.executeCommand("OneHDL.doctor");
+    assert.equal(evidenceDoctor.slangProjects.find(p=>p.root===folder.uri.toString()).evidence.batch,generated.evidence.batch);
+    const batch=await exec("evidence",folder.uri);
+    assert.equal(batch.batch,generated.evidence.batch);
+    assert.equal(batch.roots[0].path,"selected");
+    assert.equal(vscode.window.activeTextEditor.document.uri.scheme,"one-hdl-slang");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     checks.push("Doctor and CLI reuse the reviewed XPR after creation");
     const beforeReload = service().generation;
     fs.writeFileSync(file(plan.build).fsPath,plan.filelist.replace('"-D"\n"PICK"\n',""));
@@ -183,6 +194,8 @@ exports.run = async () => {
     assert.ok(await vscode.workspace.applyEdit(edit));
     await assert.rejects(exec("trace",folder.uri,"top.q"),/Elaborate/);
     await assert.rejects(exec("elaborate",folder.uri),/Save|changed/);
+    const staleDoctor=await vscode.commands.executeCommand("OneHDL.doctor");
+    assert.equal(staleDoctor.slangProjects.find(p=>p.root===folder.uri.toString()).evidence.state,"stale");
     checks.push("unsaved edits invalidate instance data and block stale requests");
     await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
     evidence.passed = true;

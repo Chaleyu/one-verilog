@@ -68,7 +68,7 @@ const defaultResultPath = path.join(
 );
 const harnessRoot = path.join(repositoryRoot, "test", "wsl-host");
 const harnessId = "local.one-hdl-wsl-host";
-const productId = "local.one-hdl";
+const productId = "chale.one-hdl";
 
 async function writeResult(value, resultPath) {
   await mkdir(path.dirname(resultPath), { recursive: true });
@@ -171,7 +171,8 @@ async function main(options) {
     );
     const defaultVsix = path.join(
       repositoryRoot,
-      `one-hdl-${String(rootPackage.version)}.vsix`,
+      "artifacts",
+      `one-hdl-${String(rootPackage.version)}-linux-x64.vsix`,
     );
     const productVsixCandidate = options.vsix === undefined
       ? defaultVsix
@@ -251,6 +252,7 @@ async function main(options) {
     const inspected = await inspectVsix(
       productVsixCandidate,
       rootPackage.version,
+      true,
     );
     result.artifacts.productVsixSha256 = inspected.sha256;
     result.artifacts.productPackage = {

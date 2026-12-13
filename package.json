@@ -3,7 +3,7 @@
   "displayName": "One HDL",
   "icon": "resources/icon.png",
   "description": "Verilog and SystemVerilog tools with live Tree-sitter hierarchy, Slang navigation, UVM lookup, Verible formatting, WaveDrom previews and VHDL highlighting.",
-  "version": "0.8.2",
+  "version": "0.9.3",
   "publisher": "chale",
   "license": "MIT",
   "repository": {
@@ -57,6 +57,7 @@
     "onCommand:OneHDL.slang.preview",
     "onCommand:OneHDL.slang.createConfig",
     "onCommand:OneHDL.slang.elaborate",
+    "onCommand:OneHDL.slang.evidence",
     "onCommand:OneHDL.slang.trace",
     "onCommand:OneHDL.slang.definition",
     "onCommand:OneHDL.slang.parent",
@@ -356,6 +357,11 @@
         "title": "%command.OneHDL.slang.createConfig.title%",
         "category": "One HDL",
         "icon": "$(save)"
+      },
+      {
+        "command": "OneHDL.slang.evidence",
+        "title": "%command.OneHDL.slang.evidence.title%",
+        "category": "One HDL"
       },
       {
         "command": "OneHDL.slang.elaborate",

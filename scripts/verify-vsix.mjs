@@ -112,6 +112,8 @@ const requiredEntries = [
   "extension/dist/features/LiveHierarchyController.js",
   "extension/dist/project/LiveHierarchy.js",
   "extension/dist/project/CoreProject.js",
+  "extension/dist/project/SlangEvidence.js",
+  "extension/dist/features/VerifiedEdit.js",
   "extension/dist/features/ConstraintConversionController.js",
   "extension/dist/features/UcfConversionFeature.js",
   "extension/dist/features/PinCheckController.js",
@@ -307,6 +309,10 @@ if (target) {
   const meta = JSON.parse(packageEntry(native + "manifest.json"));
   assert.equal(meta.version, manifest.version);
   assert.equal(meta.host, platform);
+  assert.equal(meta.capabilities.version,manifest.version);
+  assert.equal(meta.capabilities.experimental.OneHDLStructure,1);
+  assert.equal(meta.capabilities.experimental.OneHDLProject,1);
+  assert.equal(createHash("sha256").update(packageEntry(native+"LICENSES.txt")).digest("hex"),meta.licenseSha256);
   assert.equal(meta.file, target === "win32-x64" ? "one-hdl-lsp.exe" : "one-hdl-lsp");
   assert.equal(createHash("sha256").update(packageEntry(native + meta.file)).digest("hex"), meta.sha256);
   assert.match(packageEntry(native + "LICENSES.txt").toString(), /tree-sitter-systemverilog 0\.3\.1/);

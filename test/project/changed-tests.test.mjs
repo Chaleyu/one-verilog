@@ -131,3 +131,45 @@ test("actual Icarus and vvp produce a fresh trace and a runtime source error", {
   const {stat} = await import("node:fs/promises");
   assert.ok((await stat(path.join(root,"trace.vcd"))).size>0);
 });
+
+test("Core test paths augment static results, and dynamic UVM expands the regression", async () => {
+  const { reconcileTests } = await import("../../dist/project/ChangedTests.js");
+  const { pathToFileURL } = await import("node:url");
+  const uri = name => pathToFileURL(file(name)).href;
+  const hit = {test:"tb_main",uri:uri("tb_main.sv"),path:["settings.sv","dut.sv","tb_main.sv"].map(uri)};
+  const impact = {matches:[hit],broaden:false,reasons:[]};
+  const run = value => reconcileTests(analysis,[],[file("settings.sv")],value,file("."));
+  assert.deepEqual(run(impact).tests[0].corePaths,[[file("settings.sv"),file("dut.sv"),file("tb_main.sv")]]);
+  assert.equal(run(impact).tests.length,1);
+  assert.equal(run({...impact,broaden:true,reasons:["dynamic-uvm"]}).tests.length,2);
+  assert.equal(run(undefined).tests.length,2);
+  assert.equal(reconcileTests(analysis,[],[],undefined,file(".")).tests.length,0);
+});
+
+test("cancelling a running simulator releases its process group", {skip:process.platform==="win32"},async t=>{
+  const {readFile}=await import("node:fs/promises");
+  const root=await mkdtemp(path.join(tmpdir(),"simulation cancel "));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const controller=new AbortController();
+  const launch=[
+    "const cp=require('node:child_process');",
+    "const child=cp.spawn(process.execPath,['-e','setTimeout(()=>{},8000)']);",
+    "require('node:fs').writeFileSync('pids',JSON.stringify([process.pid,child.pid]));",
+    "setTimeout(()=>{},8000);"
+  ].join("\n");
+  const task=executeSimulationStep(root,{label:"simulate",command:process.execPath,args:["-e",launch]},controller.signal);
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,30));
+  let pids;
+  try{
+    for(let i=0;i<100 && !pids;i++){
+      await pause();
+      try{pids=JSON.parse(await readFile(path.join(root,"pids"),"utf8"));}
+      catch(e){if(e.code!=="ENOENT")throw e;}
+    }
+    assert.equal(pids?.length,2);
+  }finally{controller.abort();}
+  assert.equal((await task).status,"cancelled");
+  const gone=pid=>{try{process.kill(pid,0);return false;}catch(e){if(e.code!=="ESRCH")throw e;return true;}};
+  for(let i=0;i<90&&!pids.every(gone);i++)await pause();
+  assert.ok(pids.every(gone));
+});

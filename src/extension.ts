@@ -882,7 +882,10 @@ export function activate(context: vscode.ExtensionContext): OneHDLApi {
           tools: vscode.workspace.isTrusted ? await tools.preview() : [],
         };
         log(`One HDL Core: ${JSON.stringify(report.core)}`);
-        log(`Slang projects: ${JSON.stringify(report.slangProjects)}`);
+        const summaries = report.slangProjects.map(({evidence,...project})=>({...project,
+          evidence:evidence && { batch:evidence.batch, state:evidence.state, version:evidence.version,
+            inputDigest:evidence.inputDigest, instances:evidence.instances }}));
+        log("Slang projects: "+JSON.stringify(summaries));
         channel.show(true);
         const message =
           report.verible.status === "available"

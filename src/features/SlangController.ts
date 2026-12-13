@@ -5,7 +5,8 @@ import type { LanguageClientManager } from "../lsp/LanguageClientManager";
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 import { createSlangConfig, makeSlangPlan, type SlangInput, type SlangPlan } from "../project/SlangPlan";
 import { factorySites, relatedLocations, type SemanticLocation } from "../project/SlangSemantics";
-import { compileInstances, preprocessSlang } from "../project/SlangCompiler";
+import { compileBatch, compareInputs, type CompilationEvidence } from "../project/SlangEvidence";
+import { preprocessSlang } from "../project/SlangCompiler";
 import { traceInstance, type SlangDesign, type Scope, type Site } from "../project/SlangDesign";
 import { isWithinRoot, pathsEqual } from "../project/PathUtils";
 import type { ToolResolutionProvider } from "../core/ToolResolver";
@@ -19,6 +20,7 @@ interface Review {
   created: boolean;
   selectedTop?: string;
   design?: SlangDesign;
+  evidence?: CompilationEvidence;
   staleTarget?: "design" | "simulation";
   trace?: ReturnType<typeof traceInstance>;
   job?: AbortController;
@@ -85,6 +87,8 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
         this.preview(uri instanceof vscode.Uri ? uri : undefined, target, top)),
       vscode.commands.registerCommand("OneHDL.slang.createConfig", () => this.create()),
       vscode.commands.registerCommand("OneHDL.slang.elaborate", (uri?: vscode.Uri) => this.elaborate(uri instanceof vscode.Uri ? uri : undefined)),
+      vscode.commands.registerCommand("OneHDL.slang.evidence",(uri?:vscode.Uri)=>
+        this.showEvidence(uri instanceof vscode.Uri?uri:undefined)),
       vscode.commands.registerCommand("OneHDL.slang.preprocess", (uri?: vscode.Uri) =>
         this.elaborate(uri instanceof vscode.Uri ? uri : undefined, true)),
       vscode.commands.registerCommand("OneHDL.slang.symbols", (uri?: vscode.Uri, query?: string) =>
@@ -124,6 +128,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     if (!review) return;
     review.job?.abort();
     review.job = undefined;
+    if (review.evidence) review.evidence.state="stale";
     if (review.design) review.staleTarget = this.target(review.folder);
     review.design = undefined;
     review.trace = undefined;
@@ -160,7 +165,7 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       return { root, source: r.plan.source, generation: r.plan.generation, top: r.plan.top,
         state: !this.current(r) || !(await this.matchesCreatedFiles(r)) ? "stale"
           : !r.created ? "preview" : confirmed ? "server acknowledged build path" : "unconfirmed",
-        issues: r.plan.issues, compiledRoots: r.design?.roots.map(s => s.path) ?? [] };
+        evidence:r.evidence ? structuredClone(r.evidence) : undefined, issues: r.plan.issues, compiledRoots: r.design?.roots.map(s => s.path) ?? [] };
     }));
   }
 
@@ -259,6 +264,37 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     void vscode.window.showInformationMessage("Slang files created. Check Doctor for the server build path.");
   }
 
+  private async showEvidence(uri?:vscode.Uri) {
+    const folder=await this.folder(uri);
+    const review=folder && this.reviews.get(folder.uri.toString());
+    if(!review?.evidence) throw new Error("Run Elaborate Slang Instances first.");
+    const batch=review.evidence.batch;
+    const target=review.input.source.kind==="xpr" ? review.input.source.target : "design";
+    const comparison=await this.projects.coreProject(review.folder.uri,target)
+      .then(report=>compareInputs(review.plan,review.evidence!,report))
+      .catch(error=>({unavailable:String(error)}));
+    if(review.evidence.batch!==batch)throw new Error("A new batch started. Inspect it again.");
+    if("differences" in comparison && comparison.differences.length && this.current(review))this.invalidate(review.folder.uri);
+    const evidence=structuredClone(review.evidence);
+    if(!this.current(review)) evidence.state="stale";
+    const snapshot={...evidence, comparison, roots:evidence.state==="compiled" ? review.design?.roots : undefined,
+      unresolvedReasons:review.design?.unresolved, compilationSource:review.plan.source,
+      defines:review.plan.defines, includeDirectories:review.plan.includes, origins:review.plan.origins};
+    const key=vscode.Uri.from({scheme:"one-hdl-slang",path:"/compilation.json",query:evidence.batch+"-"+Date.now()});
+    this.previews.set(key.toString(),JSON.stringify(snapshot,null,2));
+    const doc=await vscode.workspace.openTextDocument(key);
+    await vscode.window.showTextDocument(doc,{preview:true,viewColumn:vscode.ViewColumn.Beside});
+    return snapshot;
+  }
+
+  public async compiler(folder:vscode.WorkspaceFolder):Promise<string> {
+    const cli=vscode.workspace.getConfiguration("OneHDL",folder.uri).get<string>("validation.slang.path","").trim();
+    const resolved=cli ? resolveValidationExecutable({backendId:"slang",configuration:{enabled:true,executable:cli}})
+      : await this.resolveTool("slang","slang");
+    if(!resolved.executable)throw new Error(resolved.diagnostic ?? "Set OneHDL.validation.slang.path to Slang CLI.");
+    return resolved.executable;
+  }
+
   private async elaborate(uri?: vscode.Uri, preprocess = false) {
     const folder = await this.folder(uri);
     if (!folder) return;
@@ -270,18 +306,16 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
     const job = review.job = new AbortController();
     try {
       const plan = await this.checked(review);
-      const cli = vscode.workspace.getConfiguration("OneHDL", folder.uri).get<string>("validation.slang.path","").trim();
       const design = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification,
         title: (preprocess ? "Slang · expanding macros in " : "Slang · compiling ") + folder.name, cancellable: true }, async (_,token) => {
         const cancellation = token.onCancellationRequested(() => job.abort());
         try {
           if (plan.issues.length) throw new Error(plan.issues.join("\n"));
-          const resolved = cli
-            ? resolveValidationExecutable({ backendId:"slang", configuration:{enabled:true, executable:cli} })
-            : await this.resolveTool("slang", "slang");
-          if (!resolved.executable) throw new Error(resolved.diagnostic ?? "Set OneHDL.validation.slang.path to Slang CLI.");
-          return preprocess ? await preprocessSlang(plan, resolved.executable, job.signal)
-            : await compileInstances(plan, resolved.executable, job.signal);
+          const executable = await this.compiler(folder);
+          job.signal.throwIfAborted();
+          if (preprocess) return await preprocessSlang(plan,executable,job.signal);
+          const result=await compileBatch(plan,executable,job.signal,evidence=>{review.evidence=evidence;});
+          return result.design;
         }
         finally { cancellation.dispose(); }
       });
@@ -299,8 +333,10 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
       review.design = design;
       this.changes.fire();
       await this.projects.showElaboration(review.folder);
-      return { roots: design.roots, unresolved: design.unresolved, signals: design.signals.size };
+      return { roots: design.roots, unresolved: design.unresolved, signals: design.signals.size,
+        evidence: structuredClone(review.evidence) };
     } catch (error) {
+      if (!preprocess && review.job===job && review.evidence?.state==="compiled") review.evidence.state="stale";
       if (!job.signal.aborted) throw error;
       return undefined;
     } finally { if (review.job === job) review.job = undefined; }

@@ -8,6 +8,7 @@
   "command.OneHDL.project.clearChanges.title": "清空已保存的 HDL 修改列表",
   "command.OneHDL.slang.preview.title": "预览 Slang 编译输入",
   "command.OneHDL.slang.createConfig.title": "从预览创建 Slang 配置",
+  "command.OneHDL.slang.evidence.title": "查看 Slang 编译证据",
   "command.OneHDL.slang.elaborate.title": "展开 Slang 实例层次",
   "command.OneHDL.slang.trace.title": "追溯实例信号",
   "command.OneHDL.slang.definition.title": "转到实例定义",

@@ -106,3 +106,26 @@ test("pinned VSIX bytes remain authoritative after the source file is replaced",
   await access(path.join(destination, "dist", "validation", "index.js"));
   assert.equal(extraction.extractedFiles, acceptedFixture.extractedFiles);
 });
+
+test("remote harness depends on the product ID and rejects a wrong host or altered Core", async t => {
+  const { inspectLinuxCore } = await import("../../scripts/wsl-host/artifacts.mjs");
+  const { mkdir } = await import("node:fs/promises");
+  const pkg = JSON.parse(await readFile(new URL("../../package.json",import.meta.url),"utf8"));
+  const harness = JSON.parse(await readFile(new URL("../wsl-host/package.json",import.meta.url),"utf8"));
+  assert.deepEqual(harness.extensionDependencies,[pkg.publisher+"."+pkg.name]);
+  const dir=await temporaryRoot(t);
+  const native=path.join(dir,"resources","one-hdl");
+  await mkdir(native,{recursive:true});
+  const version=pkg.version;
+  const meta={version,host:"x86_64-unknown-linux-gnu",file:"one-hdl-lsp",sha256:sha256(Buffer.from("binary")),
+    licenseSha256:sha256(Buffer.from("license")),capabilities:{version,experimental:{OneHDLProject:1,OneHDLStructure:1}}};
+  const write = value=>writeFile(path.join(native,"manifest.json"),JSON.stringify(value));
+  await writeFile(path.join(native,meta.file),"binary");
+  await writeFile(path.join(native,"LICENSES.txt"),"license");
+  await write({...meta,host:"aarch64-apple-darwin"});
+  await assert.rejects(inspectLinuxCore(dir,version),/Linux/);
+  await write(meta);
+  await inspectLinuxCore(dir,version);
+  await writeFile(path.join(native,meta.file),"altered");
+  await assert.rejects(inspectLinuxCore(dir,version),/Linux/);
+});

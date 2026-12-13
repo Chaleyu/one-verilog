@@ -15,7 +15,7 @@
     "onStartupFinished"
   ],
   "extensionDependencies": [
-    "local.one-hdl"
+    "chale.one-hdl"
   ],
   "main": "./index.cjs",
   "private": true

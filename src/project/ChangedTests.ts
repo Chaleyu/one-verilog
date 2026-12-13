@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import type { CoreReport } from "./CoreProject";
 import { stat, readFile } from "node:fs/promises";
 import * as path from "node:path";
 import { tokenizeSource } from "../navigation/SourceModel";
@@ -6,6 +8,7 @@ import type { AffectedTestbench, ImpactAnalysis } from "./ImpactAnalysis";
 
 export interface ChangedTest extends AffectedTestbench {
   readonly causes: string[];
+  readonly corePaths?: string[][];
 }
 
 export interface Dependencies {
@@ -132,4 +135,30 @@ export async function runSimulationSteps(steps: readonly SimulationStep[],
     const code = await execute(step);
     if (code !== 0) throw new Error(step.label + (code === undefined ? " stopped without an exit code." : " failed with exit code " + code));
   }
+}
+
+/** Union the two read paths. A partial or dynamic graph cannot narrow the run. */
+export function reconcileTests(analysis:ImpactAnalysis, existing:ChangedTest[], changed:readonly string[],
+    impact:CoreReport["testImpact"], root:string) {
+  const tests = new Map(existing.map(t=>[t.declarationId,{...t,causes:[...t.causes],corePaths:[] as string[][]}]));
+  const reasons=new Set(impact?.reasons ?? ["Core unavailable"]);
+  if(impact?.broaden && !reasons.size)reasons.add("Incomplete graph");
+  const candidates = new Map(analysis.testbenches.map(t=>[JSON.stringify([canonicalPath(t.filePath),t.name]),t]));
+  const known=new Map(changed.map(name=>[canonicalPath(name),name]));
+  const add=(node:typeof analysis.testbenches[number], causes:readonly string[], witness?:string[])=>{
+    const test=tests.get(node.declarationId) ?? {...node,chain:[node],chainText:witness?.slice().reverse()
+      .map(p=>path.relative(root,p)).join(" → ") ?? "Wider regression",causes:[] as string[],corePaths:[] as string[][]};
+    for(const cause of causes)if(!test.causes.includes(cause))test.causes.push(cause);
+    if(witness)test.corePaths.push(witness);
+    tests.set(node.declarationId,test);
+  };
+  for(const hit of impact?.matches ?? []){
+    const node=candidates.get(JSON.stringify([canonicalPath(fileURLToPath(hit.uri)),hit.test]));
+    const witness=hit.path.map(uri=>fileURLToPath(uri));
+    const cause=witness.length && known.get(canonicalPath(witness[0]));
+    if(!node || !cause){reasons.add("Unmatched Core test or change");continue;}
+    add(node,[cause],witness);
+  }
+  if(changed.length && reasons.size)for(const node of analysis.testbenches)add(node,changed);
+  return {tests:[...tests.values()].sort((a,b)=>a.name.localeCompare(b.name)),reasons:changed.length?[...reasons]:[]};
 }

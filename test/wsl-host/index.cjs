@@ -1,5 +1,6 @@
 const { execFile } = require("node:child_process");
 const fs = require("node:fs");
+const {fileURLToPath} = require("node:url");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const vscode = require("vscode");
@@ -576,6 +577,19 @@ async function runAcceptance(requestFile) {
 
     await api.projects.setTop(rootOne.uri, "root_one_top");
     await api.projects.setTop(rootTwo.uri, "root_two_top");
+    for (const [folder,top] of [[rootOne,"root_one_top"],[rootTwo,"root_two_top"]]) {
+      const report=await api.projects.coreProject(folder.uri);
+      check("core.root."+top,fs.realpathSync(fileURLToPath(report.rootUri))===fs.realpathSync(folder.uri.fsPath),
+        report.rootUri);
+      check("core.top."+top,report.top===top && report.declarations.some(d=>d.name===top),String(report.top));
+      check("core.scope."+top,report.declarations.every(d=>{
+        const relative=path.relative(fs.realpathSync(folder.uri.fsPath),fs.realpathSync(fileURLToPath(d.uri)));
+        return !relative.startsWith("../") && !path.isAbsolute(relative);
+      }),String(report.declarations.length));
+      check("core.sources."+top,Object.keys(report.sourceDigests).length>0,report.inputDigest);
+    }
+    const status=api.projects.coreStatus();
+    check("core.native",status.state==="ready" && status.projectV1===true && process.platform==="linux",status.state);
     const hierarchyOne = api.projects.hierarchy(rootOne.uri);
     const hierarchyTwo = api.projects.hierarchy(rootTwo.uri);
     check(

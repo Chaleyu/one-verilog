@@ -8,6 +8,7 @@
   "command.OneHDL.project.clearChanges.title": "Clear Saved HDL Change List",
   "command.OneHDL.slang.preview.title": "Preview Slang Inputs",
   "command.OneHDL.slang.createConfig.title": "Create Slang Config from Preview",
+  "command.OneHDL.slang.evidence.title": "Inspect Slang Compilation Evidence",
   "command.OneHDL.slang.elaborate.title": "Elaborate Slang Instances",
   "command.OneHDL.slang.trace.title": "Trace Instance Signal",
   "command.OneHDL.slang.definition.title": "Go to Instance Definition",

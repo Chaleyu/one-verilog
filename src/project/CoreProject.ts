@@ -89,6 +89,9 @@ export interface CoreReport extends Omit<CoreInput, "top"> {
   }[];
   openVersions: Record<string, number>;
   affected: string[];
+  sourceDigests?: Record<string,string>;
+  referenceCandidates?: {uri:string;name:string;range:Location["range"];state:string;targets:Location[]}[];
+  testImpact?: {broaden:boolean; reasons:string[];matches:{test:string;uri:string;path:string[]}[]};
 }
 
 export function nativeUri(file: string): string {

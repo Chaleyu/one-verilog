@@ -83,3 +83,57 @@ test("Slang filelists support explicit timescales without accepting injected opt
   await writeFile(plan.source,"--timescale=invalid\ntop.sv\n");
   assert.match((await makeSlangPlan(options)).issues.join("\n"),/timescale/);
 });
+
+test("Slang batches bind parameters, include hashes and failed diagnostics", {skip:!cli}, async t=>{
+  const {compileBatch,compareInputs}=await import("../../dist/project/SlangEvidence.js");
+  const plan=await project(t,{"top.sv":'`include "width.svh"\nmodule leaf #(parameter W=1); endmodule\nmodule top; leaf #(.W(`WIDTH)) a(); leaf #(.W(16)) b(); endmodule\n',"width.svh":"`define WIDTH 8\n"});
+  const signal=new AbortController().signal;
+  let evidence;
+  const run=()=>compileBatch(plan,cli,signal,e=>{evidence=e;});
+  const first=await run();
+  const [a,b]=first.design.roots[0].children;
+  assert.notDeepEqual(a.parameters,b.parameters);
+  assert.ok(a.site && b.site);
+  assert.match(first.evidence.sources["width.svh"],/^[a-f0-9]{64}$/);
+  await writeFile(path.join(plan.root,"width.svh"),"`define WIDTH 4\n");
+  const second=await run();
+  assert.notEqual(second.evidence.inputDigest,first.evidence.inputDigest);
+  const comparison=compareInputs(plan,second.evidence,{sourceDigests:first.evidence.sources,
+    sources:[{path:"top.sv"}],includeDirs:[],defines:[],top:null});
+  assert.deepEqual(comparison.differences,["width.svh"]);
+  assert.ok(comparison.sameTop && comparison.sameSourceOrder && comparison.sameDefines);
+  await writeFile(path.join(plan.root,"top.sv"),"module broken(");
+  await assert.rejects(run(),/Slang/);
+  assert.equal(evidence.state,"failed");
+  assert.ok(evidence.diagnostics);
+  assert.notEqual(evidence.batch,second.evidence.batch);
+});
+
+test("strict edit evidence rejects content drift, macros, read-only files and escaped paths", async t=>{
+  const { readProof,writableFile }=await import("../../dist/project/SlangEvidence.js");
+  const {createHash}=await import("node:crypto");
+  const {chmod,symlink}=await import("node:fs/promises");
+  const base=await mkdtemp(path.join(tmpdir(),"edit proof "));
+  t.after(()=>rm(base,{recursive:true,force:true}));
+  const root=await mkdtemp(path.join(base,"project "));
+  const file=path.join(root,"a.sv");
+  const signal=new AbortController().signal;
+  const read=text=>readProof(root,{completeness:"complete",issues:[],sources:[{path:"a.sv"}],
+    sourceDigests:{"a.sv":createHash("sha256").update(text).digest("hex")},referenceCandidates:[]},
+    "unused",signal);
+  const source="module a; endmodule\n";
+  await writeFile(file,source);
+  await assert.rejects(read(source.replace("a;","b;")),/Disk source changed/);
+  const conditional="`ifdef A\n"+source+"`endif\n";
+  await writeFile(file,conditional);
+  await assert.rejects(read(conditional),/macro-generated/);
+  if(process.platform!=="win32"){
+    await chmod(file,0o444);
+    await assert.rejects(writableFile(file),/Read-only/);
+    await rm(file);
+    const other=path.join(base,"external.sv");
+    await writeFile(other,source);
+    await symlink(other,file);
+    await assert.rejects(read(source),/Unsafe project path/);
+  }
+});

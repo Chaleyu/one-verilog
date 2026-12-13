@@ -1,7 +1,8 @@
+import { verifyEdit, type EditContext } from "./VerifiedEdit";
 import { fileURLToPath } from "node:url";
 import { coreInput, compareDeclarations, type Target } from "../project/CoreProject";
 import { LiveHierarchyController } from "./LiveHierarchyController";
-import { testsForChanges, coveredChanges, DependencyCache } from "../project/ChangedTests";
+import { testsForChanges, coveredChanges, DependencyCache, reconcileTests } from "../project/ChangedTests";
 import { canonicalPath, isWithinRoot } from "../project/PathUtils";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -49,7 +50,7 @@ import {
 import { parseNavigationSource } from "../navigation/NavigationIndex";
 import type { NavigationSource } from "../navigation/SourceModel";
 import {
-  planRename, inverseRename, type RenameUndo, type RenameFileEdits,
+  planRename, type RenameFileEdits,
   type RenamePlan,
 } from "../refactor/RenamePlanner";
 import {
@@ -94,7 +95,8 @@ export interface ProjectRootReport {
 }
 
 interface RootRuntime {
-  undo?: RenameUndo;
+  readonly edits: AbortController;
+  undo?: { files:readonly RenameFileEdits[]; transaction:Awaited<ReturnType<typeof verifyEdit>> };
   readonly saved: Set<string>;
   readonly dependencies: DependencyCache;
   readonly folder: vscode.WorkspaceFolder;
@@ -176,7 +178,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     this.live?.restart();
   }
 
-  public async coreProject(resource?: vscode.Uri, target: Target = "design") {
+  public async coreProject(resource?: vscode.Uri, target: Target = "design", changed?: readonly string[]) {
     const runtime = this.runtimeFor(resource) ?? (resource ? undefined : this.singleRoot());
     if (!runtime || !this.live || !vscode.workspace.isTrusted)
       throw new Error("Select a trusted One HDL workspace.");
@@ -198,7 +200,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       target === "design" ? (top ? manager.declaration(top)?.name : model?.top) : undefined,
       revision,
     );
-    const report = await this.live.project(folder, input, [...runtime.saved]);
+    const report = await this.live.project(folder, input, [...(changed ?? runtime.saved)]);
     if (
       this.disposed ||
       manager.snapshot() !== snapshot ||
@@ -686,12 +688,19 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     const analysis = analyzeImpact(snapshot.declarations);
     const context = runtime.manager.compilationContext();
     if (!context) throw new Error("No current compilation context.");
-    const tests = testsForChanges(analysis,sources,context.includeDirectories,changed);
+    const local = testsForChanges(analysis,sources,context.includeDirectories,changed);
+    const graph = changed.length ? await this.coreProject(folder.uri,"simulation",changed).catch(error=>{
+      this.log("Core impact unavailable: "+String(error));
+      return undefined;
+    }) : undefined;
+    ensureCurrent();
+    const {tests,reasons}=reconcileTests(analysis,local,changed,graph?.testImpact,snapshot.root);
     const acknowledge = (completed: string[]) => {
       ensureCurrent();
+      if(reasons.length)return;
       for (const file of coveredChanges(tests,completed)) runtime.saved.delete(file);
     };
-    return { tests, ensureCurrent, acknowledge };
+    return { tests, reasons, ensureCurrent, acknowledge };
   }
 
   /** Testbenches that depend on a file, without opening a report. */
@@ -814,8 +823,14 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       void vscode.window.showWarningMessage(`Add Port refused: ${plan.refusal.message}`);
       return plan;
     }
+    const runtime=this.runtimeFor(editor.document.uri);
+    if(!runtime)throw new Error("Open a trusted indexed project to verify the port edit.");
+    const transaction=await verifyEdit(this.editContext(runtime),[{
+      uri:editor.document.uri.toString(), edits:[{...plan.preview.edit,kind:"declaration"}]
+    }]);
     const content = [
       "# Add Port Preview",
+      "Checked by "+transaction.version+" · "+transaction.id,
       "",
       plan.preview.summary,
       "",
@@ -840,21 +855,9 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       "Apply Port Edit",
     );
     if (decision !== "Apply Port Edit") return plan;
-    const edit = new vscode.WorkspaceEdit();
-    edit.replace(
-      editor.document.uri,
-      new vscode.Range(
-        editor.document.positionAt(plan.preview.edit.start),
-        editor.document.positionAt(plan.preview.edit.end),
-      ),
-      plan.preview.edit.newText,
-    );
-    const applied = await vscode.workspace.applyEdit(edit);
-    void vscode.window.showInformationMessage(
-      applied
-        ? "Port declaration added. Review and connect every instance manually."
-        : "Port edit was not applied.",
-    );
+    await transaction.apply();
+    runtime.undo=undefined;
+    void vscode.window.showInformationMessage("Port declaration compiled. Review and connect each instance manually.");
     return plan;
   }
 
@@ -949,8 +952,10 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       );
       return plan;
     }
+    const transaction=await verifyEdit(this.editContext(runtime),plan.preview.files,plan.preview);
     const lines = [
       "# Rename Preview",
+      "Checked by "+transaction.version+" · "+transaction.id,
       "",
       `\`${plan.preview.oldName}\` → \`${plan.preview.newName}\``,
       "",
@@ -979,11 +984,9 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       "Apply Rename",
     );
     if (decision !== "Apply Rename") return plan;
-    const undo = inverseRename(plan.preview,texts);
-    if (await this.applyRename(runtime,plan.preview.files,texts,snapshot.generation)) {
-      runtime.undo = undo;
-      void vscode.window.showInformationMessage("Rename applied. Review the files or use Undo Last HDL Rename.");
-    }
+    await transaction.apply();
+    runtime.undo={files:plan.preview.files,transaction};
+    void vscode.window.showInformationMessage("Rename compiled. Review the files or use Undo Last HDL Rename.");
     return plan;
   }
 
@@ -992,37 +995,17 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     return doc ? doc.getText() : fs.promises.readFile(uri.fsPath,"utf8");
   }
 
-  private async applyRename(runtime: RootRuntime, files: readonly RenameFileEdits[],
-      expected: ReadonlyMap<string,string>, generation: number): Promise<boolean> {
-    const edit = new vscode.WorkspaceEdit();
-    const documents = new Map<string,vscode.TextDocument>();
-    for (const file of files) {
-      const uri = vscode.Uri.parse(file.uri);
-      if (this.runtimeFor(uri) !== runtime) throw new Error("Project changed. Review the rename again.");
-      const document = await vscode.workspace.openTextDocument(uri);
-      documents.set(file.uri,document);
-    }
-    // Also check untouched files. A new reference after preview can make a
-    // previously safe rename partial, even if none of the edit ranges moved.
-    for (const [name,text] of expected) {
-      if (await this.bufferText(vscode.Uri.parse(name)) !== text) throw new Error("Rename cancelled. Source changed: " + name);
-    }
-    for (const document of vscode.workspace.textDocuments) {
-      const name = document.uri.toString();
-      if (expected.has(name) && document.getText() !== expected.get(name)) throw new Error("Stale rename: " + name);
-    }
-    if (!vscode.workspace.isTrusted || runtime.timers.size || generation !== runtime.manager.snapshot().generation) {
-      throw new Error("Project changed. Review the rename again.");
-    }
-    for (const file of files) {
-      const document = documents.get(file.uri)!;
-      if (document.isClosed) throw new Error("Document closed: " + file.uri);
-      for (const e of file.edits) {
-        edit.replace(document.uri,new vscode.Range(document.positionAt(e.start),document.positionAt(e.end)),e.newText);
-      }
-    }
-    if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code declined the rename.");
-    return true;
+  private editContext(runtime:RootRuntime):EditContext {
+    const {folder,manager}=runtime;
+    const generation=manager.snapshot().generation;
+    const selected=manager.topDeclarationId();
+    const slang=this.provider.slang;
+    if(!slang)throw new Error("Slang compiler is unavailable.");
+    return {folder,signal:runtime.edits.signal,
+      current:()=> !this.disposed && this.runtimeFor(folder.uri)===runtime && !runtime.timers.size &&
+        manager.snapshot().generation===generation && manager.snapshot().status==="ready" &&
+        !manager.snapshot().truncated && manager.topDeclarationId()===selected,
+      report:()=>this.coreProject(folder.uri,"simulation"),compiler:()=>slang.compiler(folder)};
   }
 
   private async undoRename(): Promise<void> {
@@ -1032,11 +1015,11 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       void vscode.window.showInformationMessage("No HDL rename to undo in this project.");
       return;
     }
-    const generation = runtime.manager.snapshot().generation;
     const choice = await vscode.window.showWarningMessage("Undo last HDL rename in " + runtime.folder.name + "?",
       { modal:true, detail:undo.files.map(f => vscode.Uri.parse(f.uri).fsPath).join("\n") }, "Undo Rename");
     if (choice !== "Undo Rename" || runtime.undo !== undo) return;
-    if (await this.applyRename(runtime,undo.files,undo.expected,generation)) runtime.undo = undefined;
+    await undo.transaction.apply(true);
+    runtime.undo = undefined;
   }
 
   /** Render the static hierarchy and port table as a read-only Markdown document. */
@@ -1454,6 +1437,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
     for (const runtime of this.roots.values()) {
       clearPendingChanges(runtime);
       for (const subscription of runtime.subscriptions) subscription.dispose();
+      runtime.edits.abort();
       runtime.manager.dispose();
     }
     this.roots.clear();
@@ -1468,6 +1452,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       if (!desired.has(key)) {
         clearPendingChanges(runtime);
         for (const subscription of runtime.subscriptions) subscription.dispose();
+        runtime.edits.abort();
         runtime.manager.dispose();
         this.roots.delete(key);
       }
@@ -1565,6 +1550,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       manager,
       subscriptions: [],
       timers: new Map(),
+      edits: new AbortController(),
       saved: new Set(),
       dependencies: new DependencyCache(),
     };

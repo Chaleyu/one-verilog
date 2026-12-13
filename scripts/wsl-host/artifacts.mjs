@@ -123,7 +123,7 @@ async function extractToStage(vsixPath, stageRoot) {
  * @param {string} vsixPath
  * @param {string} expectedVersion
  */
-export async function inspectVsix(vsixPath, expectedVersion) {
+export async function inspectVsix(vsixPath, expectedVersion, requireLinuxCore = false) {
   const bytes = await readFile(vsixPath);
   if (bytes.length > vsixLimits.maxArchiveBytes) {
     throw new Error("Product VSIX exceeds the 256 MiB validation limit.");
@@ -164,6 +164,7 @@ export async function inspectVsix(vsixPath, expectedVersion) {
     if (packageJson.main !== "./dist/extension.js") {
       throw new Error(`Unexpected product main entry: ${String(packageJson.main)}.`);
     }
+    if (requireLinuxCore) await inspectLinuxCore(extensionRoot,expectedVersion);
     const manifest = JSON.parse(
       await readFile(
         path.join(
@@ -303,5 +304,19 @@ export async function extractVsixExtension(
       maxRetries: 10,
       retryDelay: 50,
     });
+  }
+}
+
+/** @param {string} root @param {string} version */
+export async function inspectLinuxCore(root, version) {
+  const dir = path.join(root, "resources", "one-hdl");
+  const meta = JSON.parse(await readFile(path.join(dir, "manifest.json"), "utf8"));
+  if (meta.version !== version || meta.host !== "x86_64-unknown-linux-gnu" ||
+      meta.file !== "one-hdl-lsp" || meta.capabilities?.version !== version ||
+      meta.capabilities?.experimental?.OneHDLProject !== 1 ||
+      meta.capabilities?.experimental?.OneHDLStructure !== 1 ||
+      sha256(await readFile(path.join(dir, "one-hdl-lsp"))) !== meta.sha256 ||
+      sha256(await readFile(path.join(dir, "LICENSES.txt"))) !== meta.licenseSha256) {
+    throw new Error("Remote acceptance requires the matching verified Linux x64 Core and license notices.");
   }
 }

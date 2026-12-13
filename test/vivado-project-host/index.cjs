@@ -71,6 +71,65 @@ async function startupFaults(extensionRoot, workspacePath) {
   }
 }
 
+async function verifiedEditHost(api, extensionRoot, folder, topDoc) {
+  const load = name => require(path.join(extensionRoot,"dist",name+".js"));
+  const { verifyEdit } = load("features/VerifiedEdit");
+  const { planRename } = load("refactor/RenamePlanner");
+  const { parseNavigationSource } = load("navigation/NavigationIndex");
+  const child = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder.uri,"rtl","child.v"));
+  const original = [child,topDoc].map(d=>d.getText());
+  const ctx = {folder,signal:new AbortController().signal,current:()=>true,
+    report:()=>api.projects.coreProject(folder.uri,"simulation"),compiler:async()=>process.env.HDL_SLANG_CLI};
+  const plan=planRename({sources:[child,topDoc].map(d=>parseNavigationSource(d.uri.toString(),d.getText(),d.languageId)),
+    target:{uri:child.uri.toString(),name:"child",offset:original[0].indexOf("child")},newName:"leaf_unit"});
+  assert.ok(plan.ok,JSON.stringify(plan));
+  const prepare=()=>verifyEdit(ctx,plan.preview.files,plan.preview);
+  const mutate=async()=>{
+    const edit=new vscode.WorkspaceEdit();
+    edit.insert(topDoc.uri,new vscode.Position(0,0),"// after preview\n");
+    assert.ok(await vscode.workspace.applyEdit(edit));
+  };
+  const reset=async()=>{
+    for(const doc of [child,topDoc])if(doc.isDirty){
+      await vscode.window.showTextDocument(doc);
+      await vscode.commands.executeCommand("workbench.action.files.revert");
+    }
+    await vscode.window.showTextDocument(topDoc);
+    await delay(200);
+  };
+  try {
+    const baseline=await ctx.report();
+    await assert.rejects(verifyEdit({...ctx,report:async()=>({...baseline,completeness:"partial"})},
+      plan.preview.files,plan.preview),/complete Core/);
+    await assert.rejects(verifyEdit({...ctx,report:async()=>({...baseline,referenceCandidates:[]})},
+      plan.preview.files,plan.preview),/disagree/);
+    assert.equal(child.getText(),original[0]);
+    const stale=await prepare();
+    await mutate();
+    await assert.rejects(stale.apply(),/changed/);
+    assert.equal(child.getText(),original[0]);
+    await reset();
+    const tx=await prepare();
+    await tx.apply();
+    assert.ok([child,topDoc].every(d=>d.getText().includes("leaf_unit")));
+    await tx.apply(true);
+    assert.deepEqual([child,topDoc].map(d=>d.getText()),original);
+    await reset();
+    const next=await prepare();
+    await next.apply();
+    await mutate();
+    await assert.rejects(next.apply(true),/changed/);
+    assert.ok(child.getText().includes("leaf_unit"));
+    await reset();
+    const offset=original[0].indexOf(";");
+    const port=await verifyEdit(ctx,[{uri:child.uri.toString(),edits:[{
+      start:offset,end:offset,oldText:"",newText:"(input wire ready)",kind:"declaration"}]}]);
+    await port.apply();
+    assert.ok(child.getText().includes("input wire ready"));
+  } finally { await reset(); }
+  for(const [i,doc] of [child,topDoc].entries())assert.equal(fs.readFileSync(doc.uri.fsPath,"utf8"),original[i]);
+}
+
 async function stress(api, root, extra) {
   const projects = api.projects;
   const uri = vscode.Uri.joinPath(root, "bench.sv");
@@ -408,6 +467,10 @@ exports.run = async function run() {
     await waitFor(() => liveChild().startsWith("u_child"), "restore saved hierarchy");
     checks.push("Rust tracks unsaved instances and reverts without modifying project sources");
 
+    if (process.env.HDL_SLANG_CLI) {
+      await verifiedEditHost(api,extensionRoot,vscode.workspace.getWorkspaceFolder(xprUri),topDoc);
+      checks.push("strict Slang verification, two-file edit, undo, stale preview and undo rejection, add port");
+    }
     await api.projects.clearVivadoProject(xprUri);
     await waitFor(
       () => !api.projects.sources(xprUri).some((source) => source.origin === "vivado-project"),

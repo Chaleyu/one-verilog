@@ -324,6 +324,7 @@ jobs:
           New-Item -ItemType Directory -Force artifacts | Out-Null
           pnpm exec vsce package --target ${{ matrix.target }} --no-dependencies --no-rewrite-relative-links --out $env:VSIX_PATH
           node scripts/verify-vsix.mjs $env:VSIX_PATH ${{ matrix.target }}
+          node scripts/platform-report.mjs "$env:VSIX_PATH.platform.json" "$env:VSIX_PATH"
           $sha = (Get-FileHash -Algorithm SHA256 $env:VSIX_PATH).Hash.ToLowerInvariant()
           "HDL_LSP_VSIX_SHA256=$sha" | Add-Content -Encoding utf8 $env:GITHUB_ENV
           "HDL_INTEGRATION_VSIX_SHA256=$sha" | Add-Content -Encoding utf8 $env:GITHUB_ENV
@@ -353,6 +354,7 @@ jobs:
           path: |
             artifacts/*.vsix
             artifacts/*.vsix.sha256
+            artifacts/*.vsix.platform.json
           if-no-files-found: error
           compression-level: 0
 

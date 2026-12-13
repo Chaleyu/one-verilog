@@ -37,14 +37,17 @@ export class AffectedTestRunner implements vscode.Disposable {
     try {
       const changes = await this.projects.testsForChanges(folder,saved ? undefined : resource);
       const affected = changes.tests;
+      if(changes.reasons.length)void vscode.window.showWarningMessage(
+        "Widen regression and review dynamic tests. Saved changes stay pending. "+changes.reasons.join(", "));
       if (!affected.length) {
         void vscode.window.showInformationMessage("No matching tests. Save HDL changes and check the project dependencies.");
         return false;
       }
       const choices = affected.map(test => ({ label:test.name, description:test.chainText,
-        detail:test.filePath + " · " + test.causes.join(", "), test }));
+        detail:test.corePaths?.length ? test.corePaths.map(chain=>chain.join(" → ")).join(" | ") :
+          test.filePath + " · " + test.causes.join(", "), test }));
       const selection = await vscode.window.showQuickPick(choices, {
-        title:"Review affected tests", canPickMany:true, matchOnDetail:true, placeHolder:"Select one or more tests to preview",
+        title:changes.reasons.length?"Review wider regression":"Review affected tests", canPickMany:true, matchOnDetail:true, placeHolder:"Select one or more tests to preview",
       });
       if (!selection?.length) return false;
       let started = false;
@@ -66,7 +69,7 @@ export class AffectedTestRunner implements vscode.Disposable {
           started = true;
         }
         const result: TestResult = {name:test.name, causes:test.causes, steps:[], waves:new Map()};
-        const before = await this.waves(folder);
+        let before:Map<string,string>|undefined;
         let success = false;
         try {
           success = await vscode.window.withProgress({ location:vscode.ProgressLocation.Notification,
@@ -75,6 +78,9 @@ export class AffectedTestRunner implements vscode.Disposable {
             try {
               if (!template.tasks.length) throw new Error("Empty simulation task list.");
               for (const task of template.tasks) {
+                changes.ensureCurrent();
+                if(task===template.tasks[template.tasks.length-1])before=await this.waves(folder);
+                job.signal.throwIfAborted();
                 changes.ensureCurrent();
                 progress.report({message:task.label});
                 const step = await executeSimulationStep(folder.uri.fsPath,task,job.signal);
@@ -89,7 +95,7 @@ export class AffectedTestRunner implements vscode.Disposable {
           result.stale = true;
           throw error;
         } finally {
-          if (before && !job.signal.aborted) {
+          if (before && !job.signal.aborted && !result.stale) {
             const after = await this.waves(folder);
             if (after) result.waves = changedWaves(before,after);
           }
