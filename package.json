@@ -87,6 +87,7 @@
     "onCommand:OneHDL.validation.showReport",
     "onCommand:OneHDL.validation.createBaseline",
     "onCommand:OneHDL.validation.showNewDiagnostics",
+    "onCommand:OneHDL.core.designHierarchy",
     "onCommand:OneHDL.core.checkProject",
     "onCommand:OneHDL.core.report",
     "onCommand:OneHDL.core.restart",
@@ -458,6 +459,11 @@
       {
         "command": "OneHDL.scala.rtl",
         "title": "%command.OneHDL.scala.rtl.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.designHierarchy",
+        "title": "%command.OneHDL.core.designHierarchy.title%",
         "category": "One HDL"
       },
       {

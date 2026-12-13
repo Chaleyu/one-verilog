@@ -1,4 +1,5 @@
 {
+  "command.OneHDL.core.designHierarchy.title": "Browse Mixed HDL Hierarchy",
   "command.OneHDL.core.checkProject.title": "Check Project with One HDL Core",
   "configuration.OneHDL.core.projectDiagnostics.description": "Use these locally installed compilers for Core project checks on save and by command. GHDL reads vhdl.f and BSC reads bsv.f when present. Replaces direct validation for each selected compiler. Enable only for trusted projects.",
   "command.OneHDL.scala.hierarchy.title": "Browse Chisel and SpinalHDL Hardware Hierarchy",

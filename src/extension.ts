@@ -173,6 +173,7 @@ export interface OneHDLApi {
   readonly constraints: UcfConversionFeatureHandlers;
   readonly projects: {
     readonly coreStatus: ProjectWorkspaceController["coreStatus"];
+    readonly coreDesign: ProjectWorkspaceController["coreDesign"];
     readonly coreProject: ProjectWorkspaceController["coreProject"];
     readonly reports: () => readonly ProjectRootReport[];
     readonly refresh: (resource?: vscode.Uri) => Promise<readonly ProjectRootReport[]>;
@@ -954,6 +955,7 @@ export function activate(context: vscode.ExtensionContext): OneHDLApi {
     constraints: ucfHandlers,
     projects: {
       coreStatus: () => projects.coreStatus(),
+      coreDesign: (uri,target) => projects.coreDesign(uri,target),
       coreProject: (uri,target) => projects.coreProject(uri,target),
       reports: () => projects.reports(),
       refresh: (resource) => projects.refresh(resource),

@@ -127,4 +127,13 @@ if __name__ == "__main__":
             discovered = inspect(folders, False)
             supplied = inspect(folders, True)
             assert supplied == discovered, (supplied, discovered)
+            # With a single XPR, Core now imports it by default. Also verify the
+            # original files.f route independently on the very same directories.
+            for root in folders:
+                (root / "demo.xpr").rename(root / "demo.saved")
+            try:
+                assert inspect(folders, False) == supplied
+            finally:
+                for root in folders:
+                    (root / "demo.saved").rename(root / "demo.xpr")
             print("Core parity OK, duplicate =", duplicate)

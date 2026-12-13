@@ -1,3 +1,4 @@
+import type { DesignReport } from "./MixedHierarchy";
 import * as vscode from "vscode";
 import { projectTools, type Compiler, type CompilerReport, type CompilerInput } from "./CoreDiagnostics";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -19,8 +20,7 @@ type Connection = ReturnType<typeof createProtocolConnection>;
 type Changes = readonly vscode.TextDocumentContentChangeEvent[];
 const languages = new Set(["verilog", "systemverilog"]);
 function packageBuffer(doc:vscode.TextDocument) {
-  if (/\.vhdl?$/iu.test(doc.fileName)) return projectTools().includes("ghdl");
-  return /\.bsv$/iu.test(doc.fileName) && projectTools().includes("bsc");
+  return /\.(vhdl?|bsv)$/iu.test(doc.fileName);
 }
 function scalaBuffer(doc: vscode.TextDocument): boolean {
   return doc.languageId === "scala" || (doc.languageId === "plaintext" && doc.uri.path.endsWith(".scala"));
@@ -94,6 +94,7 @@ export class LiveHierarchyController implements vscode.Disposable {
   private readonly stopped = new vscode.EventEmitter<void>();
   public readonly onStopped = this.stopped.event;
   private supportsDiagnostics = false;
+  private supportsDesign = false;
   private supportsPackages = false;
   private supportsScala = false;
   private supportsMap = false;
@@ -205,6 +206,7 @@ export class LiveHierarchyController implements vscode.Disposable {
           OneHDLStructure?: number;
           OneHDLProject?: number;
           OneHDLProjectDiagnostics?: number;
+          OneHDLDesign?: number;
           OneHDLCompilerProject?: number;
           OneHDLChisel?: number;
           OneHDLSpinalHDL?: number;
@@ -225,6 +227,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     if (epoch !== this.epoch) throw new Error("Superseded");
     this.supportsProject = info.capabilities.experimental.OneHDLProject === 1;
     const caps = info.capabilities.experimental;
+    this.supportsDesign = caps.OneHDLDesign === 1;
     this.supportsPackages = caps.OneHDLCompilerProject === 1;
     this.supportsDiagnostics = caps.OneHDLProjectDiagnostics === 1;
     this.supportsScala = caps.OneHDLChisel === 1 && caps.OneHDLSpinalHDL === 1;
@@ -255,7 +258,7 @@ export class LiveHierarchyController implements vscode.Disposable {
           timer = setTimeout(() => {
             reject(new RequestTimeout(method));
             token.cancel();
-          }, method === "OneHDL/projectTool" ? 65000 : 5000);
+          }, method === "OneHDL/projectTool" ? 65000 : method === "OneHDL/design" ? 30000 : 5000);
         }),
       ]);
     } finally {
@@ -292,15 +295,33 @@ export class LiveHierarchyController implements vscode.Disposable {
     return report;
   }
 
-  public async compilerProject(folder:vscode.WorkspaceFolder, tool:"ghdl"|"bsc") {
+  public async design(folder: vscode.WorkspaceFolder, target: DesignReport["target"], xpr?: string) {
+    if (!nativeFolder(folder) || !vscode.workspace.isTrusted) throw new Error("Unsupported workspace");
+    const rpc = await this.connect();
+    if (!this.supportsDesign) throw new Error("Core mixed design unavailable");
+    const rootUri = nativeUri(folder.uri.fsPath);
+    const report = await this.request<DesignReport>(rpc,"OneHDL/design",{rootUri, target, xpr});
+    if (rpc !== this.connection || report.schema !== 1 || report.rootUri !== rootUri || report.target !== target)
+      throw new Error("Superseded design report");
+    const members = new Set(report.sourceUris);
+    for (const doc of vscode.workspace.textDocuments) {
+      if (vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.toString() !== folder.uri.toString()) continue;
+      const key = nativeUri(doc.uri.fsPath);
+      if (doc.isDirty && (/\.(xpr|f|fl)$/iu.test(doc.fileName) || (members.has(key) && report.openVersions[key] !== doc.version)))
+        throw new Error("Save changed manifests or synchronize HDL files first.");
+    }
+    return report;
+  }
+
+  public async compilerProject(folder:vscode.WorkspaceFolder, tool:"ghdl"|"bsc", xpr?:string) {
     if (!nativeFolder(folder) || !vscode.workspace.isTrusted) throw new Error("Unsupported workspace");
     const rpc = await this.connect();
     if (!this.supportsPackages) throw new Error("Core compiler project unavailable");
     const rootUri = nativeUri(folder.uri.fsPath);
-    const report = await this.request<CompilerInput>(rpc,"OneHDL/compilerProject",{rootUri,tool});
+    const report = await this.request<CompilerInput>(rpc,"OneHDL/compilerProject",{rootUri,tool,xpr});
     if (rpc !== this.connection || report.schema !== 1 || report.rootUri !== rootUri)
       throw new Error("Superseded compiler project");
-    return report;
+    return {...report,xpr};
   }
 
   public async compile(report: CompilerInput, tool: Compiler, token: vscode.CancellationTokenSource) {
@@ -309,7 +330,7 @@ export class LiveHierarchyController implements vscode.Disposable {
         || token.token.isCancellationRequested) throw new Error("Core project diagnostics unavailable");
     const {rootUri, revision, inputDigest, snapshotDigest} = report;
     const result = await this.request<CompilerReport>(rpc, "OneHDL/projectTool",
-      { tool, rootUri, revision, inputDigest, snapshotDigest }, token);
+      { tool, rootUri, revision, inputDigest, snapshotDigest, xpr: report.xpr }, token);
     if (rpc !== this.connection || result.schema !== 1 || result.tool !== tool ||
         result.project?.revision !== revision || result.project.rootUri !== rootUri ||
         result.project.inputDigest !== inputDigest || result.project.snapshotDigest !== snapshotDigest)
@@ -515,6 +536,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.connection = undefined;
     this.ready = undefined;
     this.supportsProject = false;
+    this.supportsDesign = false;
     this.supportsPackages = false;
     this.supportsDiagnostics = false;
     this.supportsScala = false;

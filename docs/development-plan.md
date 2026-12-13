@@ -2,6 +2,13 @@
 
 2026-12-13 · 以 [0.7.0 架构基线](architecture.zh-CN.md) 为起点。版本号用于讨论工作范围，尚未排定发布日期。本文没有授权推送、打标签、下载工具或发布。
 
+## M16 · 统一混合语言工程
+
+- [x] 更新 Core 到本地 `e9b281d`，协商 `OneHDLDesign = 1`，新增 `OneHDL.core.designHierarchy`。浏览设计或仿真目标的实例、包依赖、候选与环路。未选择编译器时也同步 VHDL、BSV 编辑缓冲区。
+- [x] 复用已绑定的 XPR 路径。用户未绑定时由 Core 查找根目录的唯一 XPR。按语言隔离编译输入，XPR 更新时清除相关诊断。导航前重新核对快照和根目录。
+- [x] macOS arm64 的工程与校验测试通过 317 项，跳过 19 项。三种工程输入的一致性检查覆盖直接导入 XPR、VS Code 提供的 SV 投影及独立 `files.f`。在 M15 的隔离安装测试上另设置 `ONE_HDL_TEST_DESIGN=1`，覆盖命令注册、混合图、仿真切换和未保存的 BSV 修改。
+- [ ] 实际 Vivado 工程展开、复杂 BVI 映射、多平台和远程宿主仍需验收。结构候选不作为自动改写依据。
+
 ## M15 · VHDL 与 Bluespec 工程诊断
 
 - [x] 两端共用 Core `4e5d532`。通过 `OneHDL.core.projectDiagnostics` 选择 `ghdl` 和 `bsc`，仅对可信工作区生效。激活 BSV 文档，同步 VHDL 和 BSV 的缓冲区。原有直接 GHDL 校验与 Core GHDL 互斥。

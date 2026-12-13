@@ -12,6 +12,12 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 [源码仓库](https://github.com/Chaleyu/vscode-one-hdl) · [版本下载](https://github.com/Chaleyu/vscode-one-hdl/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-hdl/issues)
 
+## 混合 HDL 层次（开发版）
+
+在可信工作区运行 **One HDL · 浏览混合 HDL 设计层次**。选择设计或 Vivado 仿真目标，逐层浏览实例，选择 Open 跳转声明。候选项标明语言、库和源码位置。歧义项标为 Candidate，未解析引用标为 Unresolved，循环不会无限展开。
+
+优先使用工作区已绑定的 XPR，也可直接打开只有一个根目录 XPR 的工程。没有 XPR 时，Core 合并 `files.f`、`vhdl.f`、`bsv.f` 或各语言的扫描结果。XPR 未列出 Bluespec 源文件时，可另用 `bsv.f` 指定原始包。先保存清单，源码可使用已同步的未保存内容。层次查询默认不启动编译器。Vivado IP、Block Design、生成结果与端口兼容性需要另行核验。
+
 ## 工程诊断（开发版）
 
 在运行扩展的主机上安装编译器，在用户设置中启用所需的工具。默认列表为空。
@@ -22,7 +28,7 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 在可信工程中保存 Verilog、SystemVerilog、VHDL 或 Bluespec 文件，或执行 **One HDL: Check Project with One HDL Core**。结果显示在“问题”面板。按活动文件语言选择编译器，还支持 `verilator`。Core 复用当前设计的工程输入和已同步缓冲区。修改源码会清除该根对应语言的上次结果，保存后重新检查。
 
-GHDL 和 BSC 需自行安装。GHDL 按根目录 `vhdl.f` 中的顺序分析 VHDL-2008，使用独立行 `-work util`、`-work work` 切换后续源码的库。BSC 按 `bsv.f` 中源码父目录的首次出现顺序查找包，支持独立行 `-D WIDTH=8`。每行填写一个相对路径，导入的包也要列出。修改清单后先保存。未提供清单时按路径排序扫描。编译检查与 Vivado 构建任务分开配置。
+GHDL 和 BSC 需自行安装。没有 XPR 时，GHDL 按根目录 `vhdl.f` 中的顺序分析 VHDL-2008，使用独立行 `-work util`、`-work work` 切换后续源码的库。BSC 按 `bsv.f` 中源码父目录的首次出现顺序查找包，支持独立行 `-D WIDTH=8`。每行填写一个相对路径，导入的包也要列出。修改清单后先保存。未提供清单时按路径排序扫描。编译检查与 Vivado 构建任务分开配置。
 
 Core 从主机 PATH 或绝对路径环境变量 `ONE_HDL_SLANG`、`ONE_HDL_IVERILOG`、`ONE_HDL_VERILATOR`、`ONE_HDL_GHDL`、`ONE_HDL_BSC` 查找命令。启用某个编译器后，原有 validation 入口停止直接调用同一工具，其自定义参数和路径不传给 Core。独立语言服务器仍由用户单独配置。多逻辑库 SV 工程请使用 Slang 并指定唯一顶层。仅为可信源码开启，编译器具备本机文件访问权限。
 

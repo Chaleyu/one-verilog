@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInstalledVsixHost } from "./vscode-host-vsix.mjs";
@@ -24,6 +24,11 @@ try {
     }
     return { name, path };
   });
+  if (process.env.ONE_HDL_TEST_DESIGN === "1") {
+    const path = join(host.temporaryRoot,"mixed");
+    cpSync(join(root,"core/fixtures/mixed"),path,{recursive:true});
+    folders.push({name:"mixed",path});
+  }
   writeFileSync(workspace, JSON.stringify({folders}));
   mkdirSync(join(host.userDataDir, "User"), {recursive:true});
   writeFileSync(join(host.userDataDir,"User/settings.json"), JSON.stringify({
@@ -42,6 +47,10 @@ try {
   if (process.env.ONE_HDL_TEST_COMPILERS === "1") {
     assert.match(result.stdout,/GHDL and BSC diagnostics verified/);
     console.log("GHDL and BSC diagnostics verified");
+  }
+  if (process.env.ONE_HDL_TEST_DESIGN === "1") {
+    assert.match(result.stdout,/Mixed hierarchy verified/);
+    console.log("Mixed hierarchy verified");
   }
   assert.match(result.stdout,/One HDL diagnostics host passed/);
   console.log("One HDL diagnostics host passed",host.sha256);

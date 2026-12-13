@@ -3,7 +3,7 @@ const vscode = require("vscode");
 
 exports.run = async () => {
   const api = await vscode.extensions.getExtension("chale.one-hdl").activate();
-  const docs = await Promise.all(vscode.workspace.workspaceFolders.map(root =>
+  const docs = await Promise.all(vscode.workspace.workspaceFolders.slice(0,2).map(root =>
     vscode.workspace.openTextDocument(vscode.Uri.joinPath(root.uri,"chip.sv"))));
   const [a,b] = docs;
   const messages = doc => vscode.languages.getDiagnostics(doc.uri)
@@ -74,6 +74,23 @@ exports.run = async () => {
     for (const doc of checked) await wait(doc,1);
     console.log("GHDL and BSC diagnostics verified");
     await wait(b,2);
+  }
+  if (process.env.ONE_HDL_TEST_DESIGN === "1") {
+    const root = vscode.workspace.workspaceFolders.find(f => f.name === "mixed").uri;
+    const design = await api.projects.coreDesign(root);
+    assert.equal(design.top,"top");
+    assert.equal(design.edges.filter(e => e.crossLanguage).length,4);
+    assert.equal((await api.projects.coreDesign(root,"simulation")).top,"tb");
+    assert.ok((await vscode.commands.getCommands()).includes("OneHDL.core.designHierarchy"));
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root,"rtl","Wrapper.bsv"));
+    const editor = await vscode.window.showTextDocument(doc,{preview:false});
+    const i = doc.getText().indexOf("synthesize");
+    assert.ok(await editor.edit(e => e.replace(new vscode.Range(doc.positionAt(i),doc.positionAt(i+10)),"other")));
+    const dirty = await api.projects.coreDesign(root);
+    assert.notEqual(dirty.snapshotDigest,design.snapshotDigest);
+    assert.equal(dirty.edges.find(e => e.target === "mkWrapper").state,"unresolved");
+    assert.ok(await doc.save());
+    console.log("Mixed hierarchy verified");
   }
   console.log("One HDL diagnostics host passed");
 };

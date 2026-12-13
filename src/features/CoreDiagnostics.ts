@@ -8,6 +8,7 @@ import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 export type Compiler = "slang" | "verilator" | "iverilog" | "ghdl" | "bsc";
 type Group = "sv" | "ghdl" | "bsc";
 export type CompilerInput = Pick<CoreReport,"schema" | "rootUri" | "revision" | "inputDigest" | "snapshotDigest" | "openVersions"> & {
+  xpr?: string;
   sources: {path:string}[];
 };
 
@@ -70,6 +71,10 @@ export class CoreDiagnostics implements vscode.Disposable {
       const group = groupFor(doc.fileName);
       const root = vscode.workspace.getWorkspaceFolder(doc.uri);
       if (group && root) this.clear(runKey(root.uri,group));
+      if (root && /\.xpr$/iu.test(doc.fileName)) {
+        this.clear(runKey(root.uri,"ghdl"));
+        this.clear(runKey(root.uri,"bsc"));
+      }
     };
     const changed = (uri: vscode.Uri, group: Group) => {
       const key = runKey(uri,group);
@@ -77,11 +82,15 @@ export class CoreDiagnostics implements vscode.Disposable {
       this.clear(key);
       if (pending) this.schedule(pending,group);
     };
-    const files = vscode.workspace.createFileSystemWatcher("**/*.{[vV][hH][dD],[vV][hH][dD][lL],[bB][sS][vV],f}");
+    const files = vscode.workspace.createFileSystemWatcher("**/*.{[vV][hH][dD],[vV][hH][dD][lL],[bB][sS][vV],[xX][pP][rR],f}");
     const disk = (uri:vscode.Uri) => {
       const group = groupFor(uri.fsPath);
       const root = vscode.workspace.getWorkspaceFolder(uri);
       if (root && group && group !== "sv") changed(root.uri,group);
+      if (root && /\.xpr$/iu.test(uri.fsPath)) {
+        changed(root.uri,"ghdl");
+        changed(root.uri,"bsc");
+      }
     };
     this.subscriptions = [
       files, files.onDidCreate(disk),files.onDidChange(disk),files.onDidDelete(disk),
@@ -153,7 +162,9 @@ export class CoreDiagnostics implements vscode.Disposable {
     try {
       if (group === "sv" && !await this.projects.waitForScheduledChanges(root.uri)) return;
       if (!current()) return;
-      const graph = group === "sv" ? await this.projects.coreProject(root.uri) : await this.live.compilerProject(root,group);
+      const xpr = this.projects.boundXpr(root);
+      const graph = group === "sv" ? await this.projects.coreProject(root.uri)
+        : await this.live.compilerProject(root,group,xpr && path.relative(root.uri.fsPath,xpr));
       if (!current()) return;
       const results = new Map<string, vscode.Diagnostic[]>();
       const members = new Set(graph.sources.map(s => nativeUri(path.resolve(root.uri.fsPath,s.path))));

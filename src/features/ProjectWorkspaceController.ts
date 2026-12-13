@@ -1,3 +1,4 @@
+import { browseDesign } from "./MixedHierarchy";
 import { verifyEdit, type EditContext } from "./VerifiedEdit";
 import { fileURLToPath } from "node:url";
 import { coreInput, compareDeclarations, type Target } from "../project/CoreProject";
@@ -178,6 +179,13 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   }
   public restartCore() {
     this.live?.restart();
+  }
+
+  public async coreDesign(resource: vscode.Uri, target: Target = "design") {
+    const folder = vscode.workspace.getWorkspaceFolder(resource);
+    if (!folder || !this.live) throw new Error("Select an HDL workspace.");
+    const xpr = this.boundXpr(folder);
+    return this.live.design(folder, target, xpr && path.relative(folder.uri.fsPath,xpr));
   }
 
   public async coreProject(resource?: vscode.Uri, target: Target = "design", changed?: readonly string[]) {
@@ -1647,6 +1655,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       vscode.commands.registerCommand("OneHDL.project.showFiles", () => this.setTreeMode("files")),
       vscode.commands.registerCommand("OneHDL.project.showHierarchy", () => this.setTreeMode("hierarchy")),
       vscode.commands.registerCommand("OneHDL.project.showStatic", () => this.setTreeMode("static")),
+      vscode.commands.registerCommand("OneHDL.core.designHierarchy", () => browseDesign(this)),
       vscode.commands.registerCommand("OneHDL.core.report", () => this.showCoreProject()),
       vscode.commands.registerCommand("OneHDL.core.definition", () => this.navigateCore(false)),
       vscode.commands.registerCommand("OneHDL.core.references", () => this.navigateCore(true)),
