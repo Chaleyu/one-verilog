@@ -160,7 +160,7 @@ export class ValidationController implements vscode.Disposable {
   ): Promise<readonly ValidationHostRunOutcome[]> {
     this.assertActive();
     const hostDocument = this.hostDocument(document);
-    return hostDocument ? this.host.validateDocument(hostDocument) : [];
+    return hostDocument ? this.host.validateDocument(hostDocument, "save") : [];
   }
 
   public stop(

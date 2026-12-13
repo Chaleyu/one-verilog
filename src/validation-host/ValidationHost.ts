@@ -140,6 +140,7 @@ export class ValidationHost {
 
   public async validateDocument(
     document: ValidationHostDocument,
+    trigger: "manual" | "save" = "manual",
   ): Promise<readonly ValidationHostRunOutcome[]> {
     this.assertActive();
     const runtime = this.roots.get(document.rootKey);
@@ -169,10 +170,33 @@ export class ValidationHost {
         `The saved target is absent from the authoritative compilation order: ${document.fsPath}`,
       );
     }
-    return await this.runTargets(runtime.root, context, [{
+    const outcomes = await this.runTargets(runtime.root, context, [{
       path: document.fsPath,
       language: document.languageId,
     }], stops, document);
+    if (trigger !== "save") return outcomes;
+
+    // A late filesystem notification can advance the index while the CLI runs.
+    // Retry once on the new snapshot, never superseding a stop, edit or newer request.
+    const current = (outcome: ValidationHostRunOutcome) =>
+      !this.disposed && this.roots.get(document.rootKey) === runtime &&
+      runtime.versions.get(outcome.backendId) === outcome.requestVersion &&
+      runtime.stops.get(outcome.backendId) === stops.get(outcome.backendId) &&
+      this.options.documentVersion(document.uri) === document.version;
+    const stale = outcomes.filter(outcome => outcome.state === "stale" && current(outcome));
+    const generation = this.options.currentProjectGeneration?.(runtime.root);
+    if (!stale.length || generation === undefined || generation <= context.generation) return outcomes;
+    const latest = await this.options.readProjectContext(runtime.root);
+    if (!latest || latest.generation <= context.generation ||
+        this.blockingReason(runtime.root) || this.contextProblem(runtime.root, latest, document.fsPath) ||
+        !latest.orderedFiles.some(file => samePath(
+          this.rootPath(runtime.root, file.path), document.fsPath, this.platform))) return outcomes;
+    return Promise.all(outcomes.map(outcome => {
+      if (!stale.includes(outcome) || !current(outcome) ||
+          !this.enabledBackendIds(runtime.root).includes(outcome.backendId)) return outcome;
+      runtime.projectGeneration = latest.generation;
+      return this.runBackend(runtime.root, latest, outcome.backendId, document.fsPath, document);
+    }));
   }
 
   public async validateRoot(

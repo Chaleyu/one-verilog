@@ -501,3 +501,28 @@ test("removing a root cancels and disposes only that root's collections", async 
   );
   host.dispose();
 });
+
+test("save retries only a stale generation once and respects a stop during reindexing", async t => {
+  for (const stop of [false, true]) {
+    let generation = 3;
+    const runner = new FakeRunner(async (request, ids) => {
+      if (generation === 3) generation++;
+      return { root: request.plan.root, requestVersion: request.requestVersion,
+        results: [result(request, ids[0])] };
+    });
+    const { host } = createHost({
+      runner,
+      currentProjectGeneration: () => generation,
+      readProjectContext: async () => {
+        if (stop && generation === 4) host.stop(root().key, "slang");
+        return context({ generation });
+      },
+      readBackendConfiguration: (_root, id) => userConfiguration(id === "slang"),
+    });
+    t.after(() => host.dispose());
+    const [outcome] = await host.validateDocument(document(), "save");
+    assert.equal(runner.calls.length, stop ? 1 : 2);
+    assert.equal(outcome.published, !stop);
+    assert.equal(outcome.projectGeneration, stop ? 3 : 4);
+  }
+});
