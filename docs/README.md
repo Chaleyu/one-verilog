@@ -1,5 +1,6 @@
 # One HDL 文档
 
+- [双端架构与数据流](architecture.zh-CN.md) · [0.7.0 至 1.0 迭代计划与验收标准](development-plan.md)
 - [中文使用指南](user-guide.zh-CN.md) · [English user guide](user-guide.en.md)
 - [管脚检查](pincheck.zh-CN.md) · [Pin checks](pincheck.en.md)
 - [信号追溯](signal-trace.md) · [Copilot Chat 工程上下文](copilot-chat.md)
