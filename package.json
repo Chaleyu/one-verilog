@@ -87,6 +87,7 @@
     "onCommand:OneHDL.validation.showReport",
     "onCommand:OneHDL.validation.createBaseline",
     "onCommand:OneHDL.validation.showNewDiagnostics",
+    "onCommand:OneHDL.core.checkProject",
     "onCommand:OneHDL.core.report",
     "onCommand:OneHDL.core.restart",
     "onCommand:OneHDL.core.definition",
@@ -451,6 +452,11 @@
       {
         "command": "OneHDL.scala.rtl",
         "title": "%command.OneHDL.scala.rtl.title%",
+        "category": "One HDL"
+      },
+      {
+        "command": "OneHDL.core.checkProject",
+        "title": "%command.OneHDL.core.checkProject.title%",
         "category": "One HDL"
       },
       {
@@ -1482,6 +1488,14 @@
           "default": [],
           "scope": "resource",
           "description": "%configuration.OneHDL.validation.verilator.args.description%"
+        },
+        "OneHDL.core.projectDiagnostics": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["slang", "iverilog", "verilator"] },
+          "uniqueItems": true,
+          "default": [],
+          "scope": "machine",
+          "description": "%configuration.OneHDL.core.projectDiagnostics.description%"
         },
         "OneHDL.validation.slang.enabled": {
           "type": "boolean",

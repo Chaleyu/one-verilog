@@ -12,6 +12,18 @@ Requires VS Code 1.147.0 or later. The Windows x64, Linux x64 (glibc) and macOS 
 
 [源码仓库](https://github.com/Chaleyu/vscode-one-hdl) · [版本下载](https://github.com/Chaleyu/vscode-one-hdl/releases) · [反馈问题](https://github.com/Chaleyu/vscode-one-hdl/issues)
 
+## 工程诊断（开发版）
+
+在运行扩展的主机上安装编译器，在用户设置中启用所需的工具。默认列表为空。
+
+```json
+{ "OneHDL.core.projectDiagnostics": ["slang", "iverilog"] }
+```
+
+在可信工程中保存 Verilog 或 SystemVerilog 文件，或执行 **One HDL: Check Project with One HDL Core**。结果显示在“问题”面板。支持 `slang`、`iverilog` 和 `verilator`。Core 复用当前设计的工程输入和已同步缓冲区。修改源码会清除该根的上次结果，保存后重新检查。
+
+Core 从主机 PATH 或绝对路径环境变量 `ONE_HDL_SLANG`、`ONE_HDL_IVERILOG`、`ONE_HDL_VERILATOR` 查找命令。启用某个编译器后，原有 validation 入口停止直接调用同一工具，其自定义参数和路径不传给 Core。独立语言服务器仍由用户单独配置。多逻辑库工程请使用 Slang 并指定唯一顶层。仅为可信源码开启，编译器具备本机文件访问权限。
+
 ## Chisel 与 SpinalHDL（开发版）
 
 在受信任的工作区打开 Scala 文件，通过大纲、定义、模块引用、调用层次、悬停和 `child.io.` 补全浏览硬件结构。命令面板中的 **One HDL · 浏览 Chisel 和 SpinalHDL 结构** 支持按名称筛选并定位成员。Scala 语法、编译诊断与重构继续由 Scala 扩展和 Metals 提供。

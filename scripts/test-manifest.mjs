@@ -74,7 +74,7 @@ const nlsReferences = [
   ),
 ];
 const uniqueNlsReferences = [...new Set(nlsReferences)].sort();
-assert.equal(nlsReferences.length, 159, "Expected 159 localized manifest strings");
+assert.equal(nlsReferences.length, 161, "Expected 161 localized manifest strings");
 assert.equal(
   new Set(nlsReferences).size,
   nlsReferences.length,
@@ -327,6 +327,7 @@ for (const command of [
   "OneHDL.rollbackTool",
   "OneHDL.cancelToolOperation",
   "OneHDL.slang.evidence",
+  "OneHDL.core.checkProject",
   "OneHDL.core.report",
   "OneHDL.core.restart",
   "OneHDL.scala.structure",
@@ -375,6 +376,7 @@ for (const command of [
   "OneHDL.rollbackTool",
   "OneHDL.cancelToolOperation",
   "OneHDL.slang.evidence",
+  "OneHDL.core.checkProject",
   "OneHDL.core.report",
   "OneHDL.core.restart",
   "OneHDL.scala.structure",
@@ -580,6 +582,8 @@ assert.ok(
 );
 
 const configuration = contributes.configuration?.properties;
+assert.equal(configuration["OneHDL.core.projectDiagnostics"].scope, "machine");
+assert.deepEqual(configuration["OneHDL.core.projectDiagnostics"].default, []);
 assert.equal(configuration?.["OneHDL.verible.path"]?.type, "string");
 assert.equal(configuration?.["OneHDL.verible.formatArgs"]?.type, "array");
 assert.equal(configuration?.["OneHDL.tools.timeoutMs"]?.default, 10000);

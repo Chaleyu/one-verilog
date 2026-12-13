@@ -3,6 +3,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { ToolResolutionProvider } from "../core/ToolResolver";
 
+import { projectTools } from "./CoreDiagnostics";
 import type { ProjectWorkspaceController } from "./ProjectWorkspaceController";
 import {
   type ValidationBackendId,
@@ -278,7 +279,8 @@ export class ValidationController implements vscode.Disposable {
           for (const root of this.workspaceRoots()) {
             const scope = vscode.Uri.parse(root.uri);
             const verible = backend === "verible-syntax" || backend === "verible-lint";
-            if (event.affectsConfiguration(`OneHDL.validation.${backend}`, scope)
+            if (event.affectsConfiguration("OneHDL.core.projectDiagnostics")
+              || event.affectsConfiguration(`OneHDL.validation.${backend}`, scope)
               || (verible && event.affectsConfiguration("OneHDL.verible.path", scope))) {
               this.host.handleConfigurationChange(root.key, backend);
             }
@@ -378,8 +380,8 @@ export class ValidationController implements vscode.Disposable {
         return result.executable;
       } : undefined;
     return {
-      enabled: rawEnabled === true
-        || (autoSlang && (!!resolveDefault || slangExecutableAvailable(configuredPath))),
+      enabled: !projectTools().some(tool => tool === backendId) && (rawEnabled === true
+        || (autoSlang && (!!resolveDefault || slangExecutableAvailable(configuredPath)))),
       path: configuredPath,
       resolveDefault,
       lastResolvedDefault: resolveDefault && this.resolvedDefaults.get(backendId),

@@ -22,6 +22,10 @@ export function coreInput(
   if (snapshot.status !== "ready" || snapshot.truncated || context?.truncated)
     issues.add("Incomplete saved index");
   for (const d of [...snapshot.diagnostics, ...(context?.diagnostics ?? [])]) {
+    // A failed static CST extraction must still allow the compiler to diagnose
+    // the source. Manifest and project discovery failures remain blocking.
+    if (d.code === "parse-error" && (/\.(s?vh?|vl)$/iu.test(d.filePath ?? "") ||
+        d.message.startsWith("Verible reported syntax errors"))) continue;
     if (d.severity === "error" || d.code === "unresolved-include") issues.add(d.code);
   }
   const groups = new Map(vivado?.sources.map((s) => [canonicalPath(s.path), s]));
@@ -77,6 +81,7 @@ export interface CoreReport extends Omit<CoreInput, "top"> {
   rootUri: string;
   top: string | null;
   inputDigest: string;
+  snapshotDigest?: string;
   completeness: "complete" | "partial";
   declarations: { uri: string; name: string; kind: string; selection: Location["range"] }[];
   edges: {

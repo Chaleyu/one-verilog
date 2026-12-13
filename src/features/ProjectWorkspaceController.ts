@@ -1,6 +1,7 @@
 import { verifyEdit, type EditContext } from "./VerifiedEdit";
 import { fileURLToPath } from "node:url";
 import { coreInput, compareDeclarations, type Target } from "../project/CoreProject";
+import { CoreDiagnostics } from "./CoreDiagnostics";
 import { ScalaHardwareController } from "./ScalaHardwareController";
 import { LiveHierarchyController } from "./LiveHierarchyController";
 import { testsForChanges, coveredChanges, DependencyCache, reconcileTests } from "../project/ChangedTests";
@@ -169,7 +170,7 @@ export class ProjectWorkspaceController implements vscode.Disposable {
       },
       this.log,
     );
-    this.listeners.push(new ScalaHardwareController(this.live), this.live);
+    this.listeners.push(new CoreDiagnostics(this, this.live, this.log), new ScalaHardwareController(this.live), this.live);
   }
 
   public coreStatus() {

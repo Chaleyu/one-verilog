@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { projectTools, type Compiler, type CompilerReport } from "./CoreDiagnostics";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, chmod, mkdir, writeFile } from "node:fs/promises";
@@ -86,6 +87,9 @@ export class LiveHierarchyController implements vscode.Disposable {
   private attempts = 0;
   private cause?: string;
   private supportsProject = false;
+  private readonly stopped = new vscode.EventEmitter<void>();
+  public readonly onStopped = this.stopped.event;
+  private supportsDiagnostics = false;
   private supportsScala = false;
   private supportsMap = false;
   private revision = 0;
@@ -174,7 +178,9 @@ export class LiveHierarchyController implements vscode.Disposable {
   private async start(epoch: number): Promise<Connection> {
     const binary = await executable(this.context);
     if (epoch !== this.epoch || !vscode.workspace.isTrusted) throw new Error("Workspace changed");
-    const child = (this.server = spawn(binary, [], { windowsHide: true, stdio: "pipe" }));
+    const child = (this.server = spawn(binary, [], { windowsHide: true, stdio: "pipe",
+      env: { ...process.env, ONE_HDL_LSP_TOOLS: projectTools().join(",") },
+    }));
     const rpc = (this.connection = createProtocolConnection(child.stdout, child.stdin));
     child.stderr.resume();
     child.once("error", (error) => this.fail(epoch, error));
@@ -193,6 +199,7 @@ export class LiveHierarchyController implements vscode.Disposable {
         experimental?: {
           OneHDLStructure?: number;
           OneHDLProject?: number;
+          OneHDLProjectDiagnostics?: number;
           OneHDLChisel?: number;
           OneHDLSpinalHDL?: number;
           OneHDLEditorMap?: number;
@@ -212,6 +219,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     if (epoch !== this.epoch) throw new Error("Superseded");
     this.supportsProject = info.capabilities.experimental.OneHDLProject === 1;
     const caps = info.capabilities.experimental;
+    this.supportsDiagnostics = caps.OneHDLProjectDiagnostics === 1;
     this.supportsScala = caps.OneHDLChisel === 1 && caps.OneHDLSpinalHDL === 1;
     this.supportsMap = caps.OneHDLEditorMap === 1;
     this.phase = "ready";
@@ -240,7 +248,7 @@ export class LiveHierarchyController implements vscode.Disposable {
           timer = setTimeout(() => {
             reject(new RequestTimeout(method));
             token.cancel();
-          }, 5000);
+          }, method === "OneHDL/projectTool" ? 65000 : 5000);
         }),
       ]);
     } finally {
@@ -275,6 +283,20 @@ export class LiveHierarchyController implements vscode.Disposable {
         throw new Error("Superseded document. Retry the query.");
     }
     return report;
+  }
+
+  public async compile(report: CoreReport, tool: Compiler, token: vscode.CancellationTokenSource) {
+    const rpc = await this.connect();
+    if (!this.supportsDiagnostics || !report.snapshotDigest || !vscode.workspace.isTrusted
+        || token.token.isCancellationRequested) throw new Error("Core project diagnostics unavailable");
+    const {rootUri, revision, inputDigest, snapshotDigest} = report;
+    const result = await this.request<CompilerReport>(rpc, "OneHDL/projectTool",
+      { tool, rootUri, revision, inputDigest, snapshotDigest }, token);
+    if (rpc !== this.connection || result.schema !== 1 || result.tool !== tool ||
+        result.project?.revision !== revision || result.project.rootUri !== rootUri ||
+        result.project.inputDigest !== inputDigest || result.project.snapshotDigest !== snapshotDigest)
+      throw new Error("Superseded compiler report");
+    return result;
   }
 
   public async locations(doc: vscode.TextDocument, position: vscode.Position, references: boolean) {
@@ -458,6 +480,7 @@ export class LiveHierarchyController implements vscode.Disposable {
   }
 
   private stop(): void {
+    this.stopped.fire();
     this.epoch++;
     clearTimeout(this.retry);
     clearTimeout(this.stable);
@@ -474,6 +497,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.connection = undefined;
     this.ready = undefined;
     this.supportsProject = false;
+    this.supportsDiagnostics = false;
     this.supportsScala = false;
     this.supportsMap = false;
   }
@@ -482,6 +506,7 @@ export class LiveHierarchyController implements vscode.Disposable {
     this.disposed = true;
     for (const listener of this.listeners) listener.dispose();
     this.stop();
+    this.stopped.dispose();
     this.phase = "disposed";
   }
 }

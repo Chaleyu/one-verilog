@@ -2,6 +2,15 @@
 
 2026-12-13 · 以 [0.7.0 架构基线](architecture.zh-CN.md) 为起点。版本号用于讨论工作范围，尚未排定发布日期。本文没有授权推送、打标签、下载工具或发布。
 
+## M14 · 工程诊断
+
+- [x] 复用 Core `c5110f0` 的 `OneHDL/project` 和 `OneHDL/projectTool`。通过 `OneHDL.core.projectDiagnostics` 机器级设置和 `OneHDL.core.checkProject` 命令启用多个编译器。默认关闭，要求可信工作区。选中的工具由 Core 执行，保留其他 validation 后端。
+- [x] 按根校验修订号、磁盘和缓冲区摘要，直接消费 `editorDiagnostics`。保存等待工程索引完成，编辑、工作区切换、索引更新或服务器停止时清空过期结果。
+- [x] 2026-12-13 在 macOS arm64 隔离安装 VSIX，通过 [双根测试](../test/core-diagnostics-host/index.cjs)。两个同名工程用真实 Slang 和 Icarus Verilog 验证 UTF-16 列、命令、保存重查和独立清除。工程测试通过 218 项、跳过 6 项，校验测试通过 99 项、跳过 13 项。
+- [ ] 在实际多库工程、Linux、Windows、Remote SSH 和 WSL 复测。仍需独立配置其他语言服务器，避免重复消息。
+
+复测前将 Verible、Icarus Verilog 加入 PATH，配置 `ONE_HDL_SLANG`，再运行 `node scripts/run-core-diagnostics-host.mjs <VSIX>`。Core 及两个编辑器均为本地开发版。
+
 ## M10 · Scala 硬件编辑器接入
 
 - [x] 在现有 Core 进程中协商 Scala 分析能力，同步打开文档并监视磁盘变化。为 Chisel 和 SpinalHDL 注册结构、导航、模块引用、层次和补全。保留 Metals 的编译和重构职责。

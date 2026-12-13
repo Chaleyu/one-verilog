@@ -136,3 +136,11 @@ test("Core root and overlay URIs use Rust drive spelling without folding file na
     assert.equal(nativeUri("/d:/Design/My Top.sv"), "file:///d:/Design/My%20Top.sv");
   }
 });
+
+test("Core can diagnose files with CST errors while malformed project inputs stay blocked", () => {
+  const issue = filePath => ({filePath, severity:"error", code:"parse-error", message:"invalid"});
+  const saved = {root, status:"ready", sources:[], diagnostics:[issue("chip.sv")]};
+  assert.deepEqual(coreInput(saved, undefined, undefined, "design", undefined, 1).issues, []);
+  const broken = {...saved, diagnostics:[issue("files.f")]};
+  assert.deepEqual(coreInput(broken, undefined, undefined, "design", undefined, 2).issues, ["parse-error"]);
+});
