@@ -220,7 +220,7 @@ async function stress(api, root, extra) {
 exports.run = async function run() {
   const extensionRoot = process.env.HDL_VIVADO_PROJECT_EXTENSION_ROOT;
   const workspacePath = process.env.HDL_VIVADO_PROJECT_WORKSPACE;
-  const projectRoot = process.env.HDL_VIVADO_PROJECT_SOURCE;
+  const projectSource = process.env.HDL_VIVADO_PROJECT_SOURCE;
   const output = process.env.HDL_VIVADO_PROJECT_OUTPUT;
   const checks = [];
   let report = {
@@ -232,7 +232,12 @@ exports.run = async function run() {
   try {
     assert.ok(extensionRoot, "HDL_VIVADO_PROJECT_EXTENSION_ROOT is required");
     assert.ok(workspacePath, "HDL_VIVADO_PROJECT_WORKSPACE is required");
-    assert.ok(projectRoot, "HDL_VIVADO_PROJECT_SOURCE is required");
+    assert.ok(projectSource, "HDL_VIVADO_PROJECT_SOURCE is required");
+    // VS Code normalizes Windows drive letters. Keep the same canonical root
+    // throughout and compare host paths using the native path implementation.
+    const projectRoot = vscode.Uri.file(projectSource).fsPath;
+    const inProject = (folder) => folder.uri.scheme === "file" && path.relative(projectRoot, folder.uri.fsPath) === "";
+    const relativeSource = (file) => path.relative(projectRoot, file).split(path.sep).join("/");
     assert.ok(output, "HDL_VIVADO_PROJECT_OUTPUT is required");
     assert.equal(vscode.workspace.isTrusted, true, "The Vivado host suite needs a trusted workspace");
     const extension = await activateExtensionFromRoot({
@@ -254,7 +259,7 @@ exports.run = async function run() {
 
     await waitFor(
       () => (vscode.workspace.workspaceFolders ?? [])
-        .some((folder) => folder.uri.fsPath === projectRoot),
+        .some(inProject),
       "Vivado folder added to the workspace",
     );
     checks.push("opening the .xpr adds its containing folder");
@@ -280,7 +285,7 @@ exports.run = async function run() {
 
     const sources = api.projects.sources(xprUri);
     assert.deepEqual(
-      sources.map((source) => path.relative(projectRoot, source.path)).sort(),
+      sources.map((source) => relativeSource(source.path)).sort(),
       ["rtl/child.v", "rtl/top.sv"],
     );
     assert.ok(sources.every((source) => source.origin === "vivado-project"));
@@ -288,9 +293,9 @@ exports.run = async function run() {
 
     const context = api.projects.compilationContext(xprUri);
     assert.ok(context);
-    assert.equal(context.root, projectRoot);
+    assert.equal(path.relative(projectRoot, context.root), "");
     assert.deepEqual(
-      context.orderedSources.map((source) => path.relative(projectRoot, source.path)).sort(),
+      context.orderedSources.map((source) => relativeSource(source.path)).sort(),
       ["rtl/child.v", "rtl/top.sv"],
     );
     assert.deepEqual(context.includeDirectories, [path.join(projectRoot, "rtl", "include")]);
@@ -308,7 +313,7 @@ exports.run = async function run() {
     const database = await api.projects.showVivadoCompileDatabase(xprUri);
     assert.ok(database, "Vivado compile database is missing");
     assert.equal(database.top, "top");
-    assert.deepEqual(database.files.map((file) => path.relative(projectRoot, file.path)), [
+    assert.deepEqual(database.files.map((file) => relativeSource(file.path)), [
       "rtl/top.sv",
       "rtl/child.v",
     ]);
@@ -316,14 +321,10 @@ exports.run = async function run() {
     assert.deepEqual(database.defines, ["WIDTH=8", "DEBUG"]);
     checks.push("the read-only compile database preserves xpr order, top, includes and defines");
 
-    const projectReport = api.projects.reports()
-      .find((item) => item.root === folderUriString(projectRoot));
-    assert.ok(projectReport);
-    assert.equal(projectReport.status, "ready");
-    await waitFor(() => /module\|top\|/u.test(
-      api.projects.reports().find((item) => item.root === folderUriString(projectRoot))
-        ?.topDeclarationId ?? "",
-    ), "Vivado TopModule applied to the hierarchy");
+    const projectReport = await waitFor(() => {
+      const current = api.projects.reports().find((item) => item.root === folderUriString(projectRoot));
+      return current?.status === "ready" && /module\|top\|/u.test(current.topDeclarationId ?? "") && current;
+    }, "Vivado TopModule applied to the hierarchy");
     assert.match(projectReport.topDeclarationId ?? "", /module\|top\|/u);
     const explorer = extension.extension.packageJSON.contributes.views.explorer;
     assert.deepEqual(explorer.map(view => view.id), ["OneHDL.project"]);
@@ -442,7 +443,7 @@ exports.run = async function run() {
       try {
         await vscode.commands.executeCommand("OneHDL.core.definition");
         const target = vscode.window.activeTextEditor;
-        assert.equal(target.document.uri.fsPath, path.join(projectRoot, "rtl", "child.v"));
+        assert.equal(relativeSource(target.document.uri.fsPath), "rtl/child.v");
         assert.equal(target.document.getText(target.selection), "child");
         checks.push("Core definition command navigates to the exact declaration");
       } finally {
@@ -477,16 +478,15 @@ exports.run = async function run() {
       "Vivado binding cleared",
     );
     const rescanned = api.projects.sources(xprUri);
-    assert.ok(rescanned.some((source) => path.relative(projectRoot, source.path) === "rtl/top.sv"));
+    assert.ok(rescanned.some((source) => relativeSource(source.path) === "rtl/top.sv"));
     checks.push("clearing the binding restores native discovery");
 
     const addedIndex = (vscode.workspace.workspaceFolders ?? [])
-      .findIndex((folder) => folder.uri.fsPath === projectRoot);
-    if (addedIndex >= 0) {
-      assert.equal(vscode.workspace.updateWorkspaceFolders(addedIndex, 1), true);
-    }
+      .findIndex(inProject);
+    assert.ok(addedIndex >= 0, "Vivado folder must still be present before removal");
+    assert.equal(vscode.workspace.updateWorkspaceFolders(addedIndex, 1), true);
     await waitFor(
-      () => (vscode.workspace.workspaceFolders ?? []).some((folder) => folder.uri.toString() === initialRoot),
+      () => vscode.workspace.workspaceFolders?.length === 1 && vscode.workspace.workspaceFolders[0].uri.toString() === initialRoot,
       "initial workspace root preserved",
     );
     checks.push("the added folder can be removed without touching project files");
