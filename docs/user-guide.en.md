@@ -39,9 +39,31 @@ documents. An individual request timeout clears that document's preview.
 Use **Restart One HDL Core** (`OneHDL.core.restart`) after fixing the installation.
 Restricted workspaces never start Core.
 
+## Compilation evidence and protected edits in 0.9.3
+
+After previewing inputs and elaborating instances, run **Inspect Slang Compilation
+Evidence** (`OneHDL.slang.evidence`). Inspect the batch, effective arguments,
+file hashes, diagnostics, parameters and source locations. The comparison uses
+the current Core target. Explicit file lists can differ. Reopen the report after
+edits. Check paths and macro values before sharing.
+
+Save sources before using Rename or Add Port. These actions require Slang CLI,
+a complete project and a successful strict build of both the original and the
+proposed buffers in temporary directories. The check uses project simulation
+inputs, independent of the last browsing preview. Review the preview and
+confirm the change. The extension recompiles the edited buffers without saving
+them. Use **Undo Last HDL Rename** before further editing or saving. If post-edit
+verification fails, inspect the buffers and use editor undo as needed. Add Port
+leaves instance wiring for manual review.
+
+Review dependency paths before selecting tests. Dynamic UVM, preprocessing
+or incomplete graphs broaden the list and keep changes pending. Include
+dynamic tests manually. Compilation must succeed before simulation runs.
+Waveform links are scoped to new or changed VCD/FST files for that run.
+
 ## Requirements and tested environments
 
-Version 0.8.2 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
+Version 0.9.3 requires VS Code 1.147.0 or newer. See the [build guide](https://github.com/Chaleyu/vscode-one-hdl/blob/main/docs/ci-release.md) for platform packages. Remote hosts, vendor tools and native dialogs need separate testing in the target environment.
 
 Native tools run only in a trusted local workspace or native remote workspace.
 In a restricted workspace, syntax editing, snippets, built-in source navigation,
@@ -58,7 +80,7 @@ that host and the relevant workflow have been tested.
 
 ## Install the extension
 
-1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.8.2). Verify the checksum before installing.
+1. Once the release is published, download the VSIX for your extension host and its SHA-256 file from the [GitHub pre-release](https://github.com/Chaleyu/vscode-one-hdl/releases/tag/v0.9.3). Verify the checksum before installing.
 2. In VS Code, open **Extensions**, open the `...` menu, choose **Install from
    VSIX...**, and select the file.
 3. If VS Code prompts you or the list still shows the old name, run **Developer: Reload Window**. Search Extensions for `@id:chale.one-hdl` and confirm the **One HDL** name and version.
@@ -70,7 +92,7 @@ that host and the relevant workflow have been tested.
 From a terminal, the equivalent installation form is:
 
 ```powershell
-code --install-extension .\one-hdl-0.8.2-win32-x64.vsix
+code --install-extension .\one-hdl-0.9.3-win32-x64.vsix
 ```
 
 Replace the path with the VSIX actually built for the installed release. The

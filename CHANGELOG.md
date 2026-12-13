@@ -9,6 +9,13 @@ Version numbering was reset to 0.1.0 on 2026-12-02. Earlier local candidate numb
 (through 2.6.0) are superseded; their per-release details are summarized by the 0.1.0
 baseline below instead of being kept as separate entries.
 
+## 0.9.3 - 2026-12-13
+
+- Inspect Slang compilation evidence with a batch ID, tool version, input hashes, diagnostics and parameterized instance locations.
+- Verify rename and add-port previews with strict compilation in temporary copies. Reject stale or ambiguous edits and verify the resulting buffers.
+- Combine Core dependency paths with existing affected-test analysis. Broaden the proposed regression when structural evidence is incomplete or UVM dispatch is dynamic.
+- Check packaged server capabilities and record per-platform offline tool and license evidence.
+
 ## 0.8.2 - 2026-12-13
 
 - Inspect the shared Core project graph, compilation inputs and discrepancies with the saved index. Use structural definition and reference commands without replacing Slang or Verible.

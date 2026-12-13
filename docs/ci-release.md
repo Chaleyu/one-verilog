@@ -1,5 +1,9 @@
 # 在 GitHub Actions 构建平台 VSIX
 
+0.9.3 的打包任务为每个 VSIX 生成 `.vsix.platform.json`，随 Actions 产物保存。报告包含 VSIX、Core、原生工具及许可证摘要、工具版本、协议探测和子模块修订。脚本仅从已暂存且校验通过的归档离线解包。GitHub 预发布附件维持 VSIX 与 SHA-256 文件。
+
+远端宿主验收使用 `artifacts/one-hdl-0.9.3-linux-x64.vsix`。运行前核对扩展 ID、Linux x64 原生服务、许可证摘要和协议版本。真实 WSL 和 Remote SSH 仍需要各自的运行环境，见[验证记录](validation-0.9.3.md)。
+
 仓库的 [verify 工作流](../.github/workflows/verify.yml) 在各平台原生运行器上构建和验收。维护者提交源码、工具清单、校验值和许可文件。工具归档及生成的 provenance.json 不入库。
 
 ## 共享后端
@@ -14,7 +18,7 @@ CI 检出固定的 `core` 子模块，运行 `python core/scripts/build.py resou
 | 在 Actions → verify → Run workflow 选择分支 | 用该分支的版本生成候选包，适合首次接入或发布前试跑 |
 | 推送匹配 `v*.*.*` 的版本标签 | 校验标签与 package.json 的版本严格一致，通过后执行构建与安装验收 |
 
-发布 0.8.2 时，在已通过回归的提交上创建标签 `v0.8.2` 并推送该标签。仅修改版本字段并推送分支不会生成包。三个验收任务仅有仓库读取权限。仅推送版本标签时，全部验收成功后才启动独立发布任务。该任务拥有读取本次 Actions 产物和写入 GitHub Release 的权限，不发布到 Marketplace。
+发布 0.9.3 时，在已通过回归的提交上创建标签 `v0.9.3` 并推送该标签。仅修改版本字段并推送分支不会生成包。三个验收任务仅有仓库读取权限。仅推送版本标签时，全部验收成功后才启动独立发布任务。该任务拥有读取本次 Actions 产物和写入 GitHub Release 的权限，不发布到 Marketplace。
 
 发布任务按本次运行 ID 和平台名下载三个产物，逐项核对文件名与 SHA-256，确认标签仍指向本次构建提交，取对应版本的更新日志作为说明。发布后核对六个附件的摘要。重试时只核对已有发布，不覆盖附件或修改正式发布。
 
@@ -22,11 +26,11 @@ CI 检出固定的 `core` 子模块，运行 `python core/scripts/build.py resou
 
 标签构建完成后，可直接从 [GitHub Releases](https://github.com/Chaleyu/vscode-one-hdl/releases) 下载 VSIX 和同名 `.sha256` 文件。手动构建仍从同一次运行的 Artifacts 区域选择与 **扩展宿主** 匹配的文件。解压后核对 VSIX 的 SHA-256 与同名 .sha256 文件，再从 VS Code 的扩展菜单安装。Remote SSH 和 WSL 应以远端操作系统和架构为准，远端运行仍待独立验证。
 
-| 扩展宿主 | 0.8.2 输出 |
+| 扩展宿主 | 0.9.3 输出 |
 | --- | --- |
-| macOS Apple Silicon | `one-hdl-0.8.2-darwin-arm64.vsix` |
-| Windows x64 | `one-hdl-0.8.2-win32-x64.vsix` |
-| Linux x64 glibc | `one-hdl-0.8.2-linux-x64.vsix` |
+| macOS Apple Silicon | `one-hdl-0.9.3-darwin-arm64.vsix` |
+| Windows x64 | `one-hdl-0.9.3-win32-x64.vsix` |
+| Linux x64 glibc | `one-hdl-0.9.3-linux-x64.vsix` |
 
 每个任务仅上传本平台通过验收的包。某一平台失败时，其余平台继续执行。确认三个任务都成功后再将该次构建视为完整交付。当前矩阵未覆盖 macOS Intel、Linux musl 或其他架构。
 
@@ -50,9 +54,9 @@ GitHub 的预发布标记只影响 GitHub。当前工作流生成普通渠道的
 
 ```sh
 pnpm exec vsce publish --packagePath \
-  release/one-hdl-0.8.2-darwin-arm64.vsix \
-  release/one-hdl-0.8.2-win32-x64.vsix \
-  release/one-hdl-0.8.2-linux-x64.vsix
+  release/one-hdl-0.9.3-darwin-arm64.vsix \
+  release/one-hdl-0.9.3-win32-x64.vsix \
+  release/one-hdl-0.9.3-linux-x64.vsix
 ```
 
 发布后检查市场页面的名称、图标、指南和更新日志，逐平台核实已发布版本及安装结果。若上传中断，先核对已生效的平台，只补传缺少的文件。
