@@ -169,8 +169,23 @@ exports.run = async () => {
     assert.deepEqual(await api.projects.savedTestImpact(other),[]);
     checks.push("saved changes reach the correct testbench and stay in one root");
     await api.projects.refresh(folder.uri);
-    await exec("preview",file("classes.fl"),undefined,"bench");
+    // Do not overlap the save/validation case above with the macro expansion
+    // case. Filesystem notifications may arrive after the synchronous save.
+    const project = () => api.projects.reports().find(p => p.root === folder.uri.toString());
+    let previousGeneration, stableSince;
+    await wait(() => {
+      const report = project();
+      if (!report || report.status !== "ready" || previousGeneration !== report.generation) {
+        previousGeneration = report?.generation;
+        stableSince = Date.now();
+        return false;
+      }
+      return Date.now() - stableSince >= 750;
+    }, "saved project generation to settle before preprocessing");
+    const classes = await exec("preview",file("classes.fl"),undefined,"bench");
+    assert.equal(classes.generation, project().generation);
     const expanded = await exec("preprocess",folder.uri);
+    assert.equal(expanded?.scheme, "one-hdl-slang", "Macro expansion was cancelled or superseded");
     assert.match((await vscode.workspace.openTextDocument(expanded)).getText(),/int payload_count/);
     await exec("elaborate",folder.uri);
     const related = await exec("symbols",folder.uri,"types_pkg::driver");

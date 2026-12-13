@@ -184,6 +184,10 @@ export class SlangController implements vscode.TreeDataProvider<SlangRow>, vscod
   private async preview(uri?: vscode.Uri, target?: "design"|"simulation", top?: string): Promise<SlangPlan | undefined> {
     const folder = await this.folder(uri);
     if (!folder) return;
+    // A save may still be queued for indexing when the user requests a preview.
+    if (!await this.projects.waitForScheduledChanges(folder.uri)) {
+      throw new Error("Project closed while preparing Slang inputs.");
+    }
     const root = folder.uri.fsPath, key = folder.uri.toString();
     const xpr = this.projects.boundXpr(folder);
     const candidate = uri ?? vscode.window.activeTextEditor?.document.uri;

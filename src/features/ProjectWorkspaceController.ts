@@ -447,9 +447,13 @@ export class ProjectWorkspaceController implements vscode.Disposable {
   public async waitForScheduledChanges(resource: vscode.Uri): Promise<boolean> {
     const runtime = this.runtimeFor(resource);
     if (!runtime) return false;
-    await Promise.all(Array.from(runtime.timers.values(), pending => pending.queued));
-    await runtime.manager.whenIdle();
-    return !this.disposed && this.runtimeFor(resource) === runtime;
+    do {
+      await Promise.all(Array.from(runtime.timers.values(), pending => pending.queued));
+      await runtime.manager.whenIdle();
+      if (this.disposed || this.runtimeFor(resource) !== runtime) return false;
+      // A watcher can enqueue a second change during the first index pass.
+    } while (runtime.timers.size > 0);
+    return true;
   }
 
   public compilationContext(
